@@ -1,0 +1,12 @@
+# texto normalizado en el repo; el VBA siempre con CRLF (como lo exporta el editor de VBA)
+* text=auto
+*.bas text eol=crlf
+*.cls text eol=crlf
+*.cls.txt text eol=crlf
+
+# binarios: sin conversion ni diff de texto
+*.xlsm binary
+*.docx binary
+*.pptx binary
+*.pdf binary
+*.png binary

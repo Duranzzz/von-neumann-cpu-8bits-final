@@ -1,0 +1,12 @@
+# bloqueo de Excel mientras el libro esta abierto
+~$*
+
+# traza de depuracion del VBA (ModUtil.DEPURAR)
+traza_vba.log
+
+# salidas de las herramientas de build
+build/*.png
+build/*.pdf
+build/*.log
+build/preview.svg
+build/preview.html
