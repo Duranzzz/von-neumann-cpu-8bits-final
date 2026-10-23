@@ -366,6 +366,236 @@ Tabla completa, generada desde el código (`ModISA`):
 | `A6h` | `JNS dir` | 2 | si SF=0: PC ← dir | - | salto directo |
 <!-- ISA:FIN -->
 
+### Diseño de la ISA del Segundo Parcial (AX, BX, CX, DX)
+
+Las tablas anteriores describen la ISA implementada hoy. Esta es la
+codificación acordada para el Segundo Parcial: se implementa en #10 y, desde
+ese momento, la tabla generada pasa a reflejarla.
+
+La regla no cambia: el **nibble alto es la operación** y el **nibble bajo, el
+modo**. Con cuatro registros, el nibble bajo se reparte así:
+
+| Nibble alto | Operación | Nibble bajo | Bytes |
+|:---:|---|---|:---:|
+| `0` | `HLT` (`00h`), `NOP` (`01h`) | — | 1 |
+| `1` `3` `4` `5` `7` `8` `9` | `MOV`, `ADD`, `SUB`, `CMP`, `AND`, `OR`, `XOR` | `0`–`3`: `reg, imm` (AX, BX, CX, DX) · `4`–`F`: `reg, reg` (tabla de pares) | 2 · 1 |
+| `2` | `LOAD` / `STORE` | bit 3: 0 = `LOAD`, 1 = `STORE` · bit 2: bit A8 de la dirección · bits 1–0: registro | 2 |
+| `6` | `INC`, `DEC`, `NOT` | `0`–`3` `INC` · `4`–`7` `DEC` · `8`–`B` `NOT` (AX, BX, CX, DX) | 1 |
+| `A` | saltos | `0` `JMP` · `1` `JZ` · `2` `JNZ` · `3` `JC` · `4` `JNC` · `5` `JS` · `6` `JNS` | 2 |
+| `B` | E/S | `0`–`3` `IN reg, [KBD]` · `4`–`7` `OUT [LCD], reg` | 1 |
+
+Códigos de registro: `AX` = 00, `BX` = 01, `CX` = 10, `DX` = 11.
+
+**Pares `reg, reg`** (destino, fuente). Son los 12 pares de registros
+distintos:
+
+| Nibble | `4` | `5` | `6` | `7` | `8` | `9` | `A` | `B` | `C` | `D` | `E` | `F` |
+|---|---|---|---|---|---|---|---|---|---|---|---|---|
+| Destino, fuente | AX, BX | AX, CX | AX, DX | BX, AX | BX, CX | BX, DX | CX, AX | CX, BX | CX, DX | DX, AX | DX, BX | DX, CX |
+
+Para decodificarlos: con `k = nibble − 4`, el destino es `k \ 3`; la fuente
+es `k mod 3`, sumándole 1 si ese valor es mayor o igual que el destino.
+
+**Direcciones de datos de 9 bits.** `LOAD` y `STORE` siguen ocupando 2 bytes:
+el byte de operando lleva los 8 bits bajos de la dirección y el bit A8 viaja
+en el opcode. Así se alcanza todo el espacio virtual `000h`–`1FFh` (ver
+*Mapa de memoria del Segundo Parcial*). Los saltos conservan destinos de 8
+bits porque el código vive en las páginas virtuales 0–7.
+
+| Ejemplo | Bytes |
+|---|---|
+| `LOAD AX, [080h]` | `20 80` |
+| `LOAD CX, [1A0h]` | `26 A0` |
+| `STORE [1FFh], DX` | `2F FF` |
+| `MOV DX, CX` | `1F` |
+| `ADD BX, 05h` | `31 05` |
+| `IN AX, [KBD]` | `B0` |
+| `OUT [LCD], AX` | `B4` |
+
+**Flags.** Se mantiene la semántica x86 del Primer Parcial:
+- `ADD`, `SUB` y `CMP` actualizan ZF, CF, SF y OF.
+- `AND`, `OR` y `XOR` ponen CF = OF = 0.
+- `INC` y `DEC` no tocan CF.
+- `NOT`, `MOV`, `LOAD`, `STORE`, `IN` y `OUT` no alteran ningún flag.
+
+Con la cola de teclado vacía, `IN` devuelve `00h`, y el programa la consulta
+con `CMP reg, 0` y `JZ`.
+
+**Opcodes inválidos.** `02h`–`0Fh`, `6Ch`–`6Fh`, `A7h`–`AFh` y `B8h`–`FFh`
+detienen la CPU como instrucción inválida. En total hay 157 opcodes definidos
+y 99 inválidos. `HLT` sigue valiendo `00h`, así que una zona vacía detiene la
+CPU.
+
+**Cambios respecto al Primer Parcial.** Cambian las codificaciones
+`reg, reg` (por ejemplo, `ADD AX, BX` pasa de `32h` a `34h`) y las de
+`LOAD`/`STORE` (`STORE [dir], AX` pasa de `22h` a `28h`). Los programas de
+ejemplo se reensamblan desde su código fuente, así que no se ven afectados.
+
+<details>
+<summary>Tabla completa de la ISA del Segundo Parcial (157 opcodes)</summary>
+
+| Opcode | Instrucción | Bytes | Operación (RTL) | Flags | Modo |
+|:---:|---|:---:|---|:---:|---|
+| `00h` | `HLT` | 1 | Detiene el reloj | - | implícito |
+| `01h` | `NOP` | 1 | No opera | - | implícito |
+| `10h` | `MOV AX, imm8` | 2 | AX ← imm | - | inmediato |
+| `11h` | `MOV BX, imm8` | 2 | BX ← imm | - | inmediato |
+| `12h` | `MOV CX, imm8` | 2 | CX ← imm | - | inmediato |
+| `13h` | `MOV DX, imm8` | 2 | DX ← imm | - | inmediato |
+| `14h` | `MOV AX, BX` | 1 | AX ← BX | - | registro |
+| `15h` | `MOV AX, CX` | 1 | AX ← CX | - | registro |
+| `16h` | `MOV AX, DX` | 1 | AX ← DX | - | registro |
+| `17h` | `MOV BX, AX` | 1 | BX ← AX | - | registro |
+| `18h` | `MOV BX, CX` | 1 | BX ← CX | - | registro |
+| `19h` | `MOV BX, DX` | 1 | BX ← DX | - | registro |
+| `1Ah` | `MOV CX, AX` | 1 | CX ← AX | - | registro |
+| `1Bh` | `MOV CX, BX` | 1 | CX ← BX | - | registro |
+| `1Ch` | `MOV CX, DX` | 1 | CX ← DX | - | registro |
+| `1Dh` | `MOV DX, AX` | 1 | DX ← AX | - | registro |
+| `1Eh` | `MOV DX, BX` | 1 | DX ← BX | - | registro |
+| `1Fh` | `MOV DX, CX` | 1 | DX ← CX | - | registro |
+| `20h` | `LOAD AX, [0xxh]` | 2 | AX ← M[0·dir] | - | directo, A8=0 |
+| `21h` | `LOAD BX, [0xxh]` | 2 | BX ← M[0·dir] | - | directo, A8=0 |
+| `22h` | `LOAD CX, [0xxh]` | 2 | CX ← M[0·dir] | - | directo, A8=0 |
+| `23h` | `LOAD DX, [0xxh]` | 2 | DX ← M[0·dir] | - | directo, A8=0 |
+| `24h` | `LOAD AX, [1xxh]` | 2 | AX ← M[1·dir] | - | directo, A8=1 |
+| `25h` | `LOAD BX, [1xxh]` | 2 | BX ← M[1·dir] | - | directo, A8=1 |
+| `26h` | `LOAD CX, [1xxh]` | 2 | CX ← M[1·dir] | - | directo, A8=1 |
+| `27h` | `LOAD DX, [1xxh]` | 2 | DX ← M[1·dir] | - | directo, A8=1 |
+| `28h` | `STORE [0xxh], AX` | 2 | M[0·dir] ← AX | - | directo, A8=0 |
+| `29h` | `STORE [0xxh], BX` | 2 | M[0·dir] ← BX | - | directo, A8=0 |
+| `2Ah` | `STORE [0xxh], CX` | 2 | M[0·dir] ← CX | - | directo, A8=0 |
+| `2Bh` | `STORE [0xxh], DX` | 2 | M[0·dir] ← DX | - | directo, A8=0 |
+| `2Ch` | `STORE [1xxh], AX` | 2 | M[1·dir] ← AX | - | directo, A8=1 |
+| `2Dh` | `STORE [1xxh], BX` | 2 | M[1·dir] ← BX | - | directo, A8=1 |
+| `2Eh` | `STORE [1xxh], CX` | 2 | M[1·dir] ← CX | - | directo, A8=1 |
+| `2Fh` | `STORE [1xxh], DX` | 2 | M[1·dir] ← DX | - | directo, A8=1 |
+| `30h` | `ADD AX, imm8` | 2 | AX ← AX + imm | ZF CF SF OF | inmediato |
+| `31h` | `ADD BX, imm8` | 2 | BX ← BX + imm | ZF CF SF OF | inmediato |
+| `32h` | `ADD CX, imm8` | 2 | CX ← CX + imm | ZF CF SF OF | inmediato |
+| `33h` | `ADD DX, imm8` | 2 | DX ← DX + imm | ZF CF SF OF | inmediato |
+| `34h` | `ADD AX, BX` | 1 | AX ← AX + BX | ZF CF SF OF | registro |
+| `35h` | `ADD AX, CX` | 1 | AX ← AX + CX | ZF CF SF OF | registro |
+| `36h` | `ADD AX, DX` | 1 | AX ← AX + DX | ZF CF SF OF | registro |
+| `37h` | `ADD BX, AX` | 1 | BX ← BX + AX | ZF CF SF OF | registro |
+| `38h` | `ADD BX, CX` | 1 | BX ← BX + CX | ZF CF SF OF | registro |
+| `39h` | `ADD BX, DX` | 1 | BX ← BX + DX | ZF CF SF OF | registro |
+| `3Ah` | `ADD CX, AX` | 1 | CX ← CX + AX | ZF CF SF OF | registro |
+| `3Bh` | `ADD CX, BX` | 1 | CX ← CX + BX | ZF CF SF OF | registro |
+| `3Ch` | `ADD CX, DX` | 1 | CX ← CX + DX | ZF CF SF OF | registro |
+| `3Dh` | `ADD DX, AX` | 1 | DX ← DX + AX | ZF CF SF OF | registro |
+| `3Eh` | `ADD DX, BX` | 1 | DX ← DX + BX | ZF CF SF OF | registro |
+| `3Fh` | `ADD DX, CX` | 1 | DX ← DX + CX | ZF CF SF OF | registro |
+| `40h` | `SUB AX, imm8` | 2 | AX ← AX - imm | ZF CF SF OF | inmediato |
+| `41h` | `SUB BX, imm8` | 2 | BX ← BX - imm | ZF CF SF OF | inmediato |
+| `42h` | `SUB CX, imm8` | 2 | CX ← CX - imm | ZF CF SF OF | inmediato |
+| `43h` | `SUB DX, imm8` | 2 | DX ← DX - imm | ZF CF SF OF | inmediato |
+| `44h` | `SUB AX, BX` | 1 | AX ← AX - BX | ZF CF SF OF | registro |
+| `45h` | `SUB AX, CX` | 1 | AX ← AX - CX | ZF CF SF OF | registro |
+| `46h` | `SUB AX, DX` | 1 | AX ← AX - DX | ZF CF SF OF | registro |
+| `47h` | `SUB BX, AX` | 1 | BX ← BX - AX | ZF CF SF OF | registro |
+| `48h` | `SUB BX, CX` | 1 | BX ← BX - CX | ZF CF SF OF | registro |
+| `49h` | `SUB BX, DX` | 1 | BX ← BX - DX | ZF CF SF OF | registro |
+| `4Ah` | `SUB CX, AX` | 1 | CX ← CX - AX | ZF CF SF OF | registro |
+| `4Bh` | `SUB CX, BX` | 1 | CX ← CX - BX | ZF CF SF OF | registro |
+| `4Ch` | `SUB CX, DX` | 1 | CX ← CX - DX | ZF CF SF OF | registro |
+| `4Dh` | `SUB DX, AX` | 1 | DX ← DX - AX | ZF CF SF OF | registro |
+| `4Eh` | `SUB DX, BX` | 1 | DX ← DX - BX | ZF CF SF OF | registro |
+| `4Fh` | `SUB DX, CX` | 1 | DX ← DX - CX | ZF CF SF OF | registro |
+| `50h` | `CMP AX, imm8` | 2 | flags ← AX - imm | ZF CF SF OF | inmediato |
+| `51h` | `CMP BX, imm8` | 2 | flags ← BX - imm | ZF CF SF OF | inmediato |
+| `52h` | `CMP CX, imm8` | 2 | flags ← CX - imm | ZF CF SF OF | inmediato |
+| `53h` | `CMP DX, imm8` | 2 | flags ← DX - imm | ZF CF SF OF | inmediato |
+| `54h` | `CMP AX, BX` | 1 | flags ← AX - BX | ZF CF SF OF | registro |
+| `55h` | `CMP AX, CX` | 1 | flags ← AX - CX | ZF CF SF OF | registro |
+| `56h` | `CMP AX, DX` | 1 | flags ← AX - DX | ZF CF SF OF | registro |
+| `57h` | `CMP BX, AX` | 1 | flags ← BX - AX | ZF CF SF OF | registro |
+| `58h` | `CMP BX, CX` | 1 | flags ← BX - CX | ZF CF SF OF | registro |
+| `59h` | `CMP BX, DX` | 1 | flags ← BX - DX | ZF CF SF OF | registro |
+| `5Ah` | `CMP CX, AX` | 1 | flags ← CX - AX | ZF CF SF OF | registro |
+| `5Bh` | `CMP CX, BX` | 1 | flags ← CX - BX | ZF CF SF OF | registro |
+| `5Ch` | `CMP CX, DX` | 1 | flags ← CX - DX | ZF CF SF OF | registro |
+| `5Dh` | `CMP DX, AX` | 1 | flags ← DX - AX | ZF CF SF OF | registro |
+| `5Eh` | `CMP DX, BX` | 1 | flags ← DX - BX | ZF CF SF OF | registro |
+| `5Fh` | `CMP DX, CX` | 1 | flags ← DX - CX | ZF CF SF OF | registro |
+| `60h` | `INC AX` | 1 | AX ← AX + 1 | ZF SF OF | registro |
+| `61h` | `INC BX` | 1 | BX ← BX + 1 | ZF SF OF | registro |
+| `62h` | `INC CX` | 1 | CX ← CX + 1 | ZF SF OF | registro |
+| `63h` | `INC DX` | 1 | DX ← DX + 1 | ZF SF OF | registro |
+| `64h` | `DEC AX` | 1 | AX ← AX - 1 | ZF SF OF | registro |
+| `65h` | `DEC BX` | 1 | BX ← BX - 1 | ZF SF OF | registro |
+| `66h` | `DEC CX` | 1 | CX ← CX - 1 | ZF SF OF | registro |
+| `67h` | `DEC DX` | 1 | DX ← DX - 1 | ZF SF OF | registro |
+| `68h` | `NOT AX` | 1 | AX ← NOT AX | - | registro |
+| `69h` | `NOT BX` | 1 | BX ← NOT BX | - | registro |
+| `6Ah` | `NOT CX` | 1 | CX ← NOT CX | - | registro |
+| `6Bh` | `NOT DX` | 1 | DX ← NOT DX | - | registro |
+| `70h` | `AND AX, imm8` | 2 | AX ← AX AND imm | ZF CF SF OF | inmediato |
+| `71h` | `AND BX, imm8` | 2 | BX ← BX AND imm | ZF CF SF OF | inmediato |
+| `72h` | `AND CX, imm8` | 2 | CX ← CX AND imm | ZF CF SF OF | inmediato |
+| `73h` | `AND DX, imm8` | 2 | DX ← DX AND imm | ZF CF SF OF | inmediato |
+| `74h` | `AND AX, BX` | 1 | AX ← AX AND BX | ZF CF SF OF | registro |
+| `75h` | `AND AX, CX` | 1 | AX ← AX AND CX | ZF CF SF OF | registro |
+| `76h` | `AND AX, DX` | 1 | AX ← AX AND DX | ZF CF SF OF | registro |
+| `77h` | `AND BX, AX` | 1 | BX ← BX AND AX | ZF CF SF OF | registro |
+| `78h` | `AND BX, CX` | 1 | BX ← BX AND CX | ZF CF SF OF | registro |
+| `79h` | `AND BX, DX` | 1 | BX ← BX AND DX | ZF CF SF OF | registro |
+| `7Ah` | `AND CX, AX` | 1 | CX ← CX AND AX | ZF CF SF OF | registro |
+| `7Bh` | `AND CX, BX` | 1 | CX ← CX AND BX | ZF CF SF OF | registro |
+| `7Ch` | `AND CX, DX` | 1 | CX ← CX AND DX | ZF CF SF OF | registro |
+| `7Dh` | `AND DX, AX` | 1 | DX ← DX AND AX | ZF CF SF OF | registro |
+| `7Eh` | `AND DX, BX` | 1 | DX ← DX AND BX | ZF CF SF OF | registro |
+| `7Fh` | `AND DX, CX` | 1 | DX ← DX AND CX | ZF CF SF OF | registro |
+| `80h` | `OR AX, imm8` | 2 | AX ← AX OR imm | ZF CF SF OF | inmediato |
+| `81h` | `OR BX, imm8` | 2 | BX ← BX OR imm | ZF CF SF OF | inmediato |
+| `82h` | `OR CX, imm8` | 2 | CX ← CX OR imm | ZF CF SF OF | inmediato |
+| `83h` | `OR DX, imm8` | 2 | DX ← DX OR imm | ZF CF SF OF | inmediato |
+| `84h` | `OR AX, BX` | 1 | AX ← AX OR BX | ZF CF SF OF | registro |
+| `85h` | `OR AX, CX` | 1 | AX ← AX OR CX | ZF CF SF OF | registro |
+| `86h` | `OR AX, DX` | 1 | AX ← AX OR DX | ZF CF SF OF | registro |
+| `87h` | `OR BX, AX` | 1 | BX ← BX OR AX | ZF CF SF OF | registro |
+| `88h` | `OR BX, CX` | 1 | BX ← BX OR CX | ZF CF SF OF | registro |
+| `89h` | `OR BX, DX` | 1 | BX ← BX OR DX | ZF CF SF OF | registro |
+| `8Ah` | `OR CX, AX` | 1 | CX ← CX OR AX | ZF CF SF OF | registro |
+| `8Bh` | `OR CX, BX` | 1 | CX ← CX OR BX | ZF CF SF OF | registro |
+| `8Ch` | `OR CX, DX` | 1 | CX ← CX OR DX | ZF CF SF OF | registro |
+| `8Dh` | `OR DX, AX` | 1 | DX ← DX OR AX | ZF CF SF OF | registro |
+| `8Eh` | `OR DX, BX` | 1 | DX ← DX OR BX | ZF CF SF OF | registro |
+| `8Fh` | `OR DX, CX` | 1 | DX ← DX OR CX | ZF CF SF OF | registro |
+| `90h` | `XOR AX, imm8` | 2 | AX ← AX XOR imm | ZF CF SF OF | inmediato |
+| `91h` | `XOR BX, imm8` | 2 | BX ← BX XOR imm | ZF CF SF OF | inmediato |
+| `92h` | `XOR CX, imm8` | 2 | CX ← CX XOR imm | ZF CF SF OF | inmediato |
+| `93h` | `XOR DX, imm8` | 2 | DX ← DX XOR imm | ZF CF SF OF | inmediato |
+| `94h` | `XOR AX, BX` | 1 | AX ← AX XOR BX | ZF CF SF OF | registro |
+| `95h` | `XOR AX, CX` | 1 | AX ← AX XOR CX | ZF CF SF OF | registro |
+| `96h` | `XOR AX, DX` | 1 | AX ← AX XOR DX | ZF CF SF OF | registro |
+| `97h` | `XOR BX, AX` | 1 | BX ← BX XOR AX | ZF CF SF OF | registro |
+| `98h` | `XOR BX, CX` | 1 | BX ← BX XOR CX | ZF CF SF OF | registro |
+| `99h` | `XOR BX, DX` | 1 | BX ← BX XOR DX | ZF CF SF OF | registro |
+| `9Ah` | `XOR CX, AX` | 1 | CX ← CX XOR AX | ZF CF SF OF | registro |
+| `9Bh` | `XOR CX, BX` | 1 | CX ← CX XOR BX | ZF CF SF OF | registro |
+| `9Ch` | `XOR CX, DX` | 1 | CX ← CX XOR DX | ZF CF SF OF | registro |
+| `9Dh` | `XOR DX, AX` | 1 | DX ← DX XOR AX | ZF CF SF OF | registro |
+| `9Eh` | `XOR DX, BX` | 1 | DX ← DX XOR BX | ZF CF SF OF | registro |
+| `9Fh` | `XOR DX, CX` | 1 | DX ← DX XOR CX | ZF CF SF OF | registro |
+| `A0h` | `JMP dir` | 2 | PC ← dir | - | salto directo |
+| `A1h` | `JZ dir` | 2 | si ZF=1: PC ← dir | - | salto directo |
+| `A2h` | `JNZ dir` | 2 | si ZF=0: PC ← dir | - | salto directo |
+| `A3h` | `JC dir` | 2 | si CF=1: PC ← dir | - | salto directo |
+| `A4h` | `JNC dir` | 2 | si CF=0: PC ← dir | - | salto directo |
+| `A5h` | `JS dir` | 2 | si SF=1: PC ← dir | - | salto directo |
+| `A6h` | `JNS dir` | 2 | si SF=0: PC ← dir | - | salto directo |
+| `B0h` | `IN AX, [KBD]` | 1 | AX ← cola de teclado | - | E/S (puerto KBD) |
+| `B1h` | `IN BX, [KBD]` | 1 | BX ← cola de teclado | - | E/S (puerto KBD) |
+| `B2h` | `IN CX, [KBD]` | 1 | CX ← cola de teclado | - | E/S (puerto KBD) |
+| `B3h` | `IN DX, [KBD]` | 1 | DX ← cola de teclado | - | E/S (puerto KBD) |
+| `B4h` | `OUT [LCD], AX` | 1 | LCD ← AX | - | E/S (puerto LCD) |
+| `B5h` | `OUT [LCD], BX` | 1 | LCD ← BX | - | E/S (puerto LCD) |
+| `B6h` | `OUT [LCD], CX` | 1 | LCD ← CX | - | E/S (puerto LCD) |
+| `B7h` | `OUT [LCD], DX` | 1 | LCD ← DX | - | E/S (puerto LCD) |
+
+</details>
+
 ---
 
 ## 6. Ensamblador
@@ -531,7 +761,40 @@ powershell -ExecutionPolicy Bypass -File build\Exportar-Doc.ps1
 
 `Verificar.ps1` comprueba 42 casos: flags de la ALU en los casos límite,
 codificación y mensajes de error del ensamblador, y que los cinco ejemplos
-lleguen a `HLT` con el resultado correcto en memoria.
+lleguen a `HLT` con el resultado correcto en memoria. Si alguno falla,
+termina con código de salida 1.
+
+### Regla de integración del libro
+
+`SimuladorCPU8bits.xlsm` es un archivo **generado y binario**: se construye
+desde `vba/` y `build/`, y Git no puede combinar dos versiones distintas. Para
+que el trabajo en paralelo no produzca conflictos, el equipo sigue esta
+regla:
+
+1. **Las ramas `feature/` y `bugfix/` solo llevan fuentes de texto**: `vba/`,
+   `build/`, `docs/`, `imgs/` y este README. Nunca incluyen
+   `SimuladorCPU8bits.xlsm`, así cada aporte se revisa como un diff legible.
+2. **Para ver o probar una rama se genera una vista previa fuera del
+   repositorio.** No se versiona:
+
+   ```powershell
+   powershell -ExecutionPolicy Bypass -File build\Generar-Simulador.ps1 -Salida "$env:TEMP\SimuladorCPU8bits-preview.xlsm"
+   powershell -ExecutionPolicy Bypass -File build\Verificar.ps1 -Libro "$env:TEMP\SimuladorCPU8bits-preview.xlsm"
+   ```
+
+3. **Solo el integrador regenera el libro del repositorio.** Es Leonardo
+   ([@Duranzzz](https://github.com/Duranzzz)) y lo hace al preparar cada
+   versión. Abre `release/<versión>` desde `develop`, ejecuta
+   `Generar-Simulador.ps1` y después `Verificar.ps1`. El libro entra en el
+   commit solo si `Verificar.ps1` termina sin fallos. La rama `release` se
+   integra en `main` y vuelve a `develop` mediante PR, así el libro de ambas
+   ramas corresponde a sus fuentes en cada versión.
+4. **Un conflicto en el `.xlsm` nunca se resuelve eligiendo una de las dos
+   copias**: se regenera el libro desde las fuentes ya integradas.
+
+Entre una versión y la siguiente, el `.xlsm` de `develop` corresponde a la
+última versión publicada. Para probar lo último integrado, se genera una
+vista previa (paso 2) desde `develop`.
 
 ---
 
