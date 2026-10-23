@@ -13,6 +13,8 @@
 #                          límite de la ALU con CX y DX
 #    7. Direcciones de 9 bits  STORE/LOAD en 000h, 0FFh, 100h y 1FFh, etiqueta
 #                          en 180h, MAR, ventana, Log e inspector, y errores
+#    8. Hoja Log           E, F y S sin recortes con los textos de los cinco
+#                          ejemplos; color de fase en todas las filas
 #  -RecargarVba   reemplaza antes el código VBA con el de ..\vba\
 #  -Guardar       al final deja el ejemplo 1 cargado y guarda el libro
 #  -Exhaustiva    en la sección 6 ejecuta los 256 bytes en los dos estados
@@ -126,12 +128,27 @@ try {
         @('4. Cuenta regresiva (bucle con JNZ)', 0x80, 0, 'M[80h] = CUENTA final'),
         @('5. Fibonacci hasta desbordar 8 bits (CF)', 0x80, 233, 'M[80h] = mayor Fibonacci < 256')
     )
+    # ancho que necesitan los textos de una columna del Log: se copian a la
+    # columna Z, se ajusta y se lee su ancho (la sección 8 lo compara)
+    $lgHoja = $wb.Worksheets.Item('Log')
+    $necesario = @{ E = 0.0; F = 0.0; S = 0.0 }
+    function AnchoNecesario([string]$col) {
+        $ult = $lgHoja.Cells($lgHoja.Rows.Count, 1).End(-4162).Row
+        if ($ult -lt 2) { return 0.0 }
+        $lgHoja.Range("Z2:Z$ult").Value2 = $lgHoja.Range("${col}2:${col}$ult").Value2
+        [void]$lgHoja.Columns(26).AutoFit()
+        $w = [double]$lgHoja.Columns(26).ColumnWidth
+        [void]$lgHoja.Range('Z:Z').ClearContents()
+        $lgHoja.Columns(26).ColumnWidth = $lgHoja.StandardWidth
+        return $w
+    }
     foreach ($p in $progs) {
         $carga = [string]$xl.Run('Test_Cargar', $p[0])
         $corr = [string]$xl.Run('Test_Correr', 20000)
         $v = [int]$xl.Run('Test_Mem', $p[1])
         Write-Host ("  {0}`n        carga: {1}`n        fin:   {2}" -f $p[0], $carga, $corr)
         Comprobar $p[3] ("{0}{1}" -f $v, $(if ($corr -like 'HALT*') { '' } else { ' (sin HLT)' })) ([string]$p[2])
+        foreach ($col in 'E', 'F', 'S') { $necesario[$col] = [Math]::Max($necesario[$col], (AnchoNecesario $col)) }
     }
 
     Write-Host "`n4. Interfaz de acceso a memoria"
@@ -387,6 +404,28 @@ try {
         @('0A0h y 1A0h en una celda',    'HLT|ORG 0A0h|A: DB 1|ORG 1A0h|B: DB 2', 'ERR*misma celda*A0h*0A0h*')
     )
     foreach ($er in $errores) { Comprobar $er[0] ([string]$xl.Run('Test_Programa', $er[1], 200)) $er[2] }
+
+    Write-Host "`n8. Hoja Log (anchos y colores de fase)"
+    # E, F y S caben en una línea con los textos más largos de los cinco
+    # ejemplos (medidos en la sección 3); S queda dentro de su banda (A:S)
+    $nombresCol = @{ E = 'Operación'; F = 'Detalle'; S = 'Línea' }
+    foreach ($col in 'E', 'F', 'S') {
+        $ancho = [double]$lgHoja.Columns($col).ColumnWidth
+        $cabe = if ($necesario[$col] -le $ancho) { 'cabe' } else { 'se recorta' }
+        Comprobar ("Log: {0} ({1}) sin recortes" -f $col, $nombresCol[$col]) ("{0} (necesita {1:N1}, tiene {2:N1})" -f $cabe, $necesario[$col], $ancho) 'cabe*'
+    }
+    Comprobar 'Log: banda y cabecera hasta S' ("{0} / {1}" -f $lgHoja.Range('A1:S1').Interior.Color, $lgHoja.Range('S1').Interior.Color) ("{0} / {0}" -f $lgHoja.Range('A1').Interior.Color)
+    # color de fase en todas las filas, pares e impares: 60 micro-pasos del
+    # ejemplo 1 (FETCH, DECODE, EXECUTE y STORE)
+    [void]$xl.Run('Test_Cargar', '1. Multiplicación por sumas sucesivas')
+    [void]$xl.Run('Test_Correr', 60)
+    $colorFase = @{ FETCH = 0xB6752E; DECODE = 0x1F79B7; EXECUTE = 0xA04F6B; STORE = 0x327D3F }   # BGR de 2E75B6, B7791F, 6B4FA0, 3F7D32
+    $bien = 0; $pares = 0
+    for ($f = 2; $f -le 61; $f++) {
+        $c = $lgHoja.Cells($f, 3)
+        if ($c.DisplayFormat.Font.Color -eq $colorFase[[string]$c.Value2]) { $bien++; if ($f % 2 -eq 0) { $pares++ } }
+    }
+    Comprobar 'Log: color de fase en cada fila' ("{0} de 60 ({1} de 30 pares)" -f $bien, $pares) '60 de 60 (30 de 30 pares)'
 
     if ($Guardar) {
         [void]$xl.Run('Test_Cargar', '1. Multiplicación por sumas sucesivas')
