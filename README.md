@@ -89,7 +89,7 @@ matriz 16 × 16.
      Sequencer: los selectores **Op 1** y **Op 2** muestran qué operandos
      entran (TMP1 o PC; TMP2 o la constante 1) y el chip **Operation**, qué
      operación hace (`ADD`, `SUB`, `INC`…);
-   - en la **matriz de memoria**, el marco azul es el PC, el amarillo la
+   - en la **matriz de memoria**, el borde azul es el PC, el amarillo la
      última celda leída y el salmón la última escrita;
    - el panel **Primitivas de memoria** muestra la última llamada
      `Read(address)` o `Write(address, value)`;
@@ -226,9 +226,13 @@ seguido de `JZ` perdería su resultado al buscar el `JZ`.
   conserva (tabla de LOAD y RESET, más abajo). Por ahora el programa se
   sigue cargando en la RAM: llevarlo al swap es de #21, y mover páginas
   entre swap y RAM en cada fallo de página, de #20.
-- **Segmento de código** `00h–7Fh` y **segmento de datos** `80h–FFh`,
-  separados en la matriz por color (azul y verde), por una línea divisoria
-  entre `7Fh` y `80h` y por un rótulo lateral para cada segmento.
+- **8 marcos de 32 B** en la matriz, dos filas por marco y una línea entre
+  marcos: `marco = PA \ 32` y `desplazamiento = PA mod 32`. Los marcos 0–6
+  (`00h`–`DFh`) guardan páginas; al lado de cada uno se ve su página
+  residente (`P9`) o `-`. El marco 7 (`E0h`–`FFh`) es el fijo de E/S, con su
+  propio tinte: cola de teclado `E0h`–`E7h`, búfer del LCD `E8h`–`EFh` y
+  `F0h`–`FFh` reservado. El inspector dice el marco y el desplazamiento de
+  la celda elegida.
 - Primitivas `MemRead(dir)` y `MemWrite(dir, valor)` en `ModMemoria` (las
   `Read(address)` / `Write(address, value)` del enunciado; `Write` es una
   palabra reservada de VBA). Cada llamada se ve en vivo en el panel
@@ -237,7 +241,7 @@ seguido de `JZ` perdería su resultado al buscar el `JZ`.
 - Una celda vacía vale `00h`, que es el opcode de `HLT`: si un programa se
   sale de su código, la CPU se detiene en lugar de ejecutar basura.
 
-![Matriz de memoria con los segmentos de código y datos](imgs/10-MatrizMemoria.png)
+![Matriz de memoria del Primer Parcial, todavía con segmentos de código y datos](imgs/10-MatrizMemoria.png)
 
 ![La instrucción STORE escribe en 82h y el panel muestra Write(82h, 00h)](imgs/13-PrimitivasMemoria.png)
 
@@ -245,8 +249,7 @@ seguido de `JZ` perdería su resultado al buscar el `JZ`.
 
 Lo anterior describe la memoria implementada hoy. El Segundo Parcial separa
 la memoria que ve el programa (**virtual**, 512 B) de la RAM real
-(**física**, 256 B). Los segmentos de código y datos de la matriz dejan paso
-a 8 marcos de 32 B (#17).
+(**física**, 256 B), que la matriz muestra en 8 marcos de 32 B.
 
 | Dirección | Bits | Campos |
 |---|:---:|---|
@@ -866,7 +869,7 @@ build/
 vba/
 ├── ModISA.bas             ROM de decodificación: tabla de instrucciones
 ├── ModCPU.bas             Registros, flags y ALU
-├── ModMemoria.bas         RAM de 256 B, matriz 16×16 e inspector
+├── ModMemoria.bas         RAM de 256 B en 8 marcos: matriz e inspector
 ├── ModAcceso.bas          Interfaz de acceso de la CPU: MMU, caché y RAM
 ├── ModVirtual.bas         Memoria virtual de 512 B: área de swap y su panel
 ├── ModEnsamblador.bas     Ensamblador de dos pasadas y ejemplos

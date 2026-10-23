@@ -300,10 +300,12 @@ try {
     [void](Nuevo-Boton $ws 'BTN_EJEMPLO' ([double]$rb.Left + 2) ([double]$rb.Top + 1) ([double]$rb.Width - 4) ([double]$rb.Height - 2) 'Cargar' 'Btn_Ejemplo' '1F3864')
     $ws.Shapes.Item('BTN_EJEMPLO').TextFrame2.TextRange.Font.Size = 8.5
 
-    # --- matriz de memoria 16 x 16, en la zona de la RAM ---
-    #   columna c0 = rótulos de fila, c0+1..c0+16 = bytes, c0+17 = segmentos
+    # --- matriz de memoria 16 x 16, en la zona de la RAM: 8 marcos de 32 B ---
+    #   columna c0 = rótulos de fila, c0+1..c0+16 = bytes, c0+17 = marco y
+    #   página residente (dos celdas combinadas por marco, MEM_MARCOS). Los
+    #   bordes entre marcos y el tinte de cada uno los pinta MemPintar.
     $p = $pc['CELDAS_MATRIZ']; $c0 = $p.col; $f0 = $p.fila
-    $r = RangoMapa $c0 $f0 ($c0 + 16) $f0; $r.Merge(); $r.Value2 = 'Main Memory (RAM) · 256 × 8 bits (00h–FFh)'
+    $r = RangoMapa $c0 $f0 ($c0 + 16) $f0; $r.Merge(); $r.Value2 = 'Main Memory (RAM) · 8 frames × 32 B (00h–FFh)'
     $r.Font.Size = 11.5; $r.Font.Bold = $true; $r.Font.Color = (Hex2Rgb '1F3864')
     $bb = $r.Borders.Item(9); $bb.LineStyle = 1; $bb.Weight = -4138; $bb.Color = (Hex2Rgb '1F3864')
     for ($k = 0; $k -lt 16; $k++) {
@@ -320,18 +322,22 @@ try {
     $g.Font.Name = 'Consolas'; $g.Font.Size = 9.5; $g.HorizontalAlignment = -4108; $g.Interior.Color = (Hex2Rgb 'FFFFFF')
     Ocultar-AvisoTexto $ws $g.Address()
     [void]$wb.Names.Add('MEM_GRID', "='Simulador'!" + $g.Address(), $false)
-    # leyenda
-    foreach ($l in @(@(1, 'C6DBF5', 'Código 00h–7Fh'), @(6, 'C2EACF', 'Datos 80h–FFh'), @(11, 'FFE699', 'leída'), @(14, 'F8CBAD', 'escrita'))) {
+    # leyenda (mismos colores que MemPintar)
+    foreach ($l in @(@(1, 'EEF3FA', 'Marcos 0–6: páginas'), @(6, 'EEF6E9', 'Marco 7: E/S, fijo'), @(11, 'FFE699', 'leída'), @(14, 'F8CBAD', 'escrita'))) {
         $sw = Celda ($c0 + $l[0]) ($f0 + 18); $sw.Interior.Color = (Hex2Rgb $l[1]); $sw.Borders.LineStyle = 1
         $tx = Celda ($c0 + $l[0] + 1) ($f0 + 18); $tx.Value2 = $l[2]; $tx.Font.Size = 8.5
     }
-    foreach ($sg in @(@(2, 9, 'SEGMENTO DE CÓDIGO', 'C6DBF5', '2C4A7A'), @(10, 17, 'SEGMENTO DE DATOS', 'C2EACF', '2D6A4A'))) {
-        $rs = RangoMapa ($c0 + 17) ($f0 + $sg[0]) ($c0 + 17) ($f0 + $sg[1]); $rs.Merge(); $rs.Value2 = $sg[2]; $rs.Orientation = 90
-        $rs.HorizontalAlignment = -4108; $rs.VerticalAlignment = -4108; $rs.WrapText = $false
-        $rs.Font.Bold = $true; $rs.Font.Size = 7.5; $rs.Font.Color = (Hex2Rgb $sg[4]); $rs.Interior.Color = (Hex2Rgb $sg[3])
+    (Celda ($c0 + 17) ($f0 + 1)).Value2 = 'M'
+    for ($q = 0; $q -lt 8; $q++) {
+        $m = RangoMapa ($c0 + 17) ($f0 + 2 + 2 * $q) ($c0 + 17) ($f0 + 3 + 2 * $q); $m.Merge()
+        $m.WrapText = $true; $m.HorizontalAlignment = -4108; $m.VerticalAlignment = -4108
+        $m.Font.Size = 7.5; $m.Font.Bold = $true; $m.Font.Color = (Hex2Rgb '404040')
     }
+    $cab2 = Celda ($c0 + 17) ($f0 + 1); $cab2.Font.Bold = $true; $cab2.HorizontalAlignment = -4108
+    $cab2.Interior.Color = (Hex2Rgb '1F3864'); $cab2.Font.Color = (Hex2Rgb 'FFFFFF')
+    [void]$wb.Names.Add('MEM_MARCOS', "='Simulador'!" + (RangoMapa ($c0 + 17) ($f0 + 2) ($c0 + 17) ($f0 + 17)).Address(), $false)
     $nota = Celda $c0 ($f0 + 19)
-    $nota.Value2 = 'Marco azul grueso = celda a la que apunta el PC. Puedes escribir un byte en cualquier celda (hex, #123 decimal).'
+    $nota.Value2 = 'Borde azul grueso = celda a la que apunta el PC. Puedes escribir un byte en cualquier celda (hex, #123 decimal).'
     $nota.Font.Size = 8; $nota.Font.Italic = $true; $nota.Font.Color = (Hex2Rgb '595959')
 
     # --- inspector, bajo la matriz ---
@@ -800,7 +806,8 @@ try {
         @('4. Mapa de memoria (virtual de 9 bits, RAM de 256 bytes)', 13, $true),
         @('Direcciones virtuales de 9 bits (000h–1FFh): el MAR es de 9 bits. Código en 000h–0FFh (el PC es de 8 bits y arranca en 00h); datos en todo el espacio.', 10, $false, @('Direcciones virtuales de 9 bits (000h–1FFh)')),
         @('LOAD y STORE llevan el bit A8 en el opcode (bit 2) y los 8 bits bajos en el operando: LOAD AX, [1A0h] = 24 A0.', 10, $false, @('LOAD y STORE')),
-        @('RAM física: 256 bytes (00h–FFh). Matriz: 00h–7Fh código, 80h–FFh datos. Hasta la MMU, cada dirección virtual usa la celda de sus 8 bits bajos (1A0h y 0A0h comparten A0h).', 10, $false, @('RAM física')),
+        @('RAM física: 256 bytes (00h–FFh) en 8 marcos de 32 B (marco = PA \ 32, desplazamiento = PA mod 32). Marcos 0–6 (00h–DFh): páginas; marco 7 (E0h–FFh): fijo, de E/S.', 10, $false, @('RAM física')),
+        @('Marco 7: E0h–E7h cola de teclado, E8h–EFh búfer del LCD, F0h–FFh reservado. Hasta la MMU, cada dirección virtual usa la celda de sus 8 bits bajos (1A0h y 0A0h comparten A0h).', 10, $false, @('Marco 7')),
         @('Una celda vacía vale 00h, que es el opcode de HLT: si el programa se sale de su código, la CPU se detiene.', 10, $false),
         @('', 10, $false),
         @('5. Sintaxis del ensamblador', 13, $true),

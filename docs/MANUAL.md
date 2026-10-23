@@ -226,7 +226,7 @@ programas largos conviene desmarcarlo.
 - **Flags**: `1` en azul marino cuando están activos.
 - **Primitivas de memoria** (dentro del bloque de memoria): la última
   llamada a `Read(address)` (amarillo) o `Write(address, value)` (salmón).
-- **Matriz de memoria**: marco azul grueso = celda a la que apunta el PC;
+- **Matriz de memoria**: borde azul grueso = celda a la que apunta el PC;
   amarillo = última celda leída; salmón = última escrita.
 - **Panel «Qué está pasando»**: la explicación en palabras del paso actual.
 - **Log**: la misma información en formato técnico, con el estado de los
@@ -259,11 +259,13 @@ está en la hoja **Teoria** y en el `README.md`.
 - 256 celdas: la fila indica la decena hexadecimal (`00`, `10`, …, `F0`) y la
   columna la unidad (`0`–`F`). La celda de la fila `80` y columna `2` es la
   dirección **`82h`**.
-- **Dos segmentos**: el de **código** (`00h–7Fh`, azul) y el de **datos**
-  (`80h–FFh`, verde), separados por una línea gruesa y con su rótulo a la
-  derecha de la matriz.
+- **8 marcos de 32 B**: cada marco ocupa dos filas, con una línea gruesa
+  entre marcos. A la derecha, `M0`…`M7` y la página que guarda cada marco
+  (`P9`), o `-` si no guarda ninguna. El **marco 7** (`E0h`–`FFh`, verde
+  claro) es el de E/S: cola de teclado, búfer del LCD y reservado.
 - **Selecciona** cualquier celda y el **inspector** muestra su valor en
-  hexadecimal, binario, decimal (con y sin signo) y qué instrucción sería.
+  hexadecimal, binario, decimal (con y sin signo), su marco y desplazamiento,
+  sus direcciones virtuales y qué instrucción sería.
 - **Puedes escribir directamente en una celda** para cambiar un dato o una
   instrucción sin reensamblar:
   - `3F` → hexadecimal (es lo normal);

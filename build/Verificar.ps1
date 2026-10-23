@@ -19,6 +19,8 @@
 #                          no se convierte en t(); avisa de otras colisiones
 #   10. Memoria virtual    swap de 16 páginas × 32 B: bytes y panel, page-in y
 #                          page-out, residencia, RESET y LOAD (T05)
+#   11. RAM en marcos      inspector en el límite de cada marco, rótulos y
+#                          página residente, bordes y tintes, edición y PC
 #  -RecargarVba   reemplaza antes el código VBA con el de ..\vba\
 #  -Guardar       al final deja el ejemplo 1 cargado y guarda el libro
 #  -Exhaustiva    en la sección 6 ejecuta los 256 bytes en los dos estados
@@ -520,6 +522,48 @@ try {
     # el panel solo muestra _Swap: lo que se escribe en él se repinta
     $grid.Cells(1, 1).Value2 = 'FF'
     Comprobar 'El panel del swap no se edita' ("{0} | {1}" -f $grid.Cells(1, 1).Text, $xl.Run('SwapLeer', 0)) '00 | 0'
+
+    Write-Host "`n11. RAM en 8 marcos de 32 B"
+    [void]$xl.Run('Test_Cargar', '2. c = a + b (diapositiva C++ y ASM)')
+    $mg = $ws.Range('MEM_GRID'); $marcos = $ws.Range('MEM_MARCOS')
+    # inspector: primer y último byte de cada marco dan su dirección física,
+    # su marco y su desplazamiento
+    $malInsp = @()
+    for ($f = 0; $f -lt 8; $f++) {
+        foreach ($d in ($f * 32), ($f * 32 + 31)) {
+            [void]$xl.Run('MemInspeccionar', $d)
+            $txt = [string]$ws.Range('INSP_DIR').Value2
+            if ($txt -notlike ('{0:X2}h  ({0})  marco {1} + {2:X2}h*' -f $d, $f, ($d % 32))) { $malInsp += $txt }
+        }
+    }
+    Comprobar 'Inspector: 16 bytes en el límite de cada marco' ("{0} de 16{1}" -f (16 - $malInsp.Count), $(if ($malInsp) { ' | ' + $malInsp[0] })) '16 de 16'
+    [void]$xl.Run('MemInspeccionar', 0xE0); $insE0 = [string]$ws.Range('INSP_DIR').Value2
+    [void]$xl.Run('MemInspeccionar', 0xE8); $insE8 = [string]$ws.Range('INSP_DIR').Value2
+    Comprobar 'Inspector: zonas del marco 7' ("{0} / {1}" -f $insE0, $insE8) '*marco 7 + 00h (E/S: cola de teclado)* / *marco 7 + 08h (E/S: búfer del LCD)*'
+    # rótulos de los marcos y página residente (marcas del swap, T16)
+    $rot = (0..7 | ForEach-Object { ($marcos.Cells($_ * 2 + 1, 1).Text -replace "`n", ' ') }) -join ' | '
+    Comprobar 'Rótulos de los 8 marcos' $rot 'M0 - | M1 - | M2 - | M3 - | M4 - | M5 - | M6 - | M7 E/S'
+    [void]$xl.Run('SwapMarcarResidente', 9, 2)
+    Comprobar 'Marco 2 guarda la página 9' ("{0} | {1}" -f ($marcos.Cells(5, 1).Text -replace "`n", ' '), $marcos.Cells(5, 1).Interior.Color) 'M2 P9 | 13626050'
+    [void]$xl.Run('Btn_Reset')
+    Comprobar 'RESET: el marco 2 queda sin página' ($marcos.Cells(5, 1).Text -replace "`n", ' ') 'M2 -'
+    # bordes entre marcos (fila 2 de cada marco) y tinte de cada marco
+    $bordes = "{0} {1} {2} {3}" -f $mg.Cells(1, 5).Borders(9).Weight, $mg.Cells(2, 5).Borders(9).Weight, $mg.Cells(8, 5).Borders(9).Weight, $mg.Cells(16, 5).Borders(9).Weight
+    Comprobar 'Bordes: fino dentro, medio entre marcos' $bordes '2 -4138 -4138 2'
+    $tintes = "{0} {1} {2}" -f $mg.Cells(1, 6).Interior.Color, $mg.Cells(3, 6).Interior.Color, $mg.Cells(15, 6).Interior.Color
+    Comprobar 'Tinte: marco par, impar y de E/S' $tintes '16446446 16777215 15333102'
+    # editar un byte del marco 7 no cambia el swap; en el marco 2, solo tras
+    # el write-back (page-out) de su página
+    $mg.Cells(16, 4).Value2 = '3C'
+    Comprobar 'Edición en el marco 7 (F3h)' ("RAM {0:X2} | swap 0F3h {1:X2}, 1F3h {2:X2}" -f $xl.Run('Test_Mem', 0xF3), $xl.Run('SwapLeer', 0xF3), $xl.Run('SwapLeer', 0x1F3)) 'RAM 3C | swap 0F3h 00, 1F3h 00'
+    $mg.Cells(5, 6).Value2 = '5A'
+    $antes = '{0:X2}' -f $xl.Run('SwapLeer', 0x125)
+    [void]$xl.Run('SwapMarcoAPagina', 2, 9)
+    Comprobar 'Edición en el marco 2 y write-back' ("RAM 45h {0:X2} | swap 125h antes {1}, después {2:X2}" -f $xl.Run('Test_Mem', 0x45), $antes, $xl.Run('SwapLeer', 0x125)) 'RAM 45h 5A | swap 125h antes 00, después 5A'
+    # el marcador del PC sigue: tras el primer paso, borde grueso en 00h
+    [void]$xl.Run('Test_Cargar', '2. c = a + b (diapositiva C++ y ASM)')
+    [void]$xl.Run('Test_Correr', 1)
+    Comprobar 'Marcador del PC en 00h' ([string]$mg.Cells(1, 1).Borders(7).Weight) '4'
 
     if ($Guardar) {
         [void]$xl.Run('Test_Cargar', '1. Multiplicación por sumas sucesivas')
