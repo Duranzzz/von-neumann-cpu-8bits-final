@@ -64,6 +64,7 @@ Public Sub EncenderRuta(ByVal id As String)
     Set ws = Hoja(HOJA_RUTAS)
     f = FilaRuta(id)
     If f = 0 Then Traza "Ruta inexistente: " & id: Exit Sub
+    VistaSeguirRuta id                  ' con "Seguir la accion", la vista va a la ruta
     partes = Split(CStr(ws.Cells(f, 2).Value), ";")
     For k = LBound(partes) To UBound(partes)
         p = InStr(partes(k), ":")
