@@ -263,6 +263,9 @@ Public Sub DecodMostrar(ByVal op As Long)
                    IIf(Len(i.Flags) > 0, " | flags: " & Replace(Replace(Replace(Replace(i.Flags, "Z", "ZF "), "C", "CF "), "S", "SF "), "O", "OF "), "")
         FijarTexto "VAL_DEC", IsaFormato(op)
         ChipAlu IIf(i.Grupo = "ALU" Or i.Grupo = "CMP" Or i.Grupo = "UNARIA", IsaSimbolo(op), "")
+    ElseIf Len(IsaReservado(op)) > 0 Then
+        FijarTexto "DECOD_TXT", "Opcode " & HexH(op) & " -> " & IsaReservado(op) & T(": reservado, a~un sin implementar")
+        FijarTexto "VAL_DEC", "??"
     Else
         FijarTexto "DECOD_TXT", "Opcode " & HexH(op) & T(" no pertenece a la ISA: instrucci~on inv~alida")
         FijarTexto "VAL_DEC", "??"

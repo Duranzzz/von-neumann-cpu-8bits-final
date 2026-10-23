@@ -80,7 +80,7 @@ celdas **`C6:C45`**, las de fondo blanco bajo el encabezado *Código*.
 |---|---|---|
 | Etiqueta | letras, dígitos y `_`; termina en `:` | `bucle:` |
 | Instrucción | una de la tabla del apartado 6 | `ADD` |
-| Registro | `AX` o `BX` | `ADD AX, BX` |
+| Registro | `AX`, `BX`, `CX` o `DX` | `ADD CX, DX` |
 | Inmediato | un número | `MOV AX, 5` |
 | Dirección de memoria | entre corchetes | `LOAD AX, [80h]` o `LOAD AX, [NUM1]` |
 | Destino de salto | etiqueta o dirección, **sin** corchetes | `JMP bucle` |
@@ -130,7 +130,7 @@ del color que esperas, es que no la reconoce.
 | Naranja | Saltos: `JMP`, `JZ`, `JNZ`, `JC`… |
 | Rojo | Control (`HLT`, `NOP`) **y también toda palabra que no reconoce** |
 | Gris oscuro | Directivas `ORG` y `DB` |
-| Magenta | Registros `AX` y `BX` |
+| Magenta | Registros `AX`, `BX`, `CX` y `DX` |
 | Ámbar | Números |
 
 Si escribes `MOVE AX, 5` la primera palabra saldrá en rojo antes incluso de
@@ -145,7 +145,7 @@ diferencias que más se notan:
 | x86 real | Aquí |
 |---|---|
 | `mov eax, ebx` (32 bits) | `MOV AX, BX` (8 bits) |
-| Registros `EAX, EBX, ECX, EDX, ESI…` | Solo `AX` y `BX` |
+| Registros `EAX, EBX, ECX, EDX, ESI…` | Solo `AX`, `BX`, `CX` y `DX` |
 | `mov eax, [ebx+4]` (indirecto e indexado) | Solo directo: `LOAD AX, [80h]` |
 | `mul`, `div`, `push`, `pop`, `call`, `ret` | No existen (la multiplicación se hace con un bucle de sumas) |
 | Valores hasta 2³²−1 | Hasta 255 |
@@ -232,17 +232,19 @@ programas largos conviene desmarcarlo.
 
 | Grupo | Instrucciones | Notas |
 |---|---|---|
-| Transferencia | `MOV AX, 5` · `MOV AX, BX` | No alteran flags. |
-| Memoria | `LOAD AX, [80h]` · `STORE [80h], AX` | `MOV AX, [80h]` y `MOV [80h], AX` valen como alias. |
-| Aritméticas | `ADD` · `SUB` · `INC AX` · `DEC AX` | Actualizan `ZF CF SF OF` (`INC`/`DEC` no tocan `CF`). |
+| Transferencia | `MOV AX, 5` · `MOV DX, CX` | No alteran flags. |
+| Memoria | `LOAD CX, [80h]` · `STORE [80h], AX` | `MOV CX, [80h]` y `MOV [80h], AX` valen como alias. |
+| Aritméticas | `ADD` · `SUB` · `INC CX` · `DEC DX` | Actualizan `ZF CF SF OF` (`INC`/`DEC` no tocan `CF`). |
 | Lógicas | `AND` · `OR` · `XOR` · `NOT AX` | Ponen `CF = OF = 0`; `NOT` no toca flags. |
-| Comparación | `CMP AX, 5` | Resta sin guardar: solo deja los flags. |
+| Comparación | `CMP CX, 5` | Resta sin guardar: solo deja los flags. |
 | Saltos | `JMP` · `JZ`/`JE` · `JNZ`/`JNE` · `JC` · `JNC` · `JS` · `JNS` | El destino es una etiqueta o una dirección. |
 | Control | `HLT` · `NOP` | `HLT` detiene el reloj. |
 
-Las operaciones de dos operandos aceptan cuatro formas: `AX, inmediato` ·
-`BX, inmediato` · `AX, BX` · `BX, AX`. La tabla completa con opcodes está en
-la hoja **Teoria** y en el `README.md`.
+Las operaciones de dos operandos aceptan un registro y un inmediato
+(`ADD CX, 5`) o dos registros distintos (`SUB DX, BX`), con cualquiera de
+`AX`, `BX`, `CX` y `DX`. Un registro consigo mismo (`MOV CX, CX`) no existe.
+`INC`, `DEC` y `NOT` operan sobre un registro. La tabla completa con opcodes
+está en la hoja **Teoria** y en el `README.md`.
 
 ---
 
@@ -274,11 +276,14 @@ Aparecen bajo el editor; la línea culpable se marca en rojo.
 |---|---|
 | `Instrucción desconocida: XXX` | La mnemónica no existe. Revisa la tabla del apartado 6. |
 | `Combinación no soportada: MOV AX, AX` | Esa pareja de operandos no está en la ISA. |
+| `INC necesita un registro (AX, BX, CX o DX): EX` | `INC`, `DEC` y `NOT` solo operan sobre un registro. |
+| `Nombre reservado como etiqueta: DX` | Los registros y las mnemónicas no pueden ser etiquetas. |
 | `No cabe en 8 bits (máximo 255)` | El número es mayor que 255 (o menor que −128). |
 | `Etiqueta no definida: xxx` | Saltas a una etiqueta que no existe; revisa que esté escrita con `:`. |
 | `Etiqueta repetida` | Dos líneas usan el mismo nombre. |
 | `Solapamiento: la dirección XXh ya está ocupada` | Dos bloques `ORG` se pisan. |
 | `Opcode inválido XXh` (durante la ejecución) | El PC llegó a una zona que no es código. Suele significar que falta un `HLT`. |
+| `Opcode XXh (…) reservado, aún sin implementar` | Es un `LOAD`/`STORE` a `100h`–`1FFh` o un `IN`/`OUT`: la ISA lo reserva, pero la CPU todavía no lo ejecuta. |
 
 ---
 

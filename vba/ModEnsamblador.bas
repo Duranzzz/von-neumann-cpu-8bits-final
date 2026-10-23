@@ -13,6 +13,7 @@ Option Explicit
 '    ORG n          fija la direccion donde se sigue ensamblando
 '    DB a, b, ...   reserva bytes con esos valores (datos)
 '  Numeros:  decimal 12 | hex 0Ch o 0x0C | binario 1010b | negativo -1
+'  Registros: AX, BX, CX y DX (nombres reservados: no valen como etiqueta)
 '  Alias x86 aceptados:  MOV reg,[dir] = LOAD   MOV [dir],reg = STORE
 '                        JE = JZ   JNE = JNZ
 ' =====================================================================
@@ -84,7 +85,7 @@ Private Function PrimeraPasada(ByVal cod As Range, ByVal etiquetas As Object) As
         If Len(etq) > 0 Then
             If Not EsIdentificador(etq) Then Falla i, T("Etiqueta inv~alida: ") & etq: Exit Function
             If etiquetas.Exists(etq) Then Falla i, "Etiqueta repetida: " & etq: Exit Function
-            If EsRegistro(etq) Or IsaEsMnemonica(UCase$(etq)) Then Falla i, T("Nombre reservado como etiqueta: ") & etq: Exit Function
+            If EsRegGeneral(etq) Or IsaEsMnemonica(UCase$(etq)) Then Falla i, T("Nombre reservado como etiqueta: ") & etq: Exit Function
         End If
 
         SepararMnemonica resto, mn, ops
@@ -139,6 +140,14 @@ Private Function ResolverOpcode(ByVal i As Long, ByVal mn As String, ops() As St
 
     If Not IsaEsMnemonica(mn) Then Falla i, T("Instrucci~on desconocida: ") & mn: Exit Function
     op = IsaBuscar(mn, t1, t2)
+    ' INC, DEC y NOT solo operan sobre un registro (VBA no corta el And:
+    ' ops(0) solo se mira si hay un operando)
+    If op < 0 And n = 1 And IsaGrupoDeMnemonica(mn) = "UNARIA" Then
+        If Not EsRegGeneral(ops(0)) Then
+            Falla i, mn & " necesita un registro (AX, BX, CX o DX): " & ops(0)
+            Exit Function
+        End If
+    End If
     If op < 0 Then
         Falla i, T("Combinaci~on no soportada: ") & mn & " " & DescribirTipos(t1, t2)
         Exit Function
@@ -283,7 +292,7 @@ End Sub
 
 Private Function TipoOperando(ByVal s As String) As String
     s = UCase$(Trim$(s))
-    If s = "AX" Or s = "BX" Then
+    If EsRegGeneral(s) Then
         TipoOperando = s
     ElseIf Left$(s, 1) = "[" And Right$(s, 1) = "]" Then
         TipoOperando = "MEM"
@@ -311,10 +320,6 @@ Private Function NombreT(ByVal tipo As String) As String
         Case "": NombreT = "(nada)"
         Case Else: NombreT = tipo
     End Select
-End Function
-
-Private Function EsRegistro(ByVal s As String) As Boolean
-    EsRegistro = (UCase$(s) = "AX" Or UCase$(s) = "BX")
 End Function
 
 Private Function EsIdentificador(ByVal s As String) As Boolean

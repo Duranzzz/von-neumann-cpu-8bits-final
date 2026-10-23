@@ -219,7 +219,7 @@ seguido de `JZ` perdería su resultado al buscar el `JZ`.
 - Primitivas `MemRead(dir)` y `MemWrite(dir, valor)` en `ModMemoria` (las
   `Read(address)` / `Write(address, value)` del enunciado; `Write` es una
   palabra reservada de VBA). Cada llamada se ve en vivo en el panel
-  **Primitivas de memoria** del diagrama —amarillo para `Read(11h) → 32h`,
+  **Primitivas de memoria** del diagrama —amarillo para `Read(11h) → 34h`,
   salmón para `Write(82h, 0Fh)`—, en la narración y en el log.
 - Una celda vacía vale `00h`, que es el opcode de `HLT`: si un programa se
   sale de su código, la CPU se detiene en lugar de ejecutar basura.
@@ -310,81 +310,9 @@ exactamente, se usa LOAD.
 
 ## 5. Conjunto de instrucciones (ISA)
 
-Codificación sistemática del opcode: el **nibble alto es la operación** y el
-**nibble bajo el modo**.
-
-| Nibble alto | Operación | | Nibble bajo | Modo | Bytes |
-|:---:|---|---|:---:|---|:---:|
-| `0` | HLT, NOP | | `x0` | `AX, imm` | 2 |
-| `1` | MOV | | `x1` | `BX, imm` | 2 |
-| `2` | LOAD / STORE | | `x2` | `AX, BX` | 1 |
-| `3` `4` `5` | ADD, SUB, CMP | | `x3` | `BX, AX` | 1 |
-| `6` | INC, DEC, NOT | | | | |
-| `7` `8` `9` | AND, OR, XOR | | | | |
-| `A` | JMP, JZ, JNZ, JC, JNC, JS, JNS | | | | |
-
-Tabla completa, generada desde el código (`ModISA`):
-
-<!-- ISA:INICIO -->
-| Opcode | Instrucción | Bytes | Operación | Flags | Modo |
-|:---:|---|:---:|---|:---:|---|
-| `00h` | `HLT` | 1 | Detiene el reloj (fin del programa) | - | implícito |
-| `01h` | `NOP` | 1 | No opera | - | implícito |
-| `10h` | `MOV AX, imm8` | 2 | AX ← imm | - | inmediato |
-| `11h` | `MOV BX, imm8` | 2 | BX ← imm | - | inmediato |
-| `12h` | `MOV AX, BX` | 1 | AX ← BX | - | registro |
-| `13h` | `MOV BX, AX` | 1 | BX ← AX | - | registro |
-| `20h` | `LOAD AX, [dir]` | 2 | AX ← M[dir] | - | directo (memoria) |
-| `21h` | `LOAD BX, [dir]` | 2 | BX ← M[dir] | - | directo (memoria) |
-| `22h` | `STORE [dir], AX` | 2 | M[dir] ← AX | - | directo (memoria) |
-| `23h` | `STORE [dir], BX` | 2 | M[dir] ← BX | - | directo (memoria) |
-| `30h` | `ADD AX, imm8` | 2 | AX ← AX + imm | ZF CF SF OF | inmediato |
-| `31h` | `ADD BX, imm8` | 2 | BX ← BX + imm | ZF CF SF OF | inmediato |
-| `32h` | `ADD AX, BX` | 1 | AX ← AX + BX | ZF CF SF OF | registro |
-| `33h` | `ADD BX, AX` | 1 | BX ← BX + AX | ZF CF SF OF | registro |
-| `40h` | `SUB AX, imm8` | 2 | AX ← AX - imm | ZF CF SF OF | inmediato |
-| `41h` | `SUB BX, imm8` | 2 | BX ← BX - imm | ZF CF SF OF | inmediato |
-| `42h` | `SUB AX, BX` | 1 | AX ← AX - BX | ZF CF SF OF | registro |
-| `43h` | `SUB BX, AX` | 1 | BX ← BX - AX | ZF CF SF OF | registro |
-| `50h` | `CMP AX, imm8` | 2 | flags ← AX - imm | ZF CF SF OF | inmediato |
-| `51h` | `CMP BX, imm8` | 2 | flags ← BX - imm | ZF CF SF OF | inmediato |
-| `52h` | `CMP AX, BX` | 1 | flags ← AX - BX | ZF CF SF OF | registro |
-| `53h` | `CMP BX, AX` | 1 | flags ← BX - AX | ZF CF SF OF | registro |
-| `60h` | `INC AX` | 1 | AX ← AX + 1 | ZF SF OF | registro |
-| `61h` | `INC BX` | 1 | BX ← BX + 1 | ZF SF OF | registro |
-| `62h` | `DEC AX` | 1 | AX ← AX - 1 | ZF SF OF | registro |
-| `63h` | `DEC BX` | 1 | BX ← BX - 1 | ZF SF OF | registro |
-| `64h` | `NOT AX` | 1 | AX ← NOT AX | - | registro |
-| `65h` | `NOT BX` | 1 | BX ← NOT BX | - | registro |
-| `70h` | `AND AX, imm8` | 2 | AX ← AX AND imm | ZF CF SF OF | inmediato |
-| `71h` | `AND BX, imm8` | 2 | BX ← BX AND imm | ZF CF SF OF | inmediato |
-| `72h` | `AND AX, BX` | 1 | AX ← AX AND BX | ZF CF SF OF | registro |
-| `73h` | `AND BX, AX` | 1 | BX ← BX AND AX | ZF CF SF OF | registro |
-| `80h` | `OR AX, imm8` | 2 | AX ← AX OR imm | ZF CF SF OF | inmediato |
-| `81h` | `OR BX, imm8` | 2 | BX ← BX OR imm | ZF CF SF OF | inmediato |
-| `82h` | `OR AX, BX` | 1 | AX ← AX OR BX | ZF CF SF OF | registro |
-| `83h` | `OR BX, AX` | 1 | BX ← BX OR AX | ZF CF SF OF | registro |
-| `90h` | `XOR AX, imm8` | 2 | AX ← AX XOR imm | ZF CF SF OF | inmediato |
-| `91h` | `XOR BX, imm8` | 2 | BX ← BX XOR imm | ZF CF SF OF | inmediato |
-| `92h` | `XOR AX, BX` | 1 | AX ← AX XOR BX | ZF CF SF OF | registro |
-| `93h` | `XOR BX, AX` | 1 | BX ← BX XOR AX | ZF CF SF OF | registro |
-| `A0h` | `JMP dir` | 2 | PC ← dir | - | salto directo |
-| `A1h` | `JZ dir` | 2 | si ZF=1: PC ← dir | - | salto directo |
-| `A2h` | `JNZ dir` | 2 | si ZF=0: PC ← dir | - | salto directo |
-| `A3h` | `JC dir` | 2 | si CF=1: PC ← dir | - | salto directo |
-| `A4h` | `JNC dir` | 2 | si CF=0: PC ← dir | - | salto directo |
-| `A5h` | `JS dir` | 2 | si SF=1: PC ← dir | - | salto directo |
-| `A6h` | `JNS dir` | 2 | si SF=0: PC ← dir | - | salto directo |
-<!-- ISA:FIN -->
-
-### Diseño de la ISA del Segundo Parcial (AX, BX, CX, DX)
-
-Las tablas anteriores describen la ISA implementada hoy. Esta es la
-codificación acordada para el Segundo Parcial: se implementa en #10 y, desde
-ese momento, la tabla generada pasa a reflejarla.
-
-La regla no cambia: el **nibble alto es la operación** y el **nibble bajo, el
-modo**. Con cuatro registros, el nibble bajo se reparte así:
+Cuatro registros de propósito general (`AX`, `BX`, `CX`, `DX`) con la
+codificación diseñada en #4: el **nibble alto es la operación** y el **nibble
+bajo, el modo**.
 
 | Nibble alto | Operación | Nibble bajo | Bytes |
 |:---:|---|---|:---:|
@@ -406,6 +334,167 @@ distintos:
 
 Para decodificarlos: con `k = nibble − 4`, el destino es `k \ 3`; la fuente
 es `k mod 3`, sumándole 1 si ese valor es mayor o igual que el destino.
+
+**Reservados.** El diseño tiene 157 opcodes. La CPU ya ejecuta 141; los 16
+restantes están reservados y llegan con su tarea: `LOAD`/`STORE` con A8 = 1
+(`24h`–`27h` y `2Ch`–`2Fh`, datos `100h`–`1FFh`, #11) y la E/S (`B0h`–`B7h`,
+#27). Hasta entonces, la CPU se detiene ante ellos como ante un opcode
+inválido, y el Decoder avisa de qué instrucción será.
+
+Tabla de las 141 instrucciones que ya ejecuta la CPU, generada desde el
+código (`ModISA`):
+
+<!-- ISA:INICIO -->
+| Opcode | Instrucción | Bytes | Operación | Flags | Modo |
+|:---:|---|:---:|---|:---:|---|
+| `00h` | `HLT` | 1 | Detiene el reloj (fin del programa) | - | implícito |
+| `01h` | `NOP` | 1 | No opera | - | implícito |
+| `10h` | `MOV AX, imm8` | 2 | AX ← imm | - | inmediato |
+| `11h` | `MOV BX, imm8` | 2 | BX ← imm | - | inmediato |
+| `12h` | `MOV CX, imm8` | 2 | CX ← imm | - | inmediato |
+| `13h` | `MOV DX, imm8` | 2 | DX ← imm | - | inmediato |
+| `14h` | `MOV AX, BX` | 1 | AX ← BX | - | registro |
+| `15h` | `MOV AX, CX` | 1 | AX ← CX | - | registro |
+| `16h` | `MOV AX, DX` | 1 | AX ← DX | - | registro |
+| `17h` | `MOV BX, AX` | 1 | BX ← AX | - | registro |
+| `18h` | `MOV BX, CX` | 1 | BX ← CX | - | registro |
+| `19h` | `MOV BX, DX` | 1 | BX ← DX | - | registro |
+| `1Ah` | `MOV CX, AX` | 1 | CX ← AX | - | registro |
+| `1Bh` | `MOV CX, BX` | 1 | CX ← BX | - | registro |
+| `1Ch` | `MOV CX, DX` | 1 | CX ← DX | - | registro |
+| `1Dh` | `MOV DX, AX` | 1 | DX ← AX | - | registro |
+| `1Eh` | `MOV DX, BX` | 1 | DX ← BX | - | registro |
+| `1Fh` | `MOV DX, CX` | 1 | DX ← CX | - | registro |
+| `20h` | `LOAD AX, [dir]` | 2 | AX ← M[dir] | - | directo (memoria) |
+| `21h` | `LOAD BX, [dir]` | 2 | BX ← M[dir] | - | directo (memoria) |
+| `22h` | `LOAD CX, [dir]` | 2 | CX ← M[dir] | - | directo (memoria) |
+| `23h` | `LOAD DX, [dir]` | 2 | DX ← M[dir] | - | directo (memoria) |
+| `28h` | `STORE [dir], AX` | 2 | M[dir] ← AX | - | directo (memoria) |
+| `29h` | `STORE [dir], BX` | 2 | M[dir] ← BX | - | directo (memoria) |
+| `2Ah` | `STORE [dir], CX` | 2 | M[dir] ← CX | - | directo (memoria) |
+| `2Bh` | `STORE [dir], DX` | 2 | M[dir] ← DX | - | directo (memoria) |
+| `30h` | `ADD AX, imm8` | 2 | AX ← AX + imm | ZF CF SF OF | inmediato |
+| `31h` | `ADD BX, imm8` | 2 | BX ← BX + imm | ZF CF SF OF | inmediato |
+| `32h` | `ADD CX, imm8` | 2 | CX ← CX + imm | ZF CF SF OF | inmediato |
+| `33h` | `ADD DX, imm8` | 2 | DX ← DX + imm | ZF CF SF OF | inmediato |
+| `34h` | `ADD AX, BX` | 1 | AX ← AX + BX | ZF CF SF OF | registro |
+| `35h` | `ADD AX, CX` | 1 | AX ← AX + CX | ZF CF SF OF | registro |
+| `36h` | `ADD AX, DX` | 1 | AX ← AX + DX | ZF CF SF OF | registro |
+| `37h` | `ADD BX, AX` | 1 | BX ← BX + AX | ZF CF SF OF | registro |
+| `38h` | `ADD BX, CX` | 1 | BX ← BX + CX | ZF CF SF OF | registro |
+| `39h` | `ADD BX, DX` | 1 | BX ← BX + DX | ZF CF SF OF | registro |
+| `3Ah` | `ADD CX, AX` | 1 | CX ← CX + AX | ZF CF SF OF | registro |
+| `3Bh` | `ADD CX, BX` | 1 | CX ← CX + BX | ZF CF SF OF | registro |
+| `3Ch` | `ADD CX, DX` | 1 | CX ← CX + DX | ZF CF SF OF | registro |
+| `3Dh` | `ADD DX, AX` | 1 | DX ← DX + AX | ZF CF SF OF | registro |
+| `3Eh` | `ADD DX, BX` | 1 | DX ← DX + BX | ZF CF SF OF | registro |
+| `3Fh` | `ADD DX, CX` | 1 | DX ← DX + CX | ZF CF SF OF | registro |
+| `40h` | `SUB AX, imm8` | 2 | AX ← AX - imm | ZF CF SF OF | inmediato |
+| `41h` | `SUB BX, imm8` | 2 | BX ← BX - imm | ZF CF SF OF | inmediato |
+| `42h` | `SUB CX, imm8` | 2 | CX ← CX - imm | ZF CF SF OF | inmediato |
+| `43h` | `SUB DX, imm8` | 2 | DX ← DX - imm | ZF CF SF OF | inmediato |
+| `44h` | `SUB AX, BX` | 1 | AX ← AX - BX | ZF CF SF OF | registro |
+| `45h` | `SUB AX, CX` | 1 | AX ← AX - CX | ZF CF SF OF | registro |
+| `46h` | `SUB AX, DX` | 1 | AX ← AX - DX | ZF CF SF OF | registro |
+| `47h` | `SUB BX, AX` | 1 | BX ← BX - AX | ZF CF SF OF | registro |
+| `48h` | `SUB BX, CX` | 1 | BX ← BX - CX | ZF CF SF OF | registro |
+| `49h` | `SUB BX, DX` | 1 | BX ← BX - DX | ZF CF SF OF | registro |
+| `4Ah` | `SUB CX, AX` | 1 | CX ← CX - AX | ZF CF SF OF | registro |
+| `4Bh` | `SUB CX, BX` | 1 | CX ← CX - BX | ZF CF SF OF | registro |
+| `4Ch` | `SUB CX, DX` | 1 | CX ← CX - DX | ZF CF SF OF | registro |
+| `4Dh` | `SUB DX, AX` | 1 | DX ← DX - AX | ZF CF SF OF | registro |
+| `4Eh` | `SUB DX, BX` | 1 | DX ← DX - BX | ZF CF SF OF | registro |
+| `4Fh` | `SUB DX, CX` | 1 | DX ← DX - CX | ZF CF SF OF | registro |
+| `50h` | `CMP AX, imm8` | 2 | flags ← AX - imm | ZF CF SF OF | inmediato |
+| `51h` | `CMP BX, imm8` | 2 | flags ← BX - imm | ZF CF SF OF | inmediato |
+| `52h` | `CMP CX, imm8` | 2 | flags ← CX - imm | ZF CF SF OF | inmediato |
+| `53h` | `CMP DX, imm8` | 2 | flags ← DX - imm | ZF CF SF OF | inmediato |
+| `54h` | `CMP AX, BX` | 1 | flags ← AX - BX | ZF CF SF OF | registro |
+| `55h` | `CMP AX, CX` | 1 | flags ← AX - CX | ZF CF SF OF | registro |
+| `56h` | `CMP AX, DX` | 1 | flags ← AX - DX | ZF CF SF OF | registro |
+| `57h` | `CMP BX, AX` | 1 | flags ← BX - AX | ZF CF SF OF | registro |
+| `58h` | `CMP BX, CX` | 1 | flags ← BX - CX | ZF CF SF OF | registro |
+| `59h` | `CMP BX, DX` | 1 | flags ← BX - DX | ZF CF SF OF | registro |
+| `5Ah` | `CMP CX, AX` | 1 | flags ← CX - AX | ZF CF SF OF | registro |
+| `5Bh` | `CMP CX, BX` | 1 | flags ← CX - BX | ZF CF SF OF | registro |
+| `5Ch` | `CMP CX, DX` | 1 | flags ← CX - DX | ZF CF SF OF | registro |
+| `5Dh` | `CMP DX, AX` | 1 | flags ← DX - AX | ZF CF SF OF | registro |
+| `5Eh` | `CMP DX, BX` | 1 | flags ← DX - BX | ZF CF SF OF | registro |
+| `5Fh` | `CMP DX, CX` | 1 | flags ← DX - CX | ZF CF SF OF | registro |
+| `60h` | `INC AX` | 1 | AX ← AX + 1 | ZF SF OF | registro |
+| `61h` | `INC BX` | 1 | BX ← BX + 1 | ZF SF OF | registro |
+| `62h` | `INC CX` | 1 | CX ← CX + 1 | ZF SF OF | registro |
+| `63h` | `INC DX` | 1 | DX ← DX + 1 | ZF SF OF | registro |
+| `64h` | `DEC AX` | 1 | AX ← AX - 1 | ZF SF OF | registro |
+| `65h` | `DEC BX` | 1 | BX ← BX - 1 | ZF SF OF | registro |
+| `66h` | `DEC CX` | 1 | CX ← CX - 1 | ZF SF OF | registro |
+| `67h` | `DEC DX` | 1 | DX ← DX - 1 | ZF SF OF | registro |
+| `68h` | `NOT AX` | 1 | AX ← NOT AX | - | registro |
+| `69h` | `NOT BX` | 1 | BX ← NOT BX | - | registro |
+| `6Ah` | `NOT CX` | 1 | CX ← NOT CX | - | registro |
+| `6Bh` | `NOT DX` | 1 | DX ← NOT DX | - | registro |
+| `70h` | `AND AX, imm8` | 2 | AX ← AX AND imm | ZF CF SF OF | inmediato |
+| `71h` | `AND BX, imm8` | 2 | BX ← BX AND imm | ZF CF SF OF | inmediato |
+| `72h` | `AND CX, imm8` | 2 | CX ← CX AND imm | ZF CF SF OF | inmediato |
+| `73h` | `AND DX, imm8` | 2 | DX ← DX AND imm | ZF CF SF OF | inmediato |
+| `74h` | `AND AX, BX` | 1 | AX ← AX AND BX | ZF CF SF OF | registro |
+| `75h` | `AND AX, CX` | 1 | AX ← AX AND CX | ZF CF SF OF | registro |
+| `76h` | `AND AX, DX` | 1 | AX ← AX AND DX | ZF CF SF OF | registro |
+| `77h` | `AND BX, AX` | 1 | BX ← BX AND AX | ZF CF SF OF | registro |
+| `78h` | `AND BX, CX` | 1 | BX ← BX AND CX | ZF CF SF OF | registro |
+| `79h` | `AND BX, DX` | 1 | BX ← BX AND DX | ZF CF SF OF | registro |
+| `7Ah` | `AND CX, AX` | 1 | CX ← CX AND AX | ZF CF SF OF | registro |
+| `7Bh` | `AND CX, BX` | 1 | CX ← CX AND BX | ZF CF SF OF | registro |
+| `7Ch` | `AND CX, DX` | 1 | CX ← CX AND DX | ZF CF SF OF | registro |
+| `7Dh` | `AND DX, AX` | 1 | DX ← DX AND AX | ZF CF SF OF | registro |
+| `7Eh` | `AND DX, BX` | 1 | DX ← DX AND BX | ZF CF SF OF | registro |
+| `7Fh` | `AND DX, CX` | 1 | DX ← DX AND CX | ZF CF SF OF | registro |
+| `80h` | `OR AX, imm8` | 2 | AX ← AX OR imm | ZF CF SF OF | inmediato |
+| `81h` | `OR BX, imm8` | 2 | BX ← BX OR imm | ZF CF SF OF | inmediato |
+| `82h` | `OR CX, imm8` | 2 | CX ← CX OR imm | ZF CF SF OF | inmediato |
+| `83h` | `OR DX, imm8` | 2 | DX ← DX OR imm | ZF CF SF OF | inmediato |
+| `84h` | `OR AX, BX` | 1 | AX ← AX OR BX | ZF CF SF OF | registro |
+| `85h` | `OR AX, CX` | 1 | AX ← AX OR CX | ZF CF SF OF | registro |
+| `86h` | `OR AX, DX` | 1 | AX ← AX OR DX | ZF CF SF OF | registro |
+| `87h` | `OR BX, AX` | 1 | BX ← BX OR AX | ZF CF SF OF | registro |
+| `88h` | `OR BX, CX` | 1 | BX ← BX OR CX | ZF CF SF OF | registro |
+| `89h` | `OR BX, DX` | 1 | BX ← BX OR DX | ZF CF SF OF | registro |
+| `8Ah` | `OR CX, AX` | 1 | CX ← CX OR AX | ZF CF SF OF | registro |
+| `8Bh` | `OR CX, BX` | 1 | CX ← CX OR BX | ZF CF SF OF | registro |
+| `8Ch` | `OR CX, DX` | 1 | CX ← CX OR DX | ZF CF SF OF | registro |
+| `8Dh` | `OR DX, AX` | 1 | DX ← DX OR AX | ZF CF SF OF | registro |
+| `8Eh` | `OR DX, BX` | 1 | DX ← DX OR BX | ZF CF SF OF | registro |
+| `8Fh` | `OR DX, CX` | 1 | DX ← DX OR CX | ZF CF SF OF | registro |
+| `90h` | `XOR AX, imm8` | 2 | AX ← AX XOR imm | ZF CF SF OF | inmediato |
+| `91h` | `XOR BX, imm8` | 2 | BX ← BX XOR imm | ZF CF SF OF | inmediato |
+| `92h` | `XOR CX, imm8` | 2 | CX ← CX XOR imm | ZF CF SF OF | inmediato |
+| `93h` | `XOR DX, imm8` | 2 | DX ← DX XOR imm | ZF CF SF OF | inmediato |
+| `94h` | `XOR AX, BX` | 1 | AX ← AX XOR BX | ZF CF SF OF | registro |
+| `95h` | `XOR AX, CX` | 1 | AX ← AX XOR CX | ZF CF SF OF | registro |
+| `96h` | `XOR AX, DX` | 1 | AX ← AX XOR DX | ZF CF SF OF | registro |
+| `97h` | `XOR BX, AX` | 1 | BX ← BX XOR AX | ZF CF SF OF | registro |
+| `98h` | `XOR BX, CX` | 1 | BX ← BX XOR CX | ZF CF SF OF | registro |
+| `99h` | `XOR BX, DX` | 1 | BX ← BX XOR DX | ZF CF SF OF | registro |
+| `9Ah` | `XOR CX, AX` | 1 | CX ← CX XOR AX | ZF CF SF OF | registro |
+| `9Bh` | `XOR CX, BX` | 1 | CX ← CX XOR BX | ZF CF SF OF | registro |
+| `9Ch` | `XOR CX, DX` | 1 | CX ← CX XOR DX | ZF CF SF OF | registro |
+| `9Dh` | `XOR DX, AX` | 1 | DX ← DX XOR AX | ZF CF SF OF | registro |
+| `9Eh` | `XOR DX, BX` | 1 | DX ← DX XOR BX | ZF CF SF OF | registro |
+| `9Fh` | `XOR DX, CX` | 1 | DX ← DX XOR CX | ZF CF SF OF | registro |
+| `A0h` | `JMP dir` | 2 | PC ← dir | - | salto directo |
+| `A1h` | `JZ dir` | 2 | si ZF=1: PC ← dir | - | salto directo |
+| `A2h` | `JNZ dir` | 2 | si ZF=0: PC ← dir | - | salto directo |
+| `A3h` | `JC dir` | 2 | si CF=1: PC ← dir | - | salto directo |
+| `A4h` | `JNC dir` | 2 | si CF=0: PC ← dir | - | salto directo |
+| `A5h` | `JS dir` | 2 | si SF=1: PC ← dir | - | salto directo |
+| `A6h` | `JNS dir` | 2 | si SF=0: PC ← dir | - | salto directo |
+<!-- ISA:FIN -->
+
+### Diseño completo de la ISA (#4)
+
+Lo que sigue es el diseño entero, incluidos los 16 opcodes reservados.
+Los ejemplos con `[1xxh]`, `IN` y `OUT` se ensamblan cuando lleguen #11 y
+#27.
 
 **Direcciones de datos de 9 bits.** `LOAD` y `STORE` siguen ocupando 2 bytes:
 el byte de operando lleva los 8 bits bajos de la dirección y el bit A8 viaja
@@ -439,8 +528,10 @@ CPU.
 
 **Cambios respecto al Primer Parcial.** Cambian las codificaciones
 `reg, reg` (por ejemplo, `ADD AX, BX` pasa de `32h` a `34h`) y las de
-`LOAD`/`STORE` (`STORE [dir], AX` pasa de `22h` a `28h`). Los programas de
-ejemplo se reensamblan desde su código fuente, así que no se ven afectados.
+`LOAD`/`STORE` (`STORE [dir], AX` pasa de `22h` a `28h`), y `DEC` y `NOT`
+se desplazan (`DEC BX` pasa de `63h` a `65h`). Los programas de ejemplo se
+reensamblan desde su código fuente, así que no se ven afectados: los cinco
+terminan con los mismos resultados.
 
 <details>
 <summary>Tabla completa de la ISA del Segundo Parcial (157 opcodes)</summary>
@@ -618,6 +709,8 @@ la segunda resuelve operandos y escribe los bytes).
 [etiqueta:] instrucción [operando[, operando]] [; comentario]
 ```
 
+- Registros: `AX`, `BX`, `CX` y `DX`. Son nombres reservados: no pueden
+  usarse como etiqueta.
 - Números: `12` (decimal), `0Ch` o `0x0C` (hexadecimal), `1010b` (binario),
   `-1` (complemento a 2).
 - Memoria: `[80h]` o `[etiqueta]`. Destinos de salto: `etiqueta` o dirección.
@@ -627,8 +720,9 @@ la segunda resuelve operandos y escribe los bytes).
   `JE` = `JZ`, `JNE` = `JNZ`.
 
 Errores detectados: instrucción desconocida, combinación de operandos no
-soportada, valor que no cabe en 8 bits, etiqueta repetida o no definida,
-solapamiento de bytes y programa fuera de memoria.
+soportada (por ejemplo `MOV CX, CX`), `INC`, `DEC` o `NOT` sin registro,
+nombre reservado como etiqueta, valor que no cabe en 8 bits, etiqueta
+repetida o no definida, solapamiento de bytes y programa fuera de memoria.
 
 ---
 
@@ -640,16 +734,16 @@ producto hasta que `NUM2` llega a cero (`CMP` + `JZ`).
 
 ```asm
         MOV AX, 0          ; 00: 10 00   producto parcial = 0
-        STORE [PROD], AX   ; 02: 22 82
+        STORE [PROD], AX   ; 02: 28 82
 bucle:  LOAD BX, [NUM2]    ; 04: 21 81   BX = veces que faltan
         CMP BX, 0          ; 06: 51 00   ZF = 1 cuando llega a 0
         JZ fin             ; 08: A1 16
-        DEC BX             ; 0A: 63
-        STORE [NUM2], BX   ; 0B: 23 81
+        DEC BX             ; 0A: 65
+        STORE [NUM2], BX   ; 0B: 29 81
         LOAD AX, [PROD]    ; 0D: 20 82
         LOAD BX, [NUM1]    ; 0F: 21 80
-        ADD AX, BX         ; 11: 32      PROD = PROD + NUM1
-        STORE [PROD], AX   ; 12: 22 82
+        ADD AX, BX         ; 11: 34      PROD = PROD + NUM1
+        STORE [PROD], AX   ; 12: 28 82
         JMP bucle          ; 14: A0 04
 fin:    HLT                ; 16: 00
 
