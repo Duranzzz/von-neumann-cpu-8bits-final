@@ -698,12 +698,20 @@ try {
     for ($k = 0; $k -lt $encLog.Count; $k++) { Set-Valor $lg.Cells(1, ($k + 1)) $encLog[$k] }
     $hl = $lg.Range('A1:S1'); $hl.Font.Bold = $true; $hl.Interior.Color = (Hex2Rgb '1F3864'); $hl.Font.Color = (Hex2Rgb 'FFFFFF')
     $lg.Cells.Font.Name = 'Consolas'; $lg.Cells.Font.Size = 9
-    $anchoLog = @(6, 6, 9, 6, 26, 30, 5, 7, 6, 5, 5, 5, 5, 5, 4, 4, 4, 4, 70)   # MAR: 0x180
+    # anchos (caracteres): cada texto cabe en una sola línea, dentro de su banda.
+    #   E Operación  52: la más larga, «CMP descarta el resultado: solo quedan los flags» (48)
+    #   F Detalle    56: «Op1=PC=0x05 Op2=1 INC -> ALU=0x06 (flags sin cambios)» (53)
+    #   I MAR         6: «0x180», direcciones de 9 bits
+    #   S Línea     120: «[nnnn] DECODE D5  » + la operación y el detalle de la búsqueda (112; Excel pide 116)
+    $anchoLog = @(6, 6, 9, 6, 52, 56, 5, 7, 6, 5, 5, 5, 5, 5, 4, 4, 4, 4, 120)
     for ($k = 0; $k -lt $anchoLog.Count; $k++) { $lg.Columns($k + 1).ColumnWidth = [double]$anchoLog[$k] }
     $lg.Activate(); $xl.ActiveWindow.SplitRow = 1; $xl.ActiveWindow.FreezePanes = $true
     $xl.ActiveWindow.DisplayGridlines = $false
+    # banda en las filas pares. StopIfTrue vale True por defecto en las reglas
+    # creadas por COM: cortaría los colores de fase (columna C) en esas filas
     $banda = $lg.Range('A2:S5000').FormatConditions.Add(2, 0, '=AND($A2<>"",MOD(ROW(),2)=0)')
     $banda.Interior.Color = (Hex2Rgb 'F3F5F9')
+    $banda.StopIfTrue = $false
     foreach ($fz in @(@('FETCH', '2E75B6'), @('DECODE', 'B7791F'), @('EXECUTE', '6B4FA0'), @('STORE', '3F7D32'))) {
         $fc = $lg.Range('C2:C5000').FormatConditions.Add(1, 3, ('="' + $fz[0] + '"'))
         $fc.Font.Color = (Hex2Rgb $fz[1]); $fc.Font.Bold = $true
