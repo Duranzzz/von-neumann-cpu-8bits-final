@@ -28,7 +28,8 @@ Option Explicit
 '    marco. Asi T20 y T23 no dependen entre si. Con los stubs no hace nada.
 '
 '  Arranque en frio: LOAD y RESET llaman a AccesoReiniciar, que pone a cero
-'  los contadores; ahi vaciaran tambien su estado la MMU y la cache.
+'  los contadores y deja todas las paginas fuera de la RAM (el swap se
+'  conserva); ahi vaciaran tambien su estado la MMU y la cache.
 '
 '  La pantalla (matriz, ventana de memoria, inspector) y el ensamblador
 '  siguen usando MemRead y MemWrite directamente: no pasan por aqui y no
@@ -72,6 +73,7 @@ Public Sub AccesoReiniciar()
     mLecturasInstr = 0
     mLecturasDato = 0
     mEscrituras = 0
+    SwapOlvidarResidentes
 End Sub
 
 ' "I=n D=n W=n": lecturas de instruccion, lecturas de dato y escrituras

@@ -34,7 +34,7 @@ foreach ($z in $Zonas) {
 }
 
 # paneles de celdas: en la vista previa, un recuadro con su nombre
-$textoCeldas = @{ CELDAS_LOG = 'Micro-operation log (cells)'; CELDAS_MATRIZ = 'RAM matrix 16 × 16 (cells)'; CELDAS_INSPECTOR = 'Cell inspector (cells)'; CELDAS_EJEMPLO = 'Example selector · Load' }
+$textoCeldas = @{ CELDAS_LOG = 'Micro-operation log (cells)'; CELDAS_MATRIZ = 'RAM matrix 16 × 16 (cells)'; CELDAS_INSPECTOR = 'Cell inspector (cells)'; CELDAS_EJEMPLO = 'Example selector · Load'; CELDAS_SWAP = 'Swap area 16 pages × 32 B (cells)' }
 foreach ($pc in $PanelesCeldas) {
     $rc = RectCeldas $pc
     W ('<rect x="{0}" y="{1}" width="{2}" height="{3}" fill="#FFFFFF" stroke="#1F3864" stroke-width="0.8"/>' -f $rc.x, $rc.y, $rc.w, $rc.h)

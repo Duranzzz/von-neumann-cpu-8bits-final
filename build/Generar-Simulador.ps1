@@ -203,7 +203,7 @@ try {
     while ($wb.Worksheets.Count -gt 1) { $wb.Worksheets.Item($wb.Worksheets.Count).Delete() }
     $ws = $wb.Worksheets.Item(1)
     $ws.Name = 'Simulador'
-    foreach ($n in @('Log', 'Teoria', '_CPU', '_RAM', '_Micro', '_Rutas', '_Aristas', '_Ejemplos')) {
+    foreach ($n in @('Log', 'Teoria', '_CPU', '_RAM', '_Swap', '_Micro', '_Rutas', '_Aristas', '_Ejemplos')) {
         $nueva = $wb.Worksheets.Add([System.Reflection.Missing]::Value, $wb.Worksheets.Item($wb.Worksheets.Count))
         $nueva.Name = $n
     }
@@ -347,6 +347,42 @@ try {
         $v.Interior.Color = (Hex2Rgb 'FAFAFA'); $v.Borders.LineStyle = 1; $v.Borders.Color = (Hex2Rgb 'D9D9D9')
         [void]$wb.Names.Add($fi[2], "='Simulador'!" + $v.Cells(1, 1).Address(), $false)
     }
+
+    # --- área de swap, en el disco: 16 páginas × 32 B, dos filas por página ---
+    #   columna c0 = dirección virtual de la fila, c0+1..c0+16 = bytes,
+    #   c0+17 = página y marco de RAM (dos celdas combinadas por página).
+    #   Las páginas 0-7 (000h-0FFh) y 8-15 (100h-1FFh, A8 = 1) llevan tinte distinto.
+    $p = $pc['CELDAS_SWAP']; $c0 = $p.col; $f0 = $p.fila
+    $r = RangoMapa $c0 $f0 ($c0 + 17) $f0; $r.Merge(); $r.Value2 = 'Swap area (disk) · 16 pages × 32 B · virtual 000h–1FFh'
+    $r.Font.Size = 10.5; $r.Font.Bold = $true; $r.Font.Color = (Hex2Rgb '1F3864')
+    $bb = $r.Borders.Item(9); $bb.LineStyle = 1; $bb.Weight = -4138; $bb.Color = (Hex2Rgb '1F3864')
+    (Celda $c0 ($f0 + 1)).Value2 = 'VA'
+    for ($k = 0; $k -lt 16; $k++) { (Celda ($c0 + 1 + $k) ($f0 + 1)).Value2 = ('{0:X}' -f $k) }
+    (Celda ($c0 + 17) ($f0 + 1)).Value2 = 'RAM'
+    for ($k = 0; $k -lt 32; $k++) { (Celda $c0 ($f0 + 2 + $k)).Value2 = "'" + ('{0:X3}' -f ($k * 16)) }
+    $cab = RangoMapa $c0 ($f0 + 1) ($c0 + 17) ($f0 + 1)
+    $cab.Font.Bold = $true; $cab.HorizontalAlignment = -4108; $cab.Font.Size = 8.5
+    $cab.Interior.Color = (Hex2Rgb '44546A'); $cab.Font.Color = (Hex2Rgb 'FFFFFF')
+    $rot = RangoMapa $c0 ($f0 + 2) $c0 ($f0 + 33)
+    $rot.Font.Name = 'Consolas'; $rot.Font.Size = 8; $rot.Font.Bold = $true; $rot.HorizontalAlignment = -4108
+    $rot.Interior.Color = (Hex2Rgb '44546A'); $rot.Font.Color = (Hex2Rgb 'FFFFFF')
+    Ocultar-AvisoTexto $ws $rot.Address()
+    $g = RangoMapa ($c0 + 1) ($f0 + 2) ($c0 + 16) ($f0 + 33)
+    $g.Font.Name = 'Consolas'; $g.Font.Size = 9; $g.HorizontalAlignment = -4108
+    $g.Borders.LineStyle = 1; $g.Borders.Color = (Hex2Rgb 'D9D9D9')
+    (RangoMapa ($c0 + 1) ($f0 + 2) ($c0 + 16) ($f0 + 17)).Interior.Color = (Hex2Rgb 'F4F8FD')
+    (RangoMapa ($c0 + 1) ($f0 + 18) ($c0 + 16) ($f0 + 33)).Interior.Color = (Hex2Rgb 'F3F9F0')
+    $res = RangoMapa ($c0 + 17) ($f0 + 2) ($c0 + 17) ($f0 + 33)
+    for ($q = 0; $q -lt 16; $q++) {
+        $m = RangoMapa ($c0 + 17) ($f0 + 2 + 2 * $q) ($c0 + 17) ($f0 + 3 + 2 * $q); $m.Merge()
+        $m.WrapText = $true; $m.HorizontalAlignment = -4108; $m.VerticalAlignment = -4108
+        $m.Font.Size = 7.5; $m.Font.Bold = $true; $m.Font.Color = (Hex2Rgb '404040')
+        # borde entre páginas; más grueso entre la 7 y la 8 (000h-0FFh / 100h-1FFh)
+        $bb = (RangoMapa $c0 ($f0 + 3 + 2 * $q) ($c0 + 17) ($f0 + 3 + 2 * $q)).Borders.Item(9)
+        $bb.LineStyle = 1; $bb.Color = (Hex2Rgb '7F8FA6'); $bb.Weight = $(if ($q -eq 7) { -4138 } else { 2 })
+    }
+    [void]$wb.Names.Add('SWAP_GRID', "='Simulador'!" + $g.Address(), $false)
+    [void]$wb.Names.Add('SWAP_RES', "='Simulador'!" + $res.Address(), $false)
 
     # --- log de micro-operaciones, junto a la CPU (fórmulas sobre la hoja
     #     Log: lo más reciente arriba) ---
@@ -668,6 +704,12 @@ try {
     $ram = $wb.Worksheets.Item('_RAM')
     $ram.Range('A1:A256').Value2 = 0
 
+    # swap: A = byte de cada dirección virtual (fila VA + 1), C = marco de cada
+    # página (fila VPN + 1; -1 = no residente)
+    $swp = $wb.Worksheets.Item('_Swap')
+    $swp.Range('A1:A512').Value2 = 0
+    $swp.Range('C1:C16').Value2 = -1
+
     $mic = $wb.Worksheets.Item('_Micro')
     $enc = @('fase', 'codigo', 'texto', 'accion', 'arg1', 'arg2')
     for ($k = 0; $k -lt $enc.Count; $k++) { Set-Valor $mic.Cells(1, ($k + 1)) $enc[$k] }
@@ -806,7 +848,7 @@ try {
     $te.Columns(1).ColumnWidth = [double]12; $te.Columns(2).ColumnWidth = [double]18; $te.Columns(3).ColumnWidth = [double]7
     $te.Columns(4).ColumnWidth = [double]26; $te.Columns(5).ColumnWidth = [double]16; $te.Columns(6).ColumnWidth = [double]18
 
-    foreach ($n in @('_CPU', '_RAM', '_Micro', '_Rutas', '_Aristas', '_Ejemplos')) {
+    foreach ($n in @('_CPU', '_RAM', '_Swap', '_Micro', '_Rutas', '_Aristas', '_Ejemplos')) {
         $wb.Worksheets.Item($n).Visible = 2      # xlSheetVeryHidden
     }
     $ws.Tab.Color = (Hex2Rgb '1F3864'); $te.Tab.Color = (Hex2Rgb '2D6A4A')

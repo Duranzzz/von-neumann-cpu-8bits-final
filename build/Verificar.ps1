@@ -17,6 +17,8 @@
 #                          ejemplos; color de fase en todas las filas
 #    9. Código VBA         el del libro es igual a vba/ salvo mayúsculas, y T()
 #                          no se convierte en t(); avisa de otras colisiones
+#   10. Memoria virtual    swap de 16 páginas × 32 B: bytes y panel, page-in y
+#                          page-out, residencia, RESET y LOAD (T05)
 #  -RecargarVba   reemplaza antes el código VBA con el de ..\vba\
 #  -Guardar       al final deja el ejemplo 1 cargado y guarda el libro
 #  -Exhaustiva    en la sección 6 ejecuta los 256 bytes en los dos estados
@@ -478,6 +480,46 @@ try {
     Comprobar ("T() conserva su nombre ({0} módulos)" -f $fuentes.Count) ("{0} líneas con t{1}" -f $conT.Count, $(if ($conT) { ': ' + (($conT | Select-Object -First 3) -join ' | ') })) '0 líneas con t'
     Comprobar 'Sin otras diferencias que mayúsculas' ("{0}{1}" -f $otrasLineas.Count, $(if ($otrasLineas) { ': ' + (($otrasLineas | Select-Object -First 3) -join ' | ') })) '0'
     foreach ($w in $avisos.Keys | Sort-Object) { Write-Host ("  AVISO {0,-34} {1} apariciones cambian de mayúsculas al cargarse (otra tarea)" -f $w, $avisos[$w]) }
+
+    Write-Host "`n10. Memoria virtual y swap (512 B en 16 páginas)"
+    [void]$xl.Run('Test_Cargar', '2. c = a + b (diapositiva C++ y ASM)')
+    $grid = $ws.Range('SWAP_GRID')
+    # primer y último byte de las páginas 0, 7, 8 y 15: el byte del swap, su
+    # celda del panel (fila = VA \ 16) y la dirección de esa fila a la izquierda
+    foreach ($va in 0x000, 0x01F, 0x0E0, 0x0FF, 0x100, 0x11F, 0x1E0, 0x1FF) {
+        $val = ($va * 7 + 0x35) -band 0xFF
+        [void]$xl.Run('SwapEscribir', $va, $val)
+        $celda = $grid.Cells([int][Math]::Floor($va / 16) + 1, ($va % 16) + 1)
+        $rotulo = [string]$celda.Offset(0, -($va % 16) - 1).Text
+        Comprobar ("Swap {0:X3}h (página {1})" -f $va, [int][Math]::Floor($va / 32)) ("{0} | celda {1} | fila {2}" -f $xl.Run('SwapLeer', $va), $celda.Text, $rotulo) ("{0} | celda {0:X2} | fila {1:X3}" -f $val, ($va - $va % 16))
+    }
+    # page-in y page-out: la página 9 (120h-13Fh) pasa al marco 2, la CPU
+    # cambia un byte, vuelve al swap y entra de nuevo en el marco 5
+    $patron = @(0..31 | ForEach-Object { ($_ * 9 + 1) -band 0xFF })
+    for ($k = 0; $k -lt 32; $k++) { [void]$xl.Run('SwapEscribir', 0x120 + $k, $patron[$k]) }
+    [void]$xl.Run('SwapPaginaAMarco', 9, 2)
+    $marco2 = (0..31 | ForEach-Object { '{0:X2}' -f [int]$xl.Run('Test_Mem', 0x40 + $_) }) -join ' '
+    Comprobar 'Page-in: página 9 en el marco 2' $marco2 (($patron | ForEach-Object { '{0:X2}' -f $_ }) -join ' ')
+    [void]$xl.Run('MemWrite', 0x45, 0xAA)
+    [void]$xl.Run('SwapMarcoAPagina', 2, 9)
+    [void]$xl.Run('SwapPaginaAMarco', 9, 5)
+    $conCambio = @($patron); $conCambio[5] = 0xAA
+    $marco5 = (0..31 | ForEach-Object { '{0:X2}' -f [int]$xl.Run('Test_Mem', 0xA0 + $_) }) -join ' '
+    Comprobar 'Page-out y page-in: el cambio sobrevive' $marco5 (($conCambio | ForEach-Object { '{0:X2}' -f $_ }) -join ' ')
+    # marca de residencia en el panel: página 9 en el marco 5
+    [void]$xl.Run('SwapMarcarResidente', 9, 5)
+    $resPag9 = $ws.Range('SWAP_RES').Cells(19, 1)
+    Comprobar 'Residencia de la página 9' ("{0} | {1}" -f $xl.Run('SwapResidente', 9), ($resPag9.Text -replace "`n", ' ')) '5 | P9 M5'
+    # RESET conserva el swap y deja todas las páginas fuera de la RAM (T05)
+    [void]$xl.Run('Btn_Reset')
+    Comprobar 'RESET conserva el swap' ("{0:X2} {1:X2} | {2} | {3}" -f $xl.Run('SwapLeer', 0x125), $xl.Run('SwapLeer', 0x1FF), $xl.Run('SwapResidente', 9), ($resPag9.Text -replace "`n", ' ')) ('AA {0:X2} | -1 | P9 -' -f ((0x1FF * 7 + 0x35) -band 0xFF))
+    # LOAD vacía el swap (T05; el programa lo escribirá aquí T21)
+    [void]$xl.Run('Test_Cargar', '2. c = a + b (diapositiva C++ y ASM)')
+    $suma = ($wb.Worksheets.Item('_Swap').Range('A1:A512').Value2 | Measure-Object -Sum).Sum
+    Comprobar 'LOAD vacía el swap' ("suma {0} | página 9 en {1} | celda 1FFh {2}" -f $suma, $xl.Run('SwapResidente', 9), $grid.Cells(32, 16).Text) 'suma 0 | página 9 en -1 | celda 1FFh 00'
+    # el panel solo muestra _Swap: lo que se escribe en él se repinta
+    $grid.Cells(1, 1).Value2 = 'FF'
+    Comprobar 'El panel del swap no se edita' ("{0} | {1}" -f $grid.Cells(1, 1).Text, $xl.Run('SwapLeer', 0)) '00 | 0'
 
     if ($Guardar) {
         [void]$xl.Run('Test_Cargar', '1. Multiplicación por sumas sucesivas')
