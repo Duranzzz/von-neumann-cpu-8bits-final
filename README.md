@@ -217,6 +217,80 @@ seguido de `JZ` perdería su resultado al buscar el `JZ`.
 
 ![La instrucción STORE escribe en 82h y el panel muestra Write(82h, 00h)](imgs/13-PrimitivasMemoria.png)
 
+### Mapa de memoria del Segundo Parcial
+
+Lo anterior describe la memoria implementada hoy. El Segundo Parcial separa
+la memoria que ve el programa (**virtual**, 512 B) de la RAM real
+(**física**, 256 B). Los segmentos de código y datos de la matriz dejan paso
+a 8 marcos de 32 B (#17).
+
+| Dirección | Bits | Campos |
+|---|:---:|---|
+| Virtual (VA) | 9 | `VPN` (bits 8–5, página 0–15) · `offset` (bits 4–0, 0–31) |
+| Física (PA) | 8 | `PFN` (bits 7–5, marco 0–7) · `offset` (bits 4–0, 0–31) |
+
+`VPN = VA \ 32` · `offset = VA mod 32` · `PA = PFN × 32 + offset`. El
+desplazamiento pasa sin traducir: la MMU solo cambia el número de página por
+el de marco (#19).
+
+**Espacio virtual** (16 páginas × 32 B, guardadas en el área de swap, #16):
+
+| VA | Páginas | Uso |
+|---|:---:|---|
+| `000h`–`0FFh` | 0–7 | Código. El PC sigue siendo de 8 bits y los saltos tienen destinos de 8 bits. También admite datos. |
+| `100h`–`1FFh` | 8–15 | Datos. Se alcanzan con el bit A8 que `LOAD` y `STORE` llevan en su opcode (ver *Diseño de la ISA del Segundo Parcial*). |
+
+**RAM física** (8 marcos × 32 B):
+
+| PA | Marco | Uso |
+|---|:---:|---|
+| `00h`–`DFh` | 0–6 | Paginables: alojan páginas virtuales bajo demanda. |
+| `E0h`–`E7h` | 7 | Cola de teclado (8 B). |
+| `E8h`–`EFh` | 7 | Búfer de video del LCD 8×1 (8 B). |
+| `F0h`–`FFh` | 7 | Reservado. |
+
+El **marco 7 está fijado**: ninguna página virtual se le asigna y nunca se
+reemplaza. La paginación dispone de 7 marcos (224 B) para 16 páginas
+(512 B). Los punteros de cabeza y cola del teclado y el cursor del LCD son
+registros de cada dispositivo, no bytes de RAM.
+
+**Acceso a la E/S.** El CPU llega a los búferes solo con `IN` y `OUT`, nunca
+con `LOAD` o `STORE`. Durante esos ciclos, el bus de direcciones lleva el
+número de puerto (`KBD` = `00h`, `LCD` = `01h`) y el bus de control activa
+`IO_R` o `IO_W` en lugar de `MEM_R` o `MEM_W`, como en la lámina 17. Los
+bytes viven en RAM (marco 7), así que se ven en la matriz de memoria. El
+marco 7 no pasa por la caché.
+
+**Asignación de marcos.** Una página que falla ocupa el marco libre de
+número más bajo. Si no queda ninguno, se elige una víctima con la política
+seleccionada: FIFO (por defecto) o LRU (#20).
+
+**LOAD y RESET**
+
+| Acción | CPU | Swap | Tabla y marcos 0–6 | Cachés y contadores | Teclado y LCD |
+|---|---|---|---|---|---|
+| **LOAD** | Registros y PC a 0 | Se vacía y recibe el programa ensamblado | Todas las páginas con P = 0, D = 0, R = 0; marcos a `00h` | Inválidas y a 0 | Vacíos |
+| **RESET** | Registros y PC a 0 | Se conserva; antes recibe las páginas residentes con D = 1 | Todas las páginas con P = 0; marcos a `00h` | Inválidas y a 0 | Vacíos |
+
+Cada ejecución arranca en frío, así que los conteos de Page Fault y de
+aciertos de caché se repiten igual tras un RESET. Como en el Primer Parcial,
+RESET conserva los datos del programa, ahora en el swap.
+
+**Ejemplos de traducción**
+
+| VA | VPN | offset |
+|---|:---:|:---:|
+| `000h` | 0 | 0 |
+| `01Fh` | 0 | 31 |
+| `020h` | 1 | 0 |
+| `13Ah` | 9 | 26 |
+| `1FFh` | 15 | 31 |
+
+| PFN | offset | PA |
+|:---:|:---:|---|
+| 2 | 5 | `45h` |
+| 6 | 31 | `DFh` |
+
 ---
 
 ## 5. Conjunto de instrucciones (ISA)
