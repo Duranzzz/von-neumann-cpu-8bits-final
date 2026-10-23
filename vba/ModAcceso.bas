@@ -32,7 +32,9 @@ Option Explicit
 '
 '  La pantalla (matriz, ventana de memoria, inspector) y el ensamblador
 '  siguen usando MemRead y MemWrite directamente: no pasan por aqui y no
-'  cambian los contadores.
+'  cambian los contadores. Para saber que celda corresponde a una
+'  direccion virtual usan AccesoDireccionFisica(va), que no cuenta como
+'  acceso; la MMU (T19) sustituye su cuerpo junto con el de AccesoTraducir.
 ' =====================================================================
 
 Public Const ACC_INSTR As String = "I"
@@ -82,7 +84,15 @@ End Function
 ' =====================================================================
 ' MMU: direccion virtual -> fisica. Stub: identidad sobre los 256 B de RAM
 Private Function AccesoTraducir(ByVal va As Long, ByVal escritura As Boolean) As Long
-    AccesoTraducir = va And &HFF
+    AccesoTraducir = AccesoDireccionFisica(va)
+End Function
+
+' Celda fisica que corresponde hoy a va, para la pantalla y el cargador:
+' consulta la traduccion sin contar un acceso ni tocar los bits R y D.
+' Stub: los 8 bits bajos, asi que hasta la MMU va y va + 100h comparten
+' celda (el ensamblador avisa si un programa las usa las dos).
+Public Function AccesoDireccionFisica(ByVal va As Long) As Long
+    AccesoDireccionFisica = va And &HFF
 End Function
 
 ' Cache: stub sin cache, la lectura va directa a la RAM

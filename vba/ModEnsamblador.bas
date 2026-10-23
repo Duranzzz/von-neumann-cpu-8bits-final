@@ -16,6 +16,14 @@ Option Explicit
 '  Registros: AX, BX, CX y DX (nombres reservados: no valen como etiqueta)
 '  Alias x86 aceptados:  MOV reg,[dir] = LOAD   MOV [dir],reg = STORE
 '                        JE = JZ   JNE = JNZ
+'
+'  Direcciones virtuales de 9 bits (000h-1FFh):
+'    datos (ORG, DB, [dir])   en todo el espacio; un [dir] >= 100h pone el
+'                             bit A8 en el opcode de LOAD/STORE
+'    codigo y saltos          en 000h-0FFh (paginas 0-7: el PC es de 8 bits)
+'  Cada byte va a la celda de RAM que le corresponde (AccesoDireccionFisica).
+'  Sin MMU, va y va + 100h comparten celda: si un programa usa las dos, es
+'  un error de ensamblado en lugar de pisarse en silencio.
 ' =====================================================================
 
 Private Const N_LINEAS As Long = 40
@@ -56,8 +64,8 @@ Public Function Ensamblar() As String
     CpuSet R_PROGOK, 1
     EditorColorearTodo
     Ensamblar = "OK " & total & " bytes"
-    Estado T("Programa cargado: ") & total & T(" bytes. C~odigo en 00h-") & HexH(maxDir) & _
-           IIf(minDato <= 255, ", datos desde " & HexH(minDato), "") & T(". Pulsa STEP o RUN.")
+    Estado T("Programa cargado: ") & total & T(" bytes. C~odigo en 000h-") & HexV(maxDir) & _
+           IIf(minDato <= &H1FF, ", datos desde " & HexV(minDato), "") & T(". Pulsa STEP o RUN.")
     Exit Function
 
 fallo:
@@ -97,7 +105,7 @@ Private Function PrimeraPasada(ByVal cod As Range, ByVal etiquetas As Object) As
         Select Case mn
             Case "ORG"
                 If UBound(ops) <> 0 Then Falla i, "ORG necesita una direccion": Exit Function
-                If Not LeerNumero(ops(0), v) Or v > 255 Then Falla i, T("Direcci~on de ORG inv~alida: ") & ops(0): Exit Function
+                If Not LeerNumero(ops(0), v) Or v > &H1FF Then Falla i, T("Direcci~on de ORG inv~alida (000h-1FFh): ") & ops(0): Exit Function
                 loc = v: mLoc(i) = loc: mTipo(i) = "ORG"
                 If Len(etq) > 0 Then etiquetas(etq) = loc
 
@@ -111,10 +119,14 @@ Private Function PrimeraPasada(ByVal cod As Range, ByVal etiquetas As Object) As
                 If Len(etq) > 0 Then etiquetas(etq) = loc
                 If Not ResolverOpcode(i, mn, ops, op) Then Exit Function
                 mTipo(i) = "I": mOp(i) = op: mTam(i) = IsaInfo(op).Bytes
+                If loc + mTam(i) - 1 > &HFF Then
+                    Falla i, T("El c~odigo debe ir en 000h-0FFh (p~aginas 0-7); esta instrucci~on queda en ") & HexV(loc)
+                    Exit Function
+                End If
                 loc = loc + mTam(i)
         End Select
 
-        If loc > 256 Then Falla i, T("El programa no cabe en 256 bytes"): Exit Function
+        If loc > &H200 Then Falla i, T("Se sale del espacio virtual (m~as all~a de 1FFh)"): Exit Function
 siguiente:
     Next i
     PrimeraPasada = True
@@ -165,8 +177,9 @@ End Function
 ' =====================================================================
 Private Function SegundaPasada(ByVal cod As Range, ByVal etiquetas As Object, _
                                ByRef total As Long, ByRef maxDir As Long, ByRef minDato As Long) As Boolean
-    Dim ws As Worksheet, i As Long, k As Long, v As Long, bytesTxt As String
-    Dim ocupado(0 To 255) As Boolean, vals() As String, d As Long
+    Dim ws As Worksheet, i As Long, k As Long, v As Long, bytesTxt As String, op As Long
+    Dim ocupado(0 To &H1FF) As Boolean, dueno(0 To 255) As Long, vals() As String, d As Long
+    Dim info As TInstr, tipoArg As String
 
     Set ws = Sim()
     total = 0: maxDir = 0: minDato = 999
@@ -175,19 +188,32 @@ Private Function SegundaPasada(ByVal cod As Range, ByVal etiquetas As Object, _
     For i = 1 To N_LINEAS
         Select Case mTipo(i)
             Case "I"
-                bytesTxt = Hex2(mOp(i))
-                If Not Reservar(i, mLoc(i), ocupado) Then GoTo fin
-                MemWrite mLoc(i), mOp(i)
-                MemMarcarOrigen mLoc(i), i, "I"
+                op = mOp(i)
                 If mTam(i) = 2 Then
-                    If Not Valor(i, mArg(i), etiquetas, v) Then GoTo fin
-                    If Not Reservar(i, mLoc(i) + 1, ocupado) Then GoTo fin
-                    MemWrite mLoc(i) + 1, v
-                    MemMarcarOrigen mLoc(i) + 1, i, "O"
+                    ' el 2o byte: direccion de datos (9 bits), destino de salto o inmediato
+                    info = IsaInfo(op)
+                    If info.Op1 = "MEM" Or info.Op2 = "MEM" Then
+                        tipoArg = "MEM"
+                    ElseIf info.Op1 = "DIR" Then
+                        tipoArg = "DIR"
+                    Else
+                        tipoArg = "IMM"
+                    End If
+                    If Not Valor(i, mArg(i), etiquetas, v, tipoArg) Then GoTo fin
+                    If tipoArg = "MEM" And v >= &H100 Then op = op Or 4     ' bit A8
+                End If
+                bytesTxt = Hex2(op)
+                If Not Reservar(i, mLoc(i), ocupado, dueno) Then GoTo fin
+                MemWrite AccesoDireccionFisica(mLoc(i)), op
+                MemMarcarOrigen AccesoDireccionFisica(mLoc(i)), i, "I"
+                If mTam(i) = 2 Then
+                    If Not Reservar(i, mLoc(i) + 1, ocupado, dueno) Then GoTo fin
+                    MemWrite AccesoDireccionFisica(mLoc(i) + 1), v And &HFF
+                    MemMarcarOrigen AccesoDireccionFisica(mLoc(i) + 1), i, "O"
                     bytesTxt = bytesTxt & " " & Hex2(v)
                 End If
                 If mLoc(i) + mTam(i) - 1 > maxDir Then maxDir = mLoc(i) + mTam(i) - 1
-                EscribirTexto ws.Range("EDITOR_DIR").Cells(i, 1), Hex2(mLoc(i))
+                EscribirTexto ws.Range("EDITOR_DIR").Cells(i, 1), Hex3(mLoc(i))
                 EscribirTexto ws.Range("EDITOR_HEX").Cells(i, 1), bytesTxt
                 total = total + mTam(i)
 
@@ -197,18 +223,18 @@ Private Function SegundaPasada(ByVal cod As Range, ByVal etiquetas As Object, _
                 For k = 0 To UBound(vals)
                     d = mLoc(i) + k
                     If Not Valor(i, vals(k), etiquetas, v) Then GoTo fin
-                    If Not Reservar(i, d, ocupado) Then GoTo fin
-                    MemWrite d, v
-                    MemMarcarOrigen d, i, "D"
+                    If Not Reservar(i, d, ocupado, dueno) Then GoTo fin
+                    MemWrite AccesoDireccionFisica(d), v
+                    MemMarcarOrigen AccesoDireccionFisica(d), i, "D"
                     bytesTxt = bytesTxt & IIf(k > 0, " ", "") & Hex2(v)
                 Next k
                 If mLoc(i) < minDato Then minDato = mLoc(i)
-                EscribirTexto ws.Range("EDITOR_DIR").Cells(i, 1), Hex2(mLoc(i))
+                EscribirTexto ws.Range("EDITOR_DIR").Cells(i, 1), Hex3(mLoc(i))
                 EscribirTexto ws.Range("EDITOR_HEX").Cells(i, 1), bytesTxt
                 total = total + mTam(i)
 
             Case "ORG"
-                EscribirTexto ws.Range("EDITOR_DIR").Cells(i, 1), Hex2(mLoc(i))
+                EscribirTexto ws.Range("EDITOR_DIR").Cells(i, 1), Hex3(mLoc(i))
         End Select
     Next i
     SegundaPasada = True
@@ -216,15 +242,28 @@ fin:
     Application.EnableEvents = True
 End Function
 
-Private Function Reservar(ByVal i As Long, ByVal d As Long, ocupado() As Boolean) As Boolean
-    If d > 255 Then Falla i, T("Se sale de la memoria (m~as all~a de FFh)"): Exit Function
-    If ocupado(d) Then Falla i, T("Solapamiento: la direcci~on ") & HexH(d) & T(" ya est~a ocupada"): Exit Function
+' Reserva la direccion virtual d y su celda de RAM. dueno(pa) = va + 1 de
+' quien ocupa ya la celda (0 = libre)
+Private Function Reservar(ByVal i As Long, ByVal d As Long, ocupado() As Boolean, dueno() As Long) As Boolean
+    Dim pa As Long
+    If d > &H1FF Then Falla i, T("Se sale del espacio virtual (m~as all~a de 1FFh)"): Exit Function
+    If ocupado(d) Then Falla i, T("Solapamiento: la direcci~on ") & HexV(d) & T(" ya est~a ocupada"): Exit Function
+    pa = AccesoDireccionFisica(d)
+    If dueno(pa) > 0 Then
+        Falla i, T("La direcci~on ") & HexV(d) & T(" cae en la misma celda de RAM (") & HexH(pa) & ") que " & _
+                 HexV(dueno(pa) - 1) & T(": sin MMU, cada celda guarda solo una de las dos")
+        Exit Function
+    End If
     ocupado(d) = True
+    dueno(pa) = d + 1
     Reservar = True
 End Function
 
-' Valor numerico de un operando: numero, etiqueta o [numero/etiqueta]
-Private Function Valor(ByVal i As Long, ByVal s As String, ByVal etiquetas As Object, ByRef v As Long) As Boolean
+' Valor numerico de un operando: numero, etiqueta o [numero/etiqueta].
+' tipo: IMM o DB (8 bits, admite negativos) | MEM (direccion de datos,
+' 000h-1FFh) | DIR (destino de salto, 000h-0FFh)
+Private Function Valor(ByVal i As Long, ByVal s As String, ByVal etiquetas As Object, ByRef v As Long, _
+                       Optional ByVal tipo As String = "IMM") As Boolean
     Dim neg As Boolean
     s = Trim$(s)
     If Left$(s, 1) = "[" And Right$(s, 1) = "]" Then s = Trim$(Mid$(s, 2, Len(s) - 2))
@@ -240,9 +279,15 @@ Private Function Valor(ByVal i As Long, ByVal s As String, ByVal etiquetas As Ob
         Falla i, T("Valor inv~alido: ") & s: Exit Function
     End If
 
-    If neg Then
+    If neg And (tipo = "MEM" Or tipo = "DIR") Then
+        Falla i, T("Una direcci~on no puede ser negativa: -") & s: Exit Function
+    ElseIf neg Then
         If v > 128 Then Falla i, T("Negativo fuera de rango (m~inimo -128): -") & v: Exit Function
         v = (256 - v) And &HFF
+    ElseIf tipo = "MEM" Then
+        If v > &H1FF Then Falla i, T("Direcci~on fuera del espacio virtual (m~axima 1FFh): ") & s: Exit Function
+    ElseIf tipo = "DIR" Then
+        If v > &HFF Then Falla i, T("El destino de un salto debe estar en el c~odigo (000h-0FFh): ") & s: Exit Function
     ElseIf v > 255 Then
         Falla i, T("No cabe en 8 bits (m~aximo 255): ") & s: Exit Function
     End If

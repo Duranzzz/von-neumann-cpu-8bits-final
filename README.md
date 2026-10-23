@@ -211,8 +211,14 @@ seguido de `JZ` perdería su resultado al buscar el `JZ`.
 
 ## 4. Memoria
 
-- **256 posiciones de 8 bits**, direcciones `00h`–`FFh` (una dirección de 8
-  bits da 2⁸ = 256 celdas).
+- **RAM de 256 posiciones de 8 bits**, direcciones físicas `00h`–`FFh` (una
+  dirección de 8 bits da 2⁸ = 256 celdas).
+- **La CPU emite direcciones virtuales de 9 bits** (`000h`–`1FFh`): el MAR es
+  de 9 bits, y `LOAD` y `STORE` llevan el bit A8 en su opcode. El código
+  queda en `000h`–`0FFh`, porque el PC es de 8 bits. Hasta que la MMU
+  traduzca (#19), cada dirección virtual usa la celda de sus 8 bits bajos
+  (`AccesoDireccionFisica`): `1A0h` y `0A0h` comparten la celda `A0h`. Si un
+  programa coloca datos en las dos, el ensamblador lo marca como error.
 - **Segmento de código** `00h–7Fh` y **segmento de datos** `80h–FFh`,
   separados en la matriz por color (azul y verde), por una línea divisoria
   entre `7Fh` y `80h` y por un rótulo lateral para cada segmento.
@@ -335,13 +341,17 @@ distintos:
 Para decodificarlos: con `k = nibble − 4`, el destino es `k \ 3`; la fuente
 es `k mod 3`, sumándole 1 si ese valor es mayor o igual que el destino.
 
-**Reservados.** El diseño tiene 157 opcodes. La CPU ya ejecuta 141; los 16
-restantes están reservados y llegan con su tarea: `LOAD`/`STORE` con A8 = 1
-(`24h`–`27h` y `2Ch`–`2Fh`, datos `100h`–`1FFh`, #11) y la E/S (`B0h`–`B7h`,
-#27). Hasta entonces, la CPU se detiene ante ellos como ante un opcode
-inválido, y el Decoder avisa de qué instrucción será.
+**Direcciones de 9 bits.** `LOAD` y `STORE` con A8 = 0 (`20h`–`23h`,
+`28h`–`2Bh`) llegan a `000h`–`0FFh`, y con A8 = 1 (`24h`–`27h`, `2Ch`–`2Fh`)
+a `100h`–`1FFh`. En `EXECUTE`, `E1 MAR ← (A8, IR.op)` junta el bit A8 del
+opcode con el byte de operando.
 
-Tabla de las 141 instrucciones que ya ejecuta la CPU, generada desde el
+**Reservados.** El diseño tiene 157 opcodes. La CPU ya ejecuta 149; los 8
+restantes son la E/S (`B0h`–`B7h`) y llegan con #27. Hasta entonces, la CPU
+se detiene ante ellos como ante un opcode inválido, y el Decoder avisa de qué
+instrucción será.
+
+Tabla de las 149 instrucciones que ya ejecuta la CPU, generada desde el
 código (`ModISA`):
 
 <!-- ISA:INICIO -->
@@ -365,14 +375,22 @@ código (`ModISA`):
 | `1Dh` | `MOV DX, AX` | 1 | DX ← AX | - | registro |
 | `1Eh` | `MOV DX, BX` | 1 | DX ← BX | - | registro |
 | `1Fh` | `MOV DX, CX` | 1 | DX ← CX | - | registro |
-| `20h` | `LOAD AX, [dir]` | 2 | AX ← M[dir] | - | directo (memoria) |
-| `21h` | `LOAD BX, [dir]` | 2 | BX ← M[dir] | - | directo (memoria) |
-| `22h` | `LOAD CX, [dir]` | 2 | CX ← M[dir] | - | directo (memoria) |
-| `23h` | `LOAD DX, [dir]` | 2 | DX ← M[dir] | - | directo (memoria) |
-| `28h` | `STORE [dir], AX` | 2 | M[dir] ← AX | - | directo (memoria) |
-| `29h` | `STORE [dir], BX` | 2 | M[dir] ← BX | - | directo (memoria) |
-| `2Ah` | `STORE [dir], CX` | 2 | M[dir] ← CX | - | directo (memoria) |
-| `2Bh` | `STORE [dir], DX` | 2 | M[dir] ← DX | - | directo (memoria) |
+| `20h` | `LOAD AX, [0xxh]` | 2 | AX ← M[dir] | - | directo, A8 = 0 |
+| `21h` | `LOAD BX, [0xxh]` | 2 | BX ← M[dir] | - | directo, A8 = 0 |
+| `22h` | `LOAD CX, [0xxh]` | 2 | CX ← M[dir] | - | directo, A8 = 0 |
+| `23h` | `LOAD DX, [0xxh]` | 2 | DX ← M[dir] | - | directo, A8 = 0 |
+| `24h` | `LOAD AX, [1xxh]` | 2 | AX ← M[100h + dir] | - | directo, A8 = 1 |
+| `25h` | `LOAD BX, [1xxh]` | 2 | BX ← M[100h + dir] | - | directo, A8 = 1 |
+| `26h` | `LOAD CX, [1xxh]` | 2 | CX ← M[100h + dir] | - | directo, A8 = 1 |
+| `27h` | `LOAD DX, [1xxh]` | 2 | DX ← M[100h + dir] | - | directo, A8 = 1 |
+| `28h` | `STORE [0xxh], AX` | 2 | M[dir] ← AX | - | directo, A8 = 0 |
+| `29h` | `STORE [0xxh], BX` | 2 | M[dir] ← BX | - | directo, A8 = 0 |
+| `2Ah` | `STORE [0xxh], CX` | 2 | M[dir] ← CX | - | directo, A8 = 0 |
+| `2Bh` | `STORE [0xxh], DX` | 2 | M[dir] ← DX | - | directo, A8 = 0 |
+| `2Ch` | `STORE [1xxh], AX` | 2 | M[100h + dir] ← AX | - | directo, A8 = 1 |
+| `2Dh` | `STORE [1xxh], BX` | 2 | M[100h + dir] ← BX | - | directo, A8 = 1 |
+| `2Eh` | `STORE [1xxh], CX` | 2 | M[100h + dir] ← CX | - | directo, A8 = 1 |
+| `2Fh` | `STORE [1xxh], DX` | 2 | M[100h + dir] ← DX | - | directo, A8 = 1 |
 | `30h` | `ADD AX, imm8` | 2 | AX ← AX + imm | ZF CF SF OF | inmediato |
 | `31h` | `ADD BX, imm8` | 2 | BX ← BX + imm | ZF CF SF OF | inmediato |
 | `32h` | `ADD CX, imm8` | 2 | CX ← CX + imm | ZF CF SF OF | inmediato |
@@ -493,8 +511,8 @@ código (`ModISA`):
 ### Diseño completo de la ISA (#4)
 
 Lo que sigue es el diseño entero, incluidos los 16 opcodes reservados.
-Los ejemplos con `[1xxh]`, `IN` y `OUT` se ensamblan cuando lleguen #11 y
-#27.
+Los ejemplos con `IN` y `OUT` se ensamblan cuando llegue #27; los demás ya
+se ensamblan y ejecutan.
 
 **Direcciones de datos de 9 bits.** `LOAD` y `STORE` siguen ocupando 2 bytes:
 el byte de operando lleva los 8 bits bajos de la dirección y el bit A8 viaja
@@ -713,16 +731,21 @@ la segunda resuelve operandos y escribe los bytes).
   usarse como etiqueta.
 - Números: `12` (decimal), `0Ch` o `0x0C` (hexadecimal), `1010b` (binario),
   `-1` (complemento a 2).
-- Memoria: `[80h]` o `[etiqueta]`. Destinos de salto: `etiqueta` o dirección.
-- Directivas: `ORG n` (seguir en la dirección `n`) y `DB a, b, …` (bytes de
-  datos).
+- Memoria: `[80h]`, `[1A0h]` o `[etiqueta]`, en todo el espacio virtual
+  `000h`–`1FFh`; desde `100h` el ensamblador pone el bit A8 en el opcode.
+- Destinos de salto: `etiqueta` o dirección, en `000h`–`0FFh`. Las instrucciones
+  también van ahí, porque el PC es de 8 bits.
+- Directivas: `ORG n` (seguir en la dirección `n`, hasta `1FFh`) y `DB a, b, …`
+  (bytes de datos).
 - Alias x86: `MOV reg, [dir]` = `LOAD`, `MOV [dir], reg` = `STORE`,
   `JE` = `JZ`, `JNE` = `JNZ`.
 
 Errores detectados: instrucción desconocida, combinación de operandos no
 soportada (por ejemplo `MOV CX, CX`), `INC`, `DEC` o `NOT` sin registro,
 nombre reservado como etiqueta, valor que no cabe en 8 bits, etiqueta
-repetida o no definida, solapamiento de bytes y programa fuera de memoria.
+repetida o no definida, solapamiento de bytes, dirección fuera de
+`000h`–`1FFh`, código o salto fuera de `000h`–`0FFh` y dos datos en la misma celda de
+RAM (por ejemplo `0A0h` y `1A0h`, mientras no haya MMU).
 
 ---
 
@@ -760,38 +783,38 @@ programa en el simulador):
 | # | Dir | Instrucción | Ciclos | PC | AX | BX | ZF | CF | SF | OF | Efecto |
 |---:|:---:|---|:---:|:---:|:---:|:---:|:---:|:---:|:---:|:---:|---|
 | 1 | `00h` | `MOV AX, 00h` | 13 | 02h | 0 | 0 | 0 | 0 | 0 | 0 | - |
-| 2 | `02h` | `STORE [82h], AX` | 14 | 04h | 0 | 0 | 0 | 0 | 0 | 0 | M[82h] = 00h |
-| 3 | `04h` | `LOAD BX, [81h]` | 14 | 06h | 0 | 3 | 0 | 0 | 0 | 0 | BX = M[81h] |
+| 2 | `02h` | `STORE [082h], AX` | 14 | 04h | 0 | 0 | 0 | 0 | 0 | 0 | M[082h] = 00h |
+| 3 | `04h` | `LOAD BX, [081h]` | 14 | 06h | 0 | 3 | 0 | 0 | 0 | 0 | BX = M[081h] |
 | 4 | `06h` | `CMP BX, 00h` | 15 | 08h | 0 | 3 | 0 | 0 | 0 | 0 | solo flags |
 | 5 | `08h` | `JZ 16h` | 14 | 0Ah | 0 | 3 | 0 | 0 | 0 | 0 | no salta |
 | 6 | `0Ah` | `DEC BX` | 9 | 0Bh | 0 | 2 | 0 | 0 | 0 | 0 | - |
-| 7 | `0Bh` | `STORE [81h], BX` | 14 | 0Dh | 0 | 2 | 0 | 0 | 0 | 0 | M[81h] = 02h |
-| 8 | `0Dh` | `LOAD AX, [82h]` | 14 | 0Fh | 0 | 2 | 0 | 0 | 0 | 0 | AX = M[82h] |
-| 9 | `0Fh` | `LOAD BX, [80h]` | 14 | 11h | 0 | 5 | 0 | 0 | 0 | 0 | BX = M[80h] |
+| 7 | `0Bh` | `STORE [081h], BX` | 14 | 0Dh | 0 | 2 | 0 | 0 | 0 | 0 | M[081h] = 02h |
+| 8 | `0Dh` | `LOAD AX, [082h]` | 14 | 0Fh | 0 | 2 | 0 | 0 | 0 | 0 | AX = M[082h] |
+| 9 | `0Fh` | `LOAD BX, [080h]` | 14 | 11h | 0 | 5 | 0 | 0 | 0 | 0 | BX = M[080h] |
 | 10 | `11h` | `ADD AX, BX` | 10 | 12h | 5 | 5 | 0 | 0 | 0 | 0 | - |
-| 11 | `12h` | `STORE [82h], AX` | 14 | 14h | 5 | 5 | 0 | 0 | 0 | 0 | M[82h] = 05h |
+| 11 | `12h` | `STORE [082h], AX` | 14 | 14h | 5 | 5 | 0 | 0 | 0 | 0 | M[082h] = 05h |
 | 12 | `14h` | `JMP 04h` | 13 | 04h | 5 | 5 | 0 | 0 | 0 | 0 | salta a 04h |
-| 13 | `04h` | `LOAD BX, [81h]` | 14 | 06h | 5 | 2 | 0 | 0 | 0 | 0 | BX = M[81h] |
+| 13 | `04h` | `LOAD BX, [081h]` | 14 | 06h | 5 | 2 | 0 | 0 | 0 | 0 | BX = M[081h] |
 | 14 | `06h` | `CMP BX, 00h` | 15 | 08h | 5 | 2 | 0 | 0 | 0 | 0 | solo flags |
 | 15 | `08h` | `JZ 16h` | 14 | 0Ah | 5 | 2 | 0 | 0 | 0 | 0 | no salta |
 | 16 | `0Ah` | `DEC BX` | 9 | 0Bh | 5 | 1 | 0 | 0 | 0 | 0 | - |
-| 17 | `0Bh` | `STORE [81h], BX` | 14 | 0Dh | 5 | 1 | 0 | 0 | 0 | 0 | M[81h] = 01h |
-| 18 | `0Dh` | `LOAD AX, [82h]` | 14 | 0Fh | 5 | 1 | 0 | 0 | 0 | 0 | AX = M[82h] |
-| 19 | `0Fh` | `LOAD BX, [80h]` | 14 | 11h | 5 | 5 | 0 | 0 | 0 | 0 | BX = M[80h] |
+| 17 | `0Bh` | `STORE [081h], BX` | 14 | 0Dh | 5 | 1 | 0 | 0 | 0 | 0 | M[081h] = 01h |
+| 18 | `0Dh` | `LOAD AX, [082h]` | 14 | 0Fh | 5 | 1 | 0 | 0 | 0 | 0 | AX = M[082h] |
+| 19 | `0Fh` | `LOAD BX, [080h]` | 14 | 11h | 5 | 5 | 0 | 0 | 0 | 0 | BX = M[080h] |
 | 20 | `11h` | `ADD AX, BX` | 10 | 12h | 10 | 5 | 0 | 0 | 0 | 0 | - |
-| 21 | `12h` | `STORE [82h], AX` | 14 | 14h | 10 | 5 | 0 | 0 | 0 | 0 | M[82h] = 0Ah |
+| 21 | `12h` | `STORE [082h], AX` | 14 | 14h | 10 | 5 | 0 | 0 | 0 | 0 | M[082h] = 0Ah |
 | 22 | `14h` | `JMP 04h` | 13 | 04h | 10 | 5 | 0 | 0 | 0 | 0 | salta a 04h |
-| 23 | `04h` | `LOAD BX, [81h]` | 14 | 06h | 10 | 1 | 0 | 0 | 0 | 0 | BX = M[81h] |
+| 23 | `04h` | `LOAD BX, [081h]` | 14 | 06h | 10 | 1 | 0 | 0 | 0 | 0 | BX = M[081h] |
 | 24 | `06h` | `CMP BX, 00h` | 15 | 08h | 10 | 1 | 0 | 0 | 0 | 0 | solo flags |
 | 25 | `08h` | `JZ 16h` | 14 | 0Ah | 10 | 1 | 0 | 0 | 0 | 0 | no salta |
 | 26 | `0Ah` | `DEC BX` | 9 | 0Bh | 10 | 0 | 1 | 0 | 0 | 0 | - |
-| 27 | `0Bh` | `STORE [81h], BX` | 14 | 0Dh | 10 | 0 | 1 | 0 | 0 | 0 | M[81h] = 00h |
-| 28 | `0Dh` | `LOAD AX, [82h]` | 14 | 0Fh | 10 | 0 | 1 | 0 | 0 | 0 | AX = M[82h] |
-| 29 | `0Fh` | `LOAD BX, [80h]` | 14 | 11h | 10 | 5 | 1 | 0 | 0 | 0 | BX = M[80h] |
+| 27 | `0Bh` | `STORE [081h], BX` | 14 | 0Dh | 10 | 0 | 1 | 0 | 0 | 0 | M[081h] = 00h |
+| 28 | `0Dh` | `LOAD AX, [082h]` | 14 | 0Fh | 10 | 0 | 1 | 0 | 0 | 0 | AX = M[082h] |
+| 29 | `0Fh` | `LOAD BX, [080h]` | 14 | 11h | 10 | 5 | 1 | 0 | 0 | 0 | BX = M[080h] |
 | 30 | `11h` | `ADD AX, BX` | 10 | 12h | 15 | 5 | 0 | 0 | 0 | 0 | - |
-| 31 | `12h` | `STORE [82h], AX` | 14 | 14h | 15 | 5 | 0 | 0 | 0 | 0 | M[82h] = 0Fh |
+| 31 | `12h` | `STORE [082h], AX` | 14 | 14h | 15 | 5 | 0 | 0 | 0 | 0 | M[082h] = 0Fh |
 | 32 | `14h` | `JMP 04h` | 13 | 04h | 15 | 5 | 0 | 0 | 0 | 0 | salta a 04h |
-| 33 | `04h` | `LOAD BX, [81h]` | 14 | 06h | 15 | 0 | 0 | 0 | 0 | 0 | BX = M[81h] |
+| 33 | `04h` | `LOAD BX, [081h]` | 14 | 06h | 15 | 0 | 0 | 0 | 0 | 0 | BX = M[081h] |
 | 34 | `06h` | `CMP BX, 00h` | 15 | 08h | 15 | 0 | 1 | 0 | 0 | 0 | solo flags |
 | 35 | `08h` | `JZ 16h` | 14 | 16h | 15 | 0 | 1 | 0 | 0 | 0 | ZF=1: salta a 16h |
 | 36 | `16h` | `HLT` | 7 | 17h | 15 | 0 | 1 | 0 | 0 | 0 | fin |

@@ -11,6 +11,8 @@
 #    6. ISA (#4)           los 256 bytes frente a un modelo independiente:
 #                          desensamblado, ida y vuelta y ejecución real; casos
 #                          límite de la ALU con CX y DX
+#    7. Direcciones de 9 bits  STORE/LOAD en 000h, 0FFh, 100h y 1FFh, etiqueta
+#                          en 180h, MAR, ventana, Log e inspector, y errores
 #  -RecargarVba   reemplaza antes el código VBA con el de ..\vba\
 #  -Guardar       al final deja el ejemplo 1 cargado y guarda el libro
 #  -Exhaustiva    en la sección 6 ejecuta los 256 bytes en los dos estados
@@ -89,6 +91,12 @@ try {
         @('NOT CX',             'OK 1 bytes | bytes: 6A'),
         @('mov cx, [0x90]',     'OK 2 bytes | bytes: 22 90'),
         @('MOV [91h], DX',      'OK 2 bytes | bytes: 2B 91'),
+        # direcciones de datos de 9 bits: A8 en el bit 2 del opcode (#11)
+        @('LOAD CX, [1A0h]',    'OK 2 bytes | bytes: 26 A0'),
+        @('STORE [1FFh], DX',   'OK 2 bytes | bytes: 2F FF'),
+        @('LOAD AX, [100h]',    'OK 2 bytes | bytes: 24 00'),
+        @('MOV [180h], BX',     'OK 2 bytes | bytes: 2D 80'),
+        @('MOV DX, [0x1FF]',    'OK 2 bytes | bytes: 27 FF'),
         @('JMP 10',             'OK 2 bytes | bytes: A0 0A'),
         @('JE 20h',             'OK 2 bytes | bytes: A1 20'),
         @('JNC 5',              'OK 2 bytes | bytes: A4 05'),
@@ -103,7 +111,10 @@ try {
         @('MOV CX, CX',         'ERR*no soportada*'),
         @('INC EX',             'ERR*necesita un registro*EX*'),
         @('DX: HLT',            'ERR*reservado*DX*'),
-        @('cx: HLT',            'ERR*reservado*cx*')
+        @('cx: HLT',            'ERR*reservado*cx*'),
+        @('LOAD AX, [200h]',    'ERR*1FFh*'),
+        @('MOV AX, [-1]',       'ERR*negativa*'),
+        @('JMP 100h',           'ERR*000h-0FFh*')
     )
     foreach ($l in $lineas) { Comprobar $l[0] ([string]$xl.Run('Test_Linea', $l[0])) $l[1] }
 
@@ -219,11 +230,13 @@ try {
     # Modelo independiente, escrito desde las reglas de #4 (no lee ModISA):
     # nibble alto = operación y nibble bajo = modo; pares reg, reg con
     # k = nibble - 4, destino = k \ 3 y fuente = k mod 3 (+1 si >= destino).
-    # Sin A8 = 1 ni E/S: esos 16 opcodes quedan reservados.
+    # LOAD/STORE: bit 2 = A8 (dirección de 9 bits). Sin E/S: B0h-B7h quedan
+    # reservados.
     $REG = @('AX', 'BX', 'CX', 'DX')
     $DOS = @{ 1 = 'MOV'; 3 = 'ADD'; 4 = 'SUB'; 5 = 'CMP'; 7 = 'AND'; 8 = 'OR'; 9 = 'XOR' }
     $SALTOS = @('JMP', 'JZ', 'JNZ', 'JC', 'JNC', 'JS', 'JNS')
     function Hx([int]$v) { '{0:X2}h' -f ($v -band 0xFF) }
+    function HxV([int]$v) { '{0:X3}h' -f ($v -band 0x1FF) }
     # mn, destino, fuente (registro, IMM o MEM) y bytes; $null si no está definido
     function ModeloIsa([int]$op) {
         $hi = $op -shr 4; $lo = $op -band 0xF
@@ -235,8 +248,8 @@ try {
             if ($si -ge $di) { $si++ }
             return @{ mn = $DOS[$hi]; d = $REG[$di]; s = $REG[$si]; n = 1 }
         }
-        if ($hi -eq 2 -and $lo -le 3) { return @{ mn = 'LOAD'; d = $REG[$lo]; s = 'MEM'; n = 2 } }
-        if ($hi -eq 2 -and $lo -ge 8 -and $lo -le 11) { return @{ mn = 'STORE'; d = 'MEM'; s = $REG[$lo - 8]; n = 2 } }
+        if ($hi -eq 2 -and $lo -le 7) { return @{ mn = 'LOAD'; d = $REG[$lo % 4]; s = 'MEM'; n = 2; a8 = ($lo -band 4) * 64 } }
+        if ($hi -eq 2) { return @{ mn = 'STORE'; d = 'MEM'; s = $REG[$lo % 4]; n = 2; a8 = ($lo -band 4) * 64 } }
         if ($hi -eq 6 -and $lo -le 11) { return @{ mn = @('INC', 'DEC', 'NOT')[($lo - $lo % 4) / 4]; d = $REG[$lo % 4]; s = ''; n = 1 } }
         if ($hi -eq 0xA -and $lo -le 6) { return @{ mn = $SALTOS[$lo]; d = 'DIR'; s = ''; n = 2 } }
         return $null
@@ -245,8 +258,8 @@ try {
         $m = ModeloIsa $op
         if (-not $m) { return "DB $(Hx $op)" }
         if ($m.mn -eq 'HLT' -or $m.mn -eq 'NOP') { return $m.mn }
-        if ($m.mn -eq 'LOAD') { return "LOAD $($m.d), [$(Hx $arg)]" }
-        if ($m.mn -eq 'STORE') { return "STORE [$(Hx $arg)], $($m.s)" }
+        if ($m.mn -eq 'LOAD') { return "LOAD $($m.d), [$(HxV ($m.a8 + $arg))]" }
+        if ($m.mn -eq 'STORE') { return "STORE [$(HxV ($m.a8 + $arg))], $($m.s)" }
         if ($m.d -eq 'DIR') { return "$($m.mn) $(Hx $arg)" }
         if ($m.s -eq 'IMM') { return "$($m.mn) $($m.d), $(Hx $arg)" }
         if ($m.s) { return "$($m.mn) $($m.d), $($m.s)" }
@@ -264,6 +277,8 @@ try {
             $x = if ($REG -contains $m.d) { $r[$m.d] } else { 0 }
             $y = if ($m.s -eq 'IMM') { $arg } elseif ($REG -contains $m.s) { $r[$m.s] } else { 0 }
             $res = $null
+            # LOAD/STORE usan la dirección 090h o 190h (A8): sin MMU, las dos
+            # caen en la celda 90h, que es la que guarda $dato / $mem
             switch ($m.mn) {
                 'HLT' { $alto = 'HLT' }
                 'MOV' { $r[$m.d] = $y }
@@ -295,8 +310,8 @@ try {
 
     # desensamblado de los 256 bytes frente al modelo
     $definidos = @(0..255 | Where-Object { ModeloIsa $_ })
-    $reservados = @(0x24..0x27) + @(0x2C..0x2F) + @(0xB0..0xB7)
-    Comprobar 'Opcodes del diseño' ("{0} ejecutables + {1} reservados = {2}; {3} inválidos" -f $definidos.Count, $reservados.Count, ($definidos.Count + $reservados.Count), (256 - $definidos.Count - $reservados.Count)) '141 ejecutables + 16 reservados = 157; 99 inválidos'
+    $reservados = @(0xB0..0xB7)
+    Comprobar 'Opcodes del diseño' ("{0} ejecutables + {1} reservados = {2}; {3} inválidos" -f $definidos.Count, $reservados.Count, ($definidos.Count + $reservados.Count), (256 - $definidos.Count - $reservados.Count)) '149 ejecutables + 8 reservados = 157; 99 inválidos'
     $difs = @(0..255 | Where-Object { [string]$xl.Run('Test_Texto', $_, 0x90) -cne (TextoModelo $_ 0x90) })
     Comprobar 'Desensamblado de los 256 bytes' ("{0} diferencias{1}" -f $difs.Count, $(if ($difs) { ' (primera ' + (Hx $difs[0]) + ': ' + $xl.Run('Test_Texto', $difs[0], 0x90) + ')' })) '0 diferencias'
 
@@ -320,7 +335,7 @@ try {
         Comprobar ("Ejecución ({0}; {1})" -f $txtRegs, $e.fl) ("{0} de {1}{2}" -f ($e.ops.Count - $malos.Count), $e.ops.Count, $nota) ("{0} de {0}" -f $e.ops.Count)
     }
     $avisan = @($reservados | Where-Object { [void]$xl.Run('Test_Instr', $_, 0x90, '0,0,0,0', '0000', 0); [string]$ws.Range('ESTADO').Value2 -like '*reservado*' })
-    Comprobar 'Reservados: se detienen y avisan' ("{0} de {1}" -f $avisan.Count, $reservados.Count) '16 de 16'
+    Comprobar 'Reservados: se detienen y avisan' ("{0} de {1}" -f $avisan.Count, $reservados.Count) ('{0} de {0}' -f $reservados.Count)
 
     # casos límite de la sección 1 repetidos con CX y DX como operandos
     $casosCxDx = @(
@@ -340,6 +355,38 @@ try {
         @('NOT CX  0Fh (no toca flags)',   0x6A, 0,   '0,0,15,0',    '1010', '0 0 240 0|1010|01h|5Ah|-')
     )
     foreach ($c in $casosCxDx) { Comprobar $c[0] ([string]$xl.Run('Test_Instr', $c[1], $c[2], $c[3], $c[4], 0x5A)) $c[5] }
+
+    Write-Host "`n7. Direcciones de datos de 9 bits"
+    # STORE y LOAD de ida y vuelta en los extremos de cada mitad del espacio
+    # virtual; el bit A8 aparece en los opcodes (28h/2Ch, 21h/25h)
+    foreach ($va in 0x000, 0x0FF, 0x100, 0x1FF) {
+        $dirTxt = '{0:X3}h' -f $va
+        $a8 = if ($va -ge 0x100) { 4 } else { 0 }
+        $res = [string]$xl.Run('Test_Programa', "MOV AX, 5Ah|STORE [$dirTxt], AX|LOAD BX, [$dirTxt]|HLT", 200)
+        $obt = "{0} | {1} | {2} | M={3}" -f $res, $xl.Run('Test_Editor', 2), $xl.Run('Test_Editor', 3), $xl.Run('Test_MemV', $va)
+        $esp = "OK | AX=90 BX=90 CX=0 DX=0 ZF=0 CF=0 SF=0 OF=0 HLT | 002 | {0:X2} {1:X2} | 004 | {2:X2} {1:X2} | M=90" -f (0x28 + $a8), ($va -band 0xFF), (0x21 + $a8)
+        Comprobar "STORE y LOAD en $dirTxt" $obt $esp
+    }
+    # una etiqueta en 180h usada por LOAD: el dato va a la celda 80h
+    $res = [string]$xl.Run('Test_Programa', 'LOAD AX, [V]|HLT|ORG 180h|V: DB 7', 200)
+    Comprobar 'Etiqueta en 180h' ("{0} | {1} | {2}" -f $res, $xl.Run('Test_Editor', 1), $xl.Run('Test_Editor', 4)) 'OK | AX=7 BX=0 CX=0 DX=0 * HLT | 000 | 24 80 | 180 | 07'
+    $lg = $wb.Worksheets.Item('Log')
+    $marLog = @(2..($lg.Cells($lg.Rows.Count, 1).End(-4162).Row) | ForEach-Object { [string]$lg.Cells($_, 9).Text }) -contains '0x180'
+    Comprobar 'Log: MAR con 9 bits' "0x180 en la columna MAR: $marLog" '0x180 en la columna MAR: True'
+    [void]$xl.Run('MemVentana', 0x180)
+    Comprobar 'Ventana de memoria en 180h' ("{0} {1}" -f $ws.Shapes.Item('MEMW_D4').TextFrame2.TextRange.Text, $ws.Shapes.Item('MEMW_H4').TextFrame2.TextRange.Text) '180h 07'
+    Comprobar 'Chip del MAR con 9 bits' ([string]$xl.Run('Test_Reg', 'MAR', 0x1A0)) '416 | 1A0h'
+    [void]$xl.Run('MemInspeccionar', 0x80)
+    Comprobar 'Inspector: direcciones virtuales' ([string]$ws.Range('INSP_DIR').Value2) '*VA 080h y 180h'
+    $dis = @(@(0x20, 0x80), @(0x26, 0xA0), @(0x2F, 0xFF)) | ForEach-Object { [string]$xl.Run('Test_Texto', $_[0], $_[1]) }
+    Comprobar 'Desensamblado con A8' ($dis -join ' / ') 'LOAD AX, `[080h`] / LOAD CX, `[1A0h`] / STORE `[1FFh`], DX'
+    # errores: fuera del espacio, código fuera de 000h-0FFh y dos datos en una celda
+    $errores = @(
+        @('ORG 1FFh + DB 1, 2',          'ORG 1FFh|DB 1, 2',                    'ERR*1FFh*'),
+        @('Código en 100h',              'ORG 100h|HLT',                        'ERR*000h-0FFh*'),
+        @('0A0h y 1A0h en una celda',    'HLT|ORG 0A0h|A: DB 1|ORG 1A0h|B: DB 2', 'ERR*misma celda*A0h*0A0h*')
+    )
+    foreach ($er in $errores) { Comprobar $er[0] ([string]$xl.Run('Test_Programa', $er[1], 200)) $er[2] }
 
     if ($Guardar) {
         [void]$xl.Run('Test_Cargar', '1. Multiplicación por sumas sucesivas')

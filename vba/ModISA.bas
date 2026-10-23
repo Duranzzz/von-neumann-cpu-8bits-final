@@ -23,9 +23,12 @@ Option Explicit
 '  mas 1 si es >= destino.
 '  HLT vale 00h a proposito: una zona de memoria vacia detiene la CPU.
 '
+'  LOAD y STORE forman una direccion virtual de 9 bits: A8 (bit 2 del
+'  opcode) y los 8 bits bajos en el byte de operando. A8 = 0: 000h-0FFh
+'  (20h-23h, 28h-2Bh); A8 = 1: 100h-1FFh (24h-27h, 2Ch-2Fh).
+'
 '  Reservados (la ISA los define, pero aun no se ejecutan; la CPU se
 '  detiene como ante un opcode invalido):
-'    24h-27h y 2Ch-2Fh  LOAD/STORE con A8 = 1 (datos 100h-1FFh)
 '    B0h-B7h            IN y OUT
 '
 '  Tipos de operando:  AX | BX | CX | DX | IMM (inmediato) | MEM ([dir]) | DIR (destino de salto)
@@ -91,10 +94,13 @@ Public Sub IsaInit()
 
     Def16 &H10, "MOV", "", "TRANS", "{d} <- {s}"
 
-    ' LOAD/STORE con A8 = 0 (datos 00h-FFh). Los de A8 = 1 estan reservados
+    ' LOAD/STORE: A8 = 0 para 000h-0FFh y A8 = 1 para 100h-1FFh (dir = byte
+    ' de operando). IsaBuscar devuelve el de A8 = 0; el ensamblador pone A8
     For r = 0 To 3
         Def &H20 + r, "LOAD", IsaRegistro(r), "MEM", 2, "", "MEMR", IsaRegistro(r) & " <- M[dir]"
+        Def &H24 + r, "LOAD", IsaRegistro(r), "MEM", 2, "", "MEMR", IsaRegistro(r) & " <- M[100h + dir]"
         Def &H28 + r, "STORE", "MEM", IsaRegistro(r), 2, "", "MEMW", "M[dir] <- " & IsaRegistro(r)
+        Def &H2C + r, "STORE", "MEM", IsaRegistro(r), 2, "", "MEMW", "M[100h + dir] <- " & IsaRegistro(r)
     Next r
 
     Def16 &H30, "ADD", "ZCSO", "ALU", "{d} <- {d} + {s}"
@@ -131,11 +137,9 @@ Public Function IsaExiste(ByVal op As Long) As Boolean
 End Function
 
 ' Opcode reservado: la ISA lo define pero aun no se ejecuta. Devuelve la
-' instruccion que sera ("LOAD AX, [1xxh]", "OUT [LCD], CX") o "" si no lo es
+' instruccion que sera ("IN AX, [KBD]", "OUT [LCD], CX") o "" si no lo es
 Public Function IsaReservado(ByVal op As Long) As String
     Select Case op
-        Case &H24 To &H27: IsaReservado = "LOAD " & IsaRegistro(op) & ", [1xxh]"
-        Case &H2C To &H2F: IsaReservado = "STORE [1xxh], " & IsaRegistro(op)
         Case &HB0 To &HB3: IsaReservado = "IN " & IsaRegistro(op) & ", [KBD]"
         Case &HB4 To &HB7: IsaReservado = "OUT [LCD], " & IsaRegistro(op)
     End Select
@@ -183,45 +187,51 @@ Public Function IsaEsMnemonica(ByVal mn As String) As Boolean
     IsaEsMnemonica = False
 End Function
 
+' Direccion virtual de 9 bits de un LOAD/STORE: A8 (bit 2 del opcode) y
+' los 8 bits bajos del byte de operando
+Public Function IsaDireccion(ByVal op As Long, ByVal arg As Long) As Long
+    IsaDireccion = (op And 4) * 64 + (arg And &HFF)
+End Function
+
 ' Texto de un operando para el desensamblado
-Private Function TextoOperando(ByVal tipo As String, ByVal arg As Long) As String
+Private Function TextoOperando(ByVal tipo As String, ByVal op As Long, ByVal arg As Long) As String
     Select Case tipo
         Case "AX", "BX", "CX", "DX": TextoOperando = tipo
         Case "IMM": TextoOperando = HexH(arg)
-        Case "MEM": TextoOperando = "[" & HexH(arg) & "]"
+        Case "MEM": TextoOperando = "[" & HexV(IsaDireccion(op, arg)) & "]"
         Case "DIR": TextoOperando = HexH(arg)
         Case Else: TextoOperando = ""
     End Select
 End Function
 
-' Desensamblado: "ADD AX, 05h"  "LOAD BX, [80h]"  "JZ 0Ah"
+' Desensamblado: "ADD AX, 05h"  "LOAD BX, [080h]"  "STORE [1A0h], CX"  "JZ 0Ah"
 Public Function IsaTexto(ByVal op As Long, ByVal arg As Long) As String
     Dim s As String
     If Not IsaExiste(op) Then IsaTexto = "DB " & HexH(op): Exit Function
     With mTabla(op)
         s = .Mnem
-        If Len(.Op1) > 0 Then s = s & " " & TextoOperando(.Op1, arg)
-        If Len(.Op2) > 0 Then s = s & ", " & TextoOperando(.Op2, arg)
+        If Len(.Op1) > 0 Then s = s & " " & TextoOperando(.Op1, op, arg)
+        If Len(.Op2) > 0 Then s = s & ", " & TextoOperando(.Op2, op, arg)
     End With
     IsaTexto = s
 End Function
 
-' Formato generico: "ADD AX, imm8"
+' Formato generico: "ADD AX, imm8"  "LOAD AX, [1xxh]"
 Public Function IsaFormato(ByVal op As Long) As String
     Dim s As String
     If Not IsaExiste(op) Then IsaFormato = "?": Exit Function
     With mTabla(op)
         s = .Mnem
-        If Len(.Op1) > 0 Then s = s & " " & NombreTipo(.Op1)
-        If Len(.Op2) > 0 Then s = s & ", " & NombreTipo(.Op2)
+        If Len(.Op1) > 0 Then s = s & " " & NombreTipo(.Op1, op)
+        If Len(.Op2) > 0 Then s = s & ", " & NombreTipo(.Op2, op)
     End With
     IsaFormato = s
 End Function
 
-Private Function NombreTipo(ByVal tipo As String) As String
+Private Function NombreTipo(ByVal tipo As String, ByVal op As Long) As String
     Select Case tipo
         Case "IMM": NombreTipo = "imm8"
-        Case "MEM": NombreTipo = "[dir]"
+        Case "MEM": NombreTipo = IIf((op And 4) <> 0, "[1xxh]", "[0xxh]")
         Case "DIR": NombreTipo = "dir"
         Case Else: NombreTipo = tipo
     End Select
@@ -232,7 +242,7 @@ Public Function IsaModo(ByVal op As Long) As String
     If Not IsaExiste(op) Then IsaModo = "?": Exit Function
     With mTabla(op)
         If .Op1 = "MEM" Or .Op2 = "MEM" Then
-            IsaModo = "directo (memoria)"
+            IsaModo = "directo, A8 = " & IIf((op And 4) <> 0, "1", "0")
         ElseIf .Op1 = "DIR" Then
             IsaModo = "salto directo"
         ElseIf .Op2 = "IMM" Then

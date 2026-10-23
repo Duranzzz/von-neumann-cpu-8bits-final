@@ -282,6 +282,45 @@ Public Function Test_Mem(ByVal d As Long) As Long
     Test_Mem = MemRead(d)
 End Function
 
+' Byte de una direccion virtual (000h-1FFh), en la celda que le corresponde
+Public Function Test_MemV(ByVal va As Long) As Long
+    Test_MemV = MemRead(AccesoDireccionFisica(va))
+End Function
+
+' Ensambla un programa de varias lineas (separadas por "|"), lo carga como
+' LOAD y lo ejecuta hasta HLT o maxMicro micro-operaciones. Devuelve el
+' resultado del ensamblador y, si fue bien, "| AX=.. BX=.. CX=.. DX=.. ZF=..".
+Public Function Test_Programa(ByVal lineas As String, ByVal maxMicro As Long) As String
+    Dim cod As Range, v As Variant, k As Long, res As String
+    On Error GoTo fallo
+    Set cod = Sim().Range("EDITOR_COD")
+    Application.EnableEvents = False
+    cod.ClearContents
+    v = Split(lineas, "|")
+    For k = 0 To UBound(v)
+        cod.Cells(k + 1, 1).Value = "'" & Trim$(CStr(v(k)))
+    Next k
+    Application.EnableEvents = True
+    CpuReset
+    AccesoReiniciar
+    LogLimpiar
+    res = Ensamblar()
+    If Left$(res, 2) <> "OK" Then Test_Programa = res: Exit Function
+    res = Test_Correr(maxMicro)
+    If Left$(res, 3) = "ERR" Then Test_Programa = res: Exit Function
+    Test_Programa = "OK | " & Test_Regs() & " " & TextoFlags() & IIf(CpuNum(R_HALT) = 1, " HLT", "")
+    Exit Function
+fallo:
+    Application.EnableEvents = True
+    Test_Programa = "ERR " & Err.Description
+End Function
+
+' Columnas Dir y Bytes de una linea del editor: "180 | 07"
+Public Function Test_Editor(ByVal fila As Long) As String
+    Test_Editor = CStr(Sim().Range("EDITOR_DIR").Cells(fila, 1).Value) & " | " & _
+                  CStr(Sim().Range("EDITOR_HEX").Cells(fila, 1).Value)
+End Function
+
 ' Contadores de la interfaz de acceso a memoria: "I=n D=n W=n"
 Public Function Test_Accesos() As String
     Test_Accesos = AccesoContadores()
@@ -481,8 +520,8 @@ Public Function Doc_TrazaMarkdown(ByVal ejemplo As String, ByVal maxInstr As Lon
         texto = IsaTexto(op, arg)
         g = IsaInfo(op).Grupo
         Select Case g
-            Case "MEMW": mem = "M[" & HexH(arg) & "] = " & HexH(MemRead(arg))
-            Case "MEMR": mem = IsaInfo(op).Op1 & " = M[" & HexH(arg) & "]"
+            Case "MEMW": mem = "M[" & HexV(IsaDireccion(op, arg)) & "] = " & HexH(MemRead(AccesoDireccionFisica(IsaDireccion(op, arg))))
+            Case "MEMR": mem = IsaInfo(op).Op1 & " = M[" & HexV(IsaDireccion(op, arg)) & "]"
             Case "SALTO"
                 If IsaCondicion(op) = "" Then
                     mem = "salta a " & HexH(arg)
