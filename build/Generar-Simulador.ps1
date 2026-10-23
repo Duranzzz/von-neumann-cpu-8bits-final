@@ -230,97 +230,124 @@ try {
     $FIN_X = [double]$ws.Columns('Y').Left
 
     # =============================================================
-    #  EDITOR DE ENSAMBLADOR (celdas B:D)
+    #  COLUMNA IZQUIERDA (celdas B:D): el software. Arriba el catálogo
+    #  de programas (el disco), debajo el editor donde se abren.
     # =============================================================
-    $r = $ws.Range('B3:D3'); $r.Merge(); $r.Value2 = 'Programa en ensamblador'
-    $r.Font.Size = 11.5; $r.Font.Bold = $true; $r.Font.Color = (Hex2Rgb '1F3864')
-    $bb = $r.Borders.Item(9); $bb.LineStyle = 1; $bb.Weight = -4138; $bb.Color = (Hex2Rgb '1F3864')
-    $ws.Range('B4').Value2 = 'Ejemplo:'
-    $ws.Range('B4').Font.Bold = $true
-    $ws.Range('C4').Interior.Color = (Hex2Rgb 'FFF2CC')
-    $ws.Range('C4').Borders.LineStyle = 1
-    $ws.Range('B5').Value2 = 'Dir'; $ws.Range('C5').Value2 = 'Código'; $ws.Range('D5').Value2 = 'Bytes'
-    $h = $ws.Range('B5:D5'); $h.Font.Bold = $true; $h.Interior.Color = (Hex2Rgb '1F3864'); $h.Font.Color = (Hex2Rgb 'FFFFFF')
-    $ed = $ws.Range('B6:D45')
+    $FILA_CAT = 3      # título del catálogo
+    $FILA_EDIT = 6      # título del editor; cabecera en $FILA_EDIT + 1 y 40 líneas debajo
+    $e0 = $FILA_EDIT + 2; $e1 = $e0 + 39
+    foreach ($t in @(@($FILA_CAT, 'Catálogo de programas (disco)'), @($FILA_EDIT, 'Programa en ensamblador'))) {
+        $r = $ws.Range("B$($t[0]):D$($t[0])"); $r.Merge(); $r.Value2 = $t[1]
+        $r.Font.Size = 11.5; $r.Font.Bold = $true; $r.Font.Color = (Hex2Rgb '1F3864')
+        $bb = $r.Borders.Item(9); $bb.LineStyle = 1; $bb.Weight = -4138; $bb.Color = (Hex2Rgb '1F3864')
+    }
+    $ws.Range("B$($FILA_CAT + 1)").Value2 = 'Ejemplo:'
+    $ws.Range("B$($FILA_CAT + 1)").Font.Bold = $true
+    $ws.Range("C$($FILA_CAT + 1)").Interior.Color = (Hex2Rgb 'FFF2CC')
+    $ws.Range("C$($FILA_CAT + 1)").Borders.LineStyle = 1
+    $ws.Range("C$($FILA_CAT + 1)").ShrinkToFit = $true
+    # región reservada para el catálogo completo (T28)
+    $r = $ws.Range("B$($FILA_CAT + 2):D$($FILA_CAT + 2)"); $r.Merge()
+    $r.Value2 = 'Reservado para T28: verificar sintaxis · cargar en páginas virtuales · guardar como'
+    $r.Font.Size = 8; $r.Font.Italic = $true; $r.Font.Color = (Hex2Rgb $PAL.RES_TXT); $r.HorizontalAlignment = -4108
+    $r.Borders.LineStyle = -4115; $r.Borders.Color = (Hex2Rgb $PAL.RES_LINE)
+
+    $ws.Range("B$($FILA_EDIT + 1)").Value2 = 'Dir'; $ws.Range("C$($FILA_EDIT + 1)").Value2 = 'Código'; $ws.Range("D$($FILA_EDIT + 1)").Value2 = 'Bytes'
+    $h = $ws.Range("B$($FILA_EDIT + 1):D$($FILA_EDIT + 1)"); $h.Font.Bold = $true; $h.Interior.Color = (Hex2Rgb '1F3864'); $h.Font.Color = (Hex2Rgb 'FFFFFF')
+    $ed = $ws.Range("B$($e0):D$($e1)")
     $ed.Font.Name = 'Consolas'; $ed.Font.Size = 9
     $ed.Borders.LineStyle = 1; $ed.Borders.Color = (Hex2Rgb 'D9D9D9')
-    $ws.Range('B6:B45').Font.Color = (Hex2Rgb '7F7F7F'); $ws.Range('B6:B45').HorizontalAlignment = -4108
-    $ws.Range('D6:D45').Font.Color = (Hex2Rgb '2F5597')
-    $ws.Range('C6:C45').Interior.Color = (Hex2Rgb 'FFFFFF')
+    $ws.Range("B$($e0):B$($e1)").Font.Color = (Hex2Rgb '7F7F7F'); $ws.Range("B$($e0):B$($e1)").HorizontalAlignment = -4108
+    $ws.Range("D$($e0):D$($e1)").Font.Color = (Hex2Rgb '2F5597')
+    $ws.Range("C$($e0):C$($e1)").Interior.Color = (Hex2Rgb 'FFFFFF')
     # sin esto, una linea larga desborda sobre Bytes y sobre el diagrama
-    $ws.Range('C6:C45').ShrinkToFit = $true
-    $ws.Range('C4').ShrinkToFit = $true
-    $ws.Range('B6:B45').Interior.Color = (Hex2Rgb 'F7F7F7')
-    $ws.Range('D6:D45').Interior.Color = (Hex2Rgb 'F7F7F7')
-    $es = $ws.Range('B46:D48'); $es.Merge(); $es.WrapText = $true; $es.VerticalAlignment = -4160
+    $ws.Range("C$($e0):C$($e1)").ShrinkToFit = $true
+    $ws.Range("B$($e0):B$($e1)").Interior.Color = (Hex2Rgb 'F7F7F7')
+    $ws.Range("D$($e0):D$($e1)").Interior.Color = (Hex2Rgb 'F7F7F7')
+    $es = $ws.Range("B$($e1 + 1):D$($e1 + 2)"); $es.Merge(); $es.WrapText = $true; $es.VerticalAlignment = -4160
     $es.Font.Size = 9; $es.Font.Color = (Hex2Rgb '1F3864')
 
-    Ocultar-AvisoTexto $ws 'B6:B45'
-    Ocultar-AvisoTexto $ws 'D6:D45'
+    Ocultar-AvisoTexto $ws "B$($e0):B$($e1)"
+    Ocultar-AvisoTexto $ws "D$($e0):D$($e1)"
     # Los nombres de rango se crean OCULTOS (3er argumento = $false): con el
     # zoom por debajo del 40 % Excel dibuja en azul el nombre de cada rango
     # visible encima de sus celdas. Ocultos siguen funcionando igual en VBA,
     # formulas y validaciones.
-    foreach ($par in @(@('EDITOR_DIR', 'B6:B45'), @('EDITOR_COD', 'C6:C45'), @('EDITOR_HEX', 'D6:D45'),
-            @('EDITOR_TODO', 'B6:D45'), @('EJEMPLO_SEL', 'C4'), @('ESTADO', 'B46'))) {
+    foreach ($par in @(@('EDITOR_DIR', "B$($e0):B$($e1)"), @('EDITOR_COD', "C$($e0):C$($e1)"), @('EDITOR_HEX', "D$($e0):D$($e1)"),
+            @('EDITOR_TODO', "B$($e0):D$($e1)"), @('EJEMPLO_SEL', "C$($FILA_CAT + 1)"), @('ESTADO', "B$($e1 + 1)"))) {
         [void]$wb.Names.Add($par[0], "='Simulador'!" + ($ws.Range($par[1]).Address()), $false)
     }
 
     # =============================================================
-    #  MATRIZ DE MEMORIA 16 x 16 (celdas H:X)
+    #  COLUMNA DERECHA (celdas H:Y). Arriba el log de micro-operaciones,
+    #  junto a la CPU; abajo la RAM y su inspector, junto a la jerarquía
+    #  de memoria del diagrama.
     # =============================================================
-    $r = $ws.Range('H3:X3'); $r.Merge(); $r.Value2 = 'Main Memory (RAM) · 256 × 8 bits (00h–FFh)'
+    $FILA_LOG = 3      # título del log; 18 líneas debajo
+    $FILA_RAM = 23     # título de la matriz; cabecera en $FILA_RAM + 1 y 16 filas debajo
+    $FILA_INSP = 43     # título del inspector; 5 filas debajo
+    $m0 = $FILA_RAM + 2; $m1 = $m0 + 15
+
+    # =============================================================
+    #  MATRIZ DE MEMORIA 16 x 16
+    # =============================================================
+    $r = $ws.Range("H$($FILA_RAM):X$($FILA_RAM)"); $r.Merge(); $r.Value2 = 'Main Memory (RAM) · 256 × 8 bits (00h–FFh)'
     $r.Font.Size = 11.5; $r.Font.Bold = $true; $r.Font.Color = (Hex2Rgb '1F3864')
     $bb = $r.Borders.Item(9); $bb.LineStyle = 1; $bb.Weight = -4138; $bb.Color = (Hex2Rgb '1F3864')
     $cols16 = @('I', 'J', 'K', 'L', 'M', 'N', 'O', 'P', 'Q', 'R', 'S', 'T', 'U', 'V', 'W', 'X')
     for ($k = 0; $k -lt 16; $k++) {
-        $c = $ws.Range("$($cols16[$k])4"); $c.Value2 = ('{0:X}' -f $k)
-        $f = $ws.Range("H$($k + 5)"); $f.Value2 = "'" + ('{0:X}0' -f $k)
+        $c = $ws.Range("$($cols16[$k])$($FILA_RAM + 1)"); $c.Value2 = ('{0:X}' -f $k)
+        $f = $ws.Range("H$($k + $m0)"); $f.Value2 = "'" + ('{0:X}0' -f $k)
     }
-    $ws.Range('I4:X4').Font.Bold = $true; $ws.Range('I4:X4').HorizontalAlignment = -4108
-    $ws.Range('I4:X4').Interior.Color = (Hex2Rgb '1F3864'); $ws.Range('I4:X4').Font.Color = (Hex2Rgb 'FFFFFF')
-    $ws.Range('H5:H20').Font.Bold = $true; $ws.Range('H5:H20').HorizontalAlignment = -4108
-    $ws.Range('H5:H20').Interior.Color = (Hex2Rgb '1F3864'); $ws.Range('H5:H20').Font.Color = (Hex2Rgb 'FFFFFF')
-    $ws.Range('H4').Interior.Color = (Hex2Rgb '1F3864')
-    $g = $ws.Range('I5:X20')
+    $cab = $ws.Range("I$($FILA_RAM + 1):X$($FILA_RAM + 1)")
+    $cab.Font.Bold = $true; $cab.HorizontalAlignment = -4108
+    $cab.Interior.Color = (Hex2Rgb '1F3864'); $cab.Font.Color = (Hex2Rgb 'FFFFFF')
+    $rot = $ws.Range("H$($m0):H$($m1)")
+    $rot.Font.Bold = $true; $rot.HorizontalAlignment = -4108
+    $rot.Interior.Color = (Hex2Rgb '1F3864'); $rot.Font.Color = (Hex2Rgb 'FFFFFF')
+    $ws.Range("H$($FILA_RAM + 1)").Interior.Color = (Hex2Rgb '1F3864')
+    $g = $ws.Range("I$($m0):X$($m1)")
     $g.Font.Name = 'Consolas'; $g.Font.Size = 9.5; $g.HorizontalAlignment = -4108
-    Ocultar-AvisoTexto $ws 'I5:X20'
+    Ocultar-AvisoTexto $ws "I$($m0):X$($m1)"
     [void]$wb.Names.Add('MEM_GRID', "='Simulador'!" + $g.Address(), $false)
 
     # leyenda
-    $ley = @(@('I21', 'C6DBF5', 'J21', 'Código 00h–7Fh'), @('N21', 'C2EACF', 'O21', 'Datos 80h–FFh'),
-        @('S21', 'FFE699', 'T21', 'leída'), @('V21', 'F8CBAD', 'W21', 'escrita'))
+    $fley = $m1 + 1
+    $ley = @(@("I$fley", 'C6DBF5', "J$fley", 'Código 00h–7Fh'), @("N$fley", 'C2EACF', "O$fley", 'Datos 80h–FFh'),
+        @("S$fley", 'FFE699', "T$fley", 'leída'), @("V$fley", 'F8CBAD', "W$fley", 'escrita'))
     foreach ($l in $ley) {
         $ws.Range($l[0]).Interior.Color = (Hex2Rgb $l[1]); $ws.Range($l[0]).Borders.LineStyle = 1
         $ws.Range($l[2]).Value2 = $l[3]; $ws.Range($l[2]).Font.Size = 8.5
     }
-    foreach ($sg in @(@('Y5:Y12', 'SEGMENTO DE CÓDIGO', 'C6DBF5', '2C4A7A'), @('Y13:Y20', 'SEGMENTO DE DATOS', 'C2EACF', '2D6A4A'))) {
+    foreach ($sg in @(@("Y$($m0):Y$($m0 + 7)", 'SEGMENTO DE CÓDIGO', 'C6DBF5', '2C4A7A'), @("Y$($m0 + 8):Y$($m1)", 'SEGMENTO DE DATOS', 'C2EACF', '2D6A4A'))) {
         $rs = $ws.Range($sg[0]); $rs.Merge(); $rs.Value2 = $sg[1]; $rs.Orientation = 90
         $rs.HorizontalAlignment = -4108; $rs.VerticalAlignment = -4108; $rs.WrapText = $false
         $rs.Font.Bold = $true; $rs.Font.Size = 7.5; $rs.Font.Color = (Hex2Rgb $sg[3]); $rs.Interior.Color = (Hex2Rgb $sg[2])
     }
-    $ws.Range('H22').Value2 = 'Marco azul grueso = celda a la que apunta el PC. Puedes escribir un byte en cualquier celda (hex, #123 decimal).'
-    $ws.Range('H22').Font.Size = 8; $ws.Range('H22').Font.Italic = $true; $ws.Range('H22').Font.Color = (Hex2Rgb '595959')
+    $nota = $ws.Range("H$($m1 + 2)")
+    $nota.Value2 = 'Marco azul grueso = celda a la que apunta el PC. Puedes escribir un byte en cualquier celda (hex, #123 decimal).'
+    $nota.Font.Size = 8; $nota.Font.Italic = $true; $nota.Font.Color = (Hex2Rgb '595959')
 
     # inspector
-    $r = $ws.Range('H23:X23'); $r.Merge(); $r.Value2 = 'Inspector de celda  ·  selecciona una celda de la matriz'
+    $r = $ws.Range("H$($FILA_INSP):X$($FILA_INSP)"); $r.Merge(); $r.Value2 = 'Inspector de celda  ·  selecciona una celda de la matriz'
     $r.Font.Bold = $true; $r.Font.Size = 10.5; $r.Font.Color = (Hex2Rgb '1F3864')
     $bb = $r.Borders.Item(9); $bb.LineStyle = 1; $bb.Weight = 2; $bb.Color = (Hex2Rgb '1F3864')
-    $filasInsp = @(@(24, 'Dirección', 'INSP_DIR'), @(25, 'Hexadecimal', 'INSP_HEX'), @(26, 'Binario', 'INSP_BIN'),
-        @(27, 'Decimal', 'INSP_DEC'), @(28, 'Mnemónico', 'INSP_MNEM'))
+    $filasInsp = @(@(1, 'Dirección', 'INSP_DIR'), @(2, 'Hexadecimal', 'INSP_HEX'), @(3, 'Binario', 'INSP_BIN'),
+        @(4, 'Decimal', 'INSP_DEC'), @(5, 'Mnemónico', 'INSP_MNEM'))
     foreach ($fi in $filasInsp) {
-        $e = $ws.Range("H$($fi[0]):K$($fi[0])"); $e.Merge(); $e.Value2 = $fi[1]; $e.Font.Bold = $true
-        $v = $ws.Range("L$($fi[0]):X$($fi[0])"); $v.Merge(); $v.Font.Name = 'Consolas'; $v.Font.Size = 9.5
+        $fila = $FILA_INSP + $fi[0]
+        $e = $ws.Range("H$($fila):K$($fila)"); $e.Merge(); $e.Value2 = $fi[1]; $e.Font.Bold = $true
+        $v = $ws.Range("L$($fila):X$($fila)"); $v.Merge(); $v.Font.Name = 'Consolas'; $v.Font.Size = 9.5
         $v.Interior.Color = (Hex2Rgb 'FAFAFA'); $v.Borders.LineStyle = 1; $v.Borders.Color = (Hex2Rgb 'D9D9D9')
-        [void]$wb.Names.Add($fi[2], "='Simulador'!" + $ws.Range("L$($fi[0])").Address(), $false)
+        [void]$wb.Names.Add($fi[2], "='Simulador'!" + $ws.Range("L$($fila)").Address(), $false)
     }
 
     # panel del log (fórmulas sobre la hoja Log: lo más reciente arriba)
-    $r = $ws.Range('H30:X30'); $r.Merge(); $r.Value2 = 'Log de micro-operaciones  ·  lo más reciente arriba (historial completo en la hoja Log)'
+    $r = $ws.Range("H$($FILA_LOG):X$($FILA_LOG)"); $r.Merge(); $r.Value2 = 'Log de micro-operaciones  ·  lo más reciente arriba (historial completo en la hoja Log)'
     $r.Font.Bold = $true; $r.Font.Size = 10.5; $r.Font.Color = (Hex2Rgb '1F3864')
     $bb = $r.Borders.Item(9); $bb.LineStyle = 1; $bb.Weight = 2; $bb.Color = (Hex2Rgb '1F3864')
     for ($k = 1; $k -le 18; $k++) {
-        $fila = 30 + $k
+        $fila = $FILA_LOG + $k
         $m = $ws.Range("H$($fila):X$($fila)"); $m.Merge()
         $m.Formula = ('=IF(COUNTA(Log!$A:$A)-{0}>1,INDEX(Log!$Q:$Q,COUNTA(Log!$A:$A)-{0}),"")' -f ($k - 1))
         $m.Font.Name = 'Consolas'; $m.Font.Size = 8.5
@@ -333,7 +360,7 @@ try {
     # =============================================================
     [void](Nueva-Etiqueta $ws 'LBL_TITULO' 6 3 275 26 'Simulador de CPU · 8 bits' 17 $true '1F3864' 1)
     [void](Nueva-Etiqueta $ws 'LBL_SUBTITULO' 6 28 275 26 'Von Neumann · ISA x86 simplificada · 256 B de RAM · ciclo Fetch → Decode → Execute → Store' 8 $false '595959' 1 $true 1)
-    $bx = $script:DX; $by = 12; $bh = 32
+    $by = 12; $bh = 32
     $botones = @(
         @('BTN_LOAD', 'LOAD', 'Btn_Load', '1F3864', 64),
         @('BTN_STEP', 'STEP', 'Btn_Step', '2E75B6', 60),
@@ -342,6 +369,10 @@ try {
         @('BTN_PAUSE', 'PAUSE ‖', 'Btn_Pause', 'BF8F00', 76),
         @('BTN_RESET', '↺ RESET', 'Btn_Reset', 'C00000', 72)
     )
+    # la barra (botones, velocidad y casilla) va centrada sobre el diagrama
+    $anchoBarra = 8 + 162 + 110
+    foreach ($b in $botones) { $anchoBarra += $b[4] + 6 }
+    $bx = $script:DX + ((PL $LAM_W) - $anchoBarra) / 2
     foreach ($b in $botones) {
         [void](Nuevo-Boton $ws $b[0] $bx $by $b[4] $bh $b[1] $b[2] $b[3])
         $bx += $b[4] + 6
@@ -365,8 +396,8 @@ try {
     $kpi.Fill.Visible = -1; $kpi.Fill.ForeColor.RGB = (Hex2Rgb 'E3EAF6'); $kpi.TextFrame2.MarginLeft = 8; $kpi.TextFrame2.VerticalAnchor = 3
     [void](Nueva-Etiqueta $ws 'LBL_AYUDA' $GX 30 ($FIN_X - $GX) 24 'STEP = 1 micro-operación (1 ciclo de reloj) · STEP INSTR = 1 instrucción · RUN usa la velocidad del deslizador; sin "Animar datos" va mucho más rápido.' 8 $false '595959' 1 $true 1)
 
-    # botón de cargar ejemplo, sobre D4
-    $d4 = $ws.Range('D4')
+    # botón de cargar ejemplo, junto al selector del catálogo
+    $d4 = $ws.Range("D$($FILA_CAT + 1)")
     [void](Nuevo-Boton $ws 'BTN_EJEMPLO' ([double]$d4.Left + 2) ([double]$d4.Top + 1) ([double]$d4.Width - 4) ([double]$d4.Height - 2) 'Cargar' 'Btn_Ejemplo' '1F3864')
     $ws.Shapes.Item('BTN_EJEMPLO').TextFrame2.TextRange.Font.Size = 8.5
 
@@ -374,10 +405,31 @@ try {
     #  DIAGRAMA (orden = capas: lo último queda encima)
     # =============================================================
     foreach ($p in $Paneles) {
-        [void](Nueva-Caja $ws $p.n (PX $p.x) (PY $p.y) (PL $p.w) (PL $p.h) $p.fill $p.line 1)
-        $colTit = if ($p.n -eq 'PANEL_UC') { '2C4A7A' } elseif ($p.n -eq 'PANEL_UAL') { '5B3F99' } else { '8C4526' }
-        if ($p.titulo) { [void](Nueva-Etiqueta $ws ("TIT_" + $p.n) (PX $p.x) (PY ($p.y - 17)) 240 14 $p.titulo (10.5 * $FS) $true $colTit 1) }
+        $grosor = if ($p.grosor) { [double]$p.grosor } else { 1 }
+        [void](Nueva-Caja $ws $p.n (PX $p.x) (PY $p.y) (PL $p.w) (PL $p.h) $p.fill $p.line $grosor)
+        if ($p.titulo) { [void](Nueva-Etiqueta $ws ("TIT_" + $p.n) (PX $p.x) (PY ($p.y - 17)) 240 14 $p.titulo (10.5 * $FS) $true $p.tc 1) }
     }
+
+    # --- regiones reservadas: recuadro discontinuo con su bloque y su tarea ---
+    foreach ($r in $Reservas) {
+        $sh = Nueva-Caja $ws $r.n (PX $r.x) (PY $r.y) (PL $r.w) (PL $r.h) 'FFFFFF' $PAL.RES_LINE 0.75 5
+        $sh.Line.DashStyle = 4
+        $sh.Fill.Transparency = 0.35
+        Set-Texto $sh $r.t (8 * $FS) $false $PAL.RES_TXT 2 $true 3
+        $sh.TextFrame2.TextRange.Font.Italic = -1
+    }
+
+    # --- bus externo: carriles guía con su nombre y la nota de la reserva ---
+    $bx0 = $BusExterno.x0; $bx1 = $BusExterno.x1
+    foreach ($c in $BusExterno.carriles) {
+        $sh = Nueva-Polilinea $ws $c.n @(@($bx0, $c.y), @($bx1, $c.y))
+        $sh.Line.ForeColor.RGB = (Hex2Rgb $c.color); $sh.Line.Weight = 1; $sh.Line.DashStyle = 4
+        $sh.Line.Transparency = 0.25
+        if ($c.t) { [void](Nueva-Etiqueta $ws ('LBL_' + $c.n) (PX ($bx0 + 6)) (PY ($c.y - 12)) (PL 360) (PL 11) $c.t (7.5 * $FS) $true $c.color 1) }
+    }
+    $nt = $BusExterno.nota
+    $sh = Nueva-Etiqueta $ws 'LBL_BUSX_NOTA' (PX $nt.x) (PY $nt.y) (PL $nt.w) (PL 11) $nt.t (7.5 * $FS) $false $PAL.RES_TXT 3
+    $sh.TextFrame2.TextRange.Font.Italic = -1
 
     # --- panel izquierdo: fases, decodificador, microprograma ---
     foreach ($fz in $Fases) {
@@ -404,11 +456,11 @@ try {
     [void](Nueva-Etiqueta $ws 'LBL_LEYENDA_DIAG' (PX ($pn.x + $pn.w - 730)) (PY ($pn.y + 3)) (PL 722) 12 'Buses: azul direcciones · verde datos · morado control  ·  Naranja: camino activo  ·  Ámbar: registro que acaba de cambiar  ·  Azul marino: valor actual' (7.5 * $FS) $false '6B7280' 3)
 
     # --- primitivas de memoria: Read(address) y Write(address, value) ---
-    $pr = @{ x = 385; y = 612; w = 176; h = 118 }
-    [void](Nueva-Caja $ws 'PRIM_BOX' (PX $pr.x) (PY $pr.y) (PL $pr.w) (PL $pr.h) 'FFFFFF' $PAL.MEM_LINE 0.75 5)
+    $pr = $PanelPrim
+    [void](Nueva-Caja $ws $pr.n (PX $pr.x) (PY $pr.y) (PL $pr.w) (PL $pr.h) 'FFFFFF' $PAL.MEM_LINE 0.75 5)
     [void](Nueva-Etiqueta $ws 'PRIM_TIT' (PX ($pr.x + 6)) (PY ($pr.y + 5)) (PL ($pr.w - 12)) (PL 14) 'Primitivas de memoria' (8.5 * $FS) $true '8C4526' 1)
     [void](Nueva-Etiqueta $ws 'PRIM_TXT' (PX ($pr.x + 6)) (PY ($pr.y + 23)) (PL ($pr.w - 12)) (PL 40) ("Read(address)  →  MemRead" + [char]13 + "Write(address, value)  →  MemWrite") (8 * $FS) $false '404040' 1 $true 1)
-    $ult = Nueva-Caja $ws 'PRIM_ULT' (PX ($pr.x + 8)) (PY ($pr.y + 66)) (PL ($pr.w - 16)) (PL 42) 'F4F6FA' 'BFBFBF' 0.75 5
+    $ult = Nueva-Caja $ws 'PRIM_ULT' (PX ($pr.x + 8)) (PY ($pr.y + 64)) (PL ($pr.w - 16)) (PL ($pr.h - 72)) 'F4F6FA' 'BFBFBF' 0.75 5
     Set-Texto $ult '–' (10 * $FS) $true '1F3864' 2 $false 3 'Consolas'
 
     # --- ventana de memoria ---
@@ -427,7 +479,11 @@ try {
     # --- registros ---
     foreach ($c in $Cajas) {
         [void](Nueva-Caja $ws ("CAJA_" + $c.n) (PX $c.x) (PY $c.y) (PL $c.w) (PL $c.h) $PAL.CAJA_FILL $PAL.CAJA_LINE 1)
-        if ($c.etiqueta) { [void](Nueva-Etiqueta $ws ("ETQ_" + $c.n) (PX $c.etx) (PY $c.ety) (PL 170) (PL 16) $c.etiqueta (9.5 * $FS) $false '000000' 1) }
+        if ($c.etiqueta) {
+            $etw = if ($c.etw) { [double]$c.etw } else { 170 }
+            $eta = if ($c.eta) { [int]$c.eta } else { 1 }
+            [void](Nueva-Etiqueta $ws ("ETQ_" + $c.n) (PX $c.etx) (PY $c.ety) (PL $etw) (PL 16) $c.etiqueta (9.5 * $FS) $false '000000' $eta)
+        }
         if ($c.chip -gt 0) {
             $cw = [double]$c.chip; $chh = [Math]::Min(26.0, ([double]$c.h - 10))
             $cx = [double]$c.x + (([double]$c.w - $cw) / 2); $cy = [double]$c.y + (([double]$c.h - $chh) / 2)
@@ -713,8 +769,9 @@ try {
     $ws.Activate()
     $xl.ActiveWindow.DisplayGridlines = $false
     $xl.ActiveWindow.DisplayHeadings = $false
-    $xl.ActiveWindow.Zoom = 80
-    $ws.Range('C6').Select()
+    # 75 %: la hoja completa (1778 x 816 pt) cabe en una pantalla de 1920 x 1080
+    $xl.ActiveWindow.Zoom = 75
+    $ws.Range("C$($e0)").Select()
     $xl.ScreenUpdating = $true
 
     # se guarda ANTES de ejecutar VBA: si algo fallara, el libro queda para inspeccionarlo
