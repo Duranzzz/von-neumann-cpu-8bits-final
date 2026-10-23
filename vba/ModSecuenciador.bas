@@ -26,6 +26,8 @@ Option Explicit
 '  y se ejecuta una fila por cada pulso de reloj (STEP).
 '
 '  Acciones:  XFER src dst | MEMREAD tipo | MEMWRITE | DECODE
+'             (src IRDIR = direccion de 9 bits de LOAD/STORE: A8 del opcode
+'              y el byte de operando)
 '             ALU op (INCPC = PC + 1 sin flags) | CHK cond | JMPIF | HALT | NOTA
 '  MEMREAD y MEMWRITE pasan por la interfaz de acceso (ModAcceso); tipo =
 '  ACC_INSTR en la busqueda de la instruccion (F2, D3) y ACC_DATO en E2.
@@ -138,13 +140,15 @@ Private Sub CompletarMicroprograma(ByVal op As Long)
             AM "EXECUTE", "E1", "MOV no usa la ALU: los flags no cambian", "NOTA"
             AM "STORE", "S1", d & " <- " & Nombre(src), "XFER", src, d
 
+        ' E1 forma la direccion virtual de 9 bits: el bit A8 del opcode y
+        ' los 8 bits bajos del operando (IRDIR)
         Case "MEMR"            ' LOAD reg, [dir]
-            AM "EXECUTE", "E1", "MAR <- IR.op", "XFER", "IRARG", "MAR"
+            AM "EXECUTE", "E1", "MAR <- (A8, IR.op)", "XFER", "IRDIR", "MAR"
             AM "EXECUTE", "E2", "MDR <- M[MAR]", "MEMREAD", ACC_DATO
             AM "STORE", "S1", d & " <- MDR", "XFER", "MDR", d
 
         Case "MEMW"            ' STORE [dir], reg
-            AM "EXECUTE", "E1", "MAR <- IR.op", "XFER", "IRARG", "MAR"
+            AM "EXECUTE", "E1", "MAR <- (A8, IR.op)", "XFER", "IRDIR", "MAR"
             AM "EXECUTE", "E2", "MDR <- " & i.Op2, "XFER", i.Op2, "MDR"
             AM "STORE", "S1", "M[MAR] <- MDR", "MEMWRITE"
 
@@ -192,6 +196,7 @@ End Sub
 Private Function Nombre(ByVal reg As String) As String
     Select Case reg
         Case "IRARG": Nombre = "IR.op"
+        Case "IRDIR": Nombre = "(A8, IR.op)"
         Case "IROP": Nombre = "IR"
         Case "UNO": Nombre = "1"
         Case "REN1": Nombre = "TMP1"
@@ -203,7 +208,7 @@ End Function
 ' Componente del bus/diagrama asociado a un registro (para elegir la ruta)
 Private Function Comp(ByVal reg As String) As String
     Select Case reg
-        Case "IROP", "IRARG": Comp = "IR"
+        Case "IROP", "IRARG", "IRDIR": Comp = "IR"
         Case Else: Comp = reg
     End Select
 End Function
@@ -215,6 +220,7 @@ Private Sub MicroEjecutar(ByVal k As Long)
     Dim ws As Worksheet, fase As String, codigo As String, texto As String
     Dim accion As String, a1 As String, a2 As String
     Dim v As Long, d As Long, r As Long, op As Long, b As Long, detalle As String, narr As String
+    Dim pa As Long, txt As String
 
     Set ws = Hoja(HOJA_MICRO)
     fase = ws.Cells(k + 1, 1).Value
@@ -233,9 +239,15 @@ Private Sub MicroEjecutar(ByVal k As Long)
 
     Select Case accion
         Case "XFER"
-            If a1 = "ALU" Then v = CpuNum(R_ALU) Else v = RegLeer(a1)
+            Select Case a1
+                Case "ALU": v = CpuNum(R_ALU)
+                Case "IRDIR": v = IsaDireccion(CpuNum(R_IROP), CpuNum(R_IRARG))
+                Case Else: v = RegLeer(a1)
+            End Select
             Narrar fase & " | " & texto & ": " & ExplicarXfer(codigo, a1, a2, v)
-            Transferir Comp(a1) & ">" & Comp(a2), HexH(v)
+            ' el MAR lleva direcciones virtuales de 9 bits: tres cifras
+            If a2 = "MAR" Then txt = HexV(v) Else txt = HexH(v)
+            Transferir Comp(a1) & ">" & Comp(a2), txt
             If a2 = "IROP" Then
                 CpuSet R_IROP, v: RegPintar "IR"
             ElseIf a2 = "IRARG" Then
@@ -245,38 +257,44 @@ Private Sub MicroEjecutar(ByVal k As Long)
             End If
             If a2 = "PC" Then MemMarcarPC v
             Destello ChipDe(a2)
-            detalle = Nombre(a2) & "=" & Hex0x(v)
+            If a2 = "MAR" Then detalle = "MAR=" & Hex0xV(v) Else detalle = Nombre(a2) & "=" & Hex0x(v)
 
+        ' d = direccion virtual (MAR, 9 bits); pa = la celda fisica que le
+        ' corresponde (sin MMU, sus 8 bits bajos). Read y Write son las
+        ' primitivas de la RAM, asi que llevan la direccion fisica.
         Case "MEMREAD"
             d = CpuNum(R_MAR)
             v = AccesoLeer(d, a1)
-            PrimitivaMostrar "Read(" & HexH(d) & T(") -> ") & HexH(v), "R"
-            Narrar fase & " | " & texto & ": Read(" & HexH(d) & T("). El Selector localiza la celda ") & HexH(d) & _
-                   T(" y su contenido (") & HexH(v) & T(") llega al MDR por el bus de datos.")
-            Transferir "MAR>SEL", HexH(d)
-            RegEscribir "SEL", d
-            Transferir "SEL>MEM", HexH(d)
-            MemMarcarAcceso d, "R"
+            pa = AccesoDireccionFisica(d)
+            PrimitivaMostrar "Read(" & HexH(pa) & T(") -> ") & HexH(v), "R"
+            Narrar fase & " | " & texto & T(": direcci~on virtual ") & HexV(d) & T(" -> celda ") & HexH(pa) & _
+                   ". Read(" & HexH(pa) & T("): el Selector localiza la celda y su contenido (") & HexH(v) & _
+                   T(") llega al MDR por el bus de datos.")
+            Transferir "MAR>SEL", HexH(pa)
+            RegEscribir "SEL", pa
+            Transferir "SEL>MEM", HexH(pa)
+            MemMarcarAcceso pa, "R"
             MemVentanaResaltar "R"
             Transferir "MEM>MDR", HexH(v)
             RegEscribir "MDR", v
             Destello "VAL_MDR"
-            detalle = "MAR=" & Hex0x(d) & ", MDR=" & Hex0x(v) & "  Read(" & Hex0x(d) & ")"
+            detalle = "MAR=" & Hex0xV(d) & ", MDR=" & Hex0x(v) & "  Read(" & Hex0x(pa) & ")"
 
         Case "MEMWRITE"
             d = CpuNum(R_MAR)
             v = CpuNum(R_MDR)
-            Narrar fase & " | " & texto & ": Write(" & HexH(d) & ", " & HexH(v) & T("). El dato del MDR se escribe en la celda ") & _
-                   HexH(d) & "."
-            Transferir "MAR>SEL", HexH(d)
-            RegEscribir "SEL", d
-            Transferir "SEL>MEM", HexH(d)
+            pa = AccesoDireccionFisica(d)
+            Narrar fase & " | " & texto & T(": direcci~on virtual ") & HexV(d) & T(" -> celda ") & HexH(pa) & _
+                   ". Write(" & HexH(pa) & ", " & HexH(v) & T("): el dato del MDR se escribe en la celda.")
+            Transferir "MAR>SEL", HexH(pa)
+            RegEscribir "SEL", pa
+            Transferir "SEL>MEM", HexH(pa)
             Transferir "MDR>MEM", HexH(v)
             AccesoEscribir d, v
-            PrimitivaMostrar "Write(" & HexH(d) & ", " & HexH(v) & ")", "W"
-            MemMarcarAcceso d, "W"
+            PrimitivaMostrar "Write(" & HexH(pa) & ", " & HexH(v) & ")", "W"
+            MemMarcarAcceso pa, "W"
             MemVentanaResaltar "W"
-            detalle = "RAM[" & Hex0x(d) & "] <- " & Hex0x(v) & "  Write(" & Hex0x(d) & ", " & Hex0x(v) & ")"
+            detalle = "RAM[" & Hex0x(pa) & "] <- " & Hex0x(v) & "  (MAR=" & Hex0xV(d) & ")  Write(" & Hex0x(pa) & ", " & Hex0x(v) & ")"
 
         Case "DECODE"
             op = CpuNum(R_IROP)
@@ -396,8 +414,11 @@ Private Function ExplicarXfer(ByVal cod As String, ByVal src As String, ByVal ds
             ExplicarXfer = T("el operando (") & HexH(v) & T(") se guarda en la segunda mitad del IR.")
         Case src = "ALU" And dst = "PC"
             ExplicarXfer = T("el resultado de la ALU (") & HexH(v) & T(") vuelve al PC, que ya apunta a la siguiente direcci~on.")
+        Case src = "IRDIR"
+            ExplicarXfer = T("el bit A8 del opcode (") & (v \ 256) & T(") y el operando (") & HexH(v And &HFF) & _
+                           T(") forman la direcci~on virtual de 9 bits ") & HexV(v) & T(", que pasa al MAR.")
         Case dst = "MAR"
-            ExplicarXfer = T("la direcci~on del operando (") & HexH(v) & T(") pasa al MAR.")
+            ExplicarXfer = T("la direcci~on del operando (") & HexV(v) & T(") pasa al MAR.")
         Case src = "IRARG" And EsRegGeneral(dst)
             ExplicarXfer = T("el dato inmediato ") & HexH(v) & " (" & v & T(") del IR se copia en ") & dst & _
                            T(" por el internal data bus, sin pasar por la ALU.")
@@ -448,7 +469,7 @@ Public Sub LogAgregar(ByVal fase As String, ByVal codigo As String, ByVal texto 
     ' con el prefijo 0x (el formato del enunciado) Excel ya no lo toma por
     ' un numero guardado como texto
     fila(7) = Hex0x(CpuNum(R_PC)): fila(8) = "'" & TextoIR()
-    fila(9) = Hex0x(CpuNum(R_MAR)): fila(10) = Hex0x(CpuNum(R_MDR))
+    fila(9) = Hex0xV(CpuNum(R_MAR)): fila(10) = Hex0x(CpuNum(R_MDR))
     fila(11) = Hex0x(CpuNum(R_AX)): fila(12) = Hex0x(CpuNum(R_BX))
     fila(13) = Hex0x(CpuNum(R_CX)): fila(14) = Hex0x(CpuNum(R_DX))
     fila(15) = CpuNum(R_ZF): fila(16) = CpuNum(R_CF): fila(17) = CpuNum(R_SF): fila(18) = CpuNum(R_OF)

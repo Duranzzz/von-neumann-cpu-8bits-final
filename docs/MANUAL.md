@@ -82,13 +82,19 @@ celdas **`C6:C45`**, las de fondo blanco bajo el encabezado *Código*.
 | Instrucción | una de la tabla del apartado 6 | `ADD` |
 | Registro | `AX`, `BX`, `CX` o `DX` | `ADD CX, DX` |
 | Inmediato | un número | `MOV AX, 5` |
-| Dirección de memoria | entre corchetes | `LOAD AX, [80h]` o `LOAD AX, [NUM1]` |
+| Dirección de memoria | entre corchetes, de `000h` a `1FFh` | `LOAD AX, [80h]`, `LOAD AX, [1A0h]` o `LOAD AX, [NUM1]` |
 | Destino de salto | etiqueta o dirección, **sin** corchetes | `JMP bucle` |
 | Comentario | desde `;` hasta el final | `; producto = 0` |
 
 **Números**: `12` decimal · `0Ch` o `0x0C` hexadecimal · `1010b` binario ·
-`-1` negativo (se guarda como `FFh`, complemento a 2). Todo debe caber en un
-byte: 0–255 (o −128 a 127 con signo).
+`-1` negativo (se guarda como `FFh`, complemento a 2). Los inmediatos y los
+datos de `DB` caben en un byte: 0–255 (o −128 a 127 con signo).
+
+**Direcciones**: son virtuales, de 9 bits. Los datos pueden ir en
+`000h`–`1FFh`; las instrucciones y los destinos de salto, en `000h`–`0FFh`,
+porque el PC es de 8 bits. La columna `Dir` del editor las muestra con tres
+cifras (`180`). Mientras no haya MMU, `1A0h` y `0A0h` usan la misma celda de
+la RAM (`A0h`): si pones datos en las dos, el ensamblador avisa.
 
 ### Directivas
 
@@ -233,7 +239,7 @@ programas largos conviene desmarcarlo.
 | Grupo | Instrucciones | Notas |
 |---|---|---|
 | Transferencia | `MOV AX, 5` · `MOV DX, CX` | No alteran flags. |
-| Memoria | `LOAD CX, [80h]` · `STORE [80h], AX` | `MOV CX, [80h]` y `MOV [80h], AX` valen como alias. |
+| Memoria | `LOAD CX, [80h]` · `STORE [1A0h], AX` | Direcciones `000h`–`1FFh`. `MOV CX, [80h]` y `MOV [80h], AX` valen como alias. |
 | Aritméticas | `ADD` · `SUB` · `INC CX` · `DEC DX` | Actualizan `ZF CF SF OF` (`INC`/`DEC` no tocan `CF`). |
 | Lógicas | `AND` · `OR` · `XOR` · `NOT AX` | Ponen `CF = OF = 0`; `NOT` no toca flags. |
 | Comparación | `CMP CX, 5` | Resta sin guardar: solo deja los flags. |
@@ -281,9 +287,14 @@ Aparecen bajo el editor; la línea culpable se marca en rojo.
 | `No cabe en 8 bits (máximo 255)` | El número es mayor que 255 (o menor que −128). |
 | `Etiqueta no definida: xxx` | Saltas a una etiqueta que no existe; revisa que esté escrita con `:`. |
 | `Etiqueta repetida` | Dos líneas usan el mismo nombre. |
-| `Solapamiento: la dirección XXh ya está ocupada` | Dos bloques `ORG` se pisan. |
+| `Solapamiento: la dirección XXXh ya está ocupada` | Dos bloques `ORG` se pisan. |
+| `La dirección 1A0h cae en la misma celda de RAM (A0h) que 0A0h` | Sin MMU, una dirección y la que está `100h` más allá comparten celda: mueve uno de los datos. |
+| `Dirección fuera del espacio virtual (máxima 1FFh)` | Un `[dir]` pasa de `1FFh`. |
+| `El código debe ir en 000h-0FFh (páginas 0-7)` | Hay una instrucción después de un `ORG 100h` o mayor: allí solo caben datos. |
+| `El destino de un salto debe estar en el código (000h-0FFh)` | Los saltos solo llegan a `000h`–`0FFh`. |
+| `Se sale del espacio virtual (más allá de 1FFh)` | Un `DB` o un `ORG` termina después de `1FFh`. |
 | `Opcode inválido XXh` (durante la ejecución) | El PC llegó a una zona que no es código. Suele significar que falta un `HLT`. |
-| `Opcode XXh (…) reservado, aún sin implementar` | Es un `LOAD`/`STORE` a `100h`–`1FFh` o un `IN`/`OUT`: la ISA lo reserva, pero la CPU todavía no lo ejecuta. |
+| `Opcode XXh (…) reservado, aún sin implementar` | Es un `IN` o un `OUT`: la ISA lo reserva, pero la CPU todavía no lo ejecuta. |
 
 ---
 

@@ -698,7 +698,7 @@ try {
     for ($k = 0; $k -lt $encLog.Count; $k++) { Set-Valor $lg.Cells(1, ($k + 1)) $encLog[$k] }
     $hl = $lg.Range('A1:S1'); $hl.Font.Bold = $true; $hl.Interior.Color = (Hex2Rgb '1F3864'); $hl.Font.Color = (Hex2Rgb 'FFFFFF')
     $lg.Cells.Font.Name = 'Consolas'; $lg.Cells.Font.Size = 9
-    $anchoLog = @(6, 6, 9, 6, 26, 30, 5, 7, 5, 5, 5, 5, 5, 5, 4, 4, 4, 4, 70)
+    $anchoLog = @(6, 6, 9, 6, 26, 30, 5, 7, 6, 5, 5, 5, 5, 5, 4, 4, 4, 4, 70)   # MAR: 0x180
     for ($k = 0; $k -lt $anchoLog.Count; $k++) { $lg.Columns($k + 1).ColumnWidth = [double]$anchoLog[$k] }
     $lg.Activate(); $xl.ActiveWindow.SplitRow = 1; $xl.ActiveWindow.FreezePanes = $true
     $xl.ActiveWindow.DisplayGridlines = $false
@@ -747,21 +747,24 @@ try {
         @('OF (desbordamiento): 1 si el resultado con signo sale de −128..127.  Ejemplo: 100 + 30 = 130 → se lee como −126 → OF = 1.', 10, $false, @('OF (desbordamiento)')),
         @('Como en x86: INC y DEC no tocan CF; AND/OR/XOR ponen CF = OF = 0; NOT, MOV, LOAD y STORE no alteran flags.', 10, $false, @('INC y DEC', 'AND/OR/XOR', 'NOT, MOV, LOAD y STORE')),
         @('', 10, $false),
-        @('4. Mapa de memoria (256 bytes, direcciones de 8 bits)', 13, $true),
-        @('00h–7Fh: segmento de código (el PC arranca en 00h tras RESET).   80h–FFh: segmento de datos (variables).', 10, $false, @('00h–7Fh', '80h–FFh')),
+        @('4. Mapa de memoria (virtual de 9 bits, RAM de 256 bytes)', 13, $true),
+        @('Direcciones virtuales de 9 bits (000h–1FFh): el MAR es de 9 bits. Código en 000h–0FFh (el PC es de 8 bits y arranca en 00h); datos en todo el espacio.', 10, $false, @('Direcciones virtuales de 9 bits (000h–1FFh)')),
+        @('LOAD y STORE llevan el bit A8 en el opcode (bit 2) y los 8 bits bajos en el operando: LOAD AX, [1A0h] = 24 A0.', 10, $false, @('LOAD y STORE')),
+        @('RAM física: 256 bytes (00h–FFh). Matriz: 00h–7Fh código, 80h–FFh datos. Hasta la MMU, cada dirección virtual usa la celda de sus 8 bits bajos (1A0h y 0A0h comparten A0h).', 10, $false, @('RAM física')),
         @('Una celda vacía vale 00h, que es el opcode de HLT: si el programa se sale de su código, la CPU se detiene.', 10, $false),
         @('', 10, $false),
         @('5. Sintaxis del ensamblador', 13, $true),
         @('[etiqueta:] instrucción [operandos] [; comentario]      Números: 12 (decimal), 0Ch o 0x0C (hex), 1010b (binario), −1.', 10, $false, @('Números')),
-        @('ORG n  = seguir ensamblando en la dirección n.     DB a, b, ...  = reservar bytes con esos valores.', 10, $false, @('ORG n', 'DB a, b, ...')),
+        @('ORG n  = seguir ensamblando en la dirección n (hasta 1FFh).     DB a, b, ...  = reservar bytes con esos valores.', 10, $false, @('ORG n', 'DB a, b, ...')),
+        @('Las instrucciones van en 000h–0FFh; los datos, en cualquier dirección. Si dos datos caen en la misma celda de RAM (0A0h y 1A0h), el ensamblador avisa.', 10, $false),
         @('Alias x86 aceptados: MOV reg,[dir] = LOAD · MOV [dir],reg = STORE · JE = JZ · JNE = JNZ.', 10, $false, @('Alias x86 aceptados')),
         @('', 10, $false),
         @('6. Codificación de las instrucciones', 13, $true),
         @('Nibble alto del opcode = operación (1 MOV, 2 LOAD/STORE, 3 ADD, 4 SUB, 5 CMP, 6 INC/DEC/NOT, 7 AND, 8 OR, 9 XOR, A saltos, B E/S).', 10, $false, @('Nibble alto del opcode')),
         @('Nibble bajo = modo: x0–x3 reg,imm (AX, BX, CX, DX) · x4–xF reg,reg.   Instrucciones con inmediato, dirección o destino ocupan 2 bytes.', 10, $false, @('Nibble bajo')),
         @('Pares reg,reg (destino, fuente), nibbles 4 a F: AX,BX · AX,CX · AX,DX · BX,AX · BX,CX · BX,DX · CX,AX · CX,BX · CX,DX · DX,AX · DX,BX · DX,CX.', 10, $false, @('Pares reg,reg')),
-        @('Registro en los bits 1–0: LOAD 20h–23h · STORE 28h–2Bh · INC 60h–63h · DEC 64h–67h · NOT 68h–6Bh (AX = 0, BX = 1, CX = 2, DX = 3).', 10, $false, @('Registro en los bits 1–0')),
-        @('Reservados, la CPU se detiene: 24h–27h y 2Ch–2Fh (LOAD/STORE con A8 = 1, datos 100h–1FFh) y B0h–B7h (IN y OUT). Llegan con la memoria virtual y la E/S.', 10, $false, @('Reservados')),
+        @('Registro en los bits 1–0: LOAD 20h–27h · STORE 28h–2Fh (bit 2 = A8) · INC 60h–63h · DEC 64h–67h · NOT 68h–6Bh (AX = 0, BX = 1, CX = 2, DX = 3).', 10, $false, @('Registro en los bits 1–0')),
+        @('Reservados, la CPU se detiene: B0h–B7h (IN y OUT). Llegan con la E/S.', 10, $false, @('Reservados')),
         @('', 10, $false),
         @('7. Nomenclatura', 13, $true),
         @('En la lámina RDM es el registro de DIRECCIONES y RIM el de DATOS. El audio del vídeo los intercambia en algún momento;', 10, $false, @('RDM', 'RIM')),

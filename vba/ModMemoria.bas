@@ -14,6 +14,8 @@ Option Explicit
 '  MemRead y MemWrite.)
 '  La CPU no las llama directamente: sus accesos pasan por la interfaz de
 '  ModAcceso (MMU, cache y RAM). La pantalla y el ensamblador si las usan.
+'  Aqui todas las direcciones son fisicas (8 bits); las virtuales de la CPU
+'  (9 bits, MAR) se pasan a celda con AccesoDireccionFisica.
 '
 '  Segmentacion logica (solo visual):
 '     00h-7Fh  Segmento de CODIGO     80h-FFh  Segmento de DATOS
@@ -40,7 +42,7 @@ Public Sub MemWrite(ByVal direccion As Long, ByVal valor As Long)
     direccion = direccion And &HFF
     ThisWorkbook.Worksheets(HOJA_RAM).Cells(direccion + 1, 1).Value = valor And &HFF
     MemPintar direccion
-    If Abs(direccion - CpuNum(R_MAR)) <= 4 Then MemVentana CpuNum(R_MAR)
+    If Abs(direccion - AccesoDireccionFisica(CpuNum(R_MAR))) <= 4 Then MemVentana CpuNum(R_MAR)
 End Sub
 
 ' Metadatos del byte (los fija el ensamblador)
@@ -165,19 +167,22 @@ End Sub
 
 ' =====================================================================
 '  VENTANA DE MEMORIA DEL DIAGRAMA (8 filas; la 4a es la celda del MAR)
+'  centro = direccion virtual del MAR. Cada fila muestra su direccion
+'  virtual y el byte de la celda fisica que le corresponde.
 ' =====================================================================
 Public Sub MemVentana(ByVal centro As Long)
-    Dim i As Long, d As Long
+    Dim i As Long, d As Long, v As Long
     For i = 1 To 8
         d = centro + i - 4
-        If d < 0 Or d > 255 Then
+        If d < 0 Or d > &H1FF Then
             FijarTexto "MEMW_D" & i, ""
             FijarTexto "MEMW_H" & i, ""
             FijarTexto "MEMW_B" & i, ""
         Else
-            FijarTexto "MEMW_D" & i, HexH(d)
-            FijarTexto "MEMW_H" & i, Hex2(MemRead(d))
-            FijarTexto "MEMW_B" & i, Bin8(MemRead(d))
+            v = MemRead(AccesoDireccionFisica(d))
+            FijarTexto "MEMW_D" & i, HexV(d)
+            FijarTexto "MEMW_H" & i, Hex2(v)
+            FijarTexto "MEMW_B" & i, Bin8(v)
         End If
     Next i
 End Sub
@@ -226,13 +231,23 @@ Public Sub MemInspeccionar(ByVal direccion As Long)
 
     Application.EnableEvents = False
     ws.Range("INSP_DIR").Value = "'" & HexH(direccion) & "  (" & direccion & ")  " & _
-                                 IIf(direccion < SEG_DATOS, T("c~odigo"), "datos")
+                                 IIf(direccion < SEG_DATOS, T("c~odigo"), "datos") & "  " & TextoVirtuales(direccion)
     ws.Range("INSP_HEX").Value = "'" & HexH(v)
     ws.Range("INSP_BIN").Value = "'" & Bin8(v) & "b"
     ws.Range("INSP_DEC").Value = "'" & v & T("   (con signo: ") & ConSigno(v) & ")"
     ws.Range("INSP_MNEM").Value = desc
     Application.EnableEvents = True
 End Sub
+
+' Direcciones virtuales que caen hoy en la celda fisica pa: "VA 082h y 182h"
+' (sin MMU, va y va + 100h comparten celda)
+Private Function TextoVirtuales(ByVal pa As Long) As String
+    Dim va As Long, s As String
+    For va = 0 To &H1FF
+        If AccesoDireccionFisica(va) = pa Then s = s & IIf(Len(s) > 0, " y ", "VA ") & HexV(va)
+    Next va
+    TextoVirtuales = s
+End Function
 
 ' Lo que el usuario escribe en una celda de la matriz:
 '   hexadecimal por defecto (0A, 3F, 0x3F, 3Fh) | #123 decimal | 00101010b binario

@@ -8,7 +8,9 @@ Option Explicit
 '  registro). Asi sobrevive aunque el proyecto VBA se reinicie, y el
 '  control deslizante y la casilla "Animar" pueden enlazarse a celdas.
 '
-'  Todos los registros son de 8 bits (0..255).
+'  Todos los registros son de 8 bits (0..255) salvo el MAR, de 9: lleva
+'  direcciones virtuales 000h-1FFh. El PC sigue siendo de 8 bits porque
+'  el codigo vive en 000h-0FFh.
 '  Registros de proposito general: AX (acumulador), BX, CX (contador de
 '  bucles) y DX (datos y E/S), todos enganchados al bus interno de datos.
 ' =====================================================================
@@ -92,14 +94,19 @@ Public Function RegLeer(ByVal nombre As String) As Long
     f = FilaReg(nombre)
     If f = 0 Then RegLeer = 1: Exit Function        ' la constante "1" de INC/DEC
     If f < 0 Then Err.Raise vbObjectError + 1, "RegLeer", "Registro desconocido: " & nombre
-    RegLeer = CpuNum(f) And &HFF
+    RegLeer = CpuNum(f) And RegMascara(f)
 End Function
 
-' Escribe un registro (8 bits) y refresca su chip en el diagrama
+' Bits de un registro: 9 el MAR (direccion virtual), 8 todos los demas
+Private Function RegMascara(ByVal fila As Long) As Long
+    If fila = R_MAR Then RegMascara = &H1FF Else RegMascara = &HFF
+End Function
+
+' Escribe un registro (8 bits; 9 el MAR) y refresca su chip en el diagrama
 Public Sub RegEscribir(ByVal nombre As String, ByVal v As Long)
     Dim f As Long
-    v = v And &HFF
     f = FilaReg(nombre)
+    If f > 0 Then v = v And RegMascara(f)
     If f <= 0 Then Err.Raise vbObjectError + 2, "RegEscribir", "Registro no escribible: " & nombre
     CpuSet f, v
     RegPintar nombre
@@ -122,6 +129,8 @@ Public Function RegTexto(ByVal nombre As String) As String
             RegTexto = HexH(v) & " (" & v & ")"
         Case "IROP", "IRARG", "IR"
             RegTexto = TextoIR()
+        Case "MAR"
+            RegTexto = HexV(RegLeer(nombre))
         Case Else
             RegTexto = HexH(RegLeer(nombre))
     End Select

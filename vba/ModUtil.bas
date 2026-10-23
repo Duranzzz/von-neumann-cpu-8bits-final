@@ -63,6 +63,21 @@ Public Function Hex0x(ByVal v As Long) As String
     Hex0x = "0x" & Hex2(v)
 End Function
 
+' Direcciones virtuales (9 bits, 000h-1FFh): siempre tres cifras
+Public Function Hex3(ByVal v As Long) As String
+    Hex3 = Right$("00" & Hex$(v And &H1FF), 3)
+End Function
+
+' "180h"
+Public Function HexV(ByVal v As Long) As String
+    HexV = Hex3(v) & "h"
+End Function
+
+' "0x180" (log)
+Public Function Hex0xV(ByVal v As Long) As String
+    Hex0xV = "0x" & Hex3(v)
+End Function
+
 Public Function Bin8(ByVal v As Long) As String
     Dim i As Long, s As String
     v = v And &HFF
