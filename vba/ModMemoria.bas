@@ -12,6 +12,8 @@ Option Explicit
 '  Primitivas del enunciado: Read(address) y Write(address, value).
 '  (En VBA "Write" es una palabra reservada, por eso se llaman
 '  MemRead y MemWrite.)
+'  La CPU no las llama directamente: sus accesos pasan por la interfaz de
+'  ModAcceso (MMU, cache y RAM). La pantalla y el ensamblador si las usan.
 '
 '  Segmentacion logica (solo visual):
 '     00h-7Fh  Segmento de CODIGO     80h-FFh  Segmento de DATOS

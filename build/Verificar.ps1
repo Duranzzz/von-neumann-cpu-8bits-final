@@ -4,6 +4,8 @@
 #    2. Ensamblador        codificación correcta y errores esperados
 #    3. Programas          los 5 ejemplos corren hasta HLT con el
 #                          resultado correcto en memoria
+#    4. Acceso a memoria   la CPU pasa por ModAcceso: contadores exactos,
+#                          la pantalla no cuenta y el gancho no falla
 #  -RecargarVba   reemplaza antes el código VBA con el de ..\vba\
 #  -Guardar       al final deja el ejemplo 1 cargado y guarda el libro
 # =====================================================================
@@ -90,6 +92,25 @@ try {
         Write-Host ("  {0}`n        carga: {1}`n        fin:   {2}" -f $p[0], $carga, $corr)
         Comprobar $p[3] ("{0}{1}" -f $v, $(if ($corr -like 'HALT*') { '' } else { ' (sin HLT)' })) ([string]$p[2])
     }
+
+    Write-Host "`n4. Interfaz de acceso a memoria"
+    # Ejemplo 2, contado a mano en sus microprogramas: lecturas de
+    # instrucción = F2 de las 5 instrucciones + D3 de las 3 de 2 bytes = 8;
+    # lecturas de dato = E2 de los 2 LOAD; escrituras = S1 del STORE
+    [void]$xl.Run('Test_Cargar', '2. c = a + b (diapositiva C++ y ASM)')
+    Comprobar 'Contadores a cero tras LOAD' ([string]$xl.Run('Test_Accesos')) 'I=0 D=0 W=0'
+    [void]$xl.Run('Test_Correr', 20000)
+    $tras = [string]$xl.Run('Test_Accesos')
+    Comprobar 'Ejemplo 2: accesos de la CPU' $tras 'I=8 D=2 W=1'
+    # la pantalla lee con MemRead: inspector, matriz y ventana no cuentan
+    $ws = $wb.Worksheets.Item('Simulador')
+    $ws.Activate()
+    [void]$ws.Range('MEM_GRID').Cells(9, 2).Select()
+    [void]$xl.Run('MemInspeccionar', 0x82)
+    [void]$xl.Run('MemPintarTodo')
+    [void]$xl.Run('MemVentana', 0x80)
+    Comprobar 'Lecturas de pantalla no cuentan' ([string]$xl.Run('Test_Accesos')) $tras
+    Comprobar 'Gancho de reemplazo (stub)' ([string]$xl.Run('Test_Gancho', 3)) "OK $tras"
 
     if ($Guardar) {
         [void]$xl.Run('Test_Cargar', '1. Multiplicación por sumas sucesivas')

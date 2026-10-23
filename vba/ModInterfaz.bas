@@ -25,6 +25,7 @@ Public Sub Btn_Load()
     If Ocupado() Then Exit Sub
     Application.ScreenUpdating = False
     CpuReset
+    AccesoReiniciar
     LogLimpiar
     Ensamblar
     VistaInicial
@@ -98,6 +99,7 @@ Public Sub Btn_Reset()
     If Ocupado() Then Exit Sub
     Application.ScreenUpdating = False
     CpuReset
+    AccesoReiniciar
     LogLimpiar
     VistaInicial
     Application.ScreenUpdating = True
@@ -176,6 +178,7 @@ Public Function Ui_Inicializar() As String
     TeoriaEscribirISA
     EjemploCargar CStr(Sim().Range("EJEMPLO_SEL").Value)
     CpuReset
+    AccesoReiniciar
     LogLimpiar
     Ui_Inicializar = Ensamblar()
     VistaInicial
@@ -193,6 +196,7 @@ Public Sub Ui_EstadoInicial()
     CpuSet R_CORRIENDO, 0
     CpuSet R_PAUSA, 0
     CpuReset
+    AccesoReiniciar
     LogLimpiar
     Ensamblar
     VistaInicial
@@ -244,6 +248,7 @@ Public Function Test_Cargar(ByVal ejemplo As String) As String
     On Error GoTo fallo
     EjemploCargar ejemplo
     CpuReset
+    AccesoReiniciar
     LogLimpiar
     Test_Cargar = Ensamblar()
     VistaInicial
@@ -274,6 +279,22 @@ End Function
 
 Public Function Test_Mem(ByVal d As Long) As Long
     Test_Mem = MemRead(d)
+End Function
+
+' Contadores de la interfaz de acceso a memoria: "I=n D=n W=n"
+Public Function Test_Accesos() As String
+    Test_Accesos = AccesoContadores()
+End Function
+
+' Llama al gancho de reemplazo de marco y devuelve los contadores, que no
+' deben cambiar
+Public Function Test_Gancho(ByVal pfn As Long) As String
+    On Error GoTo fallo
+    AccesoMarcoReemplazado pfn
+    Test_Gancho = "OK " & AccesoContadores()
+    Exit Function
+fallo:
+    Test_Gancho = "ERR " & Err.Description
 End Function
 
 ' Ensambla una sola linea en el editor (para probar errores del ensamblador)
