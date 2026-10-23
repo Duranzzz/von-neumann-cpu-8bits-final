@@ -270,11 +270,15 @@ seleccionada: FIFO (por defecto) o LRU (#20).
 | Acción | CPU | Swap | Tabla y marcos 0–6 | Cachés y contadores | Teclado y LCD |
 |---|---|---|---|---|---|
 | **LOAD** | Registros y PC a 0 | Se vacía y recibe el programa ensamblado | Todas las páginas con P = 0, D = 0, R = 0; marcos a `00h` | Inválidas y a 0 | Vacíos |
-| **RESET** | Registros y PC a 0 | Se conserva; antes recibe las páginas residentes con D = 1 | Todas las páginas con P = 0; marcos a `00h` | Inválidas y a 0 | Vacíos |
+| **RESET** | Registros y PC a 0 | Se conserva; antes recibe las páginas residentes con D = 1 | Todas las páginas con P = 0, D = 0, R = 0; marcos a `00h` | Inválidas y a 0 | Vacíos |
 
-Cada ejecución arranca en frío, así que los conteos de Page Fault y de
-aciertos de caché se repiten igual tras un RESET. Como en el Primer Parcial,
-RESET conserva los datos del programa, ahora en el swap.
+Tras LOAD o RESET la ejecución arranca en frío: la tabla de páginas y las
+cachés empiezan vacías. Como en el Primer Parcial, RESET conserva los datos
+del programa, ahora en el swap, incluidos los que modificó la ejecución
+anterior. Por eso **RESET no garantiza repetir los mismos conteos** de Page
+Fault y de aciertos de caché: solo se repiten si los datos iniciales y las
+entradas (por ejemplo, las teclas) son los mismos. Para repetir una ejecución
+exactamente, se usa LOAD.
 
 **Ejemplos de traducción**
 
