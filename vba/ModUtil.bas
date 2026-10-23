@@ -24,6 +24,7 @@ Public Const HOJA_MICRO As String = "_Micro"
 Public Const HOJA_RUTAS As String = "_Rutas"
 Public Const HOJA_ARISTAS As String = "_Aristas"
 Public Const HOJA_EJEMPLOS As String = "_Ejemplos"
+Public Const HOJA_SWAP As String = "_Swap"
 
 ' Traza de depuracion a traza_vba.log (junto al libro). Apagada normalmente.
 Public Const DEPURAR As Boolean = False

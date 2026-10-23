@@ -220,6 +220,12 @@ seguido de `JZ` perdería su resultado al buscar el `JZ`.
   traduzca (#19), cada dirección virtual usa la celda de sus 8 bits bajos
   (`AccesoDireccionFisica`): `1A0h` y `0A0h` comparten la celda `A0h`. Si un
   programa coloca datos en las dos, el ensamblador lo marca como error.
+- **Área de swap** (en el disco del mapa): guarda los 512 B del espacio
+  virtual como 16 páginas de 32 B, dos filas de 16 bytes por página, y
+  marca en qué marco de RAM está cada página. LOAD vacía el swap y RESET lo
+  conserva (tabla de LOAD y RESET, más abajo). Por ahora el programa se
+  sigue cargando en la RAM: llevarlo al swap es de #21, y mover páginas
+  entre swap y RAM en cada fallo de página, de #20.
 - **Segmento de código** `00h–7Fh` y **segmento de datos** `80h–FFh`,
   separados en la matriz por color (azul y verde), por una línea divisoria
   entre `7Fh` y `80h` y por un rótulo lateral para cada segmento.
@@ -861,6 +867,8 @@ vba/
 ├── ModISA.bas             ROM de decodificación: tabla de instrucciones
 ├── ModCPU.bas             Registros, flags y ALU
 ├── ModMemoria.bas         RAM de 256 B, matriz 16×16 e inspector
+├── ModAcceso.bas          Interfaz de acceso de la CPU: MMU, caché y RAM
+├── ModVirtual.bas         Memoria virtual de 512 B: área de swap y su panel
 ├── ModEnsamblador.bas     Ensamblador de dos pasadas y ejemplos
 ├── ModSecuenciador.bas    Control Unit: microprogramas y log
 ├── ModAnimacion.bas       Buses, dato viajero, paneles y velocidad

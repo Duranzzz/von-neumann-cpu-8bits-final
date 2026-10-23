@@ -59,6 +59,7 @@ Public Function Ensamblar() As String
 
     If Not PrimeraPasada(cod, etiquetas) Then GoTo fallo
     MemReset
+    SwapVaciar          ' LOAD vacia el swap (T05); T21 cargara aqui el programa
     If Not SegundaPasada(cod, etiquetas, total, maxDir, minDato) Then GoTo fallo
 
     CpuSet R_PROGOK, 1

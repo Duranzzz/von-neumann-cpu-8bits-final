@@ -6,6 +6,7 @@ Option Explicit
 '     (permite modificar instrucciones o datos en vivo).
 '   - Seleccionar una celda de la matriz la muestra en el inspector
 '     (hexadecimal, binario, decimal y mnemonico).
+'   - El panel del swap no se edita: lo escrito se repinta desde _Swap.
 ' =====================================================================
 
 Private Sub Worksheet_Change(ByVal Target As Range)
@@ -29,6 +30,15 @@ Private Sub Worksheet_Change(ByVal Target As Range)
             End If
         Next c
         MemInspeccionar d
+        GoTo fin
+    End If
+
+    ' el panel del swap solo muestra la hoja _Swap: lo editado se repinta
+    Set zona = Intersect(Target, Union(Me.Range("SWAP_GRID"), Me.Range("SWAP_RES")))
+    If Not zona Is Nothing Then
+        Application.EnableEvents = False
+        SwapPintarTodo
+        Estado T("El swap no se edita a mano: lo llenan LOAD y la paginaci~on."), True
         GoTo fin
     End If
 
