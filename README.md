@@ -52,9 +52,13 @@ matriz 16 × 16.
    Si lo descargaste de GitHub, Excel bloquea las macros (barra roja *Riesgo
    de seguridad*): cierra el libro, clic derecho en el archivo →
    **Propiedades** → marca **Desbloquear** → **Aceptar**, y vuelve a abrirlo.
-2. En la hoja **Simulador**, a la izquierda está el **editor de
-   ensamblador**. Elige un programa en *Ejemplo* y pulsa **Cargar**, o
-   escribe el tuyo en la columna *Código*.
+2. La hoja **Simulador** es un mapa plano del sistema: arriba a la
+   izquierda están los mandos y, debajo, el **editor de ensamblador**.
+   Elige un programa en *Ejemplo* (en el disco, junto al editor) y pulsa
+   **Cargar**, o escribe el tuyo en la columna *Código*. Recorre el mapa
+   desplazando y con el zoom, o con los botones **Todo**, **CPU**,
+   **Memoria**, **Disco** y **E/S**; si marcas **Seguir la acción**, la
+   vista va sola a la ruta que se ilumina.
 3. Pulsa **LOAD**: el programa se ensambla y se carga en memoria. Las
    columnas *Dir* y *Bytes* muestran dónde quedó cada línea y su código
    máquina; si hay un error, la línea se marca en rojo y el mensaje aparece
@@ -88,7 +92,8 @@ matriz 16 × 16.
      última celda leída y el salmón la última escrita;
    - el panel **Primitivas de memoria** muestra la última llamada
      `Read(address)` o `Write(address, value)`;
-   - el **log** (abajo a la derecha, y completo en la hoja `Log`) lista cada
+   - el **log** (arriba a la derecha, junto a la CPU, y completo en la hoja
+     `Log`) lista cada
      micro-operación con el estado de los registros.
 7. **Inspector**: selecciona cualquier celda de la matriz para ver su valor
    en hexadecimal, binario, decimal (con y sin signo) y como instrucción.
@@ -715,14 +720,15 @@ historial de Git muestra cambios legibles en texto.
 
 ```
 build/
-├── Layout.ps1             Geometría del diagrama y grafo del cableado
+├── Layout.ps1             Mapa del sistema: zonas, regiones reservadas y cableado
+├── Comprobar-Layout.ps1   Comprueba la geometría del mapa sin abrir Excel
 ├── Generar-Simulador.ps1  Construye el libro completo
 ├── Verificar.ps1          Batería de pruebas (ALU, ensamblador, programas)
 ├── Exportar-Doc.ps1       Regenera la tabla ISA y la traza de este README
 ├── Captura.ps1            Imagen PNG de una hoja o de un rango (para documentar)
 ├── Probar-Vba.ps1         Recarga solo el VBA sobre el libro ya generado
 ├── Diagnosticar-Vba.ps1   Localiza el módulo que rompe la compilación
-├── Emitir-Svg.ps1         Vista previa SVG del diagrama
+├── Emitir-Svg.ps1         Vista previa SVG del mapa
 ├── Pdf-A-Png.ps1          Rasteriza un PDF (lo usa Captura.ps1)
 └── Comun.ps1              Instancia de Excel propia y utilidades
 
@@ -733,6 +739,7 @@ vba/
 ├── ModEnsamblador.bas     Ensamblador de dos pasadas y ejemplos
 ├── ModSecuenciador.bas    Control Unit: microprogramas y log
 ├── ModAnimacion.bas       Buses, dato viajero, paneles y velocidad
+├── ModVista.bas           Vistas del mapa y seguimiento de la acción
 ├── ModInterfaz.bas        Botones y API de pruebas
 ├── ModUtil.bas            Formatos, tiempos y textos
 ├── HojaSimulador.cls.txt  Eventos de la hoja (edición e inspector)

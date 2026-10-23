@@ -1,23 +1,26 @@
 ﻿# =====================================================================
-#  Layout.ps1 - Fuente única de verdad del DIAGRAMA de la CPU.
+#  Layout.ps1 - Fuente única de verdad del MAPA del sistema.
 #
-#  Coordenadas en el sistema de la lámina (LAM_W x LAM_H). El generador
-#  las escala y desplaza para encajarlas en la hoja.
+#  Coordenadas en unidades de lámina (LAM_W x LAM_H). El generador las
+#  escala (0,8 pt por unidad) desde la celda F3. Desde ahí la hoja es una
+#  REJILLA uniforme: cada columna mide GRID_X unidades (24 pt) y cada fila
+#  GRID_Y (16 pt). Una forma y un panel de celdas comparten coordenadas:
+#  columna del mapa = x / GRID_X, fila del mapa = y / GRID_Y.
 #
-#  Vista de sistema (T06): la CPU arriba, en una caja que agrupa el
-#  microprograma, la Control Unit, la ALU, el bus interno, MAR, los
-#  registros y MDR; debajo el bus externo (direcciones, datos y control)
-#  y colgando de él la E/S y la jerarquía de memoria en su orden:
-#  MMU -> cachés -> RAM -> swap. Las zonas RES_* son regiones reservadas
-#  para las tareas que las llenarán; cada una dice su tarea.
+#  Mapa del sistema (T43): amplio, a tamaño real y fácil de seguir.
+#    - Arriba: el disco (catálogo y swap) junto al editor, la MMU con la
+#      tabla de marcos, la CPU y la traza (log y narración).
+#    - En medio: el bus externo de lado a lado.
+#    - Abajo, colgando del bus: RAM, cachés y E/S (teclado, LCD y consola).
+#    La jerarquía se lee hacia la izquierda: L1 -> L2 -> RAM -> swap.
 #
-#  El cableado se modela como un GRAFO:
-#    - NODOS    puntos con nombre: puertos (borde de un componente) o
-#               uniones (junctions) sobre el bus interno de datos.
-#    - ARISTAS  polilínea entre dos nodos (con codos opcionales). Cada
-#               arista es una forma en Excel que se ilumina.
-#    - RUTAS    secuencia de nodos que recorre un dato. Las del bus de
-#               datos se generan solas (cualquier origen -> destino).
+#  ZONAS       fondo de cada subsistema (relleno de celdas + contorno)
+#  RESERVAS    regiones que llenará otra tarea (recuadro discontinuo)
+#  CARRILES    líneas del bus externo
+#  GUIAS       camino de cada flujo que aún no se anima; sus extremos son
+#              puntos de conexión con nombre (Conexiones)
+#  FLUJOS      tabla de los flujos del enunciado y qué tarea los anima
+#  GRAFO       nodos, aristas y rutas que ya se animan
 #
 #  Nombres: se mantienen los de la lámina y se añaden los del parcial:
 #    C.P. = PC   R.I. = IR   RDM = MAR   RIM = MDR   Acumulador = AX
@@ -31,7 +34,7 @@ $Global:PAL = @{
     CAJA_LINE = '2B3441'; CAJA_FILL = 'FFFFFF'
     BUS_OFF = 'A6A6A6'; BUS_ON = 'ED7D31'; CTRL_OFF = '7B61A8'
     # buses en reposo segun su tipo (el activo siempre es naranja)
-    BUS_DIR = '2E75B6'; BUS_DAT = '548235'
+    BUS_DIR = '2E75B6'; BUS_DAT = '548235'; BUS_VA = '9DC3E6'
     VAL_FILL = '1E3A5F'; VAL_LINE = '12263F'; VAL_TEXT = 'FFFFFF'
     FLASH = 'FFC000'
     TXT = '000000'; TXT_TENUE = '7F7F7F'; FONDO = 'FFFFFF'
@@ -39,65 +42,112 @@ $Global:PAL = @{
     FASE_OFF = 'E7E6E6'; FASE_FETCH = '5B9BD5'; FASE_DECODE = 'FFC000'
     FASE_EXEC = '8E7CC3'; FASE_STORE = '70AD47'
     FLAG_ON = '1E3A5F'; FLAG_OFF = 'FFFFFF'
-    # vista de sistema (T06): caja de la CPU, bus externo y subsistemas
+    # mapa del sistema: zonas, bus externo y regiones reservadas
     CPU_FILL = 'F8FAFD'; CPU_LINE = '44546A'
     MICRO_FILL = 'EEF3FA'
     BUSX_FILL = 'F7F8FA'; BUSX_LINE = 'C9CED6'; BUS_CTRL = '7B61A8'
-    IO_FILL = 'E8F3E1'; IO_LINE = 'A9D18E'
-    MMU_FILL = 'E1F0F4'; MMU_LINE = '8FC1D0'
-    CACHE_FILL = 'FFF5D6'; CACHE_LINE = 'E6C35C'
-    SWAP_FILL = 'EFEFEF'; SWAP_LINE = 'B4B4B4'
+    IO_FILL = 'EEF6E9'; IO_LINE = 'A9D18E'
+    MMU_FILL = 'E8F3F6'; MMU_LINE = '8FC1D0'
+    CACHE_FILL = 'FFF7DE'; CACHE_LINE = 'E6C35C'
+    RAM_FILL = 'FDF1EA'
+    DISCO_FILL = 'F2F2F2'; DISCO_LINE = 'B4B4B4'
+    TRAZA_FILL = 'F7F9FC'; TRAZA_LINE = 'B8C4D9'
     RES_LINE = '9E9E9E'; RES_TXT = '7F7F7F'
 }
 
-$Global:LAM_W = 1260
-$Global:LAM_H = 924
+$Global:GRID_X = 30
+$Global:GRID_Y = 20
+$Global:LAM_W = 2970     # 99 columnas del mapa
+$Global:LAM_H = 1300     # 65 filas del mapa
 
-# --- bloques -------------------------------------------------------------
-#   orden = capas: la caja de la CPU va primero, debajo de sus unidades
-#   tc = color del título
+# --- zonas (alineadas a la rejilla; el fondo es relleno de celdas) -------
+#   tc = color del título; tx = dónde empieza (si no, en x); grosor = del contorno
+$Global:Zonas = @(
+    @{ n = 'ZONA_DISCO'; x = 0;    y = 20;  w = 630;  h = 1040; fill = $PAL.DISCO_FILL; line = $PAL.DISCO_LINE; titulo = 'Disk · program catalog and swap area'; tc = '595959' }
+    @{ n = 'ZONA_MMU';   x = 660;  y = 20;  w = 420;  h = 560;  fill = $PAL.MMU_FILL;   line = $PAL.MMU_LINE;   titulo = 'Virtual memory (MMU)'; tc = '1F6377' }
+    @{ n = 'PANEL_CPU';  x = 1110; y = 20;  w = 1290; h = 560;  fill = $PAL.CPU_FILL;   line = $PAL.CPU_LINE;   titulo = 'CPU'; tc = '2B3441'; grosor = 1.5 }
+    @{ n = 'ZONA_TRAZA'; x = 2430; y = 20;  w = 540;  h = 560;  fill = $PAL.TRAZA_FILL; line = $PAL.TRAZA_LINE; titulo = 'Trace · micro-operations'; tc = '1F3864' }
+    @{ n = 'ZONA_BUS';   x = 630;  y = 600; w = 2340; h = 120;  fill = $PAL.BUSX_FILL;  line = $PAL.BUSX_LINE;  titulo = ''; tc = '404040' }
+    @{ n = 'ZONA_RAM';   x = 660;  y = 740; w = 840;  h = 560;  fill = $PAL.RAM_FILL;   line = $PAL.MEM_LINE;   titulo = 'Main memory (RAM)'; tc = '8C4526' }
+    @{ n = 'ZONA_CACHE'; x = 1530; y = 740; w = 480;  h = 560;  fill = $PAL.CACHE_FILL; line = $PAL.CACHE_LINE; titulo = 'Cache hierarchy'; tc = '7F6000' }
+    @{ n = 'ZONA_ES';    x = 2040; y = 740; w = 930;  h = 560;  fill = $PAL.IO_FILL;    line = $PAL.IO_LINE;    titulo = 'Input / Output'; tc = '3F6B2A'; tx = 2120 }
+)
+
+# --- unidades dentro de la CPU (formas con relleno, encima de la zona) ---
 $Global:Paneles = @(
-    @{ n = 'PANEL_CPU';   x = 20;   y = 18;  w = 1220; h = 456; fill = $PAL.CPU_FILL;   line = $PAL.CPU_LINE;   titulo = 'CPU'; tc = '2B3441'; grosor = 1.5 }
-    @{ n = 'PANEL_MICRO'; x = 36;   y = 44;  w = 282;  h = 414; fill = $PAL.MICRO_FILL; line = $PAL.UC_LINE;    titulo = ''; tc = '2C4A7A' }
-    @{ n = 'PANEL_UC';    x = 330;  y = 44;  w = 458;  h = 288; fill = $PAL.UC_FILL;    line = $PAL.UC_LINE;    titulo = 'Control Unit'; tc = '2C4A7A' }
-    @{ n = 'PANEL_UAL';   x = 800;  y = 44;  w = 424;  h = 288; fill = $PAL.UAL_FILL;   line = $PAL.UAL_LINE;   titulo = 'Arithmetic Logic Unit (ALU)'; tc = '5B3F99' }
-    @{ n = 'PANEL_BUSX';  x = 20;   y = 482; w = 1220; h = 66;  fill = $PAL.BUSX_FILL;  line = $PAL.BUSX_LINE;  titulo = ''; tc = '404040' }
-    @{ n = 'PANEL_IO';    x = 20;   y = 575; w = 232;  h = 265; fill = $PAL.IO_FILL;    line = $PAL.IO_LINE;    titulo = 'Input / Output'; tc = '3F6B2A' }
-    @{ n = 'PANEL_MMU';   x = 268;  y = 575; w = 240;  h = 265; fill = $PAL.MMU_FILL;   line = $PAL.MMU_LINE;   titulo = 'Virtual memory (MMU)'; tc = '1F6377' }
-    @{ n = 'PANEL_CACHE'; x = 524;  y = 575; w = 240;  h = 265; fill = $PAL.CACHE_FILL; line = $PAL.CACHE_LINE; titulo = 'Cache hierarchy'; tc = '7F6000' }
-    @{ n = 'PANEL_MEM';   x = 780;  y = 575; w = 232;  h = 265; fill = $PAL.MEM_FILL;   line = $PAL.MEM_LINE;   titulo = 'Main memory (RAM)'; tc = '8C4526' }
-    @{ n = 'PANEL_SWAP';  x = 1038; y = 575; w = 202;  h = 265; fill = $PAL.SWAP_FILL;  line = $PAL.SWAP_LINE;  titulo = 'Disk (swap)'; tc = '595959' }
+    @{ n = 'PANEL_MICRO'; x = 1161; y = 46; w = 282; h = 486; fill = $PAL.MICRO_FILL; line = $PAL.UC_LINE;  titulo = ''; tc = '2C4A7A' }
+    @{ n = 'PANEL_UC';    x = 1455; y = 46; w = 458; h = 360; fill = $PAL.UC_FILL;    line = $PAL.UC_LINE;  titulo = 'Control Unit'; tc = '2C4A7A' }
+    @{ n = 'PANEL_UAL';   x = 1925; y = 46; w = 424; h = 360; fill = $PAL.UAL_FILL;   line = $PAL.UAL_LINE; titulo = 'Arithmetic Logic Unit (ALU)'; tc = '5B3F99' }
 )
 
 # --- regiones reservadas para las tareas que las llenarán ----------------
-#   Recuadro discontinuo con el nombre del bloque y su tarea. La tarea
+#   Recuadro discontinuo con el bloque, su contenido y su tarea. La tarea
 #   sustituye su recuadro por el contenido real dentro de esa región.
+#   Las de fuera de la CPU están alineadas a la rejilla, así que pueden
+#   llenarse con celdas o con formas.
 $Global:Reservas = @(
-    @{ n = 'RES_CW';    x = 348;  y = 226; w = 262; h = 96;  t = 'Control word · micro-palabra (T14)' }
-    @{ n = 'RES_CXDX';  x = 942;  y = 400; w = 168; h = 38;  t = 'CX · DX (T09)' }
-    @{ n = 'RES_KBD';   x = 32;   y = 590; w = 208; h = 112; t = 'Keyboard · 8-byte queue (T25)' }
-    @{ n = 'RES_LCD';   x = 32;   y = 716; w = 208; h = 112; t = 'LCD 8×1 · video buffer (T26)' }
-    @{ n = 'RES_MMU';   x = 280;  y = 590; w = 216; h = 58;  t = 'MMU · VA → PA (T19)' }
-    @{ n = 'RES_TABLA'; x = 280;  y = 660; w = 216; h = 168; t = 'Frame table · 16 entries (T18)' }
-    @{ n = 'RES_L1I';   x = 536;  y = 590; w = 216; h = 50;  t = 'L1I · 1 line × 8 B (T24)' }
-    @{ n = 'RES_L1D';   x = 536;  y = 652; w = 216; h = 50;  t = 'L1D · 1 line × 8 B (T24)' }
-    @{ n = 'RES_L2';    x = 536;  y = 714; w = 216; h = 114; t = 'L2 · 4 lines × 8 B (T24)' }
-    @{ n = 'RES_SWAP';  x = 1050; y = 590; w = 178; h = 238; t = 'Swap area · 16 pages × 32 B (T16)' }
+    # CPU
+    @{ n = 'RES_CW';       x = 1473; y = 228;  w = 282; h = 170; t = 'Control word · micro-palabra: En/Ld bits, MEM_R/W, IO_R/W, ALU op (T14)' }
+    @{ n = 'RES_CXDX';     x = 2067; y = 484;  w = 168; h = 38;  t = 'CX · DX (T09)' }
+    # buffers tri-estado (T13): un indicador 1/0/Z junto al ramal de cada emisor
+    @{ n = 'RES_TRI_PC';   x = 1843; y = 414;  w = 22;  h = 14;  t = 'Z'; tri = $true }
+    @{ n = 'RES_TRI_IR';   x = 1889; y = 414;  w = 22;  h = 14;  t = 'Z'; tri = $true }
+    @{ n = 'RES_TRI_ALU';  x = 2108; y = 414;  w = 22;  h = 14;  t = 'Z'; tri = $true }
+    @{ n = 'RES_TRI_AX';   x = 1933; y = 442;  w = 22;  h = 14;  t = 'Z'; tri = $true }
+    @{ n = 'RES_TRI_BX';   x = 2021; y = 442;  w = 22;  h = 14;  t = 'Z'; tri = $true }
+    @{ n = 'RES_TRI_MDR';  x = 2323; y = 442;  w = 22;  h = 14;  t = 'Z'; tri = $true }
+    # disco y memoria virtual
+    @{ n = 'RES_CATALOGO'; x = 60;   y = 80;   w = 540; h = 220; t = 'Program catalog · list, open, verify, load, save as (T28)' }
+    @{ n = 'RES_SWAP';     x = 60;   y = 340;  w = 540; h = 680; t = 'Swap area · 16 pages × 32 B, two rows per page, resident mark (T16)' }
+    @{ n = 'RES_TABLA';    x = 690;  y = 40;   w = 360; h = 380; t = 'Frame table · 16 entries: VPN, P, PFN, D, R, FIFO, LRU (T18)' }
+    @{ n = 'RES_MMU';      x = 690;  y = 440;  w = 360; h = 120; t = 'MMU · VA (9 bits) → VPN | offset → PFN | offset → PA, page fault (T19)' }
+    # cachés
+    @{ n = 'RES_L1I';      x = 1560; y = 780;  w = 420; h = 80;  t = 'L1I · 1 line × 8 B: V, tag, data, HIT/MISS (T24)' }
+    @{ n = 'RES_L1D';      x = 1560; y = 880;  w = 420; h = 80;  t = 'L1D · 1 line × 8 B: V, tag, data, HIT/MISS (T24)' }
+    @{ n = 'RES_L2';       x = 1560; y = 980;  w = 420; h = 200; t = 'L2 · 4 lines × 8 B, LRU, counters and hit rate (T24)' }
+    # entrada / salida
+    @{ n = 'RES_KBD';      x = 2100; y = 780;  w = 390; h = 200; t = 'Keyboard · 8-byte queue E0h–E7h, head/tail, En_KBD (T25)' }
+    @{ n = 'RES_LCD';      x = 2100; y = 1020; w = 390; h = 200; t = 'LCD 8×1 · Ld_LCD latch, cursor, video buffer E8h–EFh (T26)' }
+    @{ n = 'RES_CONSOLA';  x = 2520; y = 780;  w = 420; h = 440; t = 'System console · 18+ lines, input and Send (T44)' }
 )
 
-# --- bus externo (reservado para T12; la micro-palabra, T14) -------------
-#   Carriles guía de lado a lado. Las rutas de memoria del Primer Parcial
-#   (MAR -> Selector, RAM <-> MDR) ya viajan por ellos.
+# --- paneles de celdas dentro del mapa ------------------------------------
+#   col/fila = esquina en la rejilla del mapa; cols/filas = tamaño
+$Global:PanelesCeldas = @(
+    @{ n = 'CELDAS_LOG';       col = 81; fila = 1;  cols = 17; filas = 19 }   # título + 18 líneas
+    @{ n = 'CELDAS_MATRIZ';    col = 32; fila = 38; cols = 18; filas = 20 }   # título, cabecera, 16 filas, leyenda, nota
+    @{ n = 'CELDAS_INSPECTOR'; col = 32; fila = 59; cols = 17; filas = 6 }    # título + 5 filas
+    @{ n = 'CELDAS_EJEMPLO';   col = 2;  fila = 2;  cols = 18; filas = 1 }    # selector de ejemplo (semilla del catálogo)
+)
+function Global:RectCeldas($p) {
+    return @{ x = $p.col * $Global:GRID_X; y = $p.fila * $Global:GRID_Y; w = $p.cols * $Global:GRID_X; h = $p.filas * $Global:GRID_Y }
+}
+
+# --- vistas de navegación (botones de la cabecera) ------------------------
+#   rangos de la rejilla del mapa: columnas c0..c1 y filas f0..f1;
+#   macro = procedimiento de ModVista que llama el botón; hojaEntera = desde A1, con
+#   los mandos y el editor
+$Global:Vistas = @(
+    @{ n = 'VISTA_TODO';    t = 'Todo';    c0 = 0;  c1 = 98; f0 = 0;  f1 = 64; macro = 'Btn_VistaTodo'; hojaEntera = $true }
+    @{ n = 'VISTA_CPU';     t = 'CPU';     c0 = 37; c1 = 98; f0 = 0;  f1 = 35; macro = 'Btn_VistaCPU' }
+    @{ n = 'VISTA_MEMORIA'; t = 'Memoria'; c0 = 22; c1 = 66; f0 = 21; f1 = 64; macro = 'Btn_VistaMemoria' }
+    @{ n = 'VISTA_DISCO';   t = 'Disco';   c0 = 0;  c1 = 35; f0 = 0;  f1 = 52; macro = 'Btn_VistaDisco' }
+    @{ n = 'VISTA_ES';      t = 'E/S';     c0 = 66; c1 = 98; f0 = 28; f1 = 64; macro = 'Btn_VistaES' }
+)
+
+# --- bus externo -----------------------------------------------------------
+#   Carriles: dirección virtual (solo entre MAR y la MMU), dirección física,
+#   datos (lectura y escritura) y control. T12 los anima; T14 maneja las
+#   líneas de control. tx = dónde va el nombre del carril.
 $Global:BusExterno = @{
-    x0 = 20; x1 = 1240
     carriles = @(
-        @{ n = 'BUSX_DIR';  y = 496; color = $PAL.BUS_DIR; t = 'Address bus' }
-        @{ n = 'BUSX_DATR'; y = 512; color = $PAL.BUS_DAT; t = 'Data bus (read · write)' }
-        @{ n = 'BUSX_DATW'; y = 520; color = $PAL.BUS_DAT; t = '' }
-        @{ n = 'BUSX_CTL';  y = 536; color = $PAL.BUS_CTRL; t = 'Control bus · MEM_R · MEM_W · IO_R · IO_W · CLK' }
+        @{ n = 'BUSX_VA';   x0 = 1010; x1 = 1785; y = 614; color = $PAL.BUS_VA;   t = 'Virtual address · CPU → MMU'; tx = 1040 }
+        @{ n = 'BUSX_DIR';  x0 = 640;  x1 = 2950; y = 636; color = $PAL.BUS_DIR;  t = 'Address bus (physical address)'; tx = 1100 }
+        @{ n = 'BUSX_DATR'; x0 = 600;  x1 = 2950; y = 660; color = $PAL.BUS_DAT;  t = 'Data bus (read · write)'; tx = 1100 }
+        @{ n = 'BUSX_DATW'; x0 = 600;  x1 = 2950; y = 670; color = $PAL.BUS_DAT;  t = '' }
+        @{ n = 'BUSX_CTL';  x0 = 640;  x1 = 2950; y = 696; color = $PAL.BUS_CTRL; t = 'Control bus · MEM_R · MEM_W · IO_R · IO_W · CLK'; tx = 1100 }
     )
-    # a la izquierda de la bajada de MAR: los tramos verticales no la cruzan
-    nota = @{ x = 330; y = 484; w = 310; t = 'External bus · reserved: T12 buses, T14 control word' }
+    nota = @{ x = 2530; y = 702; w = 420; t = 'External bus · T12 animates it; T14 drives the control lines' }
 }
 
 # --- registros y bloques funcionales -------------------------------------
@@ -105,48 +155,49 @@ $Global:BusExterno = @{
 #   chip = ancho del chip de valor (0 = sin chip);
 #   etw / eta = ancho y alineación de la etiqueta (1 izquierda, 2 centro, 3 derecha)
 $Global:Cajas = @(
-    @{ n = 'RELOJ'; x = 348;  y = 100; w = 67;  h = 49; etiqueta = 'Clock';          etx = 358;  ety = 80;  chip = 58 }
-    @{ n = 'SEC';   x = 450;  y = 84;  w = 140; h = 98; etiqueta = 'Sequencer';      etx = 462;  ety = 64;  chip = 0 }
-    @{ n = 'DEC';   x = 630;  y = 84;  w = 138; h = 48; etiqueta = 'Decoder';        etx = 630;  ety = 64;  chip = 126 }
-    @{ n = 'IR';    x = 630;  y = 172; w = 138; h = 47; etiqueta = 'IR';             etx = 630;  ety = 152; chip = 96 }
-    @{ n = 'PC';    x = 670;  y = 260; w = 56;  h = 46; etiqueta = 'PC';             etx = 658;  ety = 240; chip = 46 }
+    @{ n = 'RELOJ'; x = 1473; y = 102; w = 67;  h = 49; etiqueta = 'Clock';          etx = 1483; ety = 82;  chip = 58 }
+    @{ n = 'SEC';   x = 1575; y = 86;  w = 140; h = 98; etiqueta = 'Sequencer';      etx = 1587; ety = 66;  chip = 0 }
+    @{ n = 'DEC';   x = 1755; y = 86;  w = 138; h = 48; etiqueta = 'Decoder';        etx = 1755; ety = 66;  chip = 126 }
+    @{ n = 'IR';    x = 1755; y = 174; w = 138; h = 47; etiqueta = 'IR';             etx = 1755; ety = 154; chip = 96 }
+    @{ n = 'PC';    x = 1795; y = 262; w = 56;  h = 46; etiqueta = 'PC';             etx = 1783; ety = 242; chip = 46 }
 
-    @{ n = 'REN1';  x = 996;  y = 278; w = 74;  h = 28; etiqueta = '';               etx = 0;    ety = 0;   chip = 66 }
-    @{ n = 'REN2';  x = 1088; y = 278; w = 74;  h = 28; etiqueta = '';               etx = 0;    ety = 0;   chip = 66 }
+    @{ n = 'REN1';  x = 2121; y = 280; w = 74;  h = 28; etiqueta = '';               etx = 0;    ety = 0;   chip = 66 }
+    @{ n = 'REN2';  x = 2213; y = 280; w = 74;  h = 28; etiqueta = '';               etx = 0;    ety = 0;   chip = 66 }
 
     # fila inferior de la CPU, bajo el bus interno: MAR, registros y MDR.
     # Las etiquetas de MAR y MDR se apartan de sus salidas al bus externo.
-    @{ n = 'MAR';   x = 604;  y = 400; w = 104; h = 45; etiqueta = 'MAR';              etx = 604;  ety = 447; chip = 62; etw = 104; eta = 1 }
-    @{ n = 'AX';    x = 766;  y = 400; w = 76;  h = 38; etiqueta = 'AX (Accumulator)'; etx = 744;  ety = 440; chip = 70; etw = 120; eta = 2 }
-    @{ n = 'BX';    x = 854;  y = 400; w = 76;  h = 38; etiqueta = 'BX';               etx = 854;  ety = 440; chip = 70; etw = 76;  eta = 2 }
-    @{ n = 'MDR';   x = 1122; y = 400; w = 96;  h = 45; etiqueta = 'MDR';              etx = 1122; ety = 447; chip = 80; etw = 96;  eta = 3 }
+    @{ n = 'MAR';   x = 1729; y = 484; w = 104; h = 45; etiqueta = 'MAR';              etx = 1729; ety = 531; chip = 62; etw = 104; eta = 1 }
+    @{ n = 'AX';    x = 1891; y = 484; w = 76;  h = 38; etiqueta = 'AX (Accumulator)'; etx = 1869; ety = 524; chip = 70; etw = 120; eta = 2 }
+    @{ n = 'BX';    x = 1979; y = 484; w = 76;  h = 38; etiqueta = 'BX';               etx = 1979; ety = 524; chip = 70; etw = 76;  eta = 2 }
+    @{ n = 'MDR';   x = 2247; y = 484; w = 96;  h = 45; etiqueta = 'MDR';              etx = 2247; ety = 531; chip = 80; etw = 96;  eta = 3 }
 
-    @{ n = 'SEL';   x = 794;  y = 600; w = 90;  h = 40; etiqueta = 'Selector';       etx = 794;  ety = 582; chip = 62 }
+    # selector de la RAM: elige la celda de la dirección física
+    @{ n = 'SEL';   x = 720;  y = 780; w = 90;  h = 40; etiqueta = 'Selector';       etx = 720;  ety = 762; chip = 62 }
 )
 
 # constante "1": entrada del selector del operando 2. La usan INC, DEC y el
 # PC + 1 de la busqueda, que tambien lo calcula la ALU (no hay incrementador)
-$Global:CajaUno = @{ n = 'UNO'; x = 1166; y = 227; w = 24; h = 24; t = '1' }
+$Global:CajaUno = @{ n = 'UNO'; x = 2291; y = 229; w = 24; h = 24; t = '1' }
 
 # Selectores de operando (multiplexores) a la entrada de la ALU. El Sequencer
 # elige que entra en cada una: Operand 1 = TMP1 o PC; Operand 2 = TMP2 o 1.
 #   cx = centro; la base (entradas) va abajo y el lado corto (salida) arriba
 $Global:Muxes = @(
-    @{ n = 'MUXA'; cx = 1033; y0 = 226; y1 = 252; mediaArriba = 13; mediaAbajo = 25; t = 'Op 1' }
-    @{ n = 'MUXB'; cx = 1125; y0 = 226; y1 = 252; mediaArriba = 13; mediaAbajo = 25; t = 'Op 2' }
+    @{ n = 'MUXA'; cx = 2158; y0 = 228; y1 = 254; mediaArriba = 13; mediaAbajo = 25; t = 'Op 1' }
+    @{ n = 'MUXB'; cx = 2250; y0 = 228; y1 = 254; mediaArriba = 13; mediaAbajo = 25; t = 'Op 2' }
 )
 # Operation: la senal de control con la que el Sequencer elige la operacion de
 # la ALU (ADD, SUB, INC, DEC, AND, OR, XOR, NOT)
-$Global:ChipOperacion = @{ n = 'VAL_ALUOP'; x = 1158; y = 122; w = 48; h = 22; etx = 1152; ety = 106; etiqueta = 'Operation' }
+$Global:ChipOperacion = @{ n = 'VAL_ALUOP'; x = 2283; y = 124; w = 48; h = 22; etx = 2277; ety = 108; etiqueta = 'Operation' }
 
 # Flags: caja con 4 celdas de 1 bit
 $Global:Flags = @{
-    n = 'FLG'; x = 818; y = 70; w = 160; h = 52; etiqueta = 'Flags (Status Register)'; etx = 818; ety = 51
-    celdas = @('ZF', 'CF', 'SF', 'OF'); cx0 = 824; cy = 90; cw = 34; ch = 26; gap = 4
+    n = 'FLG'; x = 1943; y = 72; w = 160; h = 52; etiqueta = 'Flags (Status Register)'; etx = 1943; ety = 53
+    celdas = @('ZF', 'CF', 'SF', 'OF'); cx0 = 1949; cy = 92; cw = 34; ch = 26; gap = 4
 }
 
 # ALU: trapecio invertido con muesca en V (freeform)
-$Global:Alu = @{ n = 'COP'; x = 1004; y = 70; w = 150; h = 128; etiqueta = 'ALU'; etx = 1066; ety = 51; chipW = 58; chipH = 28 }
+$Global:Alu = @{ n = 'COP'; x = 2129; y = 72; w = 150; h = 128; etiqueta = 'ALU'; etx = 2191; ety = 53; chipW = 58; chipH = 28 }
 
 function Global:PuntosAlu($a) {
     $x0 = [double]$a.x; $y0 = [double]$a.y
@@ -167,86 +218,161 @@ function Global:PuntosAlu($a) {
 
 # --- ventana de memoria dentro de la RAM (8 filas, la 4ª = MAR) ----------
 $Global:MEM_TABLA = @{
-    x = 824; y = 664; hFila = 21; filas = 8; filaMar = 4
+    x = 748; y = 860; hFila = 21; filas = 8; filaMar = 4
     cols = @(
-        @{ n = 'D'; w = 46; titulo = 'Dir' }
-        @{ n = 'H'; w = 40; titulo = 'Hex' }
-        @{ n = 'B'; w = 96; titulo = 'Binario' }
+        @{ n = 'D'; w = 44; titulo = 'Dir' }
+        @{ n = 'H'; w = 38; titulo = 'Hex' }
+        @{ n = 'B'; w = 92; titulo = 'Binario' }
     )
 }
 function Global:FilaY([int]$i) { return $Global:MEM_TABLA.y + ($i - 1) * $Global:MEM_TABLA.hFila }
 
 # --- primitivas de memoria Read/Write: interfaz de la CPU con la memoria --
-$Global:PanelPrim = @{ n = 'PRIM_BOX'; x = 346; y = 344; w = 240; h = 112 }
+$Global:PanelPrim = @{ n = 'PRIM_BOX'; x = 1525; y = 440; w = 190; h = 112 }
 
 # --- microprograma (memoria de control): fases, decodificador y lista ----
 $Global:Fases = @(
-    @{ n = 'FASE_FETCH';   t = 'FETCH';   x = 46;  color = $PAL.FASE_FETCH }
-    @{ n = 'FASE_DECODE';  t = 'DECODE';  x = 114; color = $PAL.FASE_DECODE }
-    @{ n = 'FASE_EXECUTE'; t = 'EXECUTE'; x = 182; color = $PAL.FASE_EXEC }
-    @{ n = 'FASE_STORE';   t = 'STORE';   x = 250; color = $PAL.FASE_STORE }
+    @{ n = 'FASE_FETCH';   t = 'FETCH';   x = 1171; color = $PAL.FASE_FETCH }
+    @{ n = 'FASE_DECODE';  t = 'DECODE';  x = 1239; color = $PAL.FASE_DECODE }
+    @{ n = 'FASE_EXECUTE'; t = 'EXECUTE'; x = 1307; color = $PAL.FASE_EXEC }
+    @{ n = 'FASE_STORE';   t = 'STORE';   x = 1375; color = $PAL.FASE_STORE }
 )
-$Global:FaseGeo = @{ y = 52; w = 62; h = 28 }
-$Global:PanelDecod = @{ n = 'PANEL_DECOD'; x = 46; y = 88; w = 262; h = 50 }
-$Global:ListaTitulo = @{ n = 'LBL_MICROPROG'; x = 46; y = 144; w = 262; h = 20 }
+$Global:FaseGeo = @{ y = 54; w = 62; h = 28 }
+$Global:PanelDecod = @{ n = 'PANEL_DECOD'; x = 1171; y = 90; w = 262; h = 50 }
+$Global:ListaTitulo = @{ n = 'LBL_MICROPROG'; x = 1171; y = 146; w = 262; h = 20 }
 # 15 filas: el microprograma mas largo (ADD AX, imm) tiene F1-F5, D1-D6, E1-E3 y S1
-$Global:ListaMicro = @{ x = 46; y = 166; w = 262; h = 17; sep = 19.2; n = 15 }
+$Global:ListaMicro = @{ x = 1171; y = 168; w = 262; h = 17; sep = 19.2; n = 15 }
 
-# --- narración bajo el diagrama ------------------------------------------
-$Global:PanelNarracion = @{ n = 'PANEL_NARRA'; x = 20; y = 852; w = 1220; h = 60 }
+# --- narración y leyenda, en la zona de traza bajo el log ----------------
+$Global:PanelNarracion = @{ n = 'PANEL_NARRA'; x = 2445; y = 420; w = 510; h = 120 }
 
 # --- etiquetas sueltas ----------------------------------------------------
 $Global:Etiquetas = @(
-    @{ n = 'LBL_MEMTIT'; x = 896;  y = 598; w = 110; h = 34; t = 'Memory (window at MAR)'; size = 10; bold = $false; color = '000000' }
-    @{ n = 'LBL_REN1';   x = 997;  y = 308; w = 34;  h = 16; t = 'TMP 1';                size = 9;  bold = $false; color = '000000' }
-    @{ n = 'LBL_REN2';   x = 1128; y = 308; w = 40;  h = 16; t = 'TMP 2';                size = 9;  bold = $false; color = '000000' }
-    @{ n = 'LBL_BUSDAT'; x = 790;  y = 337; w = 170; h = 14; t = 'Internal data bus (8-bit)'; size = 8.5; bold = $true; color = '548235' }
-    @{ n = 'LBL_BUSCTL'; x = 610;  y = 45;  w = 120; h = 13; t = 'control: flags → sequencer'; size = 7.5; bold = $false; color = '2F5597' }
+    @{ n = 'LBL_MEMTIT'; x = 820;  y = 776; w = 100; h = 34; t = 'Memory (window at MAR)'; size = 10; bold = $false; color = '000000' }
+    @{ n = 'LBL_REN1';   x = 2122; y = 310; w = 34;  h = 16; t = 'TMP 1';                size = 9;  bold = $false; color = '000000' }
+    @{ n = 'LBL_REN2';   x = 2253; y = 310; w = 40;  h = 16; t = 'TMP 2';                size = 9;  bold = $false; color = '000000' }
+    @{ n = 'LBL_BUSDAT'; x = 1915; y = 417; w = 170; h = 14; t = 'Internal data bus (8-bit)'; size = 8.5; bold = $true; color = '548235' }
+    @{ n = 'LBL_BUSCTL'; x = 1735; y = 47;  w = 120; h = 13; t = 'control: flags → sequencer'; size = 7.5; bold = $false; color = '2F5597' }
+    @{ n = 'LBL_LEYENDA_DIAG'; x = 2445; y = 548; w = 510; h = 26; t = 'Buses: azul direcciones · verde datos · morado control · celeste dirección virtual  ·  Naranja: camino activo  ·  Ámbar: registro que acaba de cambiar  ·  Azul marino: valor actual  ·  Discontinuo: camino reservado'; size = 7.5; bold = $false; color = '6B7280' }
+    @{ n = 'LBL_G_CAT';  x = 6;    y = 174; w = 52;  h = 14; t = 'editor';              size = 7;  bold = $false; color = '595959' }
+    @{ n = 'LBL_G_ENS';  x = 6;    y = 404; w = 52;  h = 14; t = 'ensamblador';         size = 7;  bold = $false; color = '595959' }
 )
 
 # --- micro-órdenes del secuenciador hacia la micro-palabra (RES_CW) ------
 $Global:MicroFlechas = @()
 for ($i = 0; $i -lt 8; $i++) {
-    $mx = 462 + $i * 16.5
-    $Global:MicroFlechas += , @{ n = "MICRO_$i"; pts = @(@($mx, 182), @($mx, 222)) }
+    $mx = 1587 + $i * 16.5
+    $Global:MicroFlechas += , @{ n = "MICRO_$i"; pts = @(@($mx, 184), @($mx, 224)) }
 }
 
 # =====================================================================
-#  GRAFO DEL CABLEADO
+#  CAMINOS RESERVADOS: puntos de conexión, guías y flujos
 # =====================================================================
-$BY = 352   # altura del bus interno de datos
-$Y_DIR = $BusExterno.carriles[0].y     # carril de direcciones del bus externo
-$Y_DATR = $BusExterno.carriles[1].y    # carril de datos: lectura (RAM -> MDR)
-$Y_DATW = $BusExterno.carriles[2].y    # carril de datos: escritura (MDR -> RAM)
+$Y_VA = $BusExterno.carriles[0].y      # dirección virtual (MAR -> MMU)
+$Y_DIR = $BusExterno.carriles[1].y     # dirección física
+$Y_DATR = $BusExterno.carriles[2].y    # datos: lectura (hacia la CPU)
+$Y_DATW = $BusExterno.carriles[3].y    # datos: escritura (desde la CPU)
+$Y_CTL = $BusExterno.carriles[4].y     # control
+
+# Puntos de conexión con nombre. Los que caen sobre un carril se dibujan
+# como un punto de enganche.
+$Global:Conexiones = [ordered]@{
+    C_MAR_VA = @(1775, $Y_VA);      C_MAR_ADDR = @(1811, $Y_DIR)
+    C_MDR_DATR = @(2271, $Y_DATR);  C_MDR_DATW = @(2287, $Y_DATW)
+    C_CW_CTL = @(1490, $Y_CTL)
+    C_MMU_VA = @(1030, $Y_VA);      C_MMU_PA = @(960, $Y_DIR)
+    C_SWAP_DATR = @(600, $Y_DATR);  C_SWAP_DATW = @(600, $Y_DATW)
+    C_RAM_ADDR = @(795, $Y_DIR);    C_RAM_DATR = @(936, $Y_DATR);  C_RAM_DATW = @(946, $Y_DATW)
+    C_RAM_CTL = @(1000, $Y_CTL)
+    C_CACHE_A = @(1700, $Y_DIR);    C_CACHE_DATR = @(1740, $Y_DATR); C_CACHE_DATW = @(1740, $Y_DATW)
+    C_CACHE_C = @(1780, $Y_CTL)
+    C_KBD_A = @(2280, $Y_DIR);      C_KBD_D = @(2320, $Y_DATR);    C_KBD_C = @(2360, $Y_CTL)
+    C_LCD_A = @(2060, $Y_DIR);      C_LCD_D = @(2072, $Y_DATW);    C_LCD_C = @(2084, $Y_CTL)
+    C_L2_OUT = @(1980, 1080);       C_L2_L1I = @(1982, 820);       C_L2_L1D = @(1982, 920)
+    C_CONS_KBD = @(2492, 880);      C_CAT_EDIT = @(4, 190);        C_ENS_SWAP = @(58, 420)
+}
+
+# Guías: el camino de cada flujo que la tarea dueña convertirá en aristas
+# animadas. tipo = va | dir | dat | ctrl | flujo; punta = fin | ambas
+$Global:Guias = @(
+    @{ n = 'G_MAR_VA';    tipo = 'va';    punta = 'fin';   pts = @(@(1775, 531), @(1775, $Y_VA)) }
+    @{ n = 'G_MMU_VA';    tipo = 'va';    punta = 'fin';   pts = @(@(1030, $Y_VA), @(1030, 562)) }
+    @{ n = 'G_MMU_PA';    tipo = 'dir';   punta = 'fin';   pts = @(@(960, 562), @(960, $Y_DIR)) }
+    @{ n = 'G_MMU_TABLA'; tipo = 'dir';   punta = 'ambas'; pts = @(@(870, 438), @(870, 422)) }
+    @{ n = 'G_CW_CTL';    tipo = 'ctrl';  punta = 'fin';   pts = @(@(1490, 398), @(1490, $Y_CTL)) }
+    @{ n = 'G_RAM_CTL';   tipo = 'ctrl';  punta = 'fin';   pts = @(@(1000, $Y_CTL), @(1000, 758)) }
+    @{ n = 'G_CACHE_A';   tipo = 'dir';   punta = 'fin';   pts = @(@(1700, $Y_DIR), @(1700, 742)) }
+    @{ n = 'G_CACHE_D';   tipo = 'dat';   punta = 'ambas'; pts = @(@(1740, $Y_DATR), @(1740, 742)) }
+    @{ n = 'G_CACHE_C';   tipo = 'ctrl';  punta = 'fin';   pts = @(@(1780, $Y_CTL), @(1780, 742)) }
+    @{ n = 'G_L2_L1I';    tipo = 'dat';   punta = 'fin';   pts = @(@(1980, 1080), @(1995, 1080), @(1995, 820), @(1982, 820)) }
+    @{ n = 'G_L2_L1D';    tipo = 'dat';   punta = 'fin';   pts = @(@(1995, 920), @(1982, 920)) }
+    @{ n = 'G_KBD_A';     tipo = 'dir';   punta = 'fin';   pts = @(@(2280, $Y_DIR), @(2280, 778)) }
+    @{ n = 'G_KBD_D';     tipo = 'dat';   punta = 'ambas'; pts = @(@(2320, $Y_DATR), @(2320, 778)) }
+    @{ n = 'G_KBD_C';     tipo = 'ctrl';  punta = 'fin';   pts = @(@(2360, $Y_CTL), @(2360, 778)) }
+    @{ n = 'G_LCD_A';     tipo = 'dir';   punta = 'fin';   pts = @(@(2060, $Y_DIR), @(2060, 1140), @(2098, 1140)) }
+    @{ n = 'G_LCD_D';     tipo = 'dat';   punta = 'fin';   pts = @(@(2072, $Y_DATW), @(2072, 1100), @(2098, 1100)) }
+    @{ n = 'G_LCD_C';     tipo = 'ctrl';  punta = 'fin';   pts = @(@(2084, $Y_CTL), @(2084, 1060), @(2098, 1060)) }
+    @{ n = 'G_CONS_KBD';  tipo = 'flujo'; punta = 'fin';   pts = @(@(2518, 880), @(2492, 880)) }
+    @{ n = 'G_CAT_EDIT';  tipo = 'flujo'; punta = 'fin';   pts = @(@(58, 190), @(4, 190)) }
+    @{ n = 'G_ENS_SWAP';  tipo = 'flujo'; punta = 'fin';   pts = @(@(4, 420), @(58, 420)) }
+)
+
+# Flujos del enunciado: por dónde pasan y qué tarea los anima. Nada se
+# mueve sin un camino dibujado; puntos = nodos o conexiones del camino.
+$Global:Flujos = @(
+    @{ n = 'Instruction fetch';   ruta = 'PC → MAR → MMU → L1I → L2 → RAM → MDR → IR'; tareas = 'T12, T19, T23'
+       puntos = @('P_PC_ADDR', 'C_MAR_VA', 'C_MMU_VA', 'C_MMU_PA', 'C_CACHE_A', 'C_L2_L1I', 'C_RAM_ADDR', 'C_RAM_DATR', 'C_MDR_DATR', 'P_MDR_BUS', 'P_IR_BUS') }
+    @{ n = 'Data read and write'; ruta = 'MAR → MMU → L1D → L2 → RAM ↔ MDR'; tareas = 'T12, T19, T23'
+       puntos = @('C_MAR_VA', 'C_MMU_VA', 'C_MMU_PA', 'C_CACHE_A', 'C_CACHE_DATR', 'C_CACHE_DATW', 'C_L2_L1D', 'C_RAM_DATR', 'C_RAM_DATW', 'C_MDR_DATR', 'C_MDR_DATW') }
+    @{ n = 'Line fill';           ruta = 'RAM → L2 → L1I or L1D (8 B)'; tareas = 'T24'
+       puntos = @('C_RAM_DATR', 'C_CACHE_DATR', 'C_L2_OUT', 'C_L2_L1I', 'C_L2_L1D') }
+    @{ n = 'Page fault';          ruta = 'swap → RAM frame (32 B); dirty victim RAM → swap'; tareas = 'T20'
+       puntos = @('C_SWAP_DATR', 'C_SWAP_DATW', 'C_RAM_DATR', 'C_RAM_DATW') }
+    @{ n = 'Program load';        ruta = 'catalog → editor and assembler → swap pages'; tareas = 'T21, T28'
+       puntos = @('C_CAT_EDIT', 'C_ENS_SWAP') }
+    @{ n = 'IN';                  ruta = 'keyboard queue → En_KBD → data bus → MDR → register'; tareas = 'T25, T27'
+       puntos = @('C_KBD_A', 'C_KBD_C', 'C_KBD_D', 'C_MDR_DATR') }
+    @{ n = 'OUT';                 ruta = 'register → MDR → data bus → Ld_LCD → video buffer → LCD'; tareas = 'T26, T27'
+       puntos = @('C_MDR_DATW', 'C_LCD_A', 'C_LCD_C', 'C_LCD_D') }
+    @{ n = 'Console typing';      ruta = 'console → keyboard queue'; tareas = 'T44'
+       puntos = @('C_CONS_KBD') }
+    @{ n = 'Control word';        ruta = 'control unit → control lines MEM_R, MEM_W, IO_R, IO_W, CLK'; tareas = 'T12, T14'
+       puntos = @('C_CW_CTL', 'C_RAM_CTL', 'C_CACHE_C', 'C_KBD_C', 'C_LCD_C') }
+)
+
+# =====================================================================
+#  GRAFO DEL CABLEADO ANIMADO
+# =====================================================================
+$BY = 436   # altura del bus interno de datos
 
 $Global:Nodos = [ordered]@{
     # --- control / direcciones ---
-    P_PC_ADDR = @(684, 308);  P_MAR_IN_PC = @(684, 398)
-    P_IR_ADDR = @(642, 221);  P_MAR_IN_IR = @(642, 398)
-    P_MAR_OUT = @(656, 447);  P_SEL_IN = @(792, 620)
-    P_SEL_OUT = @(806, 642);  P_MEM_IN = @(822, 737.5)
-    P_MEM_OUT = @(1008, 732); P_MDR_IN_MEM = @(1146, 447)
-    P_MDR_OUT_MEM = @(1162, 447); P_MEM_WR = @(1008, 743)
-    P_IR_DEC = @(699, 172);   P_DEC_IN = @(699, 134)
-    P_DEC_SEC = @(628, 108);  P_SEC_IN = @(594, 108)
-    P_FLG_SEC = @(816, 82);   P_SEC_TOP = @(572, 82)
+    P_PC_ADDR = @(1809, 310);  P_MAR_IN_PC = @(1809, 482)
+    P_IR_ADDR = @(1767, 223);  P_MAR_IN_IR = @(1767, 482)
+    P_MAR_OUT = @(1811, 531);  P_SEL_IN = @(795, 778)
+    P_SEL_OUT = @(732, 822);   P_MEM_IN = @(746, 933.5)
+    P_MEM_OUT = @(924, 928.5); P_MDR_IN_MEM = @(2271, 531)
+    P_MDR_OUT_MEM = @(2287, 531); P_MEM_WR = @(924, 938.5)
+    P_IR_DEC = @(1824, 174);   P_DEC_IN = @(1824, 136)
+    P_DEC_SEC = @(1753, 110);  P_SEC_IN = @(1719, 110)
+    P_FLG_SEC = @(1941, 84);   P_SEC_TOP = @(1697, 84)
     # --- UAL ---
-    P_ALU_FLG = @(1005, 96);  P_FLG_IN = @(980, 96)
-    P_REN1_OUT = @(1033, 278); P_ALU_A = @(1033, 200)
-    P_REN2_OUT = @(1125, 278); P_ALU_B = @(1125, 200)
+    P_ALU_FLG = @(2130, 98);   P_FLG_IN = @(2105, 98)
+    P_REN1_OUT = @(2158, 280); P_ALU_A = @(2158, 202)
+    P_REN2_OUT = @(2250, 280); P_ALU_B = @(2250, 202)
     # selectores: entrada de abajo (TMP), entrada lateral (PC o 1) y salida
-    P_MUXA_IN = @(1033, 252); P_MUXA_L = @(1014, 239); P_MUXA_OUT = @(1033, 226)
-    P_MUXB_IN = @(1125, 252); P_MUXB_R = @(1144, 239); P_MUXB_OUT = @(1125, 226)
-    P_UNO = @(1166, 239);     P_PC_OPA = @(728, 272)
-    P_OP_CHIP = @(1158, 133); P_ALU_OPIN = @(1146, 133)
+    P_MUXA_IN = @(2158, 254);  P_MUXA_L = @(2139, 241);  P_MUXA_OUT = @(2158, 228)
+    P_MUXB_IN = @(2250, 254);  P_MUXB_R = @(2269, 241);  P_MUXB_OUT = @(2250, 228)
+    P_UNO = @(2291, 241);      P_PC_OPA = @(1853, 274)
+    P_OP_CHIP = @(2283, 135);  P_ALU_OPIN = @(2271, 135)
     # --- puertos sobre el bus de datos ---
-    P_PC_BUS = @(714, 308);   P_IR_BUS = @(760, 221)
-    P_AX = @(804, 398);       P_BX = @(892, 398)
-    P_ALU_OUT = @(1016, 172); P_MDR_BUS = @(1194, 398)
-    P_REN1_IN = @(1033, 306); P_REN2_IN = @(1125, 306)
+    P_PC_BUS = @(1839, 310);   P_IR_BUS = @(1885, 223)
+    P_AX = @(1929, 482);       P_BX = @(2017, 482)
+    P_ALU_OUT = @(2141, 174);  P_MDR_BUS = @(2319, 482)
+    P_REN1_IN = @(2158, 308);  P_REN2_IN = @(2250, 308)
     # --- uniones del bus de datos (ordenadas de izquierda a derecha) ---
-    J_PC = @(714, $BY); J_IR = @(760, $BY); J_AX = @(804, $BY); J_BX = @(892, $BY)
-    J_ALU = @(979, $BY); J_REN1 = @(1033, $BY); J_REN2 = @(1125, $BY); J_MDR = @(1194, $BY)
+    J_PC = @(1839, $BY); J_IR = @(1885, $BY); J_AX = @(1929, $BY); J_BX = @(2017, $BY)
+    J_ALU = @(2104, $BY); J_REN1 = @(2158, $BY); J_REN2 = @(2250, $BY); J_MDR = @(2319, $BY)
 }
 
 #   n = nombre de la forma;  a -> b = sentido en que se dibuja
@@ -254,20 +380,21 @@ $Global:Nodos = [ordered]@{
 $Global:Aristas = @(
     @{ n = 'E_PC_MAR';  a = 'P_PC_ADDR';  b = 'P_MAR_IN_PC';  codos = @();             tipo = 'dir' }
     @{ n = 'E_IR_MAR';  a = 'P_IR_ADDR';  b = 'P_MAR_IN_IR';  codos = @();             tipo = 'dir' }
-    # MAR y MDR salen de la CPU por los carriles del bus externo; la dirección
-    # entra al Selector por el hueco entre las cachés y la RAM
-    @{ n = 'E_MAR_SEL'; a = 'P_MAR_OUT';  b = 'P_SEL_IN';     codos = @(@(656, $Y_DIR), @(772, $Y_DIR), @(772, 620)); tipo = 'dir' }
-    @{ n = 'E_SEL_MEM'; a = 'P_SEL_OUT';  b = 'P_MEM_IN';     codos = @(, @(806, 737.5)); tipo = 'dir' }
-    @{ n = 'E_MEM_MDR'; a = 'P_MEM_OUT';  b = 'P_MDR_IN_MEM'; codos = @(@(1020, 732), @(1020, $Y_DATR), @(1146, $Y_DATR)); tipo = 'dat' }
-    @{ n = 'E_MDR_MEM'; a = 'P_MDR_OUT_MEM'; b = 'P_MEM_WR';  codos = @(@(1162, $Y_DATW), @(1030, $Y_DATW), @(1030, 743)); tipo = 'dat' }
+    # MAR y MDR salen de la CPU por los carriles del bus externo. Hasta T19
+    # la dirección va directa a la RAM (traducción identidad); la guía
+    # G_MAR_VA marca el camino que tomará por la MMU.
+    @{ n = 'E_MAR_SEL'; a = 'P_MAR_OUT';  b = 'P_SEL_IN';     codos = @(@(1811, $Y_DIR), @(795, $Y_DIR)); tipo = 'dir' }
+    @{ n = 'E_SEL_MEM'; a = 'P_SEL_OUT';  b = 'P_MEM_IN';     codos = @(, @(732, 933.5)); tipo = 'dir' }
+    @{ n = 'E_MEM_MDR'; a = 'P_MEM_OUT';  b = 'P_MDR_IN_MEM'; codos = @(@(936, 928.5), @(936, $Y_DATR), @(2271, $Y_DATR)); tipo = 'dat' }
+    @{ n = 'E_MDR_MEM'; a = 'P_MDR_OUT_MEM'; b = 'P_MEM_WR';  codos = @(@(2287, $Y_DATW), @(946, $Y_DATW), @(946, 938.5)); tipo = 'dat' }
     @{ n = 'E_IR_DEC';  a = 'P_IR_DEC';   b = 'P_DEC_IN';     codos = @();             tipo = 'dat' }
     @{ n = 'E_DEC_SEC'; a = 'P_DEC_SEC';  b = 'P_SEC_IN';     codos = @();             tipo = 'ctrl' }
-    @{ n = 'E_FLG_SEC'; a = 'P_FLG_SEC';  b = 'P_SEC_TOP';    codos = @(@(794, 82), @(794, 60), @(572, 60)); tipo = 'ctrl' }
+    @{ n = 'E_FLG_SEC'; a = 'P_FLG_SEC';  b = 'P_SEC_TOP';    codos = @(@(1919, 84), @(1919, 62), @(1697, 62)); tipo = 'ctrl' }
     @{ n = 'E_ALU_FLG'; a = 'P_ALU_FLG';  b = 'P_FLG_IN';     codos = @();             tipo = 'dat' }
     # --- operandos de la ALU: TMP -> selector -> ALU, PC -> selector 1, 1 -> selector 2 ---
     @{ n = 'E_REN1_MUXA'; a = 'P_REN1_OUT'; b = 'P_MUXA_IN';  codos = @();             tipo = 'dat' }
     @{ n = 'E_MUXA_ALU';  a = 'P_MUXA_OUT'; b = 'P_ALU_A';    codos = @();             tipo = 'dat' }
-    @{ n = 'E_PC_MUXA';   a = 'P_PC_OPA';   b = 'P_MUXA_L';   codos = @(@(746, 272), @(746, 239)); tipo = 'dat' }
+    @{ n = 'E_PC_MUXA';   a = 'P_PC_OPA';   b = 'P_MUXA_L';   codos = @(@(1871, 274), @(1871, 241)); tipo = 'dat' }
     @{ n = 'E_REN2_MUXB'; a = 'P_REN2_OUT'; b = 'P_MUXB_IN';  codos = @();             tipo = 'dat' }
     @{ n = 'E_MUXB_ALU';  a = 'P_MUXB_OUT'; b = 'P_ALU_B';    codos = @();             tipo = 'dat' }
     @{ n = 'E_UNO_MUXB';  a = 'P_UNO';      b = 'P_MUXB_R';   codos = @();             tipo = 'dat' }
@@ -278,7 +405,7 @@ $Global:Aristas = @(
     @{ n = 'E_S_IR';   a = 'P_IR_BUS';  b = 'J_IR';   codos = @(); tipo = 'dat' }
     @{ n = 'E_S_AX';   a = 'P_AX';      b = 'J_AX';   codos = @(); tipo = 'dat' }
     @{ n = 'E_S_BX';   a = 'P_BX';      b = 'J_BX';   codos = @(); tipo = 'dat' }
-    @{ n = 'E_S_ALU';  a = 'P_ALU_OUT'; b = 'J_ALU';  codos = @(, @(979, 172)); tipo = 'dat' }
+    @{ n = 'E_S_ALU';  a = 'P_ALU_OUT'; b = 'J_ALU';  codos = @(, @(2104, 174)); tipo = 'dat' }
     @{ n = 'E_S_MDR';  a = 'P_MDR_BUS'; b = 'J_MDR';  codos = @(); tipo = 'dat' }
     @{ n = 'E_S_REN1'; a = 'J_REN1';    b = 'P_REN1_IN'; codos = @(); tipo = 'dat' }
     @{ n = 'E_S_REN2'; a = 'J_REN2';    b = 'P_REN2_IN'; codos = @(); tipo = 'dat' }

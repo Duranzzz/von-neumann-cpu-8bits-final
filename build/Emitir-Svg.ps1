@@ -1,5 +1,5 @@
 ﻿# =====================================================================
-#  Emitir-Svg.ps1 - vista previa del diagrama sin abrir Excel.
+#  Emitir-Svg.ps1 - vista previa del mapa sin abrir Excel.
 #  Consume Layout.ps1 y escribe preview.svg + preview.html.
 #  -Ruta ilumina una ruta de ejemplo (p.ej. 'MDR>AX') para ver el resaltado.
 # =====================================================================
@@ -25,26 +25,54 @@ foreach ($c in @(@('off', $PAL.BUS_OFF), @('on', $PAL.BUS_ON), @('ctl', $PAL.CTR
 }
 W '</defs>'
 
-# paneles
+# zonas del mapa (en Excel, el fondo es relleno de celdas y el contorno una forma)
+foreach ($z in $Zonas) {
+    $grosor = if ($z.grosor) { $z.grosor } else { 1.25 }
+    W ('<rect x="{0}" y="{1}" width="{2}" height="{3}" fill="#{4}" stroke="#{5}" stroke-width="{6}"/>' -f $z.x, $z.y, $z.w, $z.h, $z.fill, $z.line, $grosor)
+    $tx = if ($z.tx) { $z.tx } else { $z.x }
+    if ($z.titulo) { W ('<text x="{0}" y="{1}" font-size="11" font-weight="bold" fill="#{2}">{3}</text>' -f $tx, ($z.y - 6), $z.tc, (Esc $z.titulo)) }
+}
+
+# paneles de celdas: en la vista previa, un recuadro con su nombre
+$textoCeldas = @{ CELDAS_LOG = 'Micro-operation log (cells)'; CELDAS_MATRIZ = 'RAM matrix 16 × 16 (cells)'; CELDAS_INSPECTOR = 'Cell inspector (cells)'; CELDAS_EJEMPLO = 'Example selector · Load' }
+foreach ($pc in $PanelesCeldas) {
+    $rc = RectCeldas $pc
+    W ('<rect x="{0}" y="{1}" width="{2}" height="{3}" fill="#FFFFFF" stroke="#1F3864" stroke-width="0.8"/>' -f $rc.x, $rc.y, $rc.w, $rc.h)
+    W ('<text x="{0}" y="{1}" font-size="10" font-weight="bold" fill="#1F3864">{2}</text>' -f ($rc.x + 6), ($rc.y + 14), (Esc $textoCeldas[$pc.n]))
+}
+
+# unidades de la CPU
 foreach ($p in $Paneles) {
-    $grosor = if ($p.grosor) { $p.grosor } else { 1.25 }
-    W ('<rect x="{0}" y="{1}" width="{2}" height="{3}" fill="#{4}" stroke="#{5}" stroke-width="{6}"/>' -f $p.x, $p.y, $p.w, $p.h, $p.fill, $p.line, $grosor)
+    W ('<rect x="{0}" y="{1}" width="{2}" height="{3}" fill="#{4}" stroke="#{5}" stroke-width="1.25"/>' -f $p.x, $p.y, $p.w, $p.h, $p.fill, $p.line)
     if ($p.titulo) { W ('<text x="{0}" y="{1}" font-size="11" font-weight="bold" fill="#{2}">{3}</text>' -f $p.x, ($p.y - 6), $p.tc, (Esc $p.titulo)) }
 }
 
 # regiones reservadas
 foreach ($r in $Reservas) {
     W ('<rect x="{0}" y="{1}" width="{2}" height="{3}" rx="4" fill="#FFFFFF" fill-opacity="0.65" stroke="#{4}" stroke-dasharray="4,3"/>' -f $r.x, $r.y, $r.w, $r.h, $PAL.RES_LINE)
-    W ('<text x="{0}" y="{1}" font-size="9" font-style="italic" text-anchor="middle" fill="#{2}">{3}</text>' -f ($r.x + $r.w / 2), ($r.y + $r.h / 2 + 3), $PAL.RES_TXT, (Esc $r.t))
+    $tam = if ($r.tri) { 7 } else { 9 }
+    W ('<text x="{0}" y="{1}" font-size="{4}" font-style="italic" text-anchor="middle" fill="#{2}">{3}</text>' -f ($r.x + $r.w / 2), ($r.y + $r.h / 2 + 3), $PAL.RES_TXT, (Esc $r.t), $tam)
 }
 
-# bus externo: carriles guía, nombres y nota
+# bus externo: carriles, nombres y nota
 foreach ($c in $BusExterno.carriles) {
-    W ('<line x1="{0}" y1="{2}" x2="{1}" y2="{2}" stroke="#{3}" stroke-width="1" stroke-dasharray="5,3" opacity="0.75"/>' -f $BusExterno.x0, $BusExterno.x1, $c.y, $c.color)
-    if ($c.t) { W ('<text x="{0}" y="{1}" font-size="8" font-weight="bold" fill="#{2}">{3}</text>' -f ($BusExterno.x0 + 6), ($c.y - 3), $c.color, (Esc $c.t)) }
+    W ('<line x1="{0}" y1="{2}" x2="{1}" y2="{2}" stroke="#{3}" stroke-width="1" stroke-dasharray="5,3" opacity="0.75"/>' -f $c.x0, $c.x1, $c.y, $c.color)
+    if ($c.t) { W ('<text x="{0}" y="{1}" font-size="8" font-weight="bold" fill="#{2}">{3}</text>' -f $c.tx, ($c.y - 3), $c.color, (Esc $c.t)) }
 }
 $nt = $BusExterno.nota
 W ('<text x="{0}" y="{1}" font-size="8" font-style="italic" text-anchor="end" fill="#{2}">{3}</text>' -f ($nt.x + $nt.w), ($nt.y + 9), $PAL.RES_TXT, (Esc $nt.t))
+
+# guías de los flujos reservados y puntos de enganche sobre los carriles
+foreach ($gd in $Guias) {
+    $colorG = switch ($gd.tipo) { 'va' { $PAL.BUS_VA } 'dir' { $PAL.BUS_DIR } 'dat' { $PAL.BUS_DAT } 'ctrl' { $PAL.BUS_CTRL } default { '7F7F7F' } }
+    $ms = if ($gd.punta -eq 'ambas') { ' marker-start="url(#mneg)"' } else { '' }
+    W ('<polyline points="{0}" fill="none" stroke="#{1}" stroke-width="1.4" stroke-dasharray="5,3"{2} marker-end="url(#mneg)"/>' -f (PtsStr $gd.pts), $colorG, $ms)
+}
+foreach ($k in $Conexiones.Keys) {
+    $pt = $Conexiones[$k]
+    $carril = $BusExterno.carriles | Where-Object { $_.y -eq $pt[1] } | Select-Object -First 1
+    if ($carril) { W ('<circle cx="{0}" cy="{1}" r="3" fill="#{2}"/>' -f $pt[0], $pt[1], $carril.color) }
+}
 
 # primitivas de memoria
 $pr = $PanelPrim

@@ -28,13 +28,20 @@ $ctx = Nuevo-ExcelPropio
 try {
     $wb = $ctx.App.Workbooks.Open($Libro)
     if ($RecargarVba) { Actualizar-Vba $wb "$RaizProyecto\vba" }
-    if ($Ejemplo) { $r = $ctx.App.Run('Test_Cargar', $Ejemplo) } else { $r = $ctx.App.Run('Test_Cargar', [string]$wb.Worksheets.Item('Simulador').Range('C4').Value2) }
+    if ($Ejemplo) { $r = $ctx.App.Run('Test_Cargar', $Ejemplo) } else { $r = $ctx.App.Run('Test_Cargar', [string]$wb.Worksheets.Item('Simulador').Range('EJEMPLO_SEL').Value2) }
     Write-Host "carga: $r"
     if ($Pasos -gt 0) { Write-Host ("corre: " + $ctx.App.Run('Test_Correr', $Pasos)) }
 
     $ws = $wb.Worksheets.Item($Hoja)
     $ps = $ws.PageSetup
-    $ps.PrintArea = $(if ($Area) { $Area } else { '$A$1:$Y$49' })
+    # sin -Area: en Simulador, el mapa completo (nombre IMPRESION del generador)
+    if (-not $Area) {
+        $Area = '$A$1:$Y$49'
+        if ($Hoja -eq 'Simulador') {
+            foreach ($nm in $wb.Names) { if ($nm.Name -eq 'IMPRESION') { $Area = $nm.RefersToRange.Address() } }
+        }
+    }
+    $ps.PrintArea = $Area
     $ps.Orientation = 2
     $ps.Zoom = $false
     $ps.FitToPagesWide = 1
