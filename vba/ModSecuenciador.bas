@@ -25,8 +25,10 @@ Option Explicit
 '  oculta _Micro (A fase | B codigo | C texto RTL | D accion | E arg1 | F arg2)
 '  y se ejecuta una fila por cada pulso de reloj (STEP).
 '
-'  Acciones:  XFER src dst | MEMREAD | MEMWRITE | DECODE
+'  Acciones:  XFER src dst | MEMREAD tipo | MEMWRITE | DECODE
 '             ALU op (INCPC = PC + 1 sin flags) | CHK cond | JMPIF | HALT | NOTA
+'  MEMREAD y MEMWRITE pasan por la interfaz de acceso (ModAcceso); tipo =
+'  ACC_INSTR en la busqueda de la instruccion (F2, D3) y ACC_DATO en E2.
 ' =====================================================================
 
 Private Const N_MAX_MICRO As Long = 40
@@ -93,7 +95,7 @@ Private Sub IniciarInstruccion()
     CpuSet R_PCINSTR, pc
     LimpiarMicro
     AM "FETCH", "F1", "MAR <- PC", "XFER", "PC", "MAR"
-    AM "FETCH", "F2", "MDR <- M[MAR]", "MEMREAD"
+    AM "FETCH", "F2", "MDR <- M[MAR]", "MEMREAD", ACC_INSTR
     AM "FETCH", "F3", "IR <- MDR", "XFER", "MDR", "IROP"
     AgregarIncPC "FETCH", "F", 4
     AM "DECODE", "D1", "Decodificar el opcode del IR", "DECODE"
@@ -114,7 +116,7 @@ Private Sub CompletarMicroprograma(ByVal op As Long)
 
     If i.Bytes = 2 Then
         AM "DECODE", "D2", "MAR <- PC", "XFER", "PC", "MAR"
-        AM "DECODE", "D3", "MDR <- M[MAR]", "MEMREAD"
+        AM "DECODE", "D3", "MDR <- M[MAR]", "MEMREAD", ACC_INSTR
         AM "DECODE", "D4", "IR.op <- MDR", "XFER", "MDR", "IRARG"
         AgregarIncPC "DECODE", "D", 5
     End If
@@ -138,7 +140,7 @@ Private Sub CompletarMicroprograma(ByVal op As Long)
 
         Case "MEMR"            ' LOAD reg, [dir]
             AM "EXECUTE", "E1", "MAR <- IR.op", "XFER", "IRARG", "MAR"
-            AM "EXECUTE", "E2", "MDR <- M[MAR]", "MEMREAD"
+            AM "EXECUTE", "E2", "MDR <- M[MAR]", "MEMREAD", ACC_DATO
             AM "STORE", "S1", d & " <- MDR", "XFER", "MDR", d
 
         Case "MEMW"            ' STORE [dir], reg
@@ -247,7 +249,7 @@ Private Sub MicroEjecutar(ByVal k As Long)
 
         Case "MEMREAD"
             d = CpuNum(R_MAR)
-            v = MemRead(d)
+            v = AccesoLeer(d, a1)
             PrimitivaMostrar "Read(" & HexH(d) & T(") -> ") & HexH(v), "R"
             Narrar fase & " | " & texto & ": Read(" & HexH(d) & T("). El Selector localiza la celda ") & HexH(d) & _
                    T(" y su contenido (") & HexH(v) & T(") llega al MDR por el bus de datos.")
@@ -270,7 +272,7 @@ Private Sub MicroEjecutar(ByVal k As Long)
             RegEscribir "SEL", d
             Transferir "SEL>MEM", HexH(d)
             Transferir "MDR>MEM", HexH(v)
-            MemWrite d, v
+            AccesoEscribir d, v
             PrimitivaMostrar "Write(" & HexH(d) & ", " & HexH(v) & ")", "W"
             MemMarcarAcceso d, "W"
             MemVentanaResaltar "W"
