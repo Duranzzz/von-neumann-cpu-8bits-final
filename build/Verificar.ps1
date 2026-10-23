@@ -15,6 +15,8 @@
 #                          en 180h, MAR, ventana, Log e inspector, y errores
 #    8. Hoja Log           E, F y S sin recortes con los textos de los cinco
 #                          ejemplos; color de fase en todas las filas
+#    9. Código VBA         el del libro es igual a vba/ salvo mayúsculas, y T()
+#                          no se convierte en t(); avisa de otras colisiones
 #  -RecargarVba   reemplaza antes el código VBA con el de ..\vba\
 #  -Guardar       al final deja el ejemplo 1 cargado y guarda el libro
 #  -Exhaustiva    en la sección 6 ejecuta los 256 bytes en los dos estados
@@ -426,6 +428,56 @@ try {
         if ($c.DisplayFormat.Font.Color -eq $colorFase[[string]$c.Value2]) { $bien++; if ($f % 2 -eq 0) { $pares++ } }
     }
     Comprobar 'Log: color de fase en cada fila' ("{0} de 60 ({1} de 30 pares)" -f $bien, $pares) '60 de 60 (30 de 30 pares)'
+
+    Write-Host "`n9. Código VBA del libro frente a vba/ (mayúsculas incluidas)"
+    # El editor de VBA da a cada nombre las mismas mayúsculas en todo el
+    # proyecto: un parámetro llamado t hacía que la función T() se guardara
+    # como t(). Se compara cada módulo del libro con su fuente, línea a línea
+    # y distinguiendo mayúsculas (sin las líneas Attribute, que no se cargan).
+    $vbp = $wb.VBProject
+    $fuentes = [ordered]@{}
+    foreach ($arch in Get-ChildItem "$RaizProyecto\vba" -Filter 'Mod*.bas' | Sort-Object Name) {
+        $fuentes[$arch.BaseName] = @{ ruta = $arch.FullName; comp = $vbp.VBComponents.Item($arch.BaseName) }
+    }
+    foreach ($c in $vbp.VBComponents) {
+        if ($c.Type -ne 100) { continue }
+        $nomDoc = $null
+        try { $nomDoc = [string]$c.Properties.Item('Name').Value } catch {}
+        if ($nomDoc -eq 'Simulador') { $fuentes['HojaSimulador'] = @{ ruta = "$RaizProyecto\vba\HojaSimulador.cls.txt"; comp = $c } }
+        if ($c.Name -eq $wb.CodeName) { $fuentes['ThisWorkbook'] = @{ ruta = "$RaizProyecto\vba\ThisWorkbook.cls.txt"; comp = $c } }
+    }
+    function SinBlancosFinales($lista) {
+        $n = $lista.Count
+        while ($n -gt 0 -and ([string]$lista[$n - 1]).Trim() -eq '') { $n-- }
+        if ($n -eq 0) { return , @() }
+        return , @($lista[0..($n - 1)])
+    }
+    # Cada línea distinta se clasifica por las palabras que cambian. Si es
+    # algo más que mayúsculas, o si la palabra es T, falla. Las demás
+    # colisiones de mayúsculas ya conocidas (Color, Desc, Flags, Nombre,
+    # Ocupado, Valor) se avisan sin contar como fallo, hasta que se renombren
+    # en su propia tarea.
+    $conT = @(); $otrasLineas = @(); $avisos = @{}
+    foreach ($nom in $fuentes.Keys) {
+        $fuente = SinBlancosFinales @(Get-Content $fuentes[$nom].ruta -Encoding UTF8 | Where-Object { $_ -notmatch '^Attribute\s+VB_' })
+        $cm = $fuentes[$nom].comp.CodeModule
+        $enLibro = SinBlancosFinales @(if ($cm.CountOfLines -gt 0) { $cm.Lines(1, $cm.CountOfLines) -split "`r`n" })
+        if ($fuente.Count -ne $enLibro.Count) { $otrasLineas += ('{0}: {1} líneas en vba/ y {2} en el libro' -f $nom, $fuente.Count, $enLibro.Count) }
+        for ($i = 0; $i -lt [Math]::Min($fuente.Count, $enLibro.Count); $i++) {
+            if ([string]$fuente[$i] -ceq [string]$enLibro[$i]) { continue }
+            $donde = '{0}:{1}' -f $nom, ($i + 1)
+            if ([string]$fuente[$i] -ne [string]$enLibro[$i]) { $otrasLineas += "$donde «$(([string]$enLibro[$i]).Trim())»"; continue }
+            $pa = [regex]::Matches($fuente[$i], '\w+'); $pb = [regex]::Matches($enLibro[$i], '\w+')
+            for ($k = 0; $k -lt $pa.Count; $k++) {
+                if ($pa[$k].Value -ceq $pb[$k].Value) { continue }
+                if ($pa[$k].Value -eq 't') { $conT += "$donde «$(([string]$enLibro[$i]).Trim())»" }
+                else { $avisos[$pa[$k].Value.ToLower()] = 1 + $avisos[$pa[$k].Value.ToLower()] }
+            }
+        }
+    }
+    Comprobar ("T() conserva su nombre ({0} módulos)" -f $fuentes.Count) ("{0} líneas con t{1}" -f $conT.Count, $(if ($conT) { ': ' + (($conT | Select-Object -First 3) -join ' | ') })) '0 líneas con t'
+    Comprobar 'Sin otras diferencias que mayúsculas' ("{0}{1}" -f $otrasLineas.Count, $(if ($otrasLineas) { ': ' + (($otrasLineas | Select-Object -First 3) -join ' | ') })) '0'
+    foreach ($w in $avisos.Keys | Sort-Object) { Write-Host ("  AVISO {0,-34} {1} apariciones cambian de mayúsculas al cargarse (otra tarea)" -f $w, $avisos[$w]) }
 
     if ($Guardar) {
         [void]$xl.Run('Test_Cargar', '1. Multiplicación por sumas sucesivas')

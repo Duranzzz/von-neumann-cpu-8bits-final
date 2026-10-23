@@ -152,11 +152,13 @@ Public Function Forma(ByVal nombre As String) As Shape
     Set Forma = s
 End Function
 
-Public Sub FijarTexto(ByVal nombre As String, ByVal t As String)
+' OJO: el parametro no puede llamarse "t": VBA unifica las mayusculas de
+' cada nombre en todo el proyecto y la funcion T() pasaria a guardarse t()
+Public Sub FijarTexto(ByVal nombre As String, ByVal texto As String)
     Dim s As Shape
     Set s = Forma(nombre)
     If s Is Nothing Then Exit Sub
-    s.TextFrame2.TextRange.Text = t
+    s.TextFrame2.TextRange.Text = texto
 End Sub
 
 ' Escribe un texto en una celda sin que Excel lo marque como "numero
