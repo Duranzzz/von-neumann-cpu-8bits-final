@@ -390,10 +390,10 @@ Private Function ExplicarXfer(ByVal cod As String, ByVal src As String, ByVal ds
             ExplicarXfer = T("el resultado de la ALU (") & HexH(v) & T(") vuelve al PC, que ya apunta a la siguiente direcci~on.")
         Case dst = "MAR"
             ExplicarXfer = T("la direcci~on del operando (") & HexH(v) & T(") pasa al MAR.")
-        Case src = "IRARG" And (dst = "AX" Or dst = "BX")
+        Case src = "IRARG" And EsRegGeneral(dst)
             ExplicarXfer = T("el dato inmediato ") & HexH(v) & " (" & v & T(") del IR se copia en ") & dst & _
                            T(" por el internal data bus, sin pasar por la ALU.")
-        Case (src = "AX" Or src = "BX") And (dst = "AX" Or dst = "BX")
+        Case EsRegGeneral(src) And EsRegGeneral(dst)
             ExplicarXfer = T("el contenido de ") & src & " (" & HexH(v) & T(") se copia en ") & dst & "."
         Case dst = "REN1" Or dst = "REN2"
             ExplicarXfer = T("el valor ") & HexH(v) & " (" & v & T(") entra en ") & Nombre(dst) & T(" de la ALU.")
@@ -426,10 +426,10 @@ End Function
 ' =====================================================================
 '  LOG DE MICRO-OPERACIONES (hoja Log)
 '  A # | B instr | C fase | D micro | E operacion | F detalle |
-'  G..L PC IR MAR MDR AX BX | M..P ZF CF SF OF | Q linea formateada
+'  G..N PC IR MAR MDR AX BX CX DX | O..R ZF CF SF OF | S linea formateada
 ' =====================================================================
 Public Sub LogAgregar(ByVal fase As String, ByVal codigo As String, ByVal texto As String, ByVal detalle As String)
-    Dim ws As Worksheet, n As Long, f As Long, linea As String, fila(1 To 17) As Variant
+    Dim ws As Worksheet, n As Long, f As Long, linea As String, fila(1 To 19) As Variant
     Set ws = Hoja(HOJA_LOG)
     n = CpuNum(R_LOGN) + 1
     CpuSet R_LOGN, n
@@ -442,9 +442,10 @@ Public Sub LogAgregar(ByVal fase As String, ByVal codigo As String, ByVal texto 
     fila(7) = Hex0x(CpuNum(R_PC)): fila(8) = "'" & TextoIR()
     fila(9) = Hex0x(CpuNum(R_MAR)): fila(10) = Hex0x(CpuNum(R_MDR))
     fila(11) = Hex0x(CpuNum(R_AX)): fila(12) = Hex0x(CpuNum(R_BX))
-    fila(13) = CpuNum(R_ZF): fila(14) = CpuNum(R_CF): fila(15) = CpuNum(R_SF): fila(16) = CpuNum(R_OF)
-    fila(17) = linea
-    ws.Range(ws.Cells(f, 1), ws.Cells(f, 17)).Value = fila
+    fila(13) = Hex0x(CpuNum(R_CX)): fila(14) = Hex0x(CpuNum(R_DX))
+    fila(15) = CpuNum(R_ZF): fila(16) = CpuNum(R_CF): fila(17) = CpuNum(R_SF): fila(18) = CpuNum(R_OF)
+    fila(19) = linea
+    ws.Range(ws.Cells(f, 1), ws.Cells(f, 19)).Value = fila
     ' el IR ("10 00") si parece un numero en configuraciones regionales que
     ' separan los miles con espacio: se marca el aviso como ignorado
     On Error Resume Next
@@ -454,7 +455,7 @@ End Sub
 
 Public Sub LogLimpiar()
     With Hoja(HOJA_LOG)
-        .Range("A2:Q" & .Rows.Count).ClearContents
+        .Range("A2:S" & .Rows.Count).ClearContents
     End With
     CpuSet R_LOGN, 0
 End Sub

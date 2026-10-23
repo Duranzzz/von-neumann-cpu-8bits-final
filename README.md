@@ -125,6 +125,8 @@ flowchart LR
         ALU --> FLG["Flags: ZF CF SF OF"]
         AX["AX · Accumulator"]
         BX["BX"]
+        CX["CX · Counter"]
+        DX["DX · Data"]
     end
     subgraph MEM["Main Memory · 256 × 8 bits"]
         MAR["MAR"] --> SELR["Selector"] --> RAM[("RAM 00h–FFh")]
@@ -138,6 +140,8 @@ flowchart LR
     IR <--> BUS
     AX <--> BUS
     BX <--> BUS
+    CX <--> BUS
+    DX <--> BUS
     MDR <--> BUS
     ALU --> BUS
     BUS --> REN1
@@ -155,6 +159,8 @@ flowchart LR
 | RIM | **MDR** | Dato leído de la RAM o por escribir en ella. |
 | Acumulador | **AX** (Accumulator) | Registro de propósito general (8 bits). |
 | — | **BX** | Registro de propósito general (8 bits). |
+| — | **CX** (Counter) | Registro de propósito general (8 bits); en x86, el contador de los bucles. |
+| — | **DX** (Data) | Registro de propósito general (8 bits); en x86, el de datos y E/S. |
 | REN1, REN2 | **TMP1, TMP2** | Registros temporales de entrada de la ALU. |
 | C.OP. | **ALU** + **Operation** | El circuito que opera; el Sequencer le dice qué hacer (`ADD`, `SUB`, `INC`, `DEC`, `AND`, `OR`, `XOR`, `NOT`). |
 | — | **Op 1, Op 2** | Selectores de operando: Op 1 elige TMP1 o el PC; Op 2, TMP2 o la constante 1. |
@@ -814,7 +820,7 @@ vista previa (paso 2) desde `develop`.
   En la lámina RDM es el registro de **direcciones** y RIM el de **datos**;
   el audio del vídeo los intercambia en algún momento, y aquí se sigue la
   diapositiva, coherente con `RDM ← C.P.` y `RIM ← M(RDM)`.
-- **Bus interno de datos.** Con dos registros de propósito general, la ALU y
+- **Bus interno de datos.** Con cuatro registros de propósito general, la ALU y
   el MDR, los buses punto a punto se volvían una maraña; el bus compartido es
   además el modelo de los diagramas del 8085/8086 de las diapositivas.
 - **El PC se incrementa en la ALU**, como en la lámina, en dos ciclos: la
