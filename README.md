@@ -42,6 +42,7 @@ matriz 16 × 16.
 9. [Construir y probar](#9-construir-y-probar)
 10. [Decisiones de diseño](#10-decisiones-de-diseño)
 11. [Gestión del proyecto](#11-gestión-del-proyecto)
+12. [Identidad del equipo](#12-identidad-del-equipo)
 
 ---
 
@@ -836,7 +837,7 @@ Fibonacci hasta desbordar 8 bits (`JC`; termina en 233).
 | [`vba/`](vba) | El código VBA del libro |
 | [`build/`](build) | Scripts que generan el libro a partir del código y lo prueban |
 | [`docs/`](docs) | Manual de uso |
-| [`imgs/`](imgs) | Capturas usadas en la documentación |
+| [`imgs/`](imgs) | Logo del equipo y capturas usadas en la documentación |
 
 El `.xlsm` se **genera** con scripts: así el diseño es reproducible y el
 historial de Git muestra cambios legibles en texto.
@@ -845,6 +846,7 @@ historial de Git muestra cambios legibles en texto.
 build/
 ├── Layout.ps1             Mapa del sistema: zonas, regiones reservadas y cableado
 ├── Comprobar-Layout.ps1   Comprueba la geometría del mapa sin abrir Excel
+├── Comprobar-Paleta.ps1   Compara la paleta con el logo y mide su contraste
 ├── Generar-Simulador.ps1  Construye el libro completo
 ├── Verificar.ps1          Batería de pruebas (ALU, ensamblador, programas)
 ├── Exportar-Doc.ps1       Regenera la tabla ISA y la traza de este README
@@ -981,6 +983,101 @@ El desarrollo sigue Gitflow: `main` guarda las entregas, `develop` integra el
 trabajo y cada tarea se desarrolla en su propia rama `feature/…`, que vuelve
 a `develop` mediante un Pull Request revisado. Los commits siguen el formato
 `tipo(ámbito): descripción`.
+
+---
+
+## 12. Identidad del equipo
+
+<p align="center"><img src="imgs/logo.jpeg" alt="Logo de «En mi compu sí le daba»: un chip de 8 × 8 celdas con una marca de verificación verde" width="260"></p>
+
+**«En mi compu sí le daba»**: Leonardo (`Duranzzz`), Luna (`Luugallego17`)
+y Belén (`belenmejia07`).
+
+- **Nombre:** se escribe siempre así, con tilde en «sí»; dentro de una frase
+  va entre comillas latinas.
+- **Logo:** [`imgs/logo.jpeg`](imgs/logo.jpeg), un chip con una matriz de
+  8 × 8 bits, una marca de verificación en verde y el cursor de memoria en
+  ámbar. Se usa entero y sobre su propio fondo oscuro, sin recortarlo,
+  deformarlo ni cambiarle los colores. Lleva alrededor un margen libre de al
+  menos el 10 % de su ancho, y se coloca a 2,5 cm (unos 100 px) de ancho o
+  más para que el nombre se lea.
+
+### Paleta
+
+Colores tomados del logo. `build/Comprobar-Paleta.ps1` los compara con sus
+píxeles y mide su contraste.
+
+| Color | Hex | En el logo | Papel |
+|---|---|---|---|
+| Fondo | `#0E1B14` | Fondo | Banda de cabecera, portadas y áreas de título oscuras; texto sobre fondos claros |
+| Verde | `#2DA865` | Marca de verificación y «SÍ LE DABA» | Acento: palabras clave, estado correcto, botones |
+| Ámbar | `#E1A744` | Cursor de memoria | Resaltado puntual: lo seleccionado o lo que acaba de cambiar |
+| Crema | `#EDEBDE` | «EN MI COMPU» | Texto principal sobre oscuro; fondo claro alternativo |
+| Gris | `#BCBEB1` | Patillas del chip | Texto secundario sobre oscuro |
+| Rejilla | `#233029` | — | Líneas, separadores y paneles sobre oscuro; nunca texto |
+
+Fondo, verde, crema y gris coinciden con los píxeles del logo con una
+diferencia de 1 o menos por canal. El cursor ámbar es un trazo de 4 px que el
+JPEG suaviza: mide `#E9AB44`, a 8 del valor acordado, una diferencia que no
+se aprecia. La rejilla no es un trazo del logo: es el fondo aclarado `15h`
+en cada canal, para trazar líneas que se ven sin competir con el texto.
+
+### Dónde se aplica
+
+| Pieza | Cómo | Tarea |
+|---|---|---|
+| Hoja *Simulador* | Banda de cabecera en fondo, con el logo y el nombre en crema. El mapa, la matriz, el editor y el log siguen claros | #31 |
+| README | Esta sección: nombre, logo y paleta | #37 |
+| Documento | Portada oscura con el logo. Cuerpo claro: texto en fondo sobre blanco y acentos en verde de 18 pt o más | #39 |
+| Diapositivas | Tema claro. Portada y separadores de sección con la banda oscura | #40 |
+
+### Reglas de uso
+
+1. **Legibilidad en el proyector:** la zona de simulación queda clara. La
+   paleta oscura se limita a la banda de cabecera y a las áreas de título.
+2. **Sobre fondo oscuro** (fondo o rejilla): el texto va en crema, el
+   secundario en gris, y el verde y el ámbar sirven para destacar.
+3. **Sobre fondo claro** (blanco o crema): el texto va en `#0E1B14`. El
+   verde solo vale en texto grande (18 pt, o 14 pt en negrita) y sobre
+   blanco. El ámbar y el gris nunca se usan como texto sobre claro.
+4. **Sobre un relleno** verde, ámbar o gris, el texto va en `#0E1B14`, nunca
+   en crema ni en blanco.
+5. **El verde y el ámbar contrastan poco entre sí** (1,42:1) y se confunden
+   con algunos tipos de daltonismo. Un estado nunca se distingue solo por
+   ese par de colores: lleva también texto o un símbolo.
+6. **La paleta no sustituye los colores funcionales del simulador:** los
+   buses (azul, verde y morado), el naranja de la ruta activa y el ámbar del
+   registro que cambia tienen significado y siguen la leyenda del mapa.
+
+### Contraste medido (WCAG 2.x)
+
+Mínimos: 4,5:1 para texto normal y 3:1 para texto grande.
+
+| Texto | Fondo | Contraste | Nivel | Uso permitido |
+|---|---|:---:|:---:|---|
+| Crema | Fondo | 14,79:1 | AAA | Texto normal |
+| Gris | Fondo | 9,40:1 | AAA | Texto normal |
+| Verde | Fondo | 5,82:1 | AA | Texto normal |
+| Ámbar | Fondo | 8,28:1 | AAA | Texto normal |
+| Crema | Rejilla | 11,49:1 | AAA | Texto normal |
+| Gris | Rejilla | 7,30:1 | AAA | Texto normal |
+| Verde | Rejilla | 4,52:1 | AA | Texto normal |
+| Ámbar | Rejilla | 6,43:1 | AA | Texto normal |
+| Fondo | Blanco | 17,71:1 | AAA | Texto normal |
+| Fondo | Crema | 14,79:1 | AAA | Texto normal |
+| Fondo | Verde | 5,82:1 | AA | Texto normal |
+| Fondo | Ámbar | 8,28:1 | AAA | Texto normal |
+| Fondo | Gris | 9,40:1 | AAA | Texto normal |
+| Verde | Blanco | 3,04:1 | AA grande | Solo texto grande |
+
+No se usan como texto: verde sobre crema (2,54:1), ámbar sobre blanco
+(2,14:1), ámbar sobre crema (1,79:1), gris sobre blanco (1,89:1), gris sobre
+crema (1,57:1), crema sobre verde (2,54:1), blanco sobre verde (3,04:1),
+crema sobre ámbar (1,79:1) y rejilla sobre fondo (1,29:1).
+
+```powershell
+powershell -ExecutionPolicy Bypass -File build\Comprobar-Paleta.ps1
+```
 
 ---
 
