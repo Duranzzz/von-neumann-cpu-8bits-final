@@ -56,6 +56,7 @@ Public Sub SwapVaciar()
         .Range("C1:C16").Value = -1
     End With
     SwapPintarTodo
+    MemPintarMarcos
 End Sub
 
 ' RESET: ninguna pagina en RAM; el contenido del swap se conserva
@@ -65,6 +66,7 @@ Public Sub SwapOlvidarResidentes()
     For vpn = 0 To PAG_NUM - 1
         SwapPintarResidencia vpn
     Next vpn
+    MemPintarMarcos
 End Sub
 
 ' =====================================================================
@@ -94,6 +96,7 @@ Public Sub SwapMarcarResidente(ByVal vpn As Long, ByVal pfn As Long)
     If pfn < 0 Then pfn = -1 Else pfn = pfn And 7
     Hoja(HOJA_SWAP).Cells((vpn And 15) + 1, 3).Value = pfn
     SwapPintarResidencia vpn And 15
+    MemPintarMarcos                       ' la columna de marcos de la RAM
 End Sub
 
 Public Function SwapResidente(ByVal vpn As Long) As Long
