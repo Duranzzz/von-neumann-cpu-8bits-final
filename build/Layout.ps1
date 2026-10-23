@@ -88,13 +88,14 @@ $Global:Paneles = @(
 $Global:Reservas = @(
     # CPU
     @{ n = 'RES_CW';       x = 1473; y = 228;  w = 282; h = 170; t = 'Control word · micro-palabra: En/Ld bits, MEM_R/W, IO_R/W, ALU op (T14)' }
-    @{ n = 'RES_CXDX';     x = 2067; y = 484;  w = 168; h = 38;  t = 'CX · DX (T09)' }
     # buffers tri-estado (T13): un indicador 1/0/Z junto al ramal de cada emisor
     @{ n = 'RES_TRI_PC';   x = 1843; y = 414;  w = 22;  h = 14;  t = 'Z'; tri = $true }
     @{ n = 'RES_TRI_IR';   x = 1889; y = 414;  w = 22;  h = 14;  t = 'Z'; tri = $true }
     @{ n = 'RES_TRI_ALU';  x = 2108; y = 414;  w = 22;  h = 14;  t = 'Z'; tri = $true }
     @{ n = 'RES_TRI_AX';   x = 1933; y = 442;  w = 22;  h = 14;  t = 'Z'; tri = $true }
     @{ n = 'RES_TRI_BX';   x = 2021; y = 442;  w = 22;  h = 14;  t = 'Z'; tri = $true }
+    @{ n = 'RES_TRI_CX';   x = 2093; y = 442;  w = 22;  h = 14;  t = 'Z'; tri = $true }
+    @{ n = 'RES_TRI_DX';   x = 2197; y = 442;  w = 22;  h = 14;  t = 'Z'; tri = $true }
     @{ n = 'RES_TRI_MDR';  x = 2323; y = 442;  w = 22;  h = 14;  t = 'Z'; tri = $true }
     # disco y memoria virtual
     @{ n = 'RES_CATALOGO'; x = 60;   y = 80;   w = 540; h = 220; t = 'Program catalog · list, open, verify, load, save as (T28)' }
@@ -166,9 +167,12 @@ $Global:Cajas = @(
 
     # fila inferior de la CPU, bajo el bus interno: MAR, registros y MDR.
     # Las etiquetas de MAR y MDR se apartan de sus salidas al bus externo.
+    # AX, BX, CX y DX: los cuatro registros de proposito general, uno cada 88
     @{ n = 'MAR';   x = 1729; y = 484; w = 104; h = 45; etiqueta = 'MAR';              etx = 1729; ety = 531; chip = 62; etw = 104; eta = 1 }
     @{ n = 'AX';    x = 1891; y = 484; w = 76;  h = 38; etiqueta = 'AX (Accumulator)'; etx = 1869; ety = 524; chip = 70; etw = 120; eta = 2 }
     @{ n = 'BX';    x = 1979; y = 484; w = 76;  h = 38; etiqueta = 'BX';               etx = 1979; ety = 524; chip = 70; etw = 76;  eta = 2 }
+    @{ n = 'CX';    x = 2067; y = 484; w = 76;  h = 38; etiqueta = 'CX (Counter)';     etx = 2057; ety = 524; chip = 70; etw = 96;  eta = 2 }
+    @{ n = 'DX';    x = 2155; y = 484; w = 76;  h = 38; etiqueta = 'DX (Data)';        etx = 2155; ety = 524; chip = 70; etw = 76;  eta = 2 }
     @{ n = 'MDR';   x = 2247; y = 484; w = 96;  h = 45; etiqueta = 'MDR';              etx = 2247; ety = 531; chip = 80; etw = 96;  eta = 3 }
 
     # selector de la RAM: elige la celda de la dirección física
@@ -368,11 +372,15 @@ $Global:Nodos = [ordered]@{
     # --- puertos sobre el bus de datos ---
     P_PC_BUS = @(1839, 310);   P_IR_BUS = @(1885, 223)
     P_AX = @(1929, 482);       P_BX = @(2017, 482)
+    # el puerto de CX va a la izquierda del centro: en el centro (2105)
+    # seguiría en línea recta el ramal de la ALU, que baja por 2104
+    P_CX = @(2089, 482);       P_DX = @(2193, 482)
     P_ALU_OUT = @(2141, 174);  P_MDR_BUS = @(2319, 482)
     P_REN1_IN = @(2158, 308);  P_REN2_IN = @(2250, 308)
     # --- uniones del bus de datos (ordenadas de izquierda a derecha) ---
     J_PC = @(1839, $BY); J_IR = @(1885, $BY); J_AX = @(1929, $BY); J_BX = @(2017, $BY)
-    J_ALU = @(2104, $BY); J_REN1 = @(2158, $BY); J_REN2 = @(2250, $BY); J_MDR = @(2319, $BY)
+    J_CX = @(2089, $BY); J_ALU = @(2104, $BY); J_REN1 = @(2158, $BY); J_DX = @(2193, $BY)
+    J_REN2 = @(2250, $BY); J_MDR = @(2319, $BY)
 }
 
 #   n = nombre de la forma;  a -> b = sentido en que se dibuja
@@ -405,6 +413,8 @@ $Global:Aristas = @(
     @{ n = 'E_S_IR';   a = 'P_IR_BUS';  b = 'J_IR';   codos = @(); tipo = 'dat' }
     @{ n = 'E_S_AX';   a = 'P_AX';      b = 'J_AX';   codos = @(); tipo = 'dat' }
     @{ n = 'E_S_BX';   a = 'P_BX';      b = 'J_BX';   codos = @(); tipo = 'dat' }
+    @{ n = 'E_S_CX';   a = 'P_CX';      b = 'J_CX';   codos = @(); tipo = 'dat' }
+    @{ n = 'E_S_DX';   a = 'P_DX';      b = 'J_DX';   codos = @(); tipo = 'dat' }
     @{ n = 'E_S_ALU';  a = 'P_ALU_OUT'; b = 'J_ALU';  codos = @(, @(2104, 174)); tipo = 'dat' }
     @{ n = 'E_S_MDR';  a = 'P_MDR_BUS'; b = 'J_MDR';  codos = @(); tipo = 'dat' }
     @{ n = 'E_S_REN1'; a = 'J_REN1';    b = 'P_REN1_IN'; codos = @(); tipo = 'dat' }
@@ -413,9 +423,11 @@ $Global:Aristas = @(
     @{ n = 'E_B_PC_IR';    a = 'J_PC';   b = 'J_IR';   codos = @(); tipo = 'dat' }
     @{ n = 'E_B_IR_AX';    a = 'J_IR';   b = 'J_AX';   codos = @(); tipo = 'dat' }
     @{ n = 'E_B_AX_BX';    a = 'J_AX';   b = 'J_BX';   codos = @(); tipo = 'dat' }
-    @{ n = 'E_B_BX_ALU';   a = 'J_BX';   b = 'J_ALU';  codos = @(); tipo = 'dat' }
+    @{ n = 'E_B_BX_CX';    a = 'J_BX';   b = 'J_CX';   codos = @(); tipo = 'dat' }
+    @{ n = 'E_B_CX_ALU';   a = 'J_CX';   b = 'J_ALU';  codos = @(); tipo = 'dat' }
     @{ n = 'E_B_ALU_REN1'; a = 'J_ALU';  b = 'J_REN1'; codos = @(); tipo = 'dat' }
-    @{ n = 'E_B_REN1_REN2'; a = 'J_REN1'; b = 'J_REN2'; codos = @(); tipo = 'dat' }
+    @{ n = 'E_B_REN1_DX';  a = 'J_REN1'; b = 'J_DX';   codos = @(); tipo = 'dat' }
+    @{ n = 'E_B_DX_REN2';  a = 'J_DX';   b = 'J_REN2'; codos = @(); tipo = 'dat' }
     @{ n = 'E_B_REN2_MDR'; a = 'J_REN2'; b = 'J_MDR';  codos = @(); tipo = 'dat' }
 )
 
@@ -446,12 +458,14 @@ $Global:EnBus = [ordered]@{
     IR   = @{ p = 'P_IR_BUS';  j = 'J_IR';   rol = 'EL' }
     AX   = @{ p = 'P_AX';      j = 'J_AX';   rol = 'EL' }
     BX   = @{ p = 'P_BX';      j = 'J_BX';   rol = 'EL' }
+    CX   = @{ p = 'P_CX';      j = 'J_CX';   rol = 'EL' }
+    DX   = @{ p = 'P_DX';      j = 'J_DX';   rol = 'EL' }
     ALU  = @{ p = 'P_ALU_OUT'; j = 'J_ALU';  rol = 'E' }
     MDR  = @{ p = 'P_MDR_BUS'; j = 'J_MDR';  rol = 'EL' }
     REN1 = @{ p = 'P_REN1_IN'; j = 'J_REN1'; rol = 'L' }
     REN2 = @{ p = 'P_REN2_IN'; j = 'J_REN2'; rol = 'L' }
 }
-$Global:OrdenBus = @('J_PC', 'J_IR', 'J_AX', 'J_BX', 'J_ALU', 'J_REN1', 'J_REN2', 'J_MDR')
+$Global:OrdenBus = @('J_PC', 'J_IR', 'J_AX', 'J_BX', 'J_CX', 'J_ALU', 'J_REN1', 'J_DX', 'J_REN2', 'J_MDR')
 
 # Todas las rutas: fijas + todas las combinaciones del bus de datos
 function Global:TodasLasRutas {

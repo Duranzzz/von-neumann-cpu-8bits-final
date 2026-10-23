@@ -297,6 +297,43 @@ fallo:
     Test_Gancho = "ERR " & Err.Description
 End Function
 
+' Escribe un registro como el Sequencer (RegEscribir) y devuelve
+' "valor leido | texto de su chip". Con valor < 0 solo lee.
+Public Function Test_Reg(ByVal nombre As String, ByVal valor As Long) As String
+    On Error GoTo fallo
+    If valor >= 0 Then RegEscribir nombre, valor
+    Test_Reg = RegLeer(nombre) & " | " & Forma(ChipDe(nombre)).TextFrame2.TextRange.Text
+    Exit Function
+fallo:
+    Test_Reg = "ERR " & Err.Description
+End Function
+
+' Los cuatro registros de proposito general
+Public Function Test_Regs() As String
+    Test_Regs = "AX=" & CpuNum(R_AX) & " BX=" & CpuNum(R_BX) & " CX=" & CpuNum(R_CX) & " DX=" & CpuNum(R_DX)
+End Function
+
+' Transferencia por el bus interno, igual que la micro-operacion XFER: la
+' ruta src>dst se enciende, el dato viaja (si animar) y dst se carga. La
+' ruta queda encendida para que la prueba compruebe sus aristas.
+Public Function Test_Mover(ByVal src As String, ByVal dst As String, ByVal animar As Boolean) As String
+    Dim v As Long, animaba As Variant
+    On Error GoTo fallo
+    animaba = CpuGet(R_ANIMAR)
+    CpuSet R_ANIMAR, animar
+    ApagarRutas
+    If src = "ALU" Then v = CpuNum(R_ALU) Else v = RegLeer(src)
+    Transferir src & ">" & dst, HexH(v)
+    RegEscribir dst, v
+    Destello ChipDe(dst)
+    CpuSet R_ANIMAR, animaba
+    Test_Mover = Test_Reg(dst, -1)
+    Exit Function
+fallo:
+    CpuSet R_ANIMAR, animaba
+    Test_Mover = "ERR " & Err.Description
+End Function
+
 ' Ensambla una sola linea en el editor (para probar errores del ensamblador)
 Public Function Test_Linea(ByVal linea As String) As String
     Dim cod As Range

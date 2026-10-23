@@ -356,7 +356,7 @@ try {
     $bb = $r.Borders.Item(9); $bb.LineStyle = 1; $bb.Weight = 2; $bb.Color = (Hex2Rgb '1F3864')
     for ($k = 1; $k -le $p.filas - 1; $k++) {
         $m = RangoMapa $c0 ($f0 + $k) ($c0 + $p.cols - 1) ($f0 + $k); $m.Merge()
-        $m.Formula = ('=IF(COUNTA(Log!$A:$A)-{0}>1,INDEX(Log!$Q:$Q,COUNTA(Log!$A:$A)-{0}),"")' -f ($k - 1))
+        $m.Formula = ('=IF(COUNTA(Log!$A:$A)-{0}>1,INDEX(Log!$S:$S,COUNTA(Log!$A:$A)-{0}),"")' -f ($k - 1))
         $m.Font.Name = 'Consolas'; $m.Font.Size = 8.5
         if ($k -eq 1) { $m.Font.Bold = $true; $m.Interior.Color = (Hex2Rgb 'FFF2CC') }
         else { $m.Font.Color = (Hex2Rgb '404040') }
@@ -654,7 +654,7 @@ try {
     $cpu = $wb.Worksheets.Item('_CPU')
     $nombresCpu = @('PC', 'IR_OP', 'IR_ARG', 'MAR', 'MDR', 'AX', 'BX', 'REN1', 'REN2', 'ALU', 'ZF', 'CF', 'SF', 'OF',
         'FASE', 'MICRO', 'NMICRO', 'CICLOS', 'INSTR', 'HALT', 'CORRIENDO', 'PAUSA', 'VELOCIDAD', 'ANIMAR',
-        'SALTO', 'PROG_OK', 'LOG_N', 'PC_INSTR', 'ULT_MEM', 'ULT_MEM_T', 'ULT_PC', 'ULT_LINEA', 'SEL')
+        'SALTO', 'PROG_OK', 'LOG_N', 'PC_INSTR', 'ULT_MEM', 'ULT_MEM_T', 'ULT_PC', 'ULT_LINEA', 'SEL', 'CX', 'DX')
     for ($k = 0; $k -lt $nombresCpu.Count; $k++) {
         Set-Valor $cpu.Cells(($k + 1), 1) $nombresCpu[$k]
         Set-Valor $cpu.Cells(($k + 1), 2) ([double]0)
@@ -694,15 +694,15 @@ try {
     #  HOJA LOG
     # =============================================================
     $lg = $wb.Worksheets.Item('Log')
-    $encLog = @('#', 'Instr', 'Fase', 'Micro', 'Operación', 'Detalle', 'PC', 'IR', 'MAR', 'MDR', 'AX', 'BX', 'ZF', 'CF', 'SF', 'OF', 'Línea')
+    $encLog = @('#', 'Instr', 'Fase', 'Micro', 'Operación', 'Detalle', 'PC', 'IR', 'MAR', 'MDR', 'AX', 'BX', 'CX', 'DX', 'ZF', 'CF', 'SF', 'OF', 'Línea')
     for ($k = 0; $k -lt $encLog.Count; $k++) { Set-Valor $lg.Cells(1, ($k + 1)) $encLog[$k] }
-    $hl = $lg.Range('A1:Q1'); $hl.Font.Bold = $true; $hl.Interior.Color = (Hex2Rgb '1F3864'); $hl.Font.Color = (Hex2Rgb 'FFFFFF')
+    $hl = $lg.Range('A1:S1'); $hl.Font.Bold = $true; $hl.Interior.Color = (Hex2Rgb '1F3864'); $hl.Font.Color = (Hex2Rgb 'FFFFFF')
     $lg.Cells.Font.Name = 'Consolas'; $lg.Cells.Font.Size = 9
-    $anchoLog = @(6, 6, 9, 6, 26, 30, 5, 7, 5, 5, 5, 5, 4, 4, 4, 4, 70)
+    $anchoLog = @(6, 6, 9, 6, 26, 30, 5, 7, 5, 5, 5, 5, 5, 5, 4, 4, 4, 4, 70)
     for ($k = 0; $k -lt $anchoLog.Count; $k++) { $lg.Columns($k + 1).ColumnWidth = [double]$anchoLog[$k] }
     $lg.Activate(); $xl.ActiveWindow.SplitRow = 1; $xl.ActiveWindow.FreezePanes = $true
     $xl.ActiveWindow.DisplayGridlines = $false
-    $banda = $lg.Range('A2:Q5000').FormatConditions.Add(2, 0, '=AND($A2<>"",MOD(ROW(),2)=0)')
+    $banda = $lg.Range('A2:S5000').FormatConditions.Add(2, 0, '=AND($A2<>"",MOD(ROW(),2)=0)')
     $banda.Interior.Color = (Hex2Rgb 'F3F5F9')
     foreach ($fz in @(@('FETCH', '2E75B6'), @('DECODE', 'B7791F'), @('EXECUTE', '6B4FA0'), @('STORE', '3F7D32'))) {
         $fc = $lg.Range('C2:C5000').FormatConditions.Add(1, 3, ('="' + $fz[0] + '"'))
@@ -727,18 +727,18 @@ try {
         @('R.I. = IR (Instruction Register): opcode + operando de la instrucción en curso.', 10, $false, @('R.I. = IR (Instruction Register)')),
         @('RDM = MAR (Memory Address Register): dirección de la celda que se lee o escribe.', 10, $false, @('RDM = MAR (Memory Address Register)')),
         @('RIM = MDR (Memory Data Register): dato recién leído de la RAM o por escribir en ella.', 10, $false, @('RIM = MDR (Memory Data Register)')),
-        @('Acumulador = AX (Accumulator), y BX: registros de propósito general de 8 bits.', 10, $false, @('Acumulador = AX (Accumulator), y BX')),
+        @('Acumulador = AX (Accumulator), BX, CX (Counter) y DX (Data): registros de propósito general de 8 bits.', 10, $false, @('Acumulador = AX (Accumulator), BX, CX (Counter) y DX (Data)')),
         @('REN1 y REN2 = TMP1 y TMP2: registros temporales de entrada de la ALU.', 10, $false, @('REN1 y REN2 = TMP1 y TMP2')),
         @('Operand 1, Operand 2 y Operation: las tres señales del Sequencer a la ALU. Los selectores eligen los operandos (TMP1 o PC; TMP2 o la constante 1) y Operation, la operación (ADD, SUB, INC, DEC, AND, OR, XOR, NOT).', 10, $false, @('Operand 1, Operand 2 y Operation')),
         @('R. Estado = Flags (Status Register): ZF, CF, SF (exigidos por el parcial) y OF (de las diapositivas).', 10, $false, @('R. Estado = Flags (Status Register)')),
         @('Decodificador = Decoder y Secuenciador = Sequencer: forman la Control Unit; interpretan el opcode y emiten las control signals.', 10, $false, @('Decodificador = Decoder y Secuenciador = Sequencer')),
-        @('Internal data bus: conecta PC, IR, AX, BX, MDR, ALU y TMP1/TMP2 (como en los diagramas del 8085/8086).', 10, $false, @('Internal data bus')),
+        @('Internal data bus: conecta PC, IR, AX, BX, CX, DX, MDR, ALU y TMP1/TMP2 (como en los diagramas del 8085/8086).', 10, $false, @('Internal data bus')),
         @('', 10, $false),
         @('2. Ciclo de instrucción (una micro-operación por ciclo de reloj)', 13, $true),
         @('FETCH:   F1 MAR ← PC   ·   F2 MDR ← M[MAR]   ·   F3 IR ← MDR   ·   F4 ALU: INC con Operand 1 = PC y Operand 2 = 1 (sin flags)   ·   F5 PC ← ALU', 10, $false, @('FETCH')),
         @('DECODE:  D1 el Decoder interpreta el opcode. Si la instrucción ocupa 2 bytes prepara el operando: D2 MAR ← PC · D3 MDR ← M[MAR] · D4 IR.op ← MDR · D5–D6 PC + 1 en la ALU', 10, $false, @('DECODE')),
         @('EXECUTE: la ALU opera y actualiza los flags, se accede a memoria (LOAD/STORE) o se evalúa el salto.', 10, $false, @('EXECUTE')),
-        @('STORE:   write-back: el resultado va al registro destino (AX/BX) o a la memoria (M[MAR] ← MDR).', 10, $false, @('STORE')),
+        @('STORE:   write-back: el resultado va al registro destino (AX, BX, CX o DX) o a la memoria (M[MAR] ← MDR).', 10, $false, @('STORE')),
         @('', 10, $false),
         @('3. Flags (bits del registro de estado)', 13, $true),
         @('ZF (cero): 1 si el resultado es 0.  Ejemplo: 42 − 42 = 0 → ZF = 1.', 10, $false, @('ZF (cero)')),
@@ -763,6 +763,7 @@ try {
         @('7. Nomenclatura', 13, $true),
         @('En la lámina RDM es el registro de DIRECCIONES y RIM el de DATOS. El audio del vídeo los intercambia en algún momento;', 10, $false, @('RDM', 'RIM')),
         @('aquí se sigue la diapositiva, coherente con las micro-órdenes escritas (RDM ← C.P. y RIM ← M(RDM)).', 10, $false),
+        @('AX, BX, CX y DX llevan los nombres del 8086: CX es el registro contador (Count, el de los bucles) y DX el de datos (Data, el de la E/S).', 10, $false, @('AX, BX, CX y DX')),
         @('Bibliografía: Informática básica. Eduardo Alcalde Lancharro, Miguel García López. McGraw-Hill.', 10, $false, @('Bibliografía')),
         @('', 10, $false),
         @('8. Tabla completa de la ISA (generada desde el código VBA, ModISA)', 13, $true)

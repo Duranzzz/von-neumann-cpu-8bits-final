@@ -9,6 +9,8 @@ Option Explicit
 '  control deslizante y la casilla "Animar" pueden enlazarse a celdas.
 '
 '  Todos los registros son de 8 bits (0..255).
+'  Registros de proposito general: AX (acumulador), BX, CX (contador de
+'  bucles) y DX (datos y E/S), todos enganchados al bus interno de datos.
 ' =====================================================================
 
 Public Const R_PC As Long = 1
@@ -44,6 +46,10 @@ Public Const R_ULTMEMT As Long = 30    ' "R" lectura | "W" escritura
 Public Const R_ULTPC As Long = 31      ' celda marcada como PC en la matriz
 Public Const R_ULTLINEA As Long = 32   ' fila del editor resaltada
 Public Const R_SEL As Long = 33        ' direccion en el Selector
+' CX y DX van al final para no mover las filas anteriores, que enlazan los
+' controles de la hoja (velocidad y "Animar datos")
+Public Const R_CX As Long = 34
+Public Const R_DX As Long = 35
 
 ' =====================================================================
 '  ESTADO
@@ -70,6 +76,8 @@ Public Function FilaReg(ByVal nombre As String) As Long
         Case "MDR": FilaReg = R_MDR
         Case "AX": FilaReg = R_AX
         Case "BX": FilaReg = R_BX
+        Case "CX": FilaReg = R_CX
+        Case "DX": FilaReg = R_DX
         Case "REN1": FilaReg = R_REN1
         Case "REN2": FilaReg = R_REN2
         Case "ALU": FilaReg = R_ALU
@@ -98,11 +106,18 @@ Public Sub RegEscribir(ByVal nombre As String, ByVal v As Long)
     If UCase$(nombre) = "MAR" Then MemVentana v
 End Sub
 
+' True para los registros de proposito general (AX, BX, CX, DX)
+Public Function EsRegGeneral(ByVal nombre As String) As Boolean
+    Select Case UCase$(nombre)
+        Case "AX", "BX", "CX", "DX": EsRegGeneral = True
+    End Select
+End Function
+
 ' Texto del chip de un registro
 Public Function RegTexto(ByVal nombre As String) As String
     Dim v As Long
     Select Case UCase$(nombre)
-        Case "AX", "BX"
+        Case "AX", "BX", "CX", "DX"
             v = RegLeer(nombre)
             RegTexto = HexH(v) & " (" & v & ")"
         Case "IROP", "IRARG", "IR"
@@ -251,6 +266,8 @@ Public Sub CpuReset()
     For r = R_PC To R_OF
         CpuSet r, 0
     Next r
+    CpuSet R_CX, 0
+    CpuSet R_DX, 0
     CpuSet R_FASE, "READY"
     CpuSet R_MICRO, 0
     CpuSet R_NMICRO, 0
@@ -265,7 +282,7 @@ End Sub
 
 Public Sub CpuPintarTodo()
     Dim n As Variant
-    For Each n In Array("PC", "IR", "MAR", "MDR", "AX", "BX", "REN1", "REN2", "SEL")
+    For Each n In Array("PC", "IR", "MAR", "MDR", "AX", "BX", "CX", "DX", "REN1", "REN2", "SEL")
         RegPintar CStr(n)
     Next n
     FlagEscribir "ZF", FlagLeer("ZF")
