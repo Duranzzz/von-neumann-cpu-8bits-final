@@ -250,8 +250,8 @@ Public Sub MicroListaResaltar(ByVal actual As Long)
     Next i
 End Sub
 
-Public Sub MicroTitulo(ByVal t As String)
-    FijarTexto "LBL_MICROPROG", t
+Public Sub MicroTitulo(ByVal texto As String)
+    FijarTexto "LBL_MICROPROG", texto
 End Sub
 
 Public Sub DecodMostrar(ByVal op As Long)
