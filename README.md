@@ -453,7 +453,40 @@ powershell -ExecutionPolicy Bypass -File build\Exportar-Doc.ps1
 
 `Verificar.ps1` comprueba 42 casos: flags de la ALU en los casos límite,
 codificación y mensajes de error del ensamblador, y que los cinco ejemplos
-lleguen a `HLT` con el resultado correcto en memoria.
+lleguen a `HLT` con el resultado correcto en memoria. Si alguno falla,
+termina con código de salida 1.
+
+### Regla de integración del libro
+
+`SimuladorCPU8bits.xlsm` es un archivo **generado y binario**: se construye
+desde `vba/` y `build/`, y Git no puede combinar dos versiones distintas. Para
+que el trabajo en paralelo no produzca conflictos, el equipo sigue esta
+regla:
+
+1. **Las ramas `feature/` y `bugfix/` solo llevan fuentes de texto**: `vba/`,
+   `build/`, `docs/`, `imgs/` y este README. Nunca incluyen
+   `SimuladorCPU8bits.xlsm`, así cada aporte se revisa como un diff legible.
+2. **Para ver o probar una rama se genera una vista previa fuera del
+   repositorio.** No se versiona:
+
+   ```powershell
+   powershell -ExecutionPolicy Bypass -File build\Generar-Simulador.ps1 -Salida "$env:TEMP\SimuladorCPU8bits-preview.xlsm"
+   powershell -ExecutionPolicy Bypass -File build\Verificar.ps1 -Libro "$env:TEMP\SimuladorCPU8bits-preview.xlsm"
+   ```
+
+3. **Solo el integrador regenera el libro del repositorio.** Es Leonardo
+   ([@Duranzzz](https://github.com/Duranzzz)) y lo hace al preparar cada
+   versión. Abre `release/<versión>` desde `develop`, ejecuta
+   `Generar-Simulador.ps1` y después `Verificar.ps1`. El libro entra en el
+   commit solo si `Verificar.ps1` termina sin fallos. La rama `release` se
+   integra en `main` y vuelve a `develop` mediante PR, así el libro de ambas
+   ramas corresponde a sus fuentes en cada versión.
+4. **Un conflicto en el `.xlsm` nunca se resuelve eligiendo una de las dos
+   copias**: se regenera el libro desde las fuentes ya integradas.
+
+Entre una versión y la siguiente, el `.xlsm` de `develop` corresponde a la
+última versión publicada. Para probar lo último integrado, se genera una
+vista previa (paso 2) desde `develop`.
 
 ---
 
