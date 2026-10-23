@@ -8,13 +8,21 @@
 #                          la pantalla no cuenta y el gancho no falla
 #    5. Registros CX y DX  escritura y lectura con su chip, RESET, rutas
 #                          del bus interno, transferencias y columnas del Log
+#    6. ISA (#4)           los 256 bytes frente a un modelo independiente:
+#                          desensamblado, ida y vuelta y ejecución real; casos
+#                          límite de la ALU con CX y DX
 #  -RecargarVba   reemplaza antes el código VBA con el de ..\vba\
 #  -Guardar       al final deja el ejemplo 1 cargado y guarda el libro
+#  -Exhaustiva    en la sección 6 ejecuta los 256 bytes en los dos estados
+#                 de partida (unos 15 minutos más). Sin él se ejecutan los
+#                 opcodes definidos, los saltos en ambos estados, los
+#                 reservados y una muestra de inválidos.
 # =====================================================================
 param(
     [string]$Libro = '',
     [switch]$RecargarVba,
-    [switch]$Guardar
+    [switch]$Guardar,
+    [switch]$Exhaustiva
 )
 $ErrorActionPreference = 'Stop'
 . "$PSScriptRoot\Comun.ps1"
@@ -55,16 +63,32 @@ try {
     $lineas = @(
         @('MOV AX, 5',          'OK 2 bytes | bytes: 10 05'),
         @('MOV BX, 0FFh',       'OK 2 bytes | bytes: 11 FF'),
-        @('MOV AX, BX',         'OK 1 bytes | bytes: 12'),
-        @('ADD BX, AX',         'OK 1 bytes | bytes: 33'),
+        @('MOV AX, BX',         'OK 1 bytes | bytes: 14'),
+        @('ADD BX, AX',         'OK 1 bytes | bytes: 37'),
         @('SUB AX, 1010b',      'OK 2 bytes | bytes: 40 0A'),
         @('LOAD AX, [80h]',     'OK 2 bytes | bytes: 20 80'),
         @('MOV AX, [0x81]',     'OK 2 bytes | bytes: 20 81'),
-        @('STORE [82h], BX',    'OK 2 bytes | bytes: 23 82'),
-        @('MOV [83h], AX',      'OK 2 bytes | bytes: 22 83'),
+        @('STORE [82h], BX',    'OK 2 bytes | bytes: 29 82'),
+        @('MOV [83h], AX',      'OK 2 bytes | bytes: 28 83'),
         @('INC AX',             'OK 1 bytes | bytes: 60'),
-        @('NOT BX',             'OK 1 bytes | bytes: 65'),
+        @('NOT BX',             'OK 1 bytes | bytes: 69'),
         @('CMP BX, 0',          'OK 2 bytes | bytes: 51 00'),
+        # cuatro registros (ejemplos del diseño de #4 con A8 = 0)
+        @('LOAD AX, [080h]',    'OK 2 bytes | bytes: 20 80'),
+        @('LOAD CX, [0A0h]',    'OK 2 bytes | bytes: 22 A0'),
+        @('STORE [0FFh], DX',   'OK 2 bytes | bytes: 2B FF'),
+        @('MOV DX, CX',         'OK 1 bytes | bytes: 1F'),
+        @('ADD BX, 05h',        'OK 2 bytes | bytes: 31 05'),
+        @('MOV CX, 7',          'OK 2 bytes | bytes: 12 07'),
+        @('SUB CX, DX',         'OK 1 bytes | bytes: 4C'),
+        @('CMP DX, AX',         'OK 1 bytes | bytes: 5D'),
+        @('XOR CX, AX',         'OK 1 bytes | bytes: 9A'),
+        @('AND DX, 0Fh',        'OK 2 bytes | bytes: 73 0F'),
+        @('INC CX',             'OK 1 bytes | bytes: 62'),
+        @('DEC DX',             'OK 1 bytes | bytes: 67'),
+        @('NOT CX',             'OK 1 bytes | bytes: 6A'),
+        @('mov cx, [0x90]',     'OK 2 bytes | bytes: 22 90'),
+        @('MOV [91h], DX',      'OK 2 bytes | bytes: 2B 91'),
         @('JMP 10',             'OK 2 bytes | bytes: A0 0A'),
         @('JE 20h',             'OK 2 bytes | bytes: A1 20'),
         @('JNC 5',              'OK 2 bytes | bytes: A4 05'),
@@ -75,7 +99,11 @@ try {
         @('MOV AX, AX',         'ERR*no soportada*'),
         @('FOO AX',             'ERR*desconocida*'),
         @('JMP nada',           'ERR*no definida*'),
-        @('LOAD AX, 5',         'ERR*no soportada*')
+        @('LOAD AX, 5',         'ERR*no soportada*'),
+        @('MOV CX, CX',         'ERR*no soportada*'),
+        @('INC EX',             'ERR*necesita un registro*EX*'),
+        @('DX: HLT',            'ERR*reservado*DX*'),
+        @('cx: HLT',            'ERR*reservado*cx*')
     )
     foreach ($l in $lineas) { Comprobar $l[0] ([string]$xl.Run('Test_Linea', $l[0])) $l[1] }
 
@@ -186,6 +214,132 @@ try {
     Comprobar 'Log: línea formateada en S' $linea '`[0*Detener el reloj*'
     $tit = $ws.Cells.Find('Log de micro-operaciones')
     Comprobar 'Panel del log = última línea' ([string]$ws.Cells($tit.Row + 1, $tit.Column).Value2) ([WildcardPattern]::Escape($linea))
+
+    Write-Host "`n6. ISA de cuatro registros (diseño de #4)"
+    # Modelo independiente, escrito desde las reglas de #4 (no lee ModISA):
+    # nibble alto = operación y nibble bajo = modo; pares reg, reg con
+    # k = nibble - 4, destino = k \ 3 y fuente = k mod 3 (+1 si >= destino).
+    # Sin A8 = 1 ni E/S: esos 16 opcodes quedan reservados.
+    $REG = @('AX', 'BX', 'CX', 'DX')
+    $DOS = @{ 1 = 'MOV'; 3 = 'ADD'; 4 = 'SUB'; 5 = 'CMP'; 7 = 'AND'; 8 = 'OR'; 9 = 'XOR' }
+    $SALTOS = @('JMP', 'JZ', 'JNZ', 'JC', 'JNC', 'JS', 'JNS')
+    function Hx([int]$v) { '{0:X2}h' -f ($v -band 0xFF) }
+    # mn, destino, fuente (registro, IMM o MEM) y bytes; $null si no está definido
+    function ModeloIsa([int]$op) {
+        $hi = $op -shr 4; $lo = $op -band 0xF
+        if ($op -eq 0) { return @{ mn = 'HLT'; d = ''; s = ''; n = 1 } }
+        if ($op -eq 1) { return @{ mn = 'NOP'; d = ''; s = ''; n = 1 } }
+        if ($DOS.ContainsKey($hi)) {
+            if ($lo -le 3) { return @{ mn = $DOS[$hi]; d = $REG[$lo]; s = 'IMM'; n = 2 } }
+            $k = $lo - 4; $di = ($k - $k % 3) / 3; $si = $k % 3
+            if ($si -ge $di) { $si++ }
+            return @{ mn = $DOS[$hi]; d = $REG[$di]; s = $REG[$si]; n = 1 }
+        }
+        if ($hi -eq 2 -and $lo -le 3) { return @{ mn = 'LOAD'; d = $REG[$lo]; s = 'MEM'; n = 2 } }
+        if ($hi -eq 2 -and $lo -ge 8 -and $lo -le 11) { return @{ mn = 'STORE'; d = 'MEM'; s = $REG[$lo - 8]; n = 2 } }
+        if ($hi -eq 6 -and $lo -le 11) { return @{ mn = @('INC', 'DEC', 'NOT')[($lo - $lo % 4) / 4]; d = $REG[$lo % 4]; s = ''; n = 1 } }
+        if ($hi -eq 0xA -and $lo -le 6) { return @{ mn = $SALTOS[$lo]; d = 'DIR'; s = ''; n = 2 } }
+        return $null
+    }
+    function TextoModelo([int]$op, [int]$arg) {
+        $m = ModeloIsa $op
+        if (-not $m) { return "DB $(Hx $op)" }
+        if ($m.mn -eq 'HLT' -or $m.mn -eq 'NOP') { return $m.mn }
+        if ($m.mn -eq 'LOAD') { return "LOAD $($m.d), [$(Hx $arg)]" }
+        if ($m.mn -eq 'STORE') { return "STORE [$(Hx $arg)], $($m.s)" }
+        if ($m.d -eq 'DIR') { return "$($m.mn) $(Hx $arg)" }
+        if ($m.s -eq 'IMM') { return "$($m.mn) $($m.d), $(Hx $arg)" }
+        if ($m.s) { return "$($m.mn) $($m.d), $($m.s)" }
+        return "$($m.mn) $($m.d)"
+    }
+    # estado tras ejecutar una instrucción, en el formato de Test_Instr
+    function EjecutarModelo([int]$op, [int]$arg, [int[]]$r0, [string]$f0, [int]$dato) {
+        $r = @{ AX = $r0[0]; BX = $r0[1]; CX = $r0[2]; DX = $r0[3] }
+        $zf = [int][string]$f0[0]; $cf = [int][string]$f0[1]; $sf = [int][string]$f0[2]; $of = [int][string]$f0[3]
+        $mem = $dato; $alto = '-'; $pc = 1
+        $m = ModeloIsa $op
+        if (-not $m) { $alto = 'HLT' }
+        else {
+            $pc = $m.n
+            $x = if ($REG -contains $m.d) { $r[$m.d] } else { 0 }
+            $y = if ($m.s -eq 'IMM') { $arg } elseif ($REG -contains $m.s) { $r[$m.s] } else { 0 }
+            $res = $null
+            switch ($m.mn) {
+                'HLT' { $alto = 'HLT' }
+                'MOV' { $r[$m.d] = $y }
+                'LOAD' { $r[$m.d] = $dato }
+                'STORE' { $mem = $r[$m.s] }
+                'ADD' { $t = $x + $y; $res = $t -band 0xFF; $cf = [int]($t -gt 255); $of = [int]((($x -bxor $res) -band ($y -bxor $res) -band 0x80) -ne 0) }
+                { $_ -eq 'SUB' -or $_ -eq 'CMP' } { $res = ($x - $y + 256) -band 0xFF; $cf = [int]($x -lt $y); $of = [int]((($x -bxor $y) -band ($x -bxor $res) -band 0x80) -ne 0) }
+                'AND' { $res = $x -band $y; $cf = 0; $of = 0 }
+                'OR' { $res = $x -bor $y; $cf = 0; $of = 0 }
+                'XOR' { $res = $x -bxor $y; $cf = 0; $of = 0 }
+                'INC' { $res = ($x + 1) -band 0xFF; $of = [int]($x -eq 0x7F) }
+                'DEC' { $res = ($x + 255) -band 0xFF; $of = [int]($x -eq 0x80) }
+                'NOT' { $r[$m.d] = (-bnot $x) -band 0xFF }
+            }
+            if ($null -ne $res) {
+                $zf = [int]($res -eq 0); $sf = [int](($res -band 0x80) -ne 0)
+                if ($m.mn -ne 'CMP') { $r[$m.d] = $res }
+            }
+            if ($m.d -eq 'DIR') {
+                $toma = switch ($m.mn) {
+                    'JMP' { $true } 'JZ' { $zf -eq 1 } 'JNZ' { $zf -eq 0 } 'JC' { $cf -eq 1 }
+                    'JNC' { $cf -eq 0 } 'JS' { $sf -eq 1 } 'JNS' { $sf -eq 0 }
+                }
+                if ($toma) { $pc = $arg }
+            }
+        }
+        return ('{0} {1} {2} {3}|{4}{5}{6}{7}|{8}|{9}|{10}' -f $r.AX, $r.BX, $r.CX, $r.DX, $zf, $cf, $sf, $of, (Hx $pc), (Hx $mem), $alto)
+    }
+
+    # desensamblado de los 256 bytes frente al modelo
+    $definidos = @(0..255 | Where-Object { ModeloIsa $_ })
+    $reservados = @(0x24..0x27) + @(0x2C..0x2F) + @(0xB0..0xB7)
+    Comprobar 'Opcodes del diseño' ("{0} ejecutables + {1} reservados = {2}; {3} inválidos" -f $definidos.Count, $reservados.Count, ($definidos.Count + $reservados.Count), (256 - $definidos.Count - $reservados.Count)) '141 ejecutables + 16 reservados = 157; 99 inválidos'
+    $difs = @(0..255 | Where-Object { [string]$xl.Run('Test_Texto', $_, 0x90) -cne (TextoModelo $_ 0x90) })
+    Comprobar 'Desensamblado de los 256 bytes' ("{0} diferencias{1}" -f $difs.Count, $(if ($difs) { ' (primera ' + (Hx $difs[0]) + ': ' + $xl.Run('Test_Texto', $difs[0], 0x90) + ')' })) '0 diferencias'
+
+    # ida y vuelta: desensamblar y volver a ensamblar da los mismos bytes
+    Comprobar 'Ida y vuelta de los 256 bytes' ([string]$xl.Run('Test_IdaVuelta')) 'iguales=256 de 256'
+
+    # bytes ejecutados con los microprogramas reales frente al modelo, en dos
+    # estados de partida (los saltos se toman en uno y no en el otro). Cada
+    # micro-operación cuesta ~0,1 s, así que por defecto el estado B solo
+    # repite los saltos y de los inválidos se toma una muestra
+    $opsSalto = @(0xA0..0xA6)
+    $invalidos = if ($Exhaustiva) { @() } else { @(0x02, 0x0F, 0x6C, 0x6F, 0xA7, 0xAF, 0xB8, 0xFF) }
+    $estados = @(
+        @{ regs = @(200, 60, 127, 128); fl = '1010'; ops = $(if ($Exhaustiva) { @(0..255) } else { $definidos + $invalidos }) },
+        @{ regs = @(1, 255, 0, 129); fl = '0101'; ops = $(if ($Exhaustiva) { @(0..255) } else { $opsSalto }) }
+    )
+    foreach ($e in $estados) {
+        $txtRegs = $e.regs -join ','
+        $malos = @($e.ops | Where-Object { [string]$xl.Run('Test_Instr', $_, 0x90, $txtRegs, $e.fl, 0x5A) -ne (EjecutarModelo $_ 0x90 $e.regs $e.fl 0x5A) })
+        $nota = if ($malos) { ' (primero ' + (Hx $malos[0]) + ': ' + $xl.Run('Test_Instr', $malos[0], 0x90, $txtRegs, $e.fl, 0x5A) + ' / modelo ' + (EjecutarModelo $malos[0] 0x90 $e.regs $e.fl 0x5A) + ')' } else { '' }
+        Comprobar ("Ejecución ({0}; {1})" -f $txtRegs, $e.fl) ("{0} de {1}{2}" -f ($e.ops.Count - $malos.Count), $e.ops.Count, $nota) ("{0} de {0}" -f $e.ops.Count)
+    }
+    $avisan = @($reservados | Where-Object { [void]$xl.Run('Test_Instr', $_, 0x90, '0,0,0,0', '0000', 0); [string]$ws.Range('ESTADO').Value2 -like '*reservado*' })
+    Comprobar 'Reservados: se detienen y avisan' ("{0} de {1}" -f $avisan.Count, $reservados.Count) '16 de 16'
+
+    # casos límite de la sección 1 repetidos con CX y DX como operandos
+    $casosCxDx = @(
+        @('ADD CX, DX  200+60 (acarreo)',  0x3C, 0,   '0,0,200,60',  '0000', '0 0 4 60|0100|01h|5Ah|-'),
+        @('ADD DX, CX  100+30 (OF)',       0x3F, 0,   '0,0,30,100',  '0000', '0 0 30 130|0011|01h|5Ah|-'),
+        @('ADD CX, 1   255+1',             0x32, 1,   '0,0,255,0',   '0000', '0 0 0 0|1100|02h|5Ah|-'),
+        @('SUB DX, CX  42-42 (cero)',      0x4F, 0,   '0,0,42,42',   '0000', '0 0 42 0|1000|01h|5Ah|-'),
+        @('SUB CX, DX  5-7 (préstamo)',    0x4C, 0,   '0,0,5,7',     '0000', '0 0 254 7|0110|01h|5Ah|-'),
+        @('SUB DX, 1   128-1 (OF)',        0x43, 1,   '0,0,0,128',   '0000', '0 0 0 127|0001|02h|5Ah|-'),
+        @('CMP CX, DX  23-42',             0x5C, 0,   '0,0,23,42',   '0000', '0 0 23 42|0110|01h|5Ah|-'),
+        @('INC CX  127 (OF, CF intacto)',  0x62, 0,   '0,0,127,0',   '0100', '0 0 128 0|0111|01h|5Ah|-'),
+        @('INC DX  255 (CF intacto)',      0x63, 0,   '0,0,0,255',   '0100', '0 0 0 0|1100|01h|5Ah|-'),
+        @('DEC CX  128 (OF)',              0x66, 0,   '0,0,128,0',   '0100', '0 0 127 0|0101|01h|5Ah|-'),
+        @('AND DX, CX  F0h,0Fh',           0x7F, 0,   '0,0,15,240',  '0000', '0 0 15 0|1000|01h|5Ah|-'),
+        @('XOR CX, 0Fh FFh,0Fh',           0x92, 15,  '0,0,255,0',   '0000', '0 0 240 0|0010|02h|5Ah|-'),
+        @('OR DX, AX   01h,80h',           0x8D, 0,   '128,0,0,1',   '0000', '128 0 0 129|0010|01h|5Ah|-'),
+        @('NOT CX  0Fh (no toca flags)',   0x6A, 0,   '0,0,15,0',    '1010', '0 0 240 0|1010|01h|5Ah|-')
+    )
+    foreach ($c in $casosCxDx) { Comprobar $c[0] ([string]$xl.Run('Test_Instr', $c[1], $c[2], $c[3], $c[4], 0x5A)) $c[5] }
 
     if ($Guardar) {
         [void]$xl.Run('Test_Cargar', '1. Multiplicación por sumas sucesivas')

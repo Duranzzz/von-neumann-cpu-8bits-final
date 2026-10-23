@@ -282,7 +282,15 @@ Private Sub MicroEjecutar(ByVal k As Long)
             op = CpuNum(R_IROP)
             Transferir "IR>DEC", HexH(op)
             DecodMostrar op
-            If Not IsaExiste(op) Then
+            If Len(IsaReservado(op)) > 0 Then
+                ' en la ISA, pero todavia sin microprograma: se detiene igual
+                Narrar fase & " | Opcode " & HexH(op) & " = " & IsaReservado(op) & _
+                       T(": est~a reservado en la ISA y a~un no se ejecuta. La CPU se detiene.")
+                CpuSet R_HALT, 1
+                Estado "Opcode " & HexH(op) & " (" & IsaReservado(op) & T(") reservado, a~un sin implementar, en ") & _
+                       HexH(CpuNum(R_PCINSTR)) & ".", True
+                detalle = "opcode reservado " & Hex0x(op)
+            ElseIf Not IsaExiste(op) Then
                 Narrar fase & " | Opcode " & HexH(op) & T(" desconocido: la CPU se detiene.")
                 CpuSet R_HALT, 1
                 Estado T("Opcode inv~alido ") & HexH(op) & " en " & HexH(CpuNum(R_PCINSTR)) & T(". ~?Se est~a ejecutando un dato?"), True

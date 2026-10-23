@@ -213,7 +213,8 @@ Public Sub TeoriaEscribirISA()
     Dim ws As Worksheet, f As Long, ops As Variant, k As Long, i As TInstr, flags As String
     Set ws = ThisWorkbook.Worksheets("Teoria")
     f = ws.Range("ISA_INICIO").Row
-    ws.Range(ws.Cells(f, 1), ws.Cells(f + 80, 6)).ClearContents
+    ' hasta 256 opcodes mas la cabecera
+    ws.Range(ws.Cells(f, 1), ws.Cells(f + 257, 6)).ClearContents
     ws.Cells(f, 1).Value = "Opcode"
     ws.Cells(f, 2).Value = T("Instrucci~on")
     ws.Cells(f, 3).Value = "Bytes"
@@ -332,6 +333,91 @@ Public Function Test_Mover(ByVal src As String, ByVal dst As String, ByVal anima
 fallo:
     CpuSet R_ANIMAR, animaba
     Test_Mover = "ERR " & Err.Description
+End Function
+
+' Desensamblado de un byte como opcode ("DB xxh" si no esta definido)
+Public Function Test_Texto(ByVal op As Long, ByVal arg As Long) As String
+    Test_Texto = IsaTexto(op, arg)
+End Function
+
+' Ida y vuelta de los 256 valores de byte: cada uno se desensambla, el
+' texto se ensambla en el editor (de 40 en 40 lineas) y debe dar los mismos
+' bytes. Devuelve "iguales=n de 256" y, si los hay, el primer fallo.
+Public Function Test_IdaVuelta() As String
+    Dim cod As Range, hexes As Range, base As Long, k As Long, op As Long, arg As Long
+    Dim esperado(1 To 40) As String, iguales As Long, res As String, primero As String
+    On Error GoTo fallo
+    Set cod = Sim().Range("EDITOR_COD")
+    Set hexes = Sim().Range("EDITOR_HEX")
+    For base = 0 To 255 Step 40
+        Application.EnableEvents = False
+        cod.ClearContents
+        For k = 1 To 40
+            op = base + k - 1
+            esperado(k) = ""
+            If op <= 255 Then
+                arg = (op * 37 + 11) And &HFF
+                cod.Cells(k, 1).Value = "'" & IsaTexto(op, arg)
+                esperado(k) = Hex2(op)
+                If IsaExiste(op) Then
+                    If IsaInfo(op).Bytes = 2 Then esperado(k) = esperado(k) & " " & Hex2(arg)
+                End If
+            End If
+        Next k
+        Application.EnableEvents = True
+        res = Ensamblar()
+        For k = 1 To 40
+            If Len(esperado(k)) > 0 Then
+                If CStr(hexes.Cells(k, 1).Value) = esperado(k) Then
+                    iguales = iguales + 1
+                ElseIf Len(primero) = 0 Then
+                    primero = " | " & CStr(cod.Cells(k, 1).Value) & " -> [" & CStr(hexes.Cells(k, 1).Value) & _
+                              "] esperado [" & esperado(k) & "] " & res
+                End If
+            End If
+        Next k
+    Next base
+    Test_IdaVuelta = "iguales=" & iguales & " de 256" & primero
+    Exit Function
+fallo:
+    Application.EnableEvents = True
+    Test_IdaVuelta = "ERR " & Err.Description
+End Function
+
+' Ejecuta UNA instruccion con los microprogramas reales. El opcode y su
+' operando van en 00h-01h (HLT detras), M[90h] = dato, y los registros y
+' flags de partida son regs = "AX,BX,CX,DX" y banderas = "ZCSO" ("0101").
+' El resto de la memoria no se borra: la instruccion solo usa esos bytes.
+' Devuelve "AX BX CX DX|ZCSO|PC|M[90h]|HLT o -".
+Public Function Test_Instr(ByVal op As Long, ByVal arg As Long, ByVal regs As String, _
+                           ByVal banderas As String, ByVal dato As Long) As String
+    Dim v As Variant, animaba As Variant, n As Long
+    On Error GoTo fallo
+    animaba = CpuGet(R_ANIMAR)
+    CpuSet R_ANIMAR, False
+    CpuReset
+    AccesoReiniciar
+    LogLimpiar
+    MemWrite 0, op: MemWrite 1, arg: MemWrite 2, 0
+    MemWrite &H90, dato
+    v = Split(regs, ",")
+    CpuSet R_AX, CLng(v(0)): CpuSet R_BX, CLng(v(1)): CpuSet R_CX, CLng(v(2)): CpuSet R_DX, CLng(v(3))
+    CpuSet R_ZF, CLng(Mid$(banderas, 1, 1)): CpuSet R_CF, CLng(Mid$(banderas, 2, 1))
+    CpuSet R_SF, CLng(Mid$(banderas, 3, 1)): CpuSet R_OF, CLng(Mid$(banderas, 4, 1))
+    CpuSet R_PROGOK, 1
+    Do
+        If Not MicroPaso() Then Exit Do
+        n = n + 1
+        If EnFrontera() Or n >= 40 Then Exit Do
+    Loop
+    CpuSet R_ANIMAR, animaba
+    Test_Instr = CpuNum(R_AX) & " " & CpuNum(R_BX) & " " & CpuNum(R_CX) & " " & CpuNum(R_DX) & "|" & _
+                 CpuNum(R_ZF) & CpuNum(R_CF) & CpuNum(R_SF) & CpuNum(R_OF) & "|" & HexH(CpuNum(R_PC)) & "|" & _
+                 HexH(MemRead(&H90)) & "|" & IIf(CpuNum(R_HALT) = 1, "HLT", "-")
+    Exit Function
+fallo:
+    CpuSet R_ANIMAR, animaba
+    Test_Instr = "ERR " & Err.Description
 End Function
 
 ' Ensambla una sola linea en el editor (para probar errores del ensamblador)

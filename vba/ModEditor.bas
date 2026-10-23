@@ -128,7 +128,7 @@ Private Function ColorDeToken(ByVal tok As String, ByVal esPrimera As Boolean) A
         Exit Function
     End If
 
-    If u = "AX" Or u = "BX" Then ColorDeToken = COL_REG: Exit Function
+    If EsRegGeneral(u) Then ColorDeToken = COL_REG: Exit Function
     If Left$(u, 1) = "[" Then ColorDeToken = COL_MEMORIA: Exit Function
     If LeerNumero(Replace(u, "-", ""), v) Then ColorDeToken = COL_NUM: Exit Function
     ColorDeToken = COL_ETIQ           ' referencia a una etiqueta (destino de salto)
