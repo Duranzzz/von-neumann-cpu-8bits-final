@@ -27,6 +27,12 @@ Option Explicit
 '  Al lado de cada marco, la pagina que guarda segun las marcas de
 '  residencia del swap (SwapResidente, T16); la paginacion (T18, T20) las
 '  mantiene al dia.
+'
+'  Formato de la matriz (T32): los botones del inspector la pasan entera a
+'  hexadecimal (por defecto), binario, decimal o mnemonico; LOAD y RESET
+'  la devuelven a hexadecimal. Solo cambia el texto de las celdas: el
+'  tinte de los marcos, el marco de E/S, la pagina de cada marco y el borde
+'  del PC son los mismos en los cuatro.
 ' =====================================================================
 
 Public Const MARCO_ES As Long = 7            ' marco fijo de E/S
@@ -40,6 +46,18 @@ Private Const C_LIBRE As Long = 15921906        ' F2F2F2: marco sin pagina
 Private Const C_LEER As Long = 10086143      ' 99E6FF -> amarillo claro (BGR de FFE699)
 Private Const C_ESCR As Long = 11389944      ' ADCBF8 -> salmon (BGR de F8CBAD)
 Private Const C_BASE As Long = 16447220      ' F4F6FA gris azulado: sin acceso todavia
+
+' formatos de la matriz (T32); el elegido se guarda en _RAM!C1
+Public Const FMT_HEX As String = "HEX"
+Public Const FMT_BIN As String = "BIN"
+Public Const FMT_DEC As String = "DEC"
+Public Const FMT_MNEM As String = "MNEM"
+Private Const RAM_FORMATO As String = "C1"
+Private Const C_FMT_ACTIVO As Long = 6567967   ' 1F3864: boton del formato elegido
+Private Const C_FMT_BOTON As Long = 15721436   ' DCE3EF: los otros tres
+Private Const C_FMT_TEXTO As Long = 6567967    ' 1F3864
+
+Private mFormato As String     ' "" = sin leer (proyecto VBA reiniciado)
 
 ' =====================================================================
 '  PRIMITIVAS
@@ -83,6 +101,8 @@ Public Sub MemVaciarMarcos()
     For d = 0 To MARCO_ES * PAG_TAM - 1
         If Val(CStr(v(d + 1, 1))) <> 0 Then MemPintar d
     Next d
+    ' LOAD y RESET pasan por aqui: la matriz vuelve a hexadecimal (T32)
+    If MemFormato() <> FMT_HEX Then MemFormatoFijar FMT_HEX
 End Sub
 
 ' Borra toda la memoria
@@ -109,7 +129,7 @@ Public Sub MemPintar(ByVal direccion As Long)
     Set c = MemCelda(direccion)
     v = MemRead(direccion)
     tipo = MemTipo(direccion)
-    EscribirTexto c, Hex2(v)
+    EscribirTexto c, MemTextoCelda(direccion, v, tipo)
 
     ' fondo: el del marco, o resaltado si es la ultima celda accedida
     If direccion = CpuNum(R_ULTMEM) Then
@@ -214,6 +234,150 @@ Public Sub MemMarcarPC(ByVal direccion As Long)
     If anterior >= 0 And anterior <> direccion Then MemPintar anterior
     MemPintar direccion
 End Sub
+
+' =====================================================================
+'  FORMATO DE LA MATRIZ (T32)
+' =====================================================================
+Public Function MemFormato() As String
+    If Len(mFormato) = 0 Then
+        mFormato = CStr(ThisWorkbook.Worksheets(HOJA_RAM).Range(RAM_FORMATO).Value)
+        If Len(mFormato) = 0 Then mFormato = FMT_HEX
+    End If
+    MemFormato = mFormato
+End Function
+
+' Pasa toda la matriz a un formato: binario y mnemonico van en dos lineas
+' de letra compacta, 4,5 pt (8 cifras no caben en una celda de 24 pt con la
+' letra normal, y con 5 pt dos lineas ya piden 18 pt de alto y la fila
+' tiene 15,75); hexadecimal y decimal, en una. Repinta las 256 celdas y
+' marca el boton del formato elegido
+Public Sub MemFormatoFijar(ByVal formato As String)
+    Dim compacto As Boolean, eventos As Boolean
+    formato = UCase$(formato)
+    If formato <> FMT_BIN And formato <> FMT_DEC And formato <> FMT_MNEM Then formato = FMT_HEX
+    mFormato = formato
+    ThisWorkbook.Worksheets(HOJA_RAM).Range(RAM_FORMATO).Value = formato
+    compacto = (formato = FMT_BIN Or formato = FMT_MNEM)
+    eventos = Application.EnableEvents
+    Application.EnableEvents = False
+    With Sim().Range("MEM_GRID")
+        .WrapText = compacto
+        .Font.Size = IIf(compacto, 4.5, 9.5)
+    End With
+    Application.EnableEvents = eventos
+    MemPintarTodo
+    MemFormatoBotones
+End Sub
+
+' Botones del inspector: el del formato elegido, en oscuro
+Public Sub MemFormatoBotones()
+    Dim f As Variant, s As Shape, activo As Boolean
+    For Each f In Array(FMT_HEX, FMT_BIN, FMT_DEC, FMT_MNEM)
+        Set s = Forma("BTN_FMT_" & f)
+        If Not s Is Nothing Then
+            activo = (f = MemFormato())
+            s.Fill.ForeColor.RGB = IIf(activo, C_FMT_ACTIVO, C_FMT_BOTON)
+            s.TextFrame2.TextRange.Font.Fill.ForeColor.RGB = IIf(activo, RGB(255, 255, 255), C_FMT_TEXTO)
+        End If
+    Next f
+End Sub
+
+Public Sub Btn_FormatoHex()
+    MemFormatoFijar FMT_HEX
+End Sub
+
+Public Sub Btn_FormatoBin()
+    MemFormatoFijar FMT_BIN
+End Sub
+
+Public Sub Btn_FormatoDec()
+    MemFormatoFijar FMT_DEC
+End Sub
+
+Public Sub Btn_FormatoMnem()
+    MemFormatoFijar FMT_MNEM
+End Sub
+
+' Texto de una celda en el formato de la matriz:
+'   HEX  "2A" | BIN "0010" sobre "1010" | DEC "42"
+'   MNEM la instruccion ("MOV" sobre "AX"), su operando ("00h", "[82h]",
+'        "->16h" en los saltos) o el dato ("DB" sobre "05h"); una celda sin
+'        programa, en hexadecimal
+Public Function MemTextoCelda(ByVal direccion As Long, ByVal v As Long, ByVal tipo As String) As String
+    Select Case MemFormato()
+        Case FMT_BIN: MemTextoCelda = Left$(Bin8(v), 4) & vbLf & Right$(Bin8(v), 4)
+        Case FMT_DEC: MemTextoCelda = CStr(v)
+        Case FMT_MNEM: MemTextoCelda = TextoMnemonico(direccion, v, tipo)
+        Case Else: MemTextoCelda = Hex2(v)
+    End Select
+End Function
+
+Private Function TextoMnemonico(ByVal direccion As Long, ByVal v As Long, ByVal tipo As String) As String
+    Dim ins As TInstr, regs As String
+    Select Case tipo
+        Case "I"
+            If Not IsaExiste(v) Then TextoMnemonico = Hex2(v): Exit Function
+            ins = IsaInfo(v)
+            If ins.Op1 Like "[A-D]X" Then regs = ins.Op1
+            If ins.Op2 Like "[A-D]X" Then regs = regs & IIf(Len(regs) > 0, ",", "") & ins.Op2
+            TextoMnemonico = ins.Mnem & IIf(Len(regs) > 0, vbLf & regs, "")
+        Case "O"
+            ins = IsaInfo(MemRead(direccion - 1))
+            If ins.Op1 = "MEM" Or ins.Op2 = "MEM" Then
+                TextoMnemonico = "[" & IIf((ins.Opcode And 4) <> 0, "1", "") & Hex2(v) & "h]"
+            ElseIf ins.Op1 = "DIR" Then
+                TextoMnemonico = T("->") & Hex2(v) & "h"
+            Else
+                TextoMnemonico = Hex2(v) & "h"
+            End If
+        Case "D"
+            TextoMnemonico = "DB" & vbLf & Hex2(v) & "h"
+        Case Else
+            TextoMnemonico = Hex2(v)
+    End Select
+End Function
+
+' Para las pruebas: elige el formato con su boton ("" = no pulsa ninguno)
+' y devuelve "formato | celdas 00h-03h | celda 20h | lineas y letra |
+' boton activo" (el salto de linea de una celda, como "/")
+Public Function Test_MatrizFormato(ByVal formato As String) As String
+    Dim d As Variant, s As String, f As Variant, activo As String
+    On Error GoTo fallo
+    If Len(formato) > 0 Then Application.Run "Btn_Formato" & formato
+    For Each d In Array(0, 1, 2, 3)
+        s = s & IIf(Len(s) > 0, " ", "") & Replace(MemCelda(CLng(d)).Text, vbLf, "/")
+    Next d
+    For Each f In Array(FMT_HEX, FMT_BIN, FMT_DEC, FMT_MNEM)
+        If Forma("BTN_FMT_" & f).Fill.ForeColor.RGB = C_FMT_ACTIVO Then activo = activo & CStr(f)
+    Next f
+    With Sim().Range("MEM_GRID")
+        Test_MatrizFormato = MemFormato() & " | " & s & " | " & Replace(MemCelda(&H20).Text, vbLf, "/") & " | " & _
+                             IIf(.WrapText, T("2 l~ineas"), T("1 l~inea")) & " letra " & Replace(CStr(.Font.Size), ",", ".") & _
+                             " | boton " & activo
+    End With
+    Exit Function
+fallo:
+    Test_MatrizFormato = "ERR " & Err.Description
+End Function
+
+' Para las pruebas: lo que no depende del formato (tinte, bordes, negrita y
+' color de letra de las 256 celdas, y la columna de marcos)
+Public Function Test_MatrizFoto() As String
+    Dim d As Long, s As String, c As Range
+    On Error GoTo fallo
+    For d = 0 To 255
+        Set c = MemCelda(d)
+        s = s & c.Interior.Color & "," & c.Borders(xlEdgeTop).Weight & "," & c.Borders(xlEdgeBottom).Weight & "," & _
+            c.Borders(xlEdgeLeft).Weight & "," & c.Font.Bold & "," & c.Font.Color & ";"
+    Next d
+    For d = 0 To 7
+        s = s & Sim().Range("MEM_MARCOS").Cells(d * 2 + 1, 1).Value & ";"
+    Next d
+    Test_MatrizFoto = s
+    Exit Function
+fallo:
+    Test_MatrizFoto = "ERR " & Err.Description
+End Function
 
 ' =====================================================================
 '  PANEL "PRIMITIVAS DE MEMORIA" DEL DIAGRAMA
@@ -321,9 +485,13 @@ End Function
 ' Lo que el usuario escribe en una celda de la matriz:
 '   hexadecimal por defecto (0A, 3F, 0x3F, 3Fh) | #123 decimal | 00101010b binario
 '   (el decimal va con prefijo # porque un sufijo "d" chocaria con el digito hex D)
+'   Sin prefijo ni sufijo manda el formato de la matriz (T32): en decimal,
+'   42 es 42; en binario, hasta 8 cifras 0/1 (Excel quita los ceros de la
+'   izquierda de 00101010; las dos lineas de la celda tambien valen); en
+'   hexadecimal y mnemonico, hexadecimal
 Public Function MemLeerEntrada(ByVal s As String, ByRef v As Long) As Boolean
     Dim u As String
-    u = UCase$(Trim$(s))
+    u = UCase$(Replace(Replace(Trim$(s), vbLf, ""), " ", ""))
     If Len(u) = 0 Then v = 0: MemLeerEntrada = True: Exit Function
     If Left$(u, 1) = "#" Then
         MemLeerEntrada = LeerNumero(Mid$(u, 2), v)
@@ -331,6 +499,10 @@ Public Function MemLeerEntrada(ByVal s As String, ByRef v As Long) As Boolean
         MemLeerEntrada = LeerNumero(u, v)
     ElseIf Right$(u, 1) = "H" Or Left$(u, 2) = "0X" Then
         MemLeerEntrada = LeerNumero(u, v)
+    ElseIf MemFormato() = FMT_DEC And Not u Like "*[!0-9]*" Then
+        MemLeerEntrada = LeerNumero(u, v)
+    ElseIf MemFormato() = FMT_BIN And Len(u) <= 8 And Not u Like "*[!01]*" Then
+        MemLeerEntrada = LeerNumero(u & "B", v)
     Else
         MemLeerEntrada = LeerNumero(u & "H", v)
     End If
