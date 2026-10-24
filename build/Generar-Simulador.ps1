@@ -401,6 +401,56 @@ try {
     $r.Value2 = 'Printable ASCII only (20h–7Eh) · full queue rejects the key · LOAD/RESET empty it'
     $r.Font.Size = 7.5; $r.Font.Italic = $true; $r.Font.Color = (Hex2Rgb '595959')
 
+    # --- LCD 8×1 (T26), bajo el teclado: la pantalla muestra el búfer de
+    #     video E8h-EFh. Columnas c0+2..c0+9 = las 8 posiciones (pantalla en
+    #     LCD_PANTALLA; hexadecimal y cursor en LCD_BYTES); c0+10..c0+12 =
+    #     latch Ld_LCD y cursor. ModES pinta los valores ---
+    $p = $pc['CELDAS_LCD']; $c0 = $p.col; $f0 = $p.fila
+    $r = RangoMapa $c0 $f0 ($c0 + 12) $f0; $r.Merge(); $r.Value2 = 'LCD 8×1 · video buffer in RAM (E8h–EFh)'
+    $r.Font.Size = 10.5; $r.Font.Bold = $true; $r.Font.Color = (Hex2Rgb '3F6B2A')
+    $bb = $r.Borders.Item(9); $bb.LineStyle = 1; $bb.Weight = -4138; $bb.Color = (Hex2Rgb '3F6B2A')
+    $r = RangoMapa $c0 ($f0 + 1) ($c0 + 1) ($f0 + 2); $r.Merge(); $r.Value2 = 'Screen'; $r.Font.Bold = $true; $r.VerticalAlignment = -4108
+    for ($k = 0; $k -lt 8; $k++) { [void](RangoMapa ($c0 + 2 + $k) ($f0 + 1) ($c0 + 2 + $k) ($f0 + 2)).Merge() }
+    $pantallaLcd = RangoMapa ($c0 + 2) ($f0 + 1) ($c0 + 9) ($f0 + 2)
+    $pantallaLcd.Font.Name = 'Consolas'; $pantallaLcd.Font.Size = 18; $pantallaLcd.Font.Bold = $true; $pantallaLcd.Font.Color = (Hex2Rgb '1E2D12')
+    $pantallaLcd.HorizontalAlignment = -4108; $pantallaLcd.VerticalAlignment = -4108
+    $pantallaLcd.Interior.Color = (Hex2Rgb 'B8CC8A'); $pantallaLcd.Borders.LineStyle = 1; $pantallaLcd.Borders.Color = (Hex2Rgb 'A3B878')
+    foreach ($ib in 7, 8, 9, 10) { $bb = $pantallaLcd.Borders.Item($ib); $bb.LineStyle = 1; $bb.Weight = -4138; $bb.Color = (Hex2Rgb '2F3B23') }
+    [void]$wb.Names.Add('LCD_PANTALLA', "='Simulador'!" + $pantallaLcd.Address(), $false)
+    $r = RangoMapa ($c0 + 10) ($f0 + 1) ($c0 + 12) ($f0 + 2); $r.Merge(); $r.WrapText = $true
+    $r.Font.Size = 8.5; $r.Font.Bold = $true; $r.HorizontalAlignment = -4108; $r.VerticalAlignment = -4108
+    $r.Borders.LineStyle = 1; $r.Borders.Color = (Hex2Rgb 'A9D18E')
+    [void]$wb.Names.Add('LCD_LD', "='Simulador'!" + $r.Cells(1, 1).Address(), $false)
+    $r = RangoMapa $c0 ($f0 + 3) ($c0 + 1) ($f0 + 3); $r.Merge(); $r.Value2 = 'Addr'
+    for ($k = 0; $k -lt 8; $k++) { (Celda ($c0 + 2 + $k) ($f0 + 3)).Value2 = ('E{0:X}h' -f (8 + $k)) }
+    $r = RangoMapa ($c0 + 10) ($f0 + 3) ($c0 + 12) ($f0 + 3); $r.Merge(); $r.Value2 = 'Cursor'
+    $cab = RangoMapa $c0 ($f0 + 3) ($c0 + 12) ($f0 + 3)
+    $cab.Font.Bold = $true; $cab.Font.Size = 8.5; $cab.HorizontalAlignment = -4108
+    $cab.Interior.Color = (Hex2Rgb '3F6B2A'); $cab.Font.Color = (Hex2Rgb 'FFFFFF')
+    foreach ($fi in @(@(4, 'Hex'), @(5, 'Cur'))) {
+        $r = RangoMapa $c0 ($f0 + $fi[0]) ($c0 + 1) ($f0 + $fi[0]); $r.Merge(); $r.Value2 = $fi[1]
+        $r.Font.Bold = $true; $r.Font.Size = 8.5
+    }
+    $g = RangoMapa ($c0 + 2) ($f0 + 4) ($c0 + 9) ($f0 + 5)
+    $g.Font.Name = 'Consolas'; $g.Font.Size = 9; $g.HorizontalAlignment = -4108; $g.Interior.Color = (Hex2Rgb 'FFFFFF')
+    $g.Borders.LineStyle = 1; $g.Borders.Color = (Hex2Rgb 'A9D18E')
+    (RangoMapa ($c0 + 2) ($f0 + 5) ($c0 + 9) ($f0 + 5)).Font.Color = (Hex2Rgb 'ED7D31')
+    Ocultar-AvisoTexto $ws $g.Address()
+    [void]$wb.Names.Add('LCD_BYTES', "='Simulador'!" + $g.Address(), $false)
+    $r = RangoMapa ($c0 + 10) ($f0 + 4) ($c0 + 12) ($f0 + 5); $r.Merge()
+    $r.Font.Name = 'Consolas'; $r.Font.Size = 13; $r.Font.Bold = $true; $r.Font.Color = (Hex2Rgb '3F6B2A')
+    $r.HorizontalAlignment = -4108; $r.VerticalAlignment = -4108
+    [void]$wb.Names.Add('LCD_CURSOR', "='Simulador'!" + $r.Cells(1, 1).Address(), $false)
+    foreach ($fi in @(@(6, 'LCD_LATCH'), @(7, 'LCD_ULTIMO'))) {
+        $r = RangoMapa $c0 ($f0 + $fi[0]) ($c0 + 12) ($f0 + $fi[0]); $r.Merge(); $r.Font.Size = 8.5; $r.ShrinkToFit = $true
+        [void]$wb.Names.Add($fi[1], "='Simulador'!" + $r.Cells(1, 1).Address(), $false)
+    }
+    foreach ($fi in @(@(8, 'OUT [LCD] (#27) latches one byte at the cursor, which wraps after EFh'),
+            @(9, 'Not printable shows ▒ · 00h is a blank position · LOAD/RESET clear it'))) {
+        $r = RangoMapa $c0 ($f0 + $fi[0]) ($c0 + 12) ($f0 + $fi[0]); $r.Merge(); $r.Value2 = $fi[1]
+        $r.Font.Size = 7.5; $r.Font.Italic = $true; $r.Font.Color = (Hex2Rgb '595959')
+    }
+
     # --- área de swap, en el disco: 16 páginas × 32 B, dos filas por página ---
     #   columna c0 = dirección virtual de la fila, c0+1..c0+16 = bytes,
     #   c0+17 = página y marco de RAM (dos celdas combinadas por página).
@@ -793,9 +843,10 @@ try {
     $ram.Range('A1:A256').Value2 = 0
 
     # E/S (T25): registros de los dispositivos; del teclado, B1 cabeza,
-    # B2 cola, B3 bytes en la cola y B4 En_KBD
+    # B2 cola, B3 bytes en la cola y B4 En_KBD; del LCD (T26), B5 cursor y
+    # B6 Ld_LCD
     $hojaES = $wb.Worksheets.Item('_ES')
-    $regsES = @('KBD_CABEZA', 'KBD_COLA', 'KBD_N', 'EN_KBD')
+    $regsES = @('KBD_CABEZA', 'KBD_COLA', 'KBD_N', 'EN_KBD', 'LCD_CURSOR', 'LD_LCD')
     for ($k = 0; $k -lt $regsES.Count; $k++) {
         Set-Valor $hojaES.Cells(($k + 1), 1) $regsES[$k]
         Set-Valor $hojaES.Cells(($k + 1), 2) ([double]0)

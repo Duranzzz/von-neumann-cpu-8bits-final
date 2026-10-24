@@ -2,7 +2,7 @@ Attribute VB_Name = "ModES"
 Option Explicit
 
 ' =====================================================================
-'  ModES - dispositivos de E/S. Por ahora, el teclado (T25).
+'  ModES - dispositivos de E/S: el teclado (T25) y el LCD 8x1 (T26).
 '
 '  Teclado: cola circular de 8 bytes en el marco fijo de E/S (E0h-E7h),
 '  como el bufer de teclado de la BIOS. Cada tecla entra como su codigo
@@ -26,10 +26,30 @@ Option Explicit
 '    TecladoVaciar                   LOAD y RESET (desde AccesoReiniciar)
 '  Una tecla rechazada (cola llena, o fuera del ASCII imprimible) da un
 '  destello en la cola, un pitido y el motivo en el panel (KBD_AVISO).
+'
+'  LCD 8x1 (T26): una linea de 8 caracteres que muestra el bufer de video,
+'  E8h-EFh en el marco fijo de E/S. Como un HD44780, cada byte que toma el
+'  latch queda en la posicion del cursor, y el cursor avanza y vuelve a
+'  E8h tras EFh. La pantalla solo cambia cuando cambia el bufer: con el
+'  latch cerrado conserva lo que tiene aunque el bus lleve otros datos.
+'  Registros del dispositivo, tambien en _ES:
+'     B5  cursor: indice (0-7) donde se escribira el proximo byte
+'     B6  Ld_LCD: 1 mientras el latch toma el dato del bus (OUT, T27)
+'  Rutinas para OUT (T27) y la consola (T44):
+'    LcdEscribir(v)                  el latch toma v: va al cursor, que avanza
+'    LcdEscribirTexto(texto) As Long cada caracter con LcdEscribir
+'    LcdLd(activo)                   la senal Ld_LCD en el panel
+'    LcdTexto, LcdLeer(pos), LcdCursor, LcdEstado    lo que hay en pantalla
+'    LcdVaciar                       LOAD y RESET (desde AccesoReiniciar)
+'    LcdPintar                       repinta el panel (bufer cambiado a mano)
+'  En pantalla, 00h es una posicion vacia y lo que no es ASCII imprimible
+'  se ve como un bloque.
 ' =====================================================================
 
 Public Const KBD_BASE As Long = &HE0    ' E0h-E7h: cola del teclado
 Public Const KBD_TAM As Long = 8
+Public Const LCD_BASE As Long = &HE8    ' E8h-EFh: bufer de video del LCD
+Public Const LCD_TAM As Long = 8
 
 Private Const HOJA_ES As String = "_ES"
 Private Const C_OCUPADA As Long = 14282978   ' E2F0D9 verde claro: byte en la cola
@@ -37,9 +57,12 @@ Private Const C_DESTELLO As Long = 11389944  ' F8CBAD: tecla rechazada
 Private Const C_GRIS As Long = 8355711       ' 7F7F7F: byte fuera de la cola
 Private Const C_AVISO As Long = 192          ' C00000
 Private Const C_BIEN As Long = 2779967       ' 3F6B2A verde de la zona de E/S
+Private Const C_LD_ON As Long = 3243501      ' ED7D31 naranja, como un bus activo
+Private Const C_LD_OFF As Long = 15921906    ' F2F2F2
 
 ' False al reiniciarse el proyecto VBA: TecladoVaciar repinta el panel
 Private mPintado As Boolean
+Private mLcdPintado As Boolean                ' lo mismo para el LCD (LcdVaciar)
 
 ' =====================================================================
 '  COLA DEL TECLADO
@@ -235,6 +258,142 @@ Public Sub TecladoPintar()
     mPintado = True
 End Sub
 
+' =====================================================================
+'  LCD 8x1 (T26)
+' =====================================================================
+' El latch toma el byte v: queda en el bufer, en la posicion del cursor,
+' y el cursor avanza (tras EFh vuelve a E8h). Es lo que hara OUT [LCD]
+Public Sub LcdEscribir(ByVal v As Long)
+    Dim pos As Long, eventos As Boolean, nota As String
+    v = v And &HFF
+    pos = LcdCursor()
+    MemWrite LCD_BASE + pos, v
+    RegistroFijar 5, (pos + 1) Mod LCD_TAM
+    LcdPintar
+    If v >= &H20 And v <= &H7E Then
+        nota = " ('" & Chr$(v) & "')"
+    ElseIf v = 0 Then
+        nota = " (blank)"
+    Else
+        nota = " (not printable)"
+    End If
+    eventos = Application.EnableEvents
+    Application.EnableEvents = False
+    Sim().Range("LCD_ULTIMO").Value = "Wrote " & HexH(v) & nota & " at " & HexH(LCD_BASE + pos) & _
+                                      "; cursor now at " & HexH(LCD_BASE + LcdCursor())
+    Application.EnableEvents = eventos
+End Sub
+
+' Escribe cada caracter del texto en el LCD y devuelve cuantos escribio
+Public Function LcdEscribirTexto(ByVal texto As String) As Long
+    Dim k As Long
+    For k = 1 To Len(texto)
+        LcdEscribir AscW(Mid$(texto, k, 1)) And &HFF
+    Next k
+    LcdEscribirTexto = Len(texto)
+End Function
+
+' Senal Ld_LCD: 1 mientras el latch toma el dato del bus de datos (OUT,
+' T27); con 0, la pantalla conserva su contenido
+Public Sub LcdLd(ByVal activo As Boolean)
+    RegistroFijar 6, IIf(activo, 1, 0)
+    LcdPintarLd
+End Sub
+
+' Las 8 posiciones de la pantalla, de E8h a EFh: "IJCDEFGH" (00h = espacio)
+Public Function LcdTexto() As String
+    Dim k As Long, ch As String
+    For k = 0 To LCD_TAM - 1
+        ch = LcdCaracter(MemRead(LCD_BASE + k))
+        If Len(ch) = 0 Then ch = " "
+        LcdTexto = LcdTexto & ch
+    Next k
+End Function
+
+Public Function LcdLeer(ByVal pos As Long) As Long
+    LcdLeer = MemRead(LCD_BASE + (pos And 7))
+End Function
+
+Public Function LcdCursor() As Long
+    LcdCursor = RegistroLeer(5)
+End Function
+
+' "C=2 Ld=0 | 49 4A 43 44 45 46 47 48 | IJCDEFGH": cursor, latch, el bufer
+' y la pantalla
+Public Function LcdEstado() As String
+    Dim k As Long, s As String
+    For k = 0 To LCD_TAM - 1
+        s = s & " " & Hex2(LcdLeer(k))
+    Next k
+    LcdEstado = "C=" & LcdCursor() & " Ld=" & RegistroLeer(6) & " |" & s & " | " & LcdTexto()
+End Function
+
+' LOAD y RESET (AccesoReiniciar): E8h-EFh a 00h, cursor en E8h y latch
+' cerrado. Si ya esta asi, no repinta nada.
+Public Sub LcdVaciar()
+    Dim k As Long, limpio As Boolean, eventos As Boolean
+    limpio = mLcdPintado And LcdCursor() = 0 And RegistroLeer(6) = 0 And _
+             Len(CStr(Sim().Range("LCD_ULTIMO").Value)) = 0
+    For k = 0 To LCD_TAM - 1
+        If MemRead(LCD_BASE + k) <> 0 Then MemWrite LCD_BASE + k, 0: limpio = False
+    Next k
+    If limpio Then Exit Sub
+    RegistroFijar 5, 0: RegistroFijar 6, 0
+    eventos = Application.EnableEvents
+    Application.EnableEvents = False
+    Sim().Range("LCD_ULTIMO").Value = ""
+    Application.EnableEvents = eventos
+    LcdPintar
+End Sub
+
+' Repinta el panel del LCD: la pantalla, el bufer en hexadecimal, el
+' cursor y el latch
+Public Sub LcdPintar()
+    Dim r As Range, k As Long, v As Long, pos As Long, eventos As Boolean
+    eventos = Application.EnableEvents
+    Application.EnableEvents = False
+    pos = LcdCursor()
+    Set r = Sim().Range("LCD_BYTES")
+    For k = 0 To LCD_TAM - 1
+        v = MemRead(LCD_BASE + k)
+        EscribirTexto Sim().Range("LCD_PANTALLA").Cells(1, k + 1), LcdCaracter(v)
+        EscribirTexto r.Cells(1, k + 1), Hex2(v)
+        r.Cells(2, k + 1).Value = IIf(k = pos, ChrW(&H25B2), "")      ' triangulo bajo el cursor
+    Next k
+    EscribirTexto Sim().Range("LCD_CURSOR"), HexH(LCD_BASE + pos)
+    Application.EnableEvents = eventos
+    LcdPintarLd
+    mLcdPintado = True
+End Sub
+
+Private Sub LcdPintarLd()
+    Dim activo As Boolean, eventos As Boolean
+    activo = (RegistroLeer(6) = 1)
+    eventos = Application.EnableEvents
+    Application.EnableEvents = False
+    With Sim().Range("LCD_LD")
+        .Value = "Ld_LCD" & vbLf & IIf(activo, "1", "0")
+        .Interior.Color = IIf(activo, C_LD_ON, C_LD_OFF)
+        .Font.Color = IIf(activo, vbWhite, C_GRIS)
+    End With
+    If activo Then
+        Sim().Range("LCD_LATCH").Value = "Latch open (Ld_LCD = 1): the byte on the data bus goes to the cursor"
+    Else
+        Sim().Range("LCD_LATCH").Value = "Latch closed (Ld_LCD = 0): the screen keeps its contents"
+    End If
+    Application.EnableEvents = eventos
+End Sub
+
+' Lo que la pantalla muestra para el byte v: el caracter ASCII imprimible,
+' nada si es 00h (posicion vacia) y un bloque para lo demas
+Private Function LcdCaracter(ByVal v As Long) As String
+    If v >= &H20 And v <= &H7E Then
+        LcdCaracter = Chr$(v)
+    ElseIf v <> 0 Then
+        LcdCaracter = ChrW(&H2592)
+    End If
+End Function
+
 Private Sub FijarAviso(ByVal texto As String, ByVal esError As Boolean)
     Application.EnableEvents = False
     With Sim().Range("KBD_AVISO")
@@ -271,4 +430,19 @@ Public Function Test_TecladoPanel() As String
         If Len(r.Cells(3, k).Text) = 0 Then p = p & ". " Else p = p & r.Cells(3, k).Text & " "
     Next k
     Test_TecladoPanel = s & "| " & p & "| " & Sim().Range("KBD_N").Text & " | " & Sim().Range("KBD_ESTADO").Text
+End Function
+
+' Lo que muestra el panel del LCD: la pantalla ("." = vacia), el cursor
+' ("^" bajo su posicion), su direccion y el latch:
+'   "H O L A . . . . | . . . . ^ . . . | ECh | Ld_LCD 0"
+Public Function Test_LcdPanel() As String
+    Dim k As Long, s As String, p As String, ch As String
+    For k = 1 To LCD_TAM
+        ch = Sim().Range("LCD_PANTALLA").Cells(1, k).Text
+        If Len(ch) = 0 Then ch = "."
+        s = s & ch & " "
+        If Len(Sim().Range("LCD_BYTES").Cells(2, k).Text) = 0 Then p = p & ". " Else p = p & "^ "
+    Next k
+    Test_LcdPanel = s & "| " & p & "| " & Sim().Range("LCD_CURSOR").Text & " | " & _
+                    Replace(Sim().Range("LCD_LD").Text, vbLf, " ")
 End Function

@@ -75,6 +75,7 @@ Public Sub AccesoReiniciar()
     mEscrituras = 0
     SwapOlvidarResidentes
     TecladoVaciar                      ' cola de teclado vacia (ModES)
+    LcdVaciar                          ' bufer de video y cursor del LCD (ModES)
 End Sub
 
 ' "I=n D=n W=n": lecturas de instruccion, lecturas de dato y escrituras

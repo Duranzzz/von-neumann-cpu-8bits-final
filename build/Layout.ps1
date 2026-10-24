@@ -105,7 +105,6 @@ $Global:Reservas = @(
     @{ n = 'RES_L1D';      x = 1560; y = 880;  w = 420; h = 80;  t = 'L1D · 1 line × 8 B: V, tag, data, HIT/MISS (T24)' }
     @{ n = 'RES_L2';       x = 1560; y = 980;  w = 420; h = 200; t = 'L2 · 4 lines × 8 B, LRU, counters and hit rate (T24)' }
     # entrada / salida
-    @{ n = 'RES_LCD';      x = 2100; y = 1020; w = 390; h = 200; t = 'LCD 8×1 · Ld_LCD latch, cursor, video buffer E8h–EFh (T26)' }
     @{ n = 'RES_CONSOLA';  x = 2520; y = 780;  w = 420; h = 440; t = 'System console · 18+ lines, input and Send (T44)' }
 )
 
@@ -116,6 +115,7 @@ $Global:PanelesCeldas = @(
     @{ n = 'CELDAS_MATRIZ';    col = 32; fila = 38; cols = 18; filas = 20 }   # título, cabecera, 16 filas, leyenda, nota
     @{ n = 'CELDAS_INSPECTOR'; col = 32; fila = 59; cols = 17; filas = 6 }    # título + 5 filas
     @{ n = 'CELDAS_KBD';       col = 70; fila = 39; cols = 13; filas = 10 }   # teclado (T25): entrada, cola E0h–E7h, punteros, En_KBD y aviso
+    @{ n = 'CELDAS_LCD';       col = 70; fila = 51; cols = 13; filas = 10 }   # LCD (T26): pantalla y Ld_LCD, búfer E8h–EFh y cursor, latch, última escritura y leyenda
     @{ n = 'CELDAS_EJEMPLO';   col = 2;  fila = 2;  cols = 18; filas = 1 }    # selector de ejemplo (semilla del catálogo)
     @{ n = 'CELDAS_SWAP';      col = 2;  fila = 17; cols = 18; filas = 34 }   # swap (T16): título, cabecera y 16 páginas × 2 filas
     @{ n = 'CELDAS_TABLA';     col = 23; fila = 2;  cols = 12; filas = 19 }   # tabla de marcos (T18): título, cabecera, 16 entradas y nota
