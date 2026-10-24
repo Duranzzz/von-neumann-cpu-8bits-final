@@ -1103,6 +1103,44 @@ try {
     $teoriaT27 = $wb.Worksheets.Item('Teoria').UsedRange
     Comprobar 'T27 · IN y OUT en la hoja Teoria' ("{0} | {1}" -f ($null -ne $teoriaT27.Find('IN AX, [KBD]')), ($null -ne $teoriaT27.Find('OUT [LCD], DX'))) 'True | True'
 
+    Write-Host "`n24. Identidad del equipo en el libro (T31)"
+    # la banda de cabecera (fila 1) en el fondo del logo, el logo entero con
+    # su margen, los textos con la paleta de T02 y su contraste (WCAG), y la
+    # leyenda única del mapa. Colores en BGR, como los da Excel
+    function BgrT31([string]$hex) { return [Convert]::ToInt32($hex.Substring(4, 2) + $hex.Substring(2, 2) + $hex.Substring(0, 2), 16) }
+    function LuzT31([int]$bgr) {
+        $lum = 0.0; $pesos = @(0.2126, 0.7152, 0.0722)
+        for ($k = 0; $k -lt 3; $k++) {
+            $c = (($bgr -shr (8 * $k)) -band 0xFF) / 255.0
+            $lin = if ($c -le 0.03928) { $c / 12.92 } else { [Math]::Pow(($c + 0.055) / 1.055, 2.4) }
+            $lum += $pesos[$k] * $lin
+        }
+        return $lum
+    }
+    function ContrasteT31([int]$a, [int]$b) { $la = LuzT31 $a; $lb = LuzT31 $b; return ([Math]::Max($la, $lb) + 0.05) / ([Math]::Min($la, $lb) + 0.05) }
+    $fondoT31 = BgrT31 '0E1B14'
+    $ultimaColT31 = $ws.Range('MEM_GRID').Column + 60
+    Comprobar 'T31 · banda en el fondo del logo' ("{0} | {1} | {2}" -f ($ws.Range('A1').Interior.Color -eq $fondoT31), ($ws.Cells(1, $ultimaColT31).Interior.Color -eq $fondoT31), [double]$ws.Rows(1).Height) 'True | True | 93'
+    $logoT31 = $ws.Shapes.Item('IMG_LOGO')
+    $pfT31 = $logoT31.PictureFormat
+    $margenT31 = [Math]::Min([Math]::Min($logoT31.Top, $logoT31.Left), [double]$ws.Rows(1).Height - $logoT31.Top - $logoT31.Height)
+    Comprobar 'T31 · logo entero, cuadrado y con margen' ("tipo {0} | {1:N0} x {2:N0} pt | recorte {3} {4} {5} {6} | margen >= 10 %: {7} | >= 2,5 cm: {8}" -f $logoT31.Type, $logoT31.Width, $logoT31.Height, $pfT31.CropLeft, $pfT31.CropTop, $pfT31.CropRight, $pfT31.CropBottom, ($margenT31 -ge 0.1 * $logoT31.Width), ($logoT31.Width -ge 70.9)) 'tipo 13 | 74 x 74 pt | recorte 0 0 0 0 | margen >= 10 %: True | >= 2,5 cm: True'
+    $textosT31 = @(@('LBL_EQUIPO', 'EDEBDE', 'En mi compu sí le daba'), @('LBL_INTEGRANTES', 'BCBEB1', 'Leonardo Durán · Luna Gallego · Belén Mejía'), @('LBL_PROYECTO', '2DA865', 'Simulador de CPU de 8 bits*'))
+    foreach ($tx in $textosT31) {
+        $tr = $ws.Shapes.Item($tx[0]).TextFrame2.TextRange
+        $colorT31 = [int]$tr.Font.Fill.ForeColor.RGB
+        Comprobar ("T31 · {0}: paleta y contraste" -f $tx[0]) ("{0} | color {1} | {2:N2}:1 >= 4,5: {3}" -f $tr.Text, ($colorT31 -eq (BgrT31 $tx[1])), (ContrasteT31 $colorT31 $fondoT31), ((ContrasteT31 $colorT31 $fondoT31) -ge 4.5)) ("{0} | color True | *:1 >= 4,5: True" -f $tx[2])
+    }
+    Comprobar 'T31 · sin la reserva del logo' (@($ws.Shapes | ForEach-Object { $_.Name }) -contains 'RES_LOGO') 'False'
+    # una sola leyenda de buses y estados, con los colores del mapa, y la
+    # de la matriz de RAM en el mismo idioma
+    Comprobar 'T31 · leyenda única del mapa' ([string]$ws.Shapes.Item('LBL_LEYENDA_DIAG').TextFrame2.TextRange.Text) 'Legend · buses: blue address · light blue virtual address · green data · purple control · orange = path in use · dashed = idle or reserved · amber = register just changed · navy = current value · tri-state: value = En, Ld, Z, X = collision'
+    $leyMemT31 = $ws.Range('MEM_GRID').Rows(16).Offset(1, 0)
+    Comprobar 'T31 · leyenda de la matriz' ((2, 7, 12, 15 | ForEach-Object { [string]$leyMemT31.Cells(1, $_).Value2 }) -join ' | ') 'Frames 0–6: pages | Frame 7: I/O, fixed | read | written'
+    # la política de T43: al abrir, la vista general al 50 % desde A1 y el
+    # seguimiento apagado
+    Comprobar 'T31 · vista inicial de T43' ("{0} | fila {1} | seguir {2}" -f $xl.ActiveWindow.Zoom, $xl.ActiveWindow.ScrollRow, $ws.Shapes.Item('CTL_SEGUIR').ControlFormat.Value) '50 | fila 1 | seguir -4146'
+
     if ($Guardar) {
         [void]$xl.Run('Test_Cargar', '1. Multiplicación por sumas sucesivas')
         $wb.Save()

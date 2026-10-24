@@ -212,8 +212,9 @@ try {
     #  REJILLA DE LA HOJA SIMULADOR
     #  Hoja plana: nada queda inmovilizado. A:E lleva los mandos y el
     #  editor; desde F empieza la rejilla uniforme del mapa (GRID_X x GRID_Y
-    #  unidades de lámina = 24 x 16 pt por celda). Las filas 1-2 son solo
-    #  un margen, así mandos, editor y mapa empiezan a la misma altura.
+    #  unidades de lámina = 24 x 16 pt por celda). La fila 1 es la banda de
+    #  identidad (T31) y la 2 un margen, así mandos, editor y mapa empiezan
+    #  a la misma altura, debajo de la banda.
     # =============================================================
     $ws.Cells.Font.Name = 'Segoe UI'
     $ws.Cells.Font.Size = 9
@@ -225,8 +226,15 @@ try {
     $COLN = $COL0 + $NCOL - 1; $FILN = $FIL0 + $NFIL - 1
     Set-AnchoPts $ws 'F' ($S * $GRID_X)
     $ws.Range($ws.Columns($COL0 + 1), $ws.Columns($COLN)).ColumnWidth = $ws.Columns($COL0).ColumnWidth
-    $ws.Range('1:2').RowHeight = 3
+    # [double]: el enlace COM de PowerShell falla («Specified cast is not
+    # valid») si RowHeight recibe un entero y luego un decimal
+    $ws.Rows(1).RowHeight = [double]$Cabecera.alto
+    $ws.Rows(2).RowHeight = [double]3
     $ws.Range("$($FIL0):$($FILN + 4)").RowHeight = $S * $GRID_Y
+    # banda de identidad (T31): el fondo del logo a lo ancho de toda la hoja
+    $banda = $ws.Range($ws.Cells(1, 1), $ws.Cells(1, $COLN))
+    $banda.Interior.Color = (Hex2Rgb $PAL.EQ_FONDO)
+    $bb = $banda.Borders.Item(9); $bb.LineStyle = 1; $bb.Weight = -4138; $bb.Color = (Hex2Rgb $PAL.EQ_VERDE)
     # bloque de mandos: filas 3-10 de A:E, sobre el editor
     $FILA_MANDOS = 3; $FILA_MANDOS_FIN = 10
     $ws.Range("A$($FILA_MANDOS):E$($FILA_MANDOS_FIN)").Interior.Color = (Hex2Rgb 'F3F5F9')
@@ -323,7 +331,7 @@ try {
     Ocultar-AvisoTexto $ws $g.Address()
     [void]$wb.Names.Add('MEM_GRID', "='Simulador'!" + $g.Address(), $false)
     # leyenda (mismos colores que MemPintar)
-    foreach ($l in @(@(1, 'EEF3FA', 'Marcos 0–6: páginas'), @(6, 'EEF6E9', 'Marco 7: E/S, fijo'), @(11, 'FFE699', 'leída'), @(14, 'F8CBAD', 'escrita'))) {
+    foreach ($l in @(@(1, 'EEF3FA', 'Frames 0–6: pages'), @(6, 'EEF6E9', 'Frame 7: I/O, fixed'), @(11, 'FFE699', 'read'), @(14, 'F8CBAD', 'written'))) {
         $sw = Celda ($c0 + $l[0]) ($f0 + 18); $sw.Interior.Color = (Hex2Rgb $l[1]); $sw.Borders.LineStyle = 1
         $tx = Celda ($c0 + $l[0] + 1) ($f0 + 18); $tx.Value2 = $l[2]; $tx.Font.Size = 8.5
     }
@@ -630,11 +638,16 @@ try {
     $y0 = [double]$ws.Rows($FILA_MANDOS).Top
     [void](Nueva-Etiqueta $ws 'LBL_TITULO' 4 ($y0 + 2) 228 22 'Simulador de CPU · 8 bits' 14 $true '1F3864' 1)
     [void](Nueva-Etiqueta $ws 'LBL_SUBTITULO' 4 ($y0 + 22) 228 21 'Von Neumann · ISA x86 simplificada · ciclo Fetch → Decode → Execute → Store' 7 $false '595959' 1 $true 1)
-    # logo y nombre del equipo: los pone T31
-    $sh = Nueva-Caja $ws 'RES_LOGO' 236 ($y0 + 4) 90 36 'FFFFFF' $PAL.RES_LINE 0.75 5
-    $sh.Line.DashStyle = 4
-    Set-Texto $sh 'Logo · team (T31)' 7 $false $PAL.RES_TXT 2 $true 3
-    $sh.TextFrame2.TextRange.Font.Italic = -1
+    # banda de identidad (T31): el logo entero, sin recortar ni deformar,
+    # sobre su propio fondo, y el nombre, los integrantes y el proyecto
+    $lg0 = $Cabecera.logo
+    $logo = $ws.Shapes.AddPicture((Join-Path $RaizProyecto $lg0.archivo), 0, -1, $lg0.x, $lg0.y, $lg0.lado, $lg0.lado)
+    $logo.Name = $lg0.n
+    $logo.LockAspectRatio = -1
+    $logo.AlternativeText = 'Logo de «En mi compu sí le daba»: un chip de 8 × 8 celdas con una marca de verificación verde'
+    foreach ($e in $Cabecera.textos) {
+        [void](Nueva-Etiqueta $ws $e.n $e.x $e.y $e.w $e.h $e.t $e.size $e.bold $e.color 1 $false 3)
+    }
     $bx = 4
     $botones = @(
         @('BTN_LOAD', 'LOAD', 'Btn_Load', '1F3864', 44),
