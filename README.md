@@ -317,6 +317,29 @@ número de puerto (`KBD` = `00h`, `LCD` = `01h`) y el bus de control activa
 bytes viven en RAM (marco 7), así que se ven en la matriz de memoria. El
 marco 7 no pasa por la caché.
 
+**Teclado (#25).** El panel *Keyboard* de la zona de E/S tiene una celda
+para escribir: al pulsar Enter, cada carácter entra en la cola circular de
+`E0h`–`E7h` como su código ASCII, como en el búfer de teclado de la BIOS.
+- **Punteros:** la cabeza (*H*) señala el byte más antiguo, el próximo que
+  leerá `IN`, y la cola (*T*), dónde entra la próxima tecla. Ambos dan la
+  vuelta al llegar a `E7h`.
+- **Registros:** los punteros y la cuenta son registros del dispositivo, en
+  la hoja oculta `_ES`, no bytes de RAM.
+- **Panel:** marca en verde los bytes que esperan en la cola. Los que ya
+  salieron siguen en la RAM, en gris.
+- **Rechazo:** solo entran los caracteres ASCII imprimibles (`20h`–`7Eh`).
+  Una tecla que no lo es, o que llega con la cola llena (8 de 8), se rechaza
+  con un destello, un pitido y el motivo en el panel.
+- **Buffer tri-estado:** el panel muestra `En_KBD`. Está a 0 (alta
+  impedancia, `Z`) salvo cuando `IN` (#27) pone la cabeza en el bus de
+  datos.
+- **LOAD y RESET:** vacían la cola y ponen `E0h`–`E7h` a `00h`.
+
+`ModES` ofrece a `IN` (#27) y a la consola (#44) `TecladoEncolar`,
+`TecladoEscribir`, `TecladoDesencolar` (`00h` con la cola vacía),
+`TecladoCuenta`, `TecladoCabeza`, `TecladoCola`, `TecladoEstado`,
+`TecladoEnKbd` y `TecladoVaciar`.
+
 **Asignación de marcos.** Una página que falla ocupa el marco libre de
 número más bajo. Si no queda ninguno, se elige una víctima con la política
 seleccionada: FIFO (por defecto) o LRU (#20).
@@ -914,7 +937,8 @@ vba/
 ├── ModVista.bas           Vistas del mapa y seguimiento de la acción
 ├── ModInterfaz.bas        Botones y API de pruebas
 ├── ModUtil.bas            Formatos, tiempos y textos
-├── HojaSimulador.cls.txt  Eventos de la hoja (edición e inspector)
+├── ModES.bas              E/S: teclado con su cola de 8 B (E0h–E7h) y su panel
+├── HojaSimulador.cls.txt  Eventos de la hoja (edición, inspector y teclado)
 └── ThisWorkbook.cls.txt   Eventos del libro (estado inicial al abrir, cerrar sin guardar)
 ```
 

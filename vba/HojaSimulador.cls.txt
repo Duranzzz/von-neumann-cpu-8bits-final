@@ -7,6 +7,8 @@ Option Explicit
 '   - Seleccionar una celda de la matriz la muestra en el inspector
 '     (hexadecimal, binario, decimal y mnemonico).
 '   - El panel del swap no se edita: lo escrito se repinta desde _Swap.
+'   - Lo escrito en el teclado (KBD_ENTRADA) entra, caracter a caracter, en
+'     la cola de E0h-E7h (ModES); la celda queda vacia para seguir.
 ' =====================================================================
 
 Private Sub Worksheet_Change(ByVal Target As Range)
@@ -39,6 +41,16 @@ Private Sub Worksheet_Change(ByVal Target As Range)
         Application.EnableEvents = False
         SwapPintarTodo
         Estado T("El swap no se edita a mano: lo llenan LOAD y la paginaci~on."), True
+        GoTo fin
+    End If
+
+    Set zona = Intersect(Target, Me.Range("KBD_ENTRADA").MergeArea)
+    If Not zona Is Nothing Then
+        Application.EnableEvents = False
+        s = CStr(Me.Range("KBD_ENTRADA").Value)
+        Me.Range("KBD_ENTRADA").MergeArea.ClearContents
+        TecladoEscribir s
+        Me.Range("KBD_ENTRADA").Select
         GoTo fin
     End If
 
