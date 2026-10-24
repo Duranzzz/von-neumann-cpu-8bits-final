@@ -548,6 +548,21 @@ try {
         [void]$wb.Names.Add($fi[1], "='Simulador'!" + $r.Cells(1, 1).Address(), $false)
     }
 
+    # --- fallos de página (T20), bajo el panel MMU: la política de reemplazo
+    #     (MMU_POLITICA, FIFO o LRU) y la cuenta de expulsiones y write-back
+    #     (MMU_REEMPLAZOS, la pinta ModVirtual) ---
+    $p = $pc['CELDAS_POLITICA']; $c0 = $p.col; $f0 = $p.fila
+    $r = RangoMapa $c0 $f0 ($c0 + 1) $f0; $r.Merge(); $r.Value2 = 'Policy'; $r.Font.Bold = $true; $r.Font.Size = 8.5
+    $r = RangoMapa ($c0 + 2) $f0 ($c0 + 3) $f0; $r.Merge()
+    $r.Font.Name = 'Consolas'; $r.Font.Bold = $true; $r.HorizontalAlignment = -4108
+    $r.Interior.Color = (Hex2Rgb 'FFF2CC'); $r.Borders.LineStyle = 1; $r.Borders.Color = (Hex2Rgb 'BF8F00')
+    $vp = $r.Validation; $vp.Delete(); $vp.Add(3, 1, 1, 'FIFO,LRU')
+    Set-Valor $r.Cells(1, 1) 'FIFO'
+    [void]$wb.Names.Add('MMU_POLITICA', "='Simulador'!" + $r.Cells(1, 1).Address(), $false)
+    $r = RangoMapa ($c0 + 4) $f0 ($c0 + $p.cols - 1) $f0; $r.Merge()
+    $r.Font.Size = 8; $r.Font.Color = (Hex2Rgb '595959'); $r.ShrinkToFit = $true
+    [void]$wb.Names.Add('MMU_REEMPLAZOS', "='Simulador'!" + $r.Cells(1, 1).Address(), $false)
+
     # --- log de micro-operaciones, junto a la CPU (fórmulas sobre la hoja
     #     Log: lo más reciente arriba) ---
     $p = $pc['CELDAS_LOG']; $c0 = $p.col; $f0 = $p.fila
@@ -913,6 +928,8 @@ try {
     $swp.Range('I2').Value2 = -1
     # MMU (T19): I3 = traducciones, I4 = páginas ausentes (P = 0)
     $swp.Range('I3:I4').Value2 = 0
+    # fallos de página (T20): I5 = expulsiones, I6 = write-back
+    $swp.Range('I5:I6').Value2 = 0
 
     $mic = $wb.Worksheets.Item('_Micro')
     $enc = @('fase', 'codigo', 'texto', 'accion', 'arg1', 'arg2')

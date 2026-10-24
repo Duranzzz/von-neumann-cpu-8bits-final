@@ -61,6 +61,7 @@ Public Function Ensamblar() As String
     MemReset
     SwapVaciar          ' LOAD vacia el swap (T05); T21 cargara aqui el programa
     If Not SegundaPasada(cod, etiquetas, total, maxDir, minDato) Then GoTo fallo
+    SwapSembrarCarga    ' temporal hasta T21: la imagen cargada en la RAM pasa al swap (ModVirtual)
 
     CpuSet R_PROGOK, 1
     EditorColorearTodo
