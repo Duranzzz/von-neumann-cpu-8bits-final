@@ -475,7 +475,24 @@ exactamente, se usa LOAD.
 datos y una L2 común, direccionadas con la dirección física. El diseño
 (tamaños, campos, políticas, diagramas y una traza a mano) está en
 [Jerarquía de caché](#jerarquía-de-caché-diseño-de-22). `ModCache` lo
-implementa (#23) y #24 mostrará sus líneas y contadores en paneles.
+implementa (#23) y lo muestra en tres paneles (#24).
+
+**Paneles de caché (#24).** La zona *Cache hierarchy* tiene un panel por
+nivel, L1I, L1D y L2, en forma de tabla TAG | DATA: el bit V, la etiqueta,
+la dirección de la línea, sus 8 bytes y, en L2, el orden LRU (1 = la usada
+más recientemente, 4 = la próxima víctima) y su último uso.
+- **En cada acceso**, cada nivel muestra `HIT` en verde, `MISS` en rojo o
+  `-` si no lo tocó, junto a sus aciertos, fallos y tasa de aciertos, y la
+  nota del último acceso (`D 81h: L1D MISS, L2 HIT → L2`).
+- **Líneas inválidas:** una línea con V = 0 conserva lo que tenía, en gris.
+- **Tráfico con la RAM:** bajo L2 se ven las líneas leídas de la RAM, los
+  bytes escritos en ella y los accesos al marco 7 de E/S, que no pasan por
+  la caché.
+- **Transferencias:** con *Animar datos*, una línea que se carga se ve
+  viajar: sus 8 bytes en la matriz de la RAM, la guía del bus a la caché,
+  su fila de L2 y, por la guía de L2 a L1I o L1D, su fila de L1.
+- **Rendimiento:** sin animar, solo se repinta lo que cambia; un acierto en
+  L1 toca únicamente los indicadores y los contadores.
 
 ---
 
@@ -1032,7 +1049,7 @@ vba/
 ├── ModSecuenciador.bas    Control Unit: microprogramas y log
 ├── ModAnimacion.bas       Buses, dato viajero, paneles y velocidad
 ├── ModBus.bas             Bus externo y buffers tri-estado: ciclos, carriles, etiquetas e indicadores
-├── ModCache.bas           Cachés L1I, L1D y L2: aciertos, fallos y contadores
+├── ModCache.bas           Cachés L1I, L1D y L2: aciertos, fallos, contadores y sus paneles
 ├── ModVista.bas           Vistas del mapa y seguimiento de la acción
 ├── ModInterfaz.bas        Botones y API de pruebas
 ├── ModUtil.bas            Formatos, tiempos y textos

@@ -975,6 +975,72 @@ try {
     [void]$xl.Run('Btn_Reset')
     Comprobar 'T20 · RESET guarda la página 13' ("swap 1A0h {0} | {1} | {2}" -f $xl.Run('SwapLeer', 0x1A0), (MarcosT20), $ws.Range('MMU_REEMPLAZOS').Text) 'swap 1A0h 5 |  | Evicted 0 · written back 0'
 
+    Write-Host "`n20. Paneles de caché (T24)"
+    # Test_CachePanel(nivel) lee el panel: indicador | líneas (V Tag Line
+    # +0..+7 LRU; en L2 separadas por « / ») | contadores (H aciertos, M
+    # fallos y tasa). LineaPanelT24 compara cada línea del panel con el estado
+    # de la caché (CacheLinea), y TasaT24 calcula a mano la tasa esperada
+    function LineaPanelT24([string]$nivel, [int]$k) {
+        $fila = $ws.Range("CACHE_$($nivel)_LIN").Rows($k + 1)
+        $bytes = (4..11 | ForEach-Object { $fila.Cells(1, $_).Text }) -join ' '
+        $estado = [string]$xl.Run('CacheLinea', $nivel, $k)
+        if ($estado -eq '--') { return ('V0 ' + $fila.Cells(1, 1).Text) }
+        return $(if ("$($fila.Cells(1, 3).Text)h: $bytes" -eq $estado) { 'igual' } else { "panel $($fila.Cells(1, 3).Text)h: $bytes / caché $estado" })
+    }
+    function TasaT24([string]$nivel) {
+        $h = [int]$xl.Run('CacheAciertos', $nivel); $m = [int]$xl.Run('CacheFallos', $nivel)
+        if ($h + $m -eq 0) { return "H 0 . M 0 . - %" }
+        $d = [int][Math]::Floor((1000 * $h + [Math]::Floor(($h + $m) / 2)) / ($h + $m))
+        return ("H {0} . M {1} . {2}.{3} %" -f $h, $m, [Math]::Floor($d / 10), ($d % 10))
+    }
+    # sin animar (B24 = R_ANIMAR), salvo en la prueba del viaje animado
+    $cpuHoja = $wb.Worksheets.Item('_CPU')
+    $animabaT24 = $cpuHoja.Range('B24').Value2
+    $cpuHoja.Range('B24').Value2 = $false
+    [void]$xl.Run('Test_Cargar', '2. c = a + b (diapositiva C++ y ASM)')
+    $ceroT24 = '0 00 00 00 00 00 00 00 00 00 00 -'
+    Comprobar 'T24 · tras LOAD, paneles vacíos' ("{0} || {1} || {2} | {3}" -f $xl.Run('Test_CachePanel', 'L1I'), $xl.Run('Test_CachePanel', 'L1D'), $xl.Run('Test_CachePanel', 'L2'), $ws.Range('CACHE_RAM').Text) "- | $ceroT24 | H 0 . M 0 . - % || - | $ceroT24 | H 0 . M 0 . - % || - | $ceroT24 / $ceroT24 / $ceroT24 / $ceroT24 | H 0 . M 0 . - % | RAM: 0 lines read (0 B) · 0 bytes written · I/O frame 0 (no cache)"
+    # la traza de #22 con llamadas directas; en el paso 7 (D 81h) L1D falla
+    # y L2 acierta
+    $trazaT24 = @(@('I', 0x00), @('D', 0x80), @('W', 0x81), @('I', 0x01), @('D', 0x88), @('W', 0x90), @('D', 0x81), @('D', 0x98), @('D', 0xA0), @('I', 0x02))
+    $pasoT24 = 0
+    foreach ($pT24 in $trazaT24) {
+        $pasoT24++
+        if ($pT24[0] -eq 'W') { [void]$xl.Run('CacheEscribir', $pT24[1], 0x5A) } else { [void]$xl.Run('CacheLeer', $pT24[1], $pT24[0]) }
+        if ($pasoT24 -eq 7) {
+            $paso7T24 = "{0} {1} {2} | {3} {4} | {5}" -f $ws.Range('CACHE_L1I_IND').Text, $ws.Range('CACHE_L1D_IND').Text, $ws.Range('CACHE_L2_IND').Text, $ws.Range('CACHE_L1D_IND').Interior.Color, $ws.Range('CACHE_L2_IND').Interior.Color, $ws.Range('CACHE_L1D_NOTA').Text
+        }
+    }
+    Comprobar 'T24 · paso 7: L1D MISS y L2 HIT' $paso7T24 '- MISS HIT | 13551615 13561798 | D 81h: L1D MISS, L2 HIT * L2'
+    Comprobar 'T24 · tras la traza: L1I y L1D' ("{0} | {1} | {2} || {3} | {4} | {5}" -f $ws.Range('CACHE_L1I_IND').Text, (LineaPanelT24 'L1I' 0), $ws.Range('CACHE_L1I_CTA').Text.Replace([string][char]0x00B7, '.'), $ws.Range('CACHE_L1D_IND').Text, (LineaPanelT24 'L1D' 0), $ws.Range('CACHE_L1D_CTA').Text.Replace([string][char]0x00B7, '.')) 'MISS | igual | H 1 . M 2 . 33.3 % || - | igual | H 1 . M 6 . 14.3 %'
+    $lruT24 = (0..3 | ForEach-Object { $ws.Range('CACHE_L2_LIN').Cells($_ + 1, 3).Text + '=' + $ws.Range('CACHE_L2_LIN').Cells($_ + 1, 12).Text + ' ' + $ws.Range('CACHE_L2_LIN').Cells($_ + 1, 13).Text }) -join ' / '
+    Comprobar 'T24 · L2: líneas, orden LRU y uso' ("{0} | {1} | {2}" -f ((0..3 | ForEach-Object { LineaPanelT24 'L2' $_ }) -join ' '), $lruT24, $ws.Range('CACHE_L2_CTA').Text.Replace([string][char]0x00B7, '.')) 'igual igual igual igual | A0=2 @9 / 80=4 @7 / 00=1 @10 / 98=3 @8 | H 2 . M 7 . 22.2 %'
+    Comprobar 'T24 · tráfico con la RAM' ([string]$ws.Range('CACHE_RAM').Text) 'RAM: 6 lines read (48 B) · 2 bytes written · I/O frame 0 (no cache)'
+    # el gancho invalida el marco 4: sus líneas de L2 quedan con V = 0, en gris
+    [void]$xl.Run('Test_Gancho', 4)
+    $vT24 = (1..4 | ForEach-Object { $ws.Range('CACHE_L2_LIN').Cells($_, 1).Text }) -join ' '
+    Comprobar 'T24 · gancho: líneas del marco 4 en gris' ("V {0} | color {1} | uso «{2}»" -f $vT24, $ws.Range('CACHE_L2_LIN').Rows(2).Font.Color, $ws.Range('CACHE_L2_LIN').Cells(2, 13).Text) 'V 1 0 1 0 | color 8355711 | uso «»'
+    # el marco 7 de E/S no usa ningún nivel
+    [void]$xl.Run('CacheLeer', 0xE3, 'D')
+    Comprobar 'T24 · E/S: ningún nivel' ("{0} {1} {2} | {3}" -f $ws.Range('CACHE_L1I_IND').Text, $ws.Range('CACHE_L1D_IND').Text, $ws.Range('CACHE_L2_IND').Text, $ws.Range('CACHE_L2_NOTA').Text) '- - - | D E3h: L1D -, L2 - * E/S · I/O frame, not cached'
+    # con «Animar datos», la línea viaja RAM -> L2 -> L1 y todo vuelve a su
+    # estado de reposo
+    [void]$xl.Run('Test_Cargar', '2. c = a + b (diapositiva C++ y ASM)')
+    $cpuHoja.Range('B24').Value2 = $true
+    [void]$xl.Run('CacheLeer', 0x00, 'I')
+    $cpuHoja.Range('B24').Value2 = $false
+    Comprobar 'T24 · viaje animado y reposo' ("{0} | {1} {2} | {3} {4} | {5}" -f (LineaPanelT24 'L1I' 0), $ws.Shapes.Item('G_CACHE_D').Line.DashStyle, $ws.Shapes.Item('G_L2_L1I').Line.DashStyle, $ws.Range('CACHE_L1I_LIN').Interior.Color, $ws.Range('CACHE_L2_LIN').Rows(1).Interior.Color, ($ws.Range('MEM_GRID').Cells(1, 1).Interior.Color -ne 10086143)) 'igual | 4 4 | 16777215 16777215 | True'
+    # por la CPU: el ejemplo 1 entero; los contadores y la tasa del panel son
+    # los de la caché, y cada línea del panel es la de la caché
+    [void]$xl.Run('Test_Cargar', '1. Multiplicación por sumas sucesivas')
+    [void]$xl.Run('Test_Correr', 20000)
+    $ctaT24 = ('L1I', 'L1D', 'L2' | ForEach-Object { $ws.Range("CACHE_$($_)_CTA").Text.Replace([string][char]0x00B7, '.') }) -join ' || '
+    Comprobar 'T24 · ejemplo 1: contadores y tasas' $ctaT24 (('L1I', 'L1D', 'L2' | ForEach-Object { TasaT24 $_ }) -join ' || ')
+    Comprobar 'T24 · ejemplo 1: líneas = caché' ("{0} {1} {2}" -f (LineaPanelT24 'L1I' 0), (LineaPanelT24 'L1D' 0), ((0..3 | ForEach-Object { LineaPanelT24 'L2' $_ }) -join ' ')) 'igual igual *'
+    [void]$xl.Run('Btn_Reset')
+    $cpuHoja.Range('B24').Value2 = $animabaT24
+    Comprobar 'T24 · RESET vacía los paneles' ("{0} || {1}" -f $xl.Run('Test_CachePanel', 'L1D'), $ws.Range('CACHE_RAM').Text) "- | $ceroT24 | H 0 . M 0 . - % || RAM: 0 lines read (0 B) · 0 bytes written · I/O frame 0 (no cache)"
+
     if ($Guardar) {
         [void]$xl.Run('Test_Cargar', '1. Multiplicación por sumas sucesivas')
         $wb.Save()
