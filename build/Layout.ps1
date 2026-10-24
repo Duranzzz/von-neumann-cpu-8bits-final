@@ -99,7 +99,6 @@ $Global:Reservas = @(
     @{ n = 'RES_TRI_MDR';  x = 2323; y = 442;  w = 22;  h = 14;  t = 'Z'; tri = $true }
     # disco y memoria virtual
     @{ n = 'RES_CATALOGO'; x = 60;   y = 80;   w = 540; h = 220; t = 'Program catalog · list, open, verify, load, save as (T28)' }
-    @{ n = 'RES_TABLA';    x = 690;  y = 40;   w = 360; h = 380; t = 'Frame table · 16 entries: VPN, P, PFN, D, R, FIFO, LRU (T18)' }
     @{ n = 'RES_MMU';      x = 690;  y = 440;  w = 360; h = 120; t = 'MMU · VA (9 bits) → VPN | offset → PFN | offset → PA, page fault (T19)' }
     # cachés
     @{ n = 'RES_L1I';      x = 1560; y = 780;  w = 420; h = 80;  t = 'L1I · 1 line × 8 B: V, tag, data, HIT/MISS (T24)' }
@@ -119,6 +118,7 @@ $Global:PanelesCeldas = @(
     @{ n = 'CELDAS_INSPECTOR'; col = 32; fila = 59; cols = 17; filas = 6 }    # título + 5 filas
     @{ n = 'CELDAS_EJEMPLO';   col = 2;  fila = 2;  cols = 18; filas = 1 }    # selector de ejemplo (semilla del catálogo)
     @{ n = 'CELDAS_SWAP';      col = 2;  fila = 17; cols = 18; filas = 34 }   # swap (T16): título, cabecera y 16 páginas × 2 filas
+    @{ n = 'CELDAS_TABLA';     col = 23; fila = 2;  cols = 12; filas = 19 }   # tabla de marcos (T18): título, cabecera, 16 entradas y nota
 )
 function Global:RectCeldas($p) {
     return @{ x = $p.col * $Global:GRID_X; y = $p.fila * $Global:GRID_Y; w = $p.cols * $Global:GRID_X; h = $p.filas * $Global:GRID_Y }
