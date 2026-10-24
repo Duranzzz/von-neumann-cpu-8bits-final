@@ -1214,12 +1214,12 @@ try {
     Comprobar 'T21 · 0A0h y 1A0h, dos datos' ("{0} | swap {1} {2} | tipos {3} {4}" -f ($resT21 -replace ' CX=.*$', ''), $xl.Run('SwapLeer', 0xA0), $xl.Run('SwapLeer', 0x1A0), $xl.Run('SwapTipo', 0xA0), $xl.Run('SwapTipo', 0x1A0)) 'OK | AX=1 BX=2 | swap 1 2 | tipos D D'
     Comprobar 'T21 · el solapamiento sigue fallando' ([string]$xl.Run('Test_Programa', 'ORG 10h|DB 1|ORG 10h|DB 2|HLT', 0)) 'ERR*Solapamiento*010h*'
     # RESET: el swap conserva el código y el origen de cada byte, y PROD = 15
-    # tras el write-back; todas las páginas vuelven a P = 0, así que la celda
-    # 00h ya no tiene tipo (RESET no borra los marcos: sus bytes no cuentan)
+    # tras el write-back; los marcos 0-6 quedan a 00h (T46) y todas las
+    # páginas a P = 0, así que la celda 00h ya no tiene tipo
     [void]$xl.Run('Test_Cargar', '1. Multiplicación por sumas sucesivas')
     [void]$xl.Run('Test_Correr', 20000)
     [void]$xl.Run('Btn_Reset')
-    Comprobar 'T21 · RESET conserva swap y origen' ("{0} | 082h={1} | tipo de 000h {2} fila {3} | celda 00h sin tipo «{4}» | residentes «{5}»" -f ((OrigenT21 -SoloCodigo) -replace ', resto.*$', ''), $xl.Run('SwapLeer', 0x82), $xl.Run('SwapTipo', 0), ([int]$xl.Run('SwapFilaEditor', 0) -eq $fila0T21), $xl.Run('MemTipo', 0), (ResidentesT21)) '* bytes, 0 distintos | 082h=15 | tipo de 000h I fila True | celda 00h sin tipo «» | residentes «»'
+    Comprobar 'T21 · RESET conserva swap y origen' ("{0} | 082h={1} | tipo de 000h {2} fila {3} | RAM 00h-DFh {6} | celda 00h sin tipo «{4}» | residentes «{5}»" -f ((OrigenT21 -SoloCodigo) -replace ', resto.*$', ''), $xl.Run('SwapLeer', 0x82), $xl.Run('SwapTipo', 0), ([int]$xl.Run('SwapFilaEditor', 0) -eq $fila0T21), $xl.Run('MemTipo', 0), (ResidentesT21), ($ramT21.Range('A1:A224').Value2 | Measure-Object -Sum).Sum) '* bytes, 0 distintos | 082h=15 | tipo de 000h I fila True | RAM 00h-DFh 0 | celda 00h sin tipo «» | residentes «»'
     Comprobar 'T21 · tras RESET vuelve a ejecutarse' ("{0} | {1}" -f ([string]$xl.Run('Test_Correr', 20000) -replace ' micro=.*$', ''), $xl.Run('MmuPaginacion')) 'HALT | F=2 E=0 W=0'
 
     Write-Host "`n24. Identidad del equipo en el libro (T31)"
@@ -1259,6 +1259,44 @@ try {
     # la política de T43: al abrir, la vista general al 50 % desde A1 y el
     # seguimiento apagado
     Comprobar 'T31 · vista inicial de T43' ("{0} | fila {1} | seguir {2}" -f $xl.ActiveWindow.Zoom, $xl.ActiveWindow.ScrollRow, $ws.Shapes.Item('CTL_SEGUIR').ControlFormat.Value) '50 | fila 1 | seguir -4146'
+
+    Write-Host "`n25. RESET: write-back y marcos vacíos (T46)"
+    # el ejemplo 2 deja la página 4 sucia en la RAM (C = 8 en 082h, aún 00h
+    # en el swap). RESET la devuelve al swap ANTES de poner a 00h los marcos
+    # 0-6; el marco 7 lo reinician sus dispositivos (cola y búfer del LCD a
+    # 00h) y su zona reservada F0h-FFh no se toca
+    $ramT46 = $wb.Worksheets.Item('_RAM')
+    function NoCeroT46 { @($ramT46.Range('A1:A224').Value2 | Where-Object { [int]$_ -ne 0 }).Count }
+    function MarcosT46 {
+        $m = @{}
+        for ($q = 0; $q -lt 16; $q++) { $f = [int]$xl.Run('SwapResidente', $q); if ($f -ge 0) { $m[$f] = $q } }
+        return (($m.Keys | Sort-Object | ForEach-Object { 'M{0} P{1}' -f $_, $m[$_] }) -join ' · ')
+    }
+    function SwapT46([int]$d, [int]$n) { (0..($n - 1) | ForEach-Object { '{0:X2}' -f [int]$xl.Run('SwapLeer', $d + $_) }) -join ' ' }
+    [void]$xl.Run('Test_Cargar', '2. c = a + b (diapositiva C++ y ASM)')
+    $codigoT46 = SwapT46 0 11
+    [void]$xl.Run('Test_Correr', 20000)
+    [void]$xl.Run('TecladoEscribir', 'AB')
+    [void]$xl.Run('LcdEscribir', 0x4F)
+    [void]$xl.Run('MemWrite', 0xF5, 0x77)
+    Comprobar 'T46 · antes: página 4 sucia en la RAM' ("{0} | D={1} | swap 082h {2} | bytes no nulos en 000h-0DFh: {3}" -f (MarcosT46), $xl.Run('TablaSucia', 4), $xl.Run('SwapLeer', 0x82), ((NoCeroT46) -gt 0)) 'M0 P0 · M1 P4 | D=True | swap 082h 0 | bytes no nulos en 000h-0DFh: True'
+    [void]$xl.Run('Btn_Reset')
+    Comprobar 'T46 · write-back antes de borrar' ("código {0} | datos {1}" -f ((SwapT46 0 11) -eq $codigoT46), (SwapT46 0x80 3)) 'código True | datos 05 03 08'
+    Comprobar 'T46 · marcos 0-6 a 00h' ("{0} bytes no nulos | celda 00h «{1}» negrita {2}" -f (NoCeroT46), $ws.Range('MEM_GRID').Cells(1, 1).Text, $ws.Range('MEM_GRID').Cells(1, 1).Font.Bold) '0 bytes no nulos | celda 00h «00» negrita False'
+    $flagsT46 = (0..15 | ForEach-Object { '{0}{1}{2}' -f [int]([int]$xl.Run('SwapResidente', $_) -ge 0), [int][bool]$xl.Run('TablaSucia', $_), [int][bool]$xl.Run('TablaReferida', $_) } | Sort-Object -Unique) -join ' '
+    Comprobar 'T46 · todas las páginas P = D = R = 0' $flagsT46 '000'
+    Comprobar 'T46 · caché, contadores y MMU a cero' ("{0} | {1} | {2} | {3}" -f $xl.Run('CacheEstado'), $xl.Run('Test_Accesos'), $xl.Run('MmuPaginacion'), $xl.Run('MmuContadores')) 'L1I -- | L1D -- | L2 -- -- -- -- | I=0 D=0 W=0 | F=0 E=0 W=0 | T=0 F=0'
+    Comprobar 'T46 · marco 7: dispositivos y F0h-FFh' ("{0} | E0h {1:X2} E8h {2:X2} | F5h {3:X2}" -f $xl.Run('TecladoEstado'), [int]$xl.Run('Test_Mem', 0xE0), [int]$xl.Run('Test_Mem', 0xE8), [int]$xl.Run('Test_Mem', 0xF5)) 'H=0 T=0 N=0*| E0h 00 E8h 00 | F5h 77'
+    Comprobar 'T46 · el swap conserva el origen' ("{0} {1}" -f $xl.Run('SwapTipo', 0), ([int]$xl.Run('SwapFilaEditor', 0) -gt 0)) 'I True'
+    # tras RESET la primera búsqueda vuelve a traer la página 0 por un fallo
+    # real, y el programa se repite con los datos del swap (C = 8 otra vez)
+    [void]$xl.Run('Test_Correr', 2)
+    Comprobar 'T46 · tras RESET, fallo en la página 0' ("{0} | {1} | 00h = swap: {2}" -f $ws.Range('MMU_AVISO').Text, $xl.Run('MmuPaginacion'), ([int]$xl.Run('Test_Mem', 0) -eq [int]$xl.Run('SwapLeer', 0))) 'Page fault: page 0 -> free frame 0 | F=1 E=0 W=0 | 00h = swap: True'
+    Comprobar 'T46 · y el programa termina igual' ("{0} | M[82h] = {1} | {2}" -f ([string]$xl.Run('Test_Correr', 20000) -replace ' micro=.*$', ''), $xl.Run('Test_MemV', 0x82), $xl.Run('MmuPaginacion')) 'HALT | M?82h? = 8 | F=2 E=0 W=0'
+    # LOAD sigue igual: RAM vacía, P = 0 y fallo en la primera búsqueda
+    [void]$xl.Run('Test_Cargar', '2. c = a + b (diapositiva C++ y ASM)')
+    [void]$xl.Run('Test_Correr', 2)
+    Comprobar 'T46 · LOAD y primer fallo' ("{0} | {1}" -f $ws.Range('MMU_AVISO').Text, $xl.Run('MmuPaginacion')) 'Page fault: page 0 -> free frame 0 | F=1 E=0 W=0'
 
     if ($Guardar) {
         [void]$xl.Run('Test_Cargar', '1. Multiplicación por sumas sucesivas')
