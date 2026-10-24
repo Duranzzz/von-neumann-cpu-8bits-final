@@ -284,6 +284,31 @@ Public Sub TeoriaEscribirISA()
     Next k
 End Sub
 
+' Para las pruebas (T35): la tabla de la hoja Teoria, fila a fila en el
+' formato de Doc_IsaMarkdown, frente a esa funcion (las dos salen de
+' ModISA). "OK n filas" o la primera diferencia
+Public Function Test_TeoriaIsa() As String
+    Dim ws As Worksheet, f As Long, filas As Variant, k As Long, n As Long, s As String
+    On Error GoTo fallo
+    Set ws = ThisWorkbook.Worksheets("Teoria")
+    f = ws.Range("ISA_INICIO").Row
+    filas = Split(Doc_IsaMarkdown(), vbLf)
+    ' filas(0) cabecera y filas(1) separador; desde filas(2), un opcode por fila
+    For k = 2 To UBound(filas)
+        If Len(filas(k)) = 0 Then Exit For
+        s = "| `" & CStr(ws.Cells(f + k - 1, 1).Value) & "` | `" & CStr(ws.Cells(f + k - 1, 2).Value) & "` | " & _
+            CStr(ws.Cells(f + k - 1, 3).Value) & " | " & CStr(ws.Cells(f + k - 1, 4).Value) & " | " & _
+            CStr(ws.Cells(f + k - 1, 5).Value) & " | " & CStr(ws.Cells(f + k - 1, 6).Value) & " |"
+        If s <> filas(k) Then Test_TeoriaIsa = T("fila ") & (f + k - 1) & ": " & s & " <> " & filas(k): Exit Function
+        n = n + 1
+    Next k
+    If Len(CStr(ws.Cells(f + n + 1, 1).Value)) > 0 Then Test_TeoriaIsa = T("sobra la fila ") & (f + n + 1): Exit Function
+    Test_TeoriaIsa = "OK " & n & " filas"
+    Exit Function
+fallo:
+    Test_TeoriaIsa = "ERR " & Err.Description
+End Function
+
 ' =====================================================================
 '  API DE PRUEBAS (la usan los scripts de verificacion, sin interfaz)
 ' =====================================================================
