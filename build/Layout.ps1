@@ -99,7 +99,6 @@ $Global:Reservas = @(
     @{ n = 'RES_TRI_MDR';  x = 2323; y = 442;  w = 22;  h = 14;  t = 'Z'; tri = $true }
     # disco y memoria virtual
     @{ n = 'RES_CATALOGO'; x = 60;   y = 80;   w = 540; h = 220; t = 'Program catalog · list, open, verify, load, save as (T28)' }
-    @{ n = 'RES_TABLA';    x = 690;  y = 40;   w = 360; h = 380; t = 'Frame table · 16 entries: VPN, P, PFN, D, R, FIFO, LRU (T18)' }
     @{ n = 'RES_MMU';      x = 690;  y = 440;  w = 360; h = 120; t = 'MMU · VA (9 bits) → VPN | offset → PFN | offset → PA, page fault (T19)' }
     # cachés
     @{ n = 'RES_L1I';      x = 1560; y = 780;  w = 420; h = 80;  t = 'L1I · 1 line × 8 B: V, tag, data, HIT/MISS (T24)' }
@@ -119,6 +118,7 @@ $Global:PanelesCeldas = @(
     @{ n = 'CELDAS_KBD';       col = 70; fila = 39; cols = 13; filas = 10 }   # teclado (T25): entrada, cola E0h–E7h, punteros, En_KBD y aviso
     @{ n = 'CELDAS_EJEMPLO';   col = 2;  fila = 2;  cols = 18; filas = 1 }    # selector de ejemplo (semilla del catálogo)
     @{ n = 'CELDAS_SWAP';      col = 2;  fila = 17; cols = 18; filas = 34 }   # swap (T16): título, cabecera y 16 páginas × 2 filas
+    @{ n = 'CELDAS_TABLA';     col = 23; fila = 2;  cols = 12; filas = 19 }   # tabla de marcos (T18): título, cabecera, 16 entradas y nota
 )
 function Global:RectCeldas($p) {
     return @{ x = $p.col * $Global:GRID_X; y = $p.fila * $Global:GRID_Y; w = $p.cols * $Global:GRID_X; h = $p.filas * $Global:GRID_Y }
@@ -148,7 +148,15 @@ $Global:BusExterno = @{
         @{ n = 'BUSX_DATW'; x0 = 600;  x1 = 2950; y = 670; color = $PAL.BUS_DAT;  t = '' }
         @{ n = 'BUSX_CTL';  x0 = 640;  x1 = 2950; y = 696; color = $PAL.BUS_CTRL; t = 'Control bus · MEM_R · MEM_W · IO_R · IO_W · CLK'; tx = 1100 }
     )
-    nota = @{ x = 2530; y = 702; w = 420; t = 'External bus · T12 animates it; T14 drives the control lines' }
+    nota = @{ x = 1950; y = 704; w = 770; t = 'External bus: dashed = idle, solid = in use, and each tag shows the value on its bus. The internal bus stays inside the CPU (orange when active).' }
+    # etiqueta con el valor de cada bus, al final de su carril (T12; ModBus
+    # la actualiza en cada micro-operación). La de datos cubre los dos carriles.
+    etiquetas = @(
+        @{ n = 'TAG_BUSX_VA';  x = 1600; y = 607; w = 90;  h = 14; color = $PAL.BUS_VA;   t = 'VA ---' }
+        @{ n = 'TAG_BUSX_DIR'; x = 2855; y = 629; w = 90;  h = 14; color = $PAL.BUS_DIR;  t = 'PA --' }
+        @{ n = 'TAG_BUSX_DAT'; x = 2855; y = 658; w = 90;  h = 14; color = $PAL.BUS_DAT;  t = 'D --' }
+        @{ n = 'TAG_BUSX_CTL'; x = 2735; y = 689; w = 210; h = 14; color = $PAL.BUS_CTRL; t = 'MEM_R=0  MEM_W=0  IO_R=0  IO_W=0' }
+    )
 }
 
 # --- registros y bloques funcionales -------------------------------------
