@@ -203,7 +203,7 @@ try {
     while ($wb.Worksheets.Count -gt 1) { $wb.Worksheets.Item($wb.Worksheets.Count).Delete() }
     $ws = $wb.Worksheets.Item(1)
     $ws.Name = 'Simulador'
-    foreach ($n in @('Log', 'Teoria', '_CPU', '_RAM', '_Swap', '_Micro', '_Rutas', '_Aristas', '_Ejemplos', '_ES')) {
+    foreach ($n in @('Log', 'Teoria', '_CPU', '_RAM', '_Swap', '_Micro', '_Rutas', '_Aristas', '_Ejemplos', '_ES', '_Cache')) {
         $nueva = $wb.Worksheets.Add([System.Reflection.Missing]::Value, $wb.Worksheets.Item($wb.Worksheets.Count))
         $nueva.Name = $n
     }
@@ -801,6 +801,18 @@ try {
         Set-Valor $hojaES.Cells(($k + 1), 2) ([double]0)
     }
 
+    # caché (T23): filas 1-6 = L1I, L1D y las 4 líneas de L2 (B = V,
+    # C = etiqueta, D = último uso, E:L = 8 bytes); 8-10 = aciertos y fallos
+    # de cada nivel; 11 = RAM; 12 = reloj y accesos de E/S; 13 = último acceso
+    $hojaCache = $wb.Worksheets.Item('_Cache')
+    $filasCache = @('L1I', 'L1D', 'L2_0', 'L2_1', 'L2_2', 'L2_3', '', 'L1I', 'L1D', 'L2', 'RAM', 'RELOJ', 'ULTIMO')
+    for ($k = 0; $k -lt $filasCache.Count; $k++) {
+        if ($filasCache[$k]) { Set-Valor $hojaCache.Cells(($k + 1), 1) $filasCache[$k] }
+    }
+    $hojaCache.Range('B1:L6').Value2 = 0
+    $hojaCache.Range('B8:C12').Value2 = 0
+    $hojaCache.Range('B13:F13').Value2 = '-'
+
     # swap: A = byte de cada dirección virtual (fila VA + 1), C = marco de cada
     # página (fila VPN + 1; -1 = no residente)
     $swp = $wb.Worksheets.Item('_Swap')
@@ -952,7 +964,7 @@ try {
     $te.Columns(1).ColumnWidth = [double]12; $te.Columns(2).ColumnWidth = [double]18; $te.Columns(3).ColumnWidth = [double]7
     $te.Columns(4).ColumnWidth = [double]26; $te.Columns(5).ColumnWidth = [double]16; $te.Columns(6).ColumnWidth = [double]18
 
-    foreach ($n in @('_CPU', '_RAM', '_Swap', '_Micro', '_Rutas', '_Aristas', '_Ejemplos', '_ES')) {
+    foreach ($n in @('_CPU', '_RAM', '_Swap', '_Micro', '_Rutas', '_Aristas', '_Ejemplos', '_ES', '_Cache')) {
         $wb.Worksheets.Item($n).Visible = 2      # xlSheetVeryHidden
     }
     $ws.Tab.Color = (Hex2Rgb '1F3864'); $te.Tab.Color = (Hex2Rgb '2D6A4A')
