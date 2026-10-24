@@ -203,6 +203,28 @@ registros, `DECODE`) dejan libre todo el bus externo. `ModBus` ofrece
 `BusCiclo`, `BusDato`, `BusLinea` y `BusEstado` para los buffers tri-estado
 (#13), la micro-palabra (#14) e `IN`/`OUT` (#27).
 
+**Buffers tri-estado (#13).** Cada componente enganchado a un bus tiene un
+indicador pequeño junto a su conexión. Muestra el valor en naranja si su
+buffer está habilitado (*Enable* = 1: pone el dato en el bus), `Ld` en
+verde si carga lo que lleva el bus (*Load* = 1; su salida sigue en alta
+impedancia) y `Z` en gris si está desconectado.
+
+| Bus | Emisores | Receptores |
+|---|---|---|
+| Interno de datos | PC, IR, AX, BX, CX, DX, ALU y MDR | PC, IR, AX, BX, CX, DX, MDR, TMP1 y TMP2 |
+| Camino de direcciones | PC o IR | MAR |
+| Dirección virtual | MAR | MMU |
+| Direcciones | MMU (en `IN`/`OUT`, el MAR con el puerto) | caché y RAM |
+| Datos | en lectura, quien atiende el acceso: la caché (`L1I`, `L1D` o `L2`), la RAM o el teclado; en escritura, el MDR | en lectura, el MDR; en escritura, la RAM, la caché si tiene la línea, o el LCD |
+| Control | Control Unit | — |
+
+Un bus activo tiene exactamente un emisor; uno en reposo, ninguno, y todos
+sus componentes en `Z`. Una búsqueda no siempre lee la RAM: si la línea ya
+está en L1I, el dato lo pone la caché. Si dos componentes emitieran a la vez,
+sus indicadores se verían en rojo (la regla la hará cumplir #15).
+`ModBus` ofrece a #14 y #15 `TriEmisor`, `TriCarga`, `TriEstado`,
+`TriComp`, `TriEmisores` y `TriColisiones`.
+
 ---
 
 ## 3. Ciclo de instrucción
@@ -1009,7 +1031,7 @@ vba/
 ├── ModEnsamblador.bas     Ensamblador de dos pasadas y ejemplos
 ├── ModSecuenciador.bas    Control Unit: microprogramas y log
 ├── ModAnimacion.bas       Buses, dato viajero, paneles y velocidad
-├── ModBus.bas             Bus externo: ciclos de bus, carriles y etiquetas
+├── ModBus.bas             Bus externo y buffers tri-estado: ciclos, carriles, etiquetas e indicadores
 ├── ModCache.bas           Cachés L1I, L1D y L2: aciertos, fallos y contadores
 ├── ModVista.bas           Vistas del mapa y seguimiento de la acción
 ├── ModInterfaz.bas        Botones y API de pruebas

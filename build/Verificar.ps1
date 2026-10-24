@@ -823,6 +823,66 @@ try {
     [void]$xl.Run('Btn_Reset')
     Comprobar 'T26 · RESET: búfer a 00h y cursor en E8h' ("{0} | «{1}» | {2} | {3}" -f (BuferRamT26), $xl.Run('LcdTexto'), $xl.Run('Test_LcdPanel'), $xl.Run('TecladoEstado')) '00 00 00 00 00 00 00 00 | «        » | . . . . . . . . | ^ . . . . . . . | E8h | Ld_LCD 0 | H=0 T=0 N=0 |'
 
+    Write-Host "`n18. Buffers tri-estado (T13)"
+    # Test_TriPasos da, por micro-operación, los buses activos (INT interno de
+    # datos, DIRI camino de direcciones, VA, PA, DAT y CTL externos) con su
+    # emisor, su valor y quién carga; Test_TriMapa lee los indicadores del
+    # mapa: los que no están en Z (En = emite, sin marca = Ld, X = colisión)
+    # y cuántos quedan en Z
+    [void]$xl.Run('Test_Cargar', '2. c = a + b (diapositiva C++ y ASM)')
+    Comprobar 'T13 · tras LOAD, todo en Z' ([string]$xl.Run('Test_TriMapa')) 'ninguno | Z 24'
+    [void]$xl.Run('Test_Programa', 'LOAD AX, [80h]|STORE [81h], AX|LOAD BX, [80h]|HLT|ORG 80h|DB 7', 0)
+    $opT13 = '{0:X2}' -f [int]$xl.Run('Test_Mem', 0)
+    Comprobar 'T13 · F1: el PC emite hacia el MAR' ([string]$xl.Run('Test_TriPasos', 1)) 'F1 DIRI: PCA 000 > MAR'
+    Comprobar 'T13 · F2 en frío: emite la RAM' ([string]$xl.Run('Test_TriPasos', 1)) "F2 VA: MARX 000 > MMU_VA; PA: MMU_PA 00 > CACHE_A+RAM_A; DAT: RAM_D $opT13 > MDRX; CTL: CU MEM_R"
+    Comprobar 'T13 · F2 en el mapa' ([string]$xl.Run('Test_TriMapa')) "MARX=000 En · MDRX=Ld · CU=MEM_R En · MMU_VA=Ld · MMU_PA=00 En · RAM_A=Ld · RAM_D=$opT13 En · CACHE_A=Ld | Z 16"
+    $f3T13 = [string]$xl.Run('Test_TriPasos', 1)
+    $f4T13 = [string]$xl.Run('Test_TriPasos', 1)
+    $mapaF4T13 = [string]$xl.Run('Test_TriMapa')
+    Comprobar 'T13 · F3 a F5' ("{0} | {1} | {2}" -f $f3T13, $f4T13, $xl.Run('Test_TriPasos', 1)) "F3 INT: MDR $opT13 > IR | F4 -- | F5 INT: ALU 01 > PC"
+    Comprobar 'T13 · F4 sin bus: todo en Z' $mapaF4T13 'ninguno | Z 24'
+    # D3 lee el operando de la línea 00h, que ya está en L1I: emite la caché.
+    # La celda física de 080h la da la MMU (con fallos de página, #20, puede
+    # no ser la 80h): se pide después de ejecutar
+    $pasosT13 = [string]$xl.Run('Test_TriPasos', 9)
+    $pa80T13 = '{0:X2}' -f [int]$xl.Run('AccesoDireccionFisica', 0x80)
+    Comprobar 'T13 · D1 a S1 de LOAD AX, [80h]' $pasosT13 "D1 -- | D2 DIRI: PCA 001 > MAR | D3 VA: MARX 001 > MMU_VA; PA: MMU_PA 01 > CACHE_A; DAT: CACHE_D 80 > MDRX; CTL: CU MEM_R | D4 INT: MDR 80 > IR | D5 -- | D6 INT: ALU 02 > PC | E1 DIRI: IRA 080 > MAR | E2 VA: MARX 080 > MMU_VA; PA: MMU_PA $pa80T13 > CACHE_A+RAM_A; DAT: RAM_D 07 > MDRX; CTL: CU MEM_R | S1 INT: MDR 07 > AX"
+    # STORE [81h], AX: E2 pasa AX al MDR y S1 escribe en la RAM y en la caché,
+    # que tiene la línea 80h (write-through)
+    $pasosT13 = [string]$xl.Run('Test_TriPasos', 13)
+    Comprobar 'T13 · E2 de STORE: AX > MDR' ($pasosT13 -replace '^.* \| (E2 .*)$', '$1') 'E2 INT: AX 07 > MDR'
+    $pa81T13 = '{0:X2}' -f ([int]('0x' + $pa80T13) + 1)
+    Comprobar 'T13 · S1 de STORE (escritura)' ([string]$xl.Run('Test_TriPasos', 1)) "S1 VA: MARX 081 > MMU_VA; PA: MMU_PA $pa81T13 > CACHE_A+RAM_A; DAT: MDRX 07 > RAM_D+CACHE_D; CTL: CU MEM_W"
+    Comprobar 'T13 · S1 en el mapa' ([string]$xl.Run('Test_TriMapa')) "MARX=081 En · MDRX=07 En · CU=MEM_W En · MMU_VA=Ld · MMU_PA=$pa81T13 En · RAM_A=Ld · RAM_D=Ld · CACHE_A=Ld · CACHE_D=Ld | Z 15"
+    $pasosT13 = [string]$xl.Run('Test_TriPasos', 13)
+    Comprobar 'T13 · E2 de LOAD BX: acierto en L1D' ($pasosT13 -replace '^.* \| (E2 .*)$', '$1') "E2 VA: MARX 080 > MMU_VA; PA: MMU_PA $pa80T13 > CACHE_A; DAT: CACHE_D 07 > MDRX; CTL: CU MEM_R"
+    # la regla del bus en cada micro-operación del ejemplo 1 entero (bucle,
+    # lecturas, escrituras y saltos)
+    [void]$xl.Run('Test_Cargar', '1. Multiplicación por sumas sucesivas')
+    Comprobar 'T13 · un emisor por bus: ejemplo 1' ("{0} | colisiones {1}" -f $xl.Run('Test_TriRevisar', 20000), $xl.Run('TriColisiones')) 'OK 470 pasos, 339 con algun bus activo | colisiones 0'
+    # ciclos de E/S como los usará IN/OUT (#27): el puerto sale del MAR, el
+    # teclado emite (En_KBD) y el LCD carga (Ld_LCD)
+    [void]$xl.Run('BusReposo')
+    [void]$xl.Run('BusCiclo', 'IO_R', 0)
+    [void]$xl.Run('BusDato', 0x41)
+    $ioT13 = "{0} | {1} | {2}" -f $xl.Run('TriEstado', 'PA'), $xl.Run('TriEstado', 'DAT'), $xl.Run('TriEstado', 'CTL')
+    [void]$xl.Run('BusReposo')
+    [void]$xl.Run('BusCiclo', 'IO_W', 1)
+    [void]$xl.Run('BusDato', 0x48)
+    Comprobar 'T13 · IO_R y IO_W' ("{0} || {1} | {2}" -f $ioT13, $xl.Run('TriEstado', 'DAT'), $xl.Run('TriComp', 'LCD_D')) 'MARX 00 | KBD_D 41 > MDRX | CU IO_R || MDRX 48 > LCD_D | Ld'
+    # dos emisores en un bus: se cuentan y se pintan en rojo (la regla la
+    # aplicará #15); el reposo los vuelve a Z
+    [void]$xl.Run('BusReposo')
+    [void]$xl.Run('TriEmisor', 'INT', 'AX', '05')
+    [void]$xl.Run('TriEmisor', 'INT', 'BX', '03')
+    [void]$xl.Run('TriCarga', 'INT', 'MDR')
+    Comprobar 'T13 · dos emisores: colisión visible' ("{0} | {1} | {2} | {3}" -f $xl.Run('TriEstado', 'INT'), $xl.Run('TriEmisores', 'INT'), $xl.Run('TriColisiones'), $xl.Run('Test_TriMapa')) 'AX 05 + BX 03 > MDR | 2 | 1 | AX=05 X · BX=03 X · MDR=Ld | Z 21'
+    [void]$xl.Run('BusReposo')
+    Comprobar 'T13 · el reposo vuelve a Z' ("{0} | {1}" -f $xl.Run('Test_TriMapa'), $xl.Run('TriColisiones')) 'ninguno | Z 24 | 0'
+    [void]$xl.Run('Test_Programa', 'MOV AX, 1|HLT', 2)
+    [void]$xl.Run('Btn_Reset')
+    Comprobar 'T13 · RESET: todo en Z' ([string]$xl.Run('Test_TriMapa')) 'ninguno | Z 24'
+
     Write-Host "`n19. Fallos de página con FIFO y LRU (T20)"
     # El swap se siembra de dos formas: LOAD copia al swap la imagen que el
     # cargador deja en la RAM (compatibilidad hasta #21, SwapSembrarCarga), o
