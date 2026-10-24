@@ -400,7 +400,7 @@ try {
         $esp = "OK | AX=90 BX=90 CX=0 DX=0 ZF=0 CF=0 SF=0 OF=0 HLT | 002 | {0:X2} {1:X2} | 004 | {2:X2} {1:X2} | M=90" -f (0x28 + $a8), ($va -band 0xFF), (0x21 + $a8)
         Comprobar "STORE y LOAD en $dirTxt" $obt $esp
     }
-    # una etiqueta en 180h usada por LOAD: el dato va a la celda 80h
+    # una etiqueta en 180h usada por LOAD: el dato va a la página 12 del swap
     $res = [string]$xl.Run('Test_Programa', 'LOAD AX, [V]|HLT|ORG 180h|V: DB 7', 200)
     Comprobar 'Etiqueta en 180h' ("{0} | {1} | {2}" -f $res, $xl.Run('Test_Editor', 1), $xl.Run('Test_Editor', 4)) 'OK | AX=7 BX=0 CX=0 DX=0 * HLT | 000 | 24 80 | 180 | 07'
     $lg = $wb.Worksheets.Item('Log')
@@ -414,11 +414,11 @@ try {
     Comprobar 'Inspector: direcciones virtuales' ([string]$ws.Range('INSP_DIR').Value2) '*VA 180h'
     $dis = @(@(0x20, 0x80), @(0x26, 0xA0), @(0x2F, 0xFF)) | ForEach-Object { [string]$xl.Run('Test_Texto', $_[0], $_[1]) }
     Comprobar 'Desensamblado con A8' ($dis -join ' / ') 'LOAD AX, `[080h`] / LOAD CX, `[1A0h`] / STORE `[1FFh`], DX'
-    # errores: fuera del espacio, código fuera de 000h-0FFh y dos datos en una celda
+    # errores: fuera del espacio y código fuera de 000h-0FFh (0A0h y 1A0h ya
+    # no comparten celda: el cargador escribe en el swap, #21, sección 23)
     $errores = @(
         @('ORG 1FFh + DB 1, 2',          'ORG 1FFh|DB 1, 2',                    'ERR*1FFh*'),
-        @('Código en 100h',              'ORG 100h|HLT',                        'ERR*000h-0FFh*'),
-        @('0A0h y 1A0h en una celda',    'HLT|ORG 0A0h|A: DB 1|ORG 1A0h|B: DB 2', 'ERR*misma celda*A0h*0A0h*')
+        @('Código en 100h',              'ORG 100h|HLT',                        'ERR*000h-0FFh*')
     )
     foreach ($er in $errores) { Comprobar $er[0] ([string]$xl.Run('Test_Programa', $er[1], 200)) $er[2] }
 
@@ -531,13 +531,14 @@ try {
     # RESET conserva el swap y deja todas las páginas fuera de la RAM (T05)
     [void]$xl.Run('Btn_Reset')
     Comprobar 'RESET conserva el swap' ("{0:X2} {1:X2} | {2} | {3}" -f $xl.Run('SwapLeer', 0x125), $xl.Run('SwapLeer', 0x1FF), $xl.Run('SwapResidente', 9), ($resPag9.Text -replace "`n", ' ')) ('AA {0:X2} | -1 | P9 -' -f ((0x1FF * 7 + 0x35) -band 0xFF))
-    # LOAD vacía el swap y lo llena con el programa (T05). Hasta #21 el
-    # cargador escribe en la RAM y LOAD copia esa imagen al swap (#20): el
-    # swap suma lo mismo que la imagen cargada y lo demás queda a 00h
+    # LOAD vacía el swap y carga en él el programa (T05, #21): el swap suma
+    # lo mismo que los bytes del editor (columna Hex), lo demás queda a 00h y
+    # la RAM se queda vacía
     [void]$xl.Run('Test_Cargar', '2. c = a + b (diapositiva C++ y ASM)')
     $suma = ($wb.Worksheets.Item('_Swap').Range('A1:A512').Value2 | Measure-Object -Sum).Sum
-    $sumaImagen = ($wb.Worksheets.Item('_RAM').Range('A1:A224').Value2 | Measure-Object -Sum).Sum
-    Comprobar 'LOAD vacía el swap y carga el programa' ("suma {0} | página 9 en {1} | celda 1FFh {2}" -f $suma, $xl.Run('SwapResidente', 9), $grid.Cells(32, 16).Text) ("suma {0} | página 9 en -1 | celda 1FFh 00" -f $sumaImagen)
+    $sumaHex = (@($ws.Range('EDITOR_HEX').Value2) | Where-Object { $_ } | ForEach-Object { ([string]$_).Split(' ') } | ForEach-Object { [Convert]::ToInt32($_, 16) } | Measure-Object -Sum).Sum
+    $sumaRam = ($wb.Worksheets.Item('_RAM').Range('A1:A256').Value2 | Measure-Object -Sum).Sum
+    Comprobar 'LOAD vacía el swap y carga el programa' ("suma {0} | RAM {1} | página 9 en {2} | celda 1FFh {3}" -f $suma, $sumaRam, $xl.Run('SwapResidente', 9), $grid.Cells(32, 16).Text) ("suma {0} | RAM 0 | página 9 en -1 | celda 1FFh 00" -f $sumaHex)
     # el panel solo muestra _Swap: lo que se escribe en él se repinta
     $antesSwap = [int]$xl.Run('SwapLeer', 0)
     $grid.Cells(1, 1).Value2 = 'FF'
@@ -628,7 +629,7 @@ try {
     # ALU es interna y deja libres todas las líneas externas
     [void]$xl.Run('Test_Programa', 'MOV AX, 5|MOV BX, 3|ADD AX, BX|HLT', 0)
     [void]$xl.Run('Test_BusPasos', 26)
-    $opT12 = '{0:X2}h' -f [int]$xl.Run('Test_Mem', 4)
+    $opT12 = '{0:X2}h' -f [int]$xl.Run('Test_MemV', 4)
     Comprobar 'ADD AX, BX: búsqueda (F2)' ([string]$xl.Run('Test_BusPasos', 2)) "F1 -- | F2 MEM_R VA 004h PA 04h R $opT12"
     Comprobar 'ADD AX, BX: etiquetas en F2' ([string]$xl.Run('Test_BusMapa')) "VA 004h (on) | PA 04h (on) | Read $opT12 (on) | MEM_R=1  MEM_W=0  IO_R=0  IO_W=0 (on) | en uso: VA DIR DATR CTL"
     Comprobar 'ADD AX, BX: F3 a E3 sin ciclo de bus' ([string]$xl.Run('Test_BusPasos', 7)) 'F3 -- | F4 -- | F5 -- | D1 -- | E1 -- | E2 -- | E3 --'
@@ -636,7 +637,7 @@ try {
     Comprobar 'ADD AX, BX: S1 y resultado' ("{0} | {1}" -f $xl.Run('Test_BusPasos', 1), $xl.Run('Test_Regs')) 'S1 -- | AX=8 *'
     # LOAD AX, [80h]: lee el operando (D3) y luego el dato (E2)
     [void]$xl.Run('Test_Programa', 'LOAD AX, [80h]|HLT|ORG 80h|DB 7', 0)
-    $opT12 = '{0:X2}h' -f [int]$xl.Run('Test_Mem', 0)
+    $opT12 = '{0:X2}h' -f [int]$xl.Run('Test_MemV', 0)
     $pasosT12 = "F1 -- | F2 MEM_R VA 000h PA 00h R $opT12 | F3 -- | F4 -- | F5 -- | D1 -- | D2 -- | D3 MEM_R VA 001h PA 01h R 80h | D4 -- | D5 -- | D6 -- | E1 -- | E2 MEM_R VA 080h PA 20h R 07h"
     Comprobar 'LOAD AX, [80h]: ciclos de bus' ([string]$xl.Run('Test_BusPasos', 13)) $pasosT12
     Comprobar 'LOAD AX, [80h]: etiquetas en E2' ([string]$xl.Run('Test_BusMapa')) 'VA 080h (on) | PA 20h (on) | Read 07h (on) | MEM_R=1  MEM_W=0  IO_R=0  IO_W=0 (on) | en uso: VA DIR DATR CTL'
@@ -728,8 +729,8 @@ try {
     Comprobar 'T19 · LOAD [125h] con la página 9 en M5' ("{0} | {1} | {2}" -f $xl.Run('MmuEstado'), $xl.Run('BusEstado'), (FilaTablaT19 9)) 'VA 125h VPN 9 off 5 PFN 5 PA A5h | MEM_R VA 125h PA A5h R 3Ch | 9 | 1 | 5 | 0 | 1 | 1 | T 13'
     [void]$xl.Run('Test_Correr', 1)
     Comprobar 'T19 · AX recibe el byte de A5h' ([string]$xl.Run('Test_Regs')) 'AX=60 *'
-    # dos páginas con la misma celda de carga (4 y 12): con los fallos de
-    # página (#20) cada una entra en su propio marco libre
+    # 080h y 181h, en las páginas 4 y 12: con los fallos de página (#20)
+    # cada una entra en su propio marco libre
     $resT19 = [string]$xl.Run('Test_Programa', 'LOAD AX, [80h]|LOAD BX, [181h]|HLT|ORG 80h|DB 1|ORG 181h|DB 2', 200)
     $marco2T19 = $ws.Range('MEM_MARCOS').Cells(5, 1).Text -replace "`n", ' '
     Comprobar 'T19 · páginas 4 y 12 en marcos distintos' ("{0} | {1} || {2} || {3} | {4}" -f ($resT19 -replace ' CX=.*$', ''), (FilaTablaT19 4), (FilaTablaT19 12), $marco2T19, $xl.Run('MmuContadores')) 'OK | AX=1 BX=2 | 4 | 1 | 1 | 0 | 1 | 2 | T * || 12 | 1 | 2 | 0 | 1 | 3 | T * || M2 P12 | T=7 F=3'
@@ -845,7 +846,7 @@ try {
     [void]$xl.Run('Test_Cargar', '2. c = a + b (diapositiva C++ y ASM)')
     Comprobar 'T13 · tras LOAD, todo en Z' ([string]$xl.Run('Test_TriMapa')) 'ninguno | Z 24'
     [void]$xl.Run('Test_Programa', 'LOAD AX, [80h]|STORE [81h], AX|LOAD BX, [80h]|HLT|ORG 80h|DB 7', 0)
-    $opT13 = '{0:X2}' -f [int]$xl.Run('Test_Mem', 0)
+    $opT13 = '{0:X2}' -f [int]$xl.Run('Test_MemV', 0)
     Comprobar 'T13 · F1: el PC emite hacia el MAR' ([string]$xl.Run('Test_TriPasos', 1)) 'F1 DIRI: PCA 000 > MAR'
     Comprobar 'T13 · F2 en frío: emite la RAM' ([string]$xl.Run('Test_TriPasos', 1)) "F2 VA: MARX 000 > MMU_VA; PA: MMU_PA 00 > CACHE_A+RAM_A; DAT: RAM_D $opT13 > MDRX; CTL: CU MEM_R"
     Comprobar 'T13 · F2 en el mapa' ([string]$xl.Run('Test_TriMapa')) "MARX=000 En · MDRX=Ld · CU=MEM_R En · MMU_VA=Ld · MMU_PA=00 En · RAM_A=Ld · RAM_D=$opT13 En · CACHE_A=Ld | Z 16"
@@ -897,8 +898,7 @@ try {
     Comprobar 'T13 · RESET: todo en Z' ([string]$xl.Run('Test_TriMapa')) 'ninguno | Z 24'
 
     Write-Host "`n19. Fallos de página con FIFO y LRU (T20)"
-    # El swap se siembra de dos formas: LOAD copia al swap la imagen que el
-    # cargador deja en la RAM (compatibilidad hasta #21, SwapSembrarCarga), o
+    # El swap se siembra de dos formas: LOAD carga en él el programa (#21), o
     # la prueba escribe con SwapEscribir el primer y el último byte de cada
     # página antes de provocar los fallos llamando a la MMU. MmuPaginacion =
     # fallos, expulsiones y write-back. FilaTablaT20 lee del panel de la tabla
@@ -926,11 +926,13 @@ try {
         }
         if ($malT20) { return 'mal: ' + ($malT20 -join ', ') } else { return 'copias bien' }
     }
-    # LOAD: el programa también está en el swap y ninguna página en la RAM
+    # LOAD: el programa está en el swap (los bytes del editor) y la RAM y la
+    # tabla, vacías
     [void]$xl.Run('Test_Cargar', '2. c = a + b (diapositiva C++ y ASM)')
     $codT20 = (0..7 | ForEach-Object { '{0:X2}' -f [int]$xl.Run('SwapLeer', $_) }) -join ' '
+    $hexT20 = ((@($ws.Range('EDITOR_HEX').Value2) | Where-Object { $_ }) -join ' ').Substring(0, 23)
     $ramT20 = (0..7 | ForEach-Object { '{0:X2}' -f [int]$xl.Run('Test_Mem', $_) }) -join ' '
-    Comprobar 'T20 · LOAD siembra el swap' ("{0} | {1} | {2} | {3}" -f ($codT20 -eq $ramT20), ((0x80..0x82 | ForEach-Object { '{0:X2}' -f [int]$xl.Run('SwapLeer', $_) }) -join ' '), $xl.Run('MmuPaginacion'), $xl.Run('AccesoDireccionFisica', 0x80)) 'True | 05 03 00 | F=0 E=0 W=0 | -1'
+    Comprobar 'T20 · LOAD siembra el swap' ("{0} | {1} | {2} | {3} | {4}" -f ($codT20 -eq $hexT20), $ramT20, ((0x80..0x82 | ForEach-Object { '{0:X2}' -f [int]$xl.Run('SwapLeer', $_) }) -join ' '), $xl.Run('MmuPaginacion'), $xl.Run('AccesoDireccionFisica', 0x80)) 'True | 00 00 00 00 00 00 00 00 | 05 03 00 | F=0 E=0 W=0 | -1'
     # la primera búsqueda falla en la página 0, que entra en el marco libre 0
     [void]$xl.Run('Test_Correr', 2)
     Comprobar 'T20 · la primera búsqueda falla' ("{0} | {1} | {2}" -f (FilaTablaT20 0), $ws.Range('MMU_AVISO').Text, $xl.Run('MmuPaginacion')) '0 | 1 | 0 | 0 | 1 | 1 | T 2 | Page fault: page 0 -> free frame 0 | F=1 E=0 W=0'
@@ -1102,6 +1104,62 @@ try {
     # la hoja Teoria ya lista IN y OUT entre las instrucciones
     $teoriaT27 = $wb.Worksheets.Item('Teoria').UsedRange
     Comprobar 'T27 · IN y OUT en la hoja Teoria' ("{0} | {1}" -f ($null -ne $teoriaT27.Find('IN AX, [KBD]')), ($null -ne $teoriaT27.Find('OUT [LCD], DX'))) 'True | True'
+
+    Write-Host "`n23. Cargador en las páginas virtuales (T21)"
+    # LOAD escribe cada byte en su dirección virtual del swap con su origen
+    # (fila del editor y tipo I/O/D); la RAM queda vacía y todas las páginas
+    # con P = 0. OrigenT21 compara el swap con las columnas Dir y Hex del
+    # editor, byte a byte, y cuenta lo que no coincide (-SoloCodigo: sin las
+    # líneas DB, que la ejecución puede cambiar)
+    function OrigenT21([switch]$SoloCodigo) {
+        $cod = $ws.Range('EDITOR_COD'); $dir = $ws.Range('EDITOR_DIR'); $hex = $ws.Range('EDITOR_HEX')
+        $n = 0; $mal = @(); $suma = 0
+        for ($f = 1; $f -le $cod.Rows.Count; $f++) {
+            $h = [string]$hex.Cells($f, 1).Value2
+            if (-not $h) { continue }
+            $d0 = [Convert]::ToInt32([string]$dir.Cells($f, 1).Value2, 16)
+            $esDato = ([string]$cod.Cells($f, 1).Value2) -match '\bDB\b'
+            if ($SoloCodigo -and $esDato) { continue }
+            $bytes = $h.Split(' ')
+            for ($k = 0; $k -lt $bytes.Count; $k++) {
+                $va = $d0 + $k; $b = [Convert]::ToInt32($bytes[$k], 16); $n++; $suma += $b
+                $tipo = if ($esDato) { 'D' } elseif ($k -eq 0) { 'I' } else { 'O' }
+                $obt = '{0:X2} {1} {2}' -f [int]$xl.Run('SwapLeer', $va), $xl.Run('SwapFilaEditor', $va), $xl.Run('SwapTipo', $va)
+                if ($obt -ne ('{0:X2} {1} {2}' -f $b, $f, $tipo)) { $mal += ('{0:X3}h {1}' -f $va, $obt) }
+            }
+        }
+        $resto = ($wb.Worksheets.Item('_Swap').Range('A1:A512').Value2 | Measure-Object -Sum).Sum - $suma
+        return ('{0} bytes, {1} distintos{2}, resto del swap {3}' -f $n, $mal.Count, $(if ($mal) { ' (' + $mal[0] + ')' }), $resto)
+    }
+    function ResidentesT21 { @(0..15 | Where-Object { [int]$xl.Run('SwapResidente', $_) -ge 0 } | ForEach-Object { 'P{0}>M{1}' -f $_, $xl.Run('SwapResidente', $_) }) -join ' ' }
+    $ramT21 = $wb.Worksheets.Item('_RAM')
+    [void]$xl.Run('Test_Cargar', '1. Multiplicación por sumas sucesivas')
+    $fila0T21 = [int]$xl.Run('SwapFilaEditor', 0)
+    Comprobar 'T21 · LOAD: el swap es el ensamblado' (OrigenT21) '26 bytes, 0 distintos, resto del swap 0'
+    Comprobar 'T21 · LOAD: RAM vacía y P = 0' ("RAM {0} | residentes «{1}» | celda de 000h {2} | tipo de 00h «{3}» | {4}" -f ($ramT21.Range('A1:A256').Value2 | Measure-Object -Sum).Sum, (ResidentesT21), $xl.Run('AccesoDireccionFisica', 0), $xl.Run('MemTipo', 0), $xl.Run('MmuPaginacion')) 'RAM 0 | residentes «» | celda de 000h -1 | tipo de 00h «» | F=0 E=0 W=0'
+    Comprobar 'T21 · el editor resalta la línea de 000h' ("{0} | {1}" -f ($fila0T21 -gt 0), $ws.Range('EDITOR_COD').Cells($fila0T21, 1).Interior.Color) 'True | 10086143'
+    # el primer fetch (F2) falla en la página 0, que entra en el marco 0; la
+    # celda 00h toma el tipo de su dirección virtual (en negrita, I)
+    [void]$xl.Run('Test_Correr', 2)
+    Comprobar 'T21 · el primer fetch trae la página 0' ("{0} | {1} | {2} | 00h={3:X2} swap={4:X2} | tipo «{5}» negrita {6}" -f $ws.Range('MMU_AVISO').Text, $xl.Run('MmuPaginacion'), (ResidentesT21), [int]$xl.Run('Test_Mem', 0), [int]$xl.Run('SwapLeer', 0), $xl.Run('MemTipo', 0), $ws.Range('MEM_GRID').Cells(1, 1).Font.Bold) 'Page fault: page 0 -> free frame 0 | F=1 E=0 W=0 | P0>M0 | 00h=* swap=* | tipo «I» negrita True'
+    Comprobar 'T21 · 00h: el byte del swap' (([int]$xl.Run('Test_Mem', 0)) -eq ([int]$xl.Run('SwapLeer', 0))) 'True'
+    # el ejemplo 1 entero: PROD = 5 x 3; los datos (página 4) van al marco 1
+    $finT21 = [string]$xl.Run('Test_Correr', 20000)
+    [void]$xl.Run('MemInspeccionar', 0x20)
+    Comprobar 'T21 · ejemplo 1 desde el swap' ("{0} | M[82h] = {1} | {2} | {3} | {4} | {5}" -f ($finT21 -replace ' micro=.*$', ''), $xl.Run('Test_MemV', 0x82), (ResidentesT21), $xl.Run('MmuPaginacion'), $ws.Range('INSP_MNEM').Text, ([string]$ws.Range('INSP_DIR').Value2 -replace '^.*  ', '')) 'HALT | M?82h? = 15 | P0>M0 P4>M1 | F=2 E=0 W=0 | Dato (DB) | VA 080h'
+    # con la MMU, 0A0h y 1A0h son dos datos distintos (antes, error de
+    # ensamblado por compartir celda); el solapamiento sigue siendo error
+    $resT21 = [string]$xl.Run('Test_Programa', 'LOAD AX, [0A0h]|LOAD BX, [1A0h]|HLT|ORG 0A0h|DB 1|ORG 1A0h|DB 2', 20000)
+    Comprobar 'T21 · 0A0h y 1A0h, dos datos' ("{0} | swap {1} {2} | tipos {3} {4}" -f ($resT21 -replace ' CX=.*$', ''), $xl.Run('SwapLeer', 0xA0), $xl.Run('SwapLeer', 0x1A0), $xl.Run('SwapTipo', 0xA0), $xl.Run('SwapTipo', 0x1A0)) 'OK | AX=1 BX=2 | swap 1 2 | tipos D D'
+    Comprobar 'T21 · el solapamiento sigue fallando' ([string]$xl.Run('Test_Programa', 'ORG 10h|DB 1|ORG 10h|DB 2|HLT', 0)) 'ERR*Solapamiento*010h*'
+    # RESET: el swap conserva el código y el origen de cada byte, y PROD = 15
+    # tras el write-back; todas las páginas vuelven a P = 0, así que la celda
+    # 00h ya no tiene tipo (RESET no borra los marcos: sus bytes no cuentan)
+    [void]$xl.Run('Test_Cargar', '1. Multiplicación por sumas sucesivas')
+    [void]$xl.Run('Test_Correr', 20000)
+    [void]$xl.Run('Btn_Reset')
+    Comprobar 'T21 · RESET conserva swap y origen' ("{0} | 082h={1} | tipo de 000h {2} fila {3} | celda 00h sin tipo «{4}» | residentes «{5}»" -f ((OrigenT21 -SoloCodigo) -replace ', resto.*$', ''), $xl.Run('SwapLeer', 0x82), $xl.Run('SwapTipo', 0), ([int]$xl.Run('SwapFilaEditor', 0) -eq $fila0T21), $xl.Run('MemTipo', 0), (ResidentesT21)) '* bytes, 0 distintos | 082h=15 | tipo de 000h I fila True | celda 00h sin tipo «» | residentes «»'
+    Comprobar 'T21 · tras RESET vuelve a ejecutarse' ("{0} | {1}" -f ([string]$xl.Run('Test_Correr', 20000) -replace ' micro=.*$', ''), $xl.Run('MmuPaginacion')) 'HALT | F=2 E=0 W=0'
 
     if ($Guardar) {
         [void]$xl.Run('Test_Cargar', '1. Multiplicación por sumas sucesivas')

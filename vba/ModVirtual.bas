@@ -9,6 +9,9 @@ Option Explicit
 '     A1:A512  byte de cada direccion virtual (fila = VA + 1)
 '     C1:C16   marco de RAM que guarda la pagina (fila = VPN + 1; -1 = no
 '              residente)
+'     J1:K512  origen de cada byte del programa (fila = VA + 1): J la fila
+'              del editor (0 = libre), K el tipo: I inicio de instruccion |
+'              O operando | D dato (SwapMarcarOrigen, lo fija el cargador)
 '  El panel "Swap area" del mapa los muestra: dos filas de 16 bytes por
 '  pagina (SWAP_GRID) y, al lado, la pagina y su marco (SWAP_RES).
 '
@@ -23,11 +26,10 @@ Option Explicit
 '  paginacion (fallos de pagina, T20; tabla de marcos, T18).
 '
 '  LOAD y RESET, segun el mapa de memoria (T05):
-'    LOAD   el ensamblador llama a SwapVaciar: todo a 00h y ninguna pagina
-'           residente. COMPATIBILIDAD TEMPORAL hasta T21: el cargador
-'           sigue escribiendo cada byte en la celda de RAM de sus 8 bits
-'           bajos, y al terminar llama a SwapSembrarCarga, que copia esa
-'           imagen al swap. T21 cargara directamente en el swap.
+'    LOAD   el ensamblador llama a SwapVaciar (todo a 00h, sin origen y
+'           ninguna pagina residente) y escribe cada byte en su direccion
+'           virtual del swap (T21). La RAM queda vacia y el primer fetch
+'           trae la pagina 0 con un fallo de pagina.
 '    RESET  el swap se conserva. AccesoReiniciar llama a
 '           SwapOlvidarResidentes, que antes devuelve al swap las paginas
 '           con D = 1 (write-back) y deja todas fuera de la RAM.
@@ -65,10 +67,9 @@ Option Explicit
 '    MmuEstado, MmuContadores    "VA 13Ah VPN 9 off 26 PFN 2 PA 5Ah" y
 '                                "T=6 F=2" (traducciones y paginas ausentes)
 '  _Swap I3 cuenta las traducciones e I4 las paginas ausentes (P = 0).
-'  MmuConsultar de una pagina ausente da -1 (solo esta en el swap), salvo
-'  mientras se carga un programa: entonces, la celda de sus 8 bits bajos,
-'  donde escribe el cargador (hasta T21). MmuLeerVirtual(va) lee el byte
-'  donde este: en su marco o, si la pagina esta fuera, en el swap.
+'  MmuConsultar de una pagina ausente da -1 (solo esta en el swap).
+'  MmuLeerVirtual(va) lee el byte donde este: en su marco o, si la pagina
+'  esta fuera, en el swap.
 '
 '  Fallos de pagina (T20): MmuPaginaAusente, desde MmuTraducir, en la misma
 '  micro-operacion del acceso, que despues sigue con la pagina presente:
@@ -103,12 +104,12 @@ Private Const MMU_COL_OFF As Long = 6
 Private Const MMU_COL_PFN As Long = 8
 Private Const MMU_COL_PA As Long = 10
 
+' columnas de _Swap con el origen de cada byte del programa
+Private Const SWAP_FILA As Long = 10       ' J: fila del editor
+Private Const SWAP_TIPO As Long = 11       ' K: I, O o D
+
 ' panel MMU: 0 = sin saber (proyecto VBA reiniciado), 1 = en gris, 2 = encendido
 Private mMmuPanel As Long
-
-' True entre SwapVaciar y SwapSembrarCarga: se esta cargando un programa
-' (compatibilidad con el cargador en RAM, hasta T21)
-Private mCargando As Boolean
 
 ' =====================================================================
 '  BYTES
@@ -124,36 +125,45 @@ Public Sub SwapEscribir(ByVal va As Long, ByVal v As Long)
     SwapPintarByte va
 End Sub
 
-' LOAD: el swap vacio y ninguna pagina residente
+' LOAD: el swap vacio, sin origen y ninguna pagina residente
 Public Sub SwapVaciar()
     With Hoja(HOJA_SWAP)
         .Range("A1:A512").Value = 0
         .Range("C1:C16").Value = -1
+        .Range("J1:K512").ClearContents
     End With
     TablaLimpiarCampos
     SwapPintarTodo
     MemPintarMarcos
     TablaPintarTodo
-    mCargando = True
 End Sub
 
-' COMPATIBILIDAD TEMPORAL hasta T21. El cargador todavia deja cada byte en
-' la celda de RAM de sus 8 bits bajos; al terminar LOAD (Ensamblar) esta
-' rutina copia esa imagen al swap, en la direccion virtual de cada byte
-' (la de su linea del editor), para que los fallos de pagina traigan el
-' programa desde el swap. T21 cargara directamente en el swap y quitara
-' esta llamada.
-Public Sub SwapSembrarCarga()
-    Dim pa As Long, fila As Long, ini As Long
-    For pa = 0 To 255
-        fila = MemFilaEditor(pa)
-        If fila > 0 Then
-            ini = CLng(Val("&H" & CStr(Sim().Range("EDITOR_DIR").Cells(fila, 1).Value)))
-            SwapEscribir ini + ((pa - ini) And &HFF), MemRead(pa)
-        End If
-    Next pa
-    mCargando = False
+' Origen de un byte del programa: la fila del editor que lo escribio y su
+' tipo (I inicio de instruccion | O operando | D dato). Lo fija el cargador
+' en la direccion virtual; MemTipo lo busca desde la celda fisica
+Public Sub SwapMarcarOrigen(ByVal va As Long, ByVal filaEditor As Long, ByVal tipo As String)
+    With Hoja(HOJA_SWAP)
+        .Cells((va And &H1FF) + 1, SWAP_FILA).Value = filaEditor
+        .Cells((va And &H1FF) + 1, SWAP_TIPO).Value = tipo
+    End With
 End Sub
+
+Public Function SwapFilaEditor(ByVal va As Long) As Long
+    SwapFilaEditor = CLng(Val(CStr(Hoja(HOJA_SWAP).Cells((va And &H1FF) + 1, SWAP_FILA).Value)))
+End Function
+
+Public Function SwapTipo(ByVal va As Long) As String
+    SwapTipo = CStr(Hoja(HOJA_SWAP).Cells((va And &H1FF) + 1, SWAP_TIPO).Value)
+End Function
+
+' Pagina que guarda hoy el marco pfn, o -1 si no guarda ninguna
+Public Function SwapPaginaEnMarco(ByVal pfn As Long) As Long
+    Dim vpn As Long
+    For vpn = 0 To PAG_NUM - 1
+        If SwapResidente(vpn) = pfn Then SwapPaginaEnMarco = vpn: Exit Function
+    Next vpn
+    SwapPaginaEnMarco = -1
+End Function
 
 ' RESET: las paginas con D = 1 vuelven al swap (write-back) y despues
 ' ninguna queda en RAM; el contenido del swap se conserva
@@ -374,19 +384,12 @@ End Function
 
 ' La celda fisica que corresponde hoy a va, sin efectos: no cuenta, no
 ' toca R, D ni LRU y no pinta el panel. Una pagina ausente no tiene celda
-' (-1: solo esta en el swap), salvo mientras se carga un programa: el
-' cargador escribe en la celda de sus 8 bits bajos (hasta T21)
+' (-1: solo esta en el swap)
 Public Function MmuConsultar(ByVal va As Long) As Long
     Dim pfn As Long
     va = va And &H1FF
     pfn = SwapResidente(va \ PAG_TAM)
-    If pfn >= 0 Then
-        MmuConsultar = pfn * PAG_TAM + va Mod PAG_TAM
-    ElseIf mCargando Then
-        MmuConsultar = va And &HFF
-    Else
-        MmuConsultar = -1
-    End If
+    If pfn >= 0 Then MmuConsultar = pfn * PAG_TAM + va Mod PAG_TAM Else MmuConsultar = -1
 End Function
 
 ' El byte de va donde este: en su marco, o en el swap si la pagina esta fuera

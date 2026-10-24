@@ -262,16 +262,15 @@ seguido de `JZ` perdería su resultado al buscar el `JZ`.
 - **La CPU emite direcciones virtuales de 9 bits** (`000h`–`1FFh`): el MAR es
   de 9 bits, y `LOAD` y `STORE` llevan el bit A8 en su opcode. El código
   queda en `000h`–`0FFh`, porque el PC es de 8 bits. La MMU (#19) traduce
-  cada acceso con la tabla de marcos (ver *Traducción*, más abajo). Mientras
-  el programa se cargue en la RAM y no en el swap (#21), cada byte va a la
-  celda de sus 8 bits bajos: `1A0h` y `0A0h` comparten la celda `A0h`. Si un
-  programa coloca datos en las dos, el ensamblador lo marca como error.
+  cada acceso con la tabla de marcos (ver *Traducción*, más abajo). Cada
+  dirección virtual tiene su propio byte en el swap, así que `0A0h` y `1A0h`
+  son dos datos distintos.
 - **Área de swap** (en el disco del mapa): guarda los 512 B del espacio
   virtual como 16 páginas de 32 B, dos filas de 16 bytes por página, y
   marca en qué marco de RAM está cada página. LOAD vacía el swap y RESET lo
-  conserva (tabla de LOAD y RESET, más abajo). Cada fallo de página trae
-  una página del swap a un marco (#20). Hasta #21, el cargador sigue
-  escribiendo el programa en la RAM y LOAD copia esa imagen al swap.
+  conserva (tabla de LOAD y RESET, más abajo). El cargador escribe el
+  programa directamente en el swap (#21) y cada fallo de página trae una
+  página del swap a un marco (#20).
 - **Tabla de marcos** (zona de la MMU): una entrada por página, con
   VPN, P, PFN, D (modificada), R (referenciada), el orden de carga para
   FIFO y el último uso para LRU, en ciclos T. Se repinta en cuanto cambia y
@@ -452,12 +451,15 @@ marco en la matriz y la narración. El panel cuenta las expulsiones y los
 write-back, y el de la MMU, los fallos. RESET devuelve al swap las páginas
 con D = 1 antes de vaciar la tabla.
 
-*Compatibilidad hasta #21:* el cargador todavía escribe el programa en la
-celda de RAM de sus 8 bits bajos. Al terminar LOAD, `SwapSembrarCarga`
-copia esa imagen al swap, a la dirección virtual de cada byte. Como
-todas las páginas empiezan con P = 0, la primera búsqueda falla en la
-página 0. Las pruebas que necesitan otro contenido escriben el swap con
-`SwapEscribir` antes de provocar los fallos.
+**Cargador virtual (#21).** LOAD escribe cada byte ensamblado en su
+dirección virtual del swap, con su origen: la fila del editor y el tipo
+(inicio de instrucción, operando o dato, `SwapMarcarOrigen`). La RAM queda
+a `00h` y todas las páginas con P = 0, así que la primera búsqueda falla en
+la página 0 y la trae a un marco. La matriz y el inspector toman el tipo de
+cada celda de la página que guarda su marco (`MemTipo`), y el editor
+resalta la línea por la dirección virtual del PC. Las pruebas que necesitan
+otro contenido escriben el swap con `SwapEscribir` antes de provocar los
+fallos.
 
 `ModVirtual` ofrece además `MmuPolitica`, `MmuFijarPolitica`,
 `MmuPaginacion` (`F=3 E=1 W=1`: fallos, expulsiones y write-back) y
@@ -956,9 +958,7 @@ Errores detectados: instrucción desconocida, combinación de operandos no
 soportada (por ejemplo `MOV CX, CX`), `INC`, `DEC` o `NOT` sin registro,
 nombre reservado como etiqueta, valor que no cabe en 8 bits, etiqueta
 repetida o no definida, solapamiento de bytes, dirección fuera de
-`000h`–`1FFh`, código o salto fuera de `000h`–`0FFh` y dos datos en la misma celda de
-RAM (por ejemplo `0A0h` y `1A0h`, mientras el programa se cargue en la RAM y
-no en el swap, #21).
+`000h`–`1FFh` y código o salto fuera de `000h`–`0FFh`.
 
 ---
 
