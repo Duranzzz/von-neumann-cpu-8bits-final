@@ -27,8 +27,9 @@ Option Explicit
 '    marco. Asi T20 y T23 no dependen entre si.
 '
 '  Arranque en frio: LOAD y RESET llaman a AccesoReiniciar, que pone a cero
-'  los contadores y deja todas las paginas fuera de la RAM (el swap se
-'  conserva); ahi vaciaran tambien su estado la MMU y la cache.
+'  los contadores, vacia la cache, devuelve al swap las paginas con D = 1,
+'  deja todas fuera de la RAM y despues pone a 00h los marcos 0-6 (T46; el
+'  swap se conserva), y reinicia la MMU y los dispositivos de E/S.
 '
 '  La pantalla (matriz, ventana de memoria, inspector) y el ensamblador
 '  siguen usando MemRead y MemWrite directamente: no pasan por aqui y no
@@ -73,7 +74,8 @@ Public Sub AccesoReiniciar()
     mLecturasDato = 0
     mEscrituras = 0
     CacheReiniciar                     ' L1I, L1D y L2 invalidas y sus contadores (ModCache)
-    SwapOlvidarResidentes
+    SwapOlvidarResidentes              ' write-back de las paginas con D = 1; ninguna queda en RAM
+    MemVaciarMarcos                    ' despues, los marcos 0-6 a 00h (T46, ModMemoria)
     MmuReiniciar                       ' panel MMU y sus contadores (ModVirtual)
     TecladoVaciar                      ' cola de teclado vacia (ModES)
     LcdVaciar                          ' bufer de video y cursor del LCD (ModES)

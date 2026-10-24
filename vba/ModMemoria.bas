@@ -70,6 +70,21 @@ Public Function MemTipo(ByVal direccion As Long) As String
     If vpn >= 0 Then MemTipo = SwapTipo(vpn * PAG_TAM + direccion Mod PAG_TAM)
 End Function
 
+' RESET (T46): los marcos 0-6 (000h-0DFh) a 00h. AccesoReiniciar la llama
+' DESPUES del write-back de las paginas con D = 1, que leen estos bytes. El
+' marco 7 de E/S lo reinician sus dispositivos (cola y bufer del LCD); su
+' zona reservada F0h-FFh no se toca. Solo repinta las celdas que cambian
+Public Sub MemVaciarMarcos()
+    Dim v As Variant, d As Long
+    With ThisWorkbook.Worksheets(HOJA_RAM).Range("A1:A" & (MARCO_ES * PAG_TAM))
+        v = .Value
+        .Value = 0
+    End With
+    For d = 0 To MARCO_ES * PAG_TAM - 1
+        If Val(CStr(v(d + 1, 1))) <> 0 Then MemPintar d
+    Next d
+End Sub
+
 ' Borra toda la memoria
 Public Sub MemReset()
     With ThisWorkbook.Worksheets(HOJA_RAM)
