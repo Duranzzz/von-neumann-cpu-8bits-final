@@ -1138,6 +1138,78 @@ Otros ejemplos incluidos: `c = a + b` (el de la diapositiva *Conexión con
 C++ y ASM*), mayor de dos números (`CMP` + `JC`), cuenta regresiva (`JNZ`) y
 Fibonacci hasta desbordar 8 bits (`JC`; termina en 233).
 
+### Programa 3 · Fallos de página y caché (#30)
+
+Del catálogo: *Programa 3 · Fallos de página y caché (FIFO/LRU)*. Recorre
+dos veces 8 páginas virtuales (el código en la 0 y datos en las páginas
+1–6 y 8) con solo 7 marcos paginables, así que hay sustituciones. La página
+4 se escribe (`STORE`), así que una de ellas vuelve al swap. Con FIFO, la
+página del código, que entró la primera, también sale y hay que volver a
+traerla. LRU la conserva porque se usa en cada búsqueda.
+
+```asm
+        MOV CX, 2          ; 00   dos vueltas
+vuelta: LOAD AX, [020h]    ; 02   página 1
+        LOAD BX, [021h]    ; 04   misma línea: L1D acierta
+        LOAD AX, [040h]    ; 06   página 2
+        LOAD AX, [060h]    ; 08   página 3
+        STORE [080h], BX   ; 0A   página 4 (D = 1)
+        LOAD AX, [0A0h]    ; 0C   página 5
+        LOAD AX, [0C0h]    ; 0E   página 6: los 7 marcos llenos
+        LOAD AX, [100h]    ; 10   página 8: hay que sustituir
+        DEC CX             ; 12
+        JNZ vuelta         ; 13
+        HLT                ; 15
+```
+
+Datos: `020h` = 11h, `021h` = 22h, `040h` = 33h, `060h` = 44h,
+`0A0h` = 55h, `0C0h` = 66h y `100h` = 77h. Al final, AX = 77h, BX = 22h,
+CX = 0 y `M[080h]` = 22h.
+
+**Accesos.** Cada `LOAD` o `STORE` hace 3 (opcode, operando y dato), `DEC`
+1 y `JNZ` 2, así que una vuelta suma 27 accesos. Con `MOV CX, 2` (2) y `HLT`
+(1) son 57 accesos, 57 traducciones: 41 búsquedas de instrucción, 14
+lecturas de dato y 2 escrituras.
+
+**Fallos de página** (marco libre de número más bajo; si no queda, la
+víctima de la política):
+
+| Vuelta | FIFO | LRU |
+|---|---|---|
+| 1 | P0–P6 entran en M0–M6 (7 fallos sin expulsión). P8 → M0, expulsa P0 (la más antigua). La búsqueda de `DEC` (`012h`) falla: P0 → M1, expulsa P1 | P0–P6 entran en M0–M6. P8 → M1, expulsa P1 (P0 se acaba de usar en la búsqueda) |
+| 2 | P1 → M2 (sale P2), P2 → M3 (sale P3), P3 → M4 (sale P4, sucia: write-back), P4 → M5 (sale P5), P5 → M6 (sale P6), P6 → M0 (sale P8), P8 → M1 (sale P0) y otra vez P0 → M2 en `012h` (sale P1) | P1 → M2 (sale P2), P2 → M3 (sale P3), P3 → M4 (sale P4, sucia: write-back), P4 → M5 (sale P5), P5 → M6 (sale P6), P6 → M1 (sale P8), P8 → M2 (sale P1) |
+| **Total** | **17 fallos, 10 expulsiones, 1 write-back** | **15 fallos, 8 expulsiones, 1 write-back** |
+
+**Cachés** (aciertos/fallos; reglas de #22 y de la sección 4). Cada página
+que entra en un marco invalida las líneas de ese marco, así que ningún
+dato vuelve a encontrarse en L2:
+- **L1I:** el código ocupa las líneas `00h`, `08h` y `10h`, y cada vuelta
+  entra en las tres: 3 fallos por vuelta. Con FIFO, además, P8 entra en el
+  marco del código, la línea `10h` se invalida y la búsqueda de `012h`
+  falla de nuevo: 1 fallo más por vuelta. FIFO da **33/8** y LRU **35/6**
+  sobre 41 búsquedas.
+- **L1D:** 16 accesos (14 lecturas y 2 escrituras). Solo acierta `021h`,
+  que va justo después de `020h` en la misma línea, una vez por vuelta:
+  **2/14** con las dos políticas.
+- **L2:** recibe cada fallo de L1 en lectura y cada escritura. Con FIFO,
+  8 + 12 + 2 = 22; con LRU, 6 + 12 + 2 = 20. Ningún acceso acierta: las
+  líneas de datos se invalidan al cambiar de marco, y la línea `00h` del
+  código ya salió de L2 por LRU cuando el bucle vuelve. **0/22** y
+  **0/20**.
+- **RAM:** una línea leída por cada fallo de L2 en lectura (20 con FIFO y
+  18 con LRU) y 2 bytes escritos (write-through).
+
+| Tras LOAD | Fallos | Expulsiones | Write-back | L1I | L1D | L2 | RAM (líneas / bytes) |
+|---|:---:|:---:|:---:|:---:|:---:|:---:|:---:|
+| FIFO | 17 | 10 | 1 | 33/8 | 2/14 | 0/22 | 20 / 2 |
+| LRU | 15 | 8 | 1 | 35/6 | 2/14 | 0/20 | 18 / 2 |
+
+Cada medida empieza con LOAD: RESET conserva en el swap lo que escribió la
+vuelta anterior y no repite los mismos datos de partida. La sección 30 de
+`Verificar.ps1` carga el programa, lo ejecuta con cada política y compara
+estos contadores, además de comprobar las reglas de los buses de #15 (0
+infracciones).
+
 ---
 
 ## 8. Estructura del repositorio

@@ -189,6 +189,95 @@ $Ejemplos = [ordered]@{
         'ULTIMO: DB 0'
         'TMP:    DB 0'
     )
+    # programas 1 y 2 del catálogo (enunciado 3.2, T29); los resultados
+    # esperados van en sus comentarios
+    'Programa 1 · A x B con CX y DX (desborde)' = @(
+        '; PROD = A x B por sumas sucesivas. AX = A, BX = B,'
+        '; CX = vueltas hechas, DX = producto. Si una suma pasa'
+        '; de 255: DESB = 1, PROD = resto mod 256 y CF = 1'
+        '; Entrada 1 (A=12, B=10): PROD = 120, DESB = 0, CF = 0'
+        '; Entrada 2 (A=30, B=10): 9a suma = 270, PROD = 14,'
+        ';   DESB = 1, CF = 1, CX = 8'
+        '        LOAD AX, [A]   ; AX = A'
+        '        LOAD BX, [B]   ; BX = B (vueltas)'
+        '        MOV CX, 0      ; CX = vueltas hechas'
+        '        MOV DX, 0      ; DX = producto'
+        'bucle:  CMP CX, BX     ; ZF=1 si CX = B'
+        '        JZ fin'
+        '        ADD DX, AX     ; CF=1 si pasa de 255'
+        '        JC desborde'
+        '        INC CX         ; INC no toca CF'
+        '        JMP bucle'
+        'desborde: MOV AX, 1    ; MOV no toca los flags'
+        '        STORE [DESB], AX'
+        'fin:    STORE [PROD], DX'
+        '        HLT'
+        ''
+        '        ORG 80h'
+        'A:      DB 12'
+        'B:      DB 10'
+        'PROD:   DB 0'
+        'DESB:   DB 0'
+    )
+    'Programa 2 · Eco del teclado en el LCD' = @(
+        '; Lee CANT teclas de la cola (E0h-E7h, 8 B) y las'
+        '; repite en el LCD 8x1. IN da 00h con la cola vacía'
+        '; y no toca los flags: CMP + JZ siguen esperando.'
+        '; 8 teclas: el LCD las muestra y el cursor vuelve a'
+        '; E8h. Con CANT = 9 la novena se teclea cuando la'
+        '; cola tiene sitio y va a la posición 0 del LCD.'
+        '        LOAD CX, [CANT] ; CX = teclas por leer'
+        'espera: IN AX, [KBD]   ; 00h si la cola está vacía'
+        '        CMP AX, 0'
+        '        JZ espera      ; vacía: seguir esperando'
+        '        OUT [LCD], AX  ; eco en el LCD'
+        '        DEC CX         ; ZF=1 al terminar'
+        '        JNZ espera'
+        '        HLT'
+        ''
+        '        ORG 80h'
+        'CANT:   DB 8'
+    )
+    # programa 3 del catálogo (enunciado 3.2, T30): fallos de página y caché
+    # con FIFO y LRU; la traza esperada está en el README (sección 7)
+    'Programa 3 · Fallos de página y caché (FIFO/LRU)' = @(
+        '; Dos vueltas por 8 páginas virtuales (código en la 0 y'
+        '; datos en 1-6 y 8) con solo 7 marcos: hay sustituciones.'
+        '; FIFO echa también la página del código; LRU la guarda.'
+        '; Esperado tras LOAD (README, sección 7, programa 3):'
+        '; FIFO: 17 fallos, 10 expulsiones, 1 write-back'
+        ';       L1I 33/8, L1D 2/14, L2 0/22 (aciertos/fallos)'
+        '; LRU:  15 fallos, 8 expulsiones, 1 write-back'
+        ';       L1I 35/6, L1D 2/14, L2 0/20'
+        '        MOV CX, 2      ; dos vueltas'
+        'vuelta: LOAD AX, [P1]  ; página 1'
+        '        LOAD BX, [P1B] ; misma línea: L1D acierta'
+        '        LOAD AX, [P2]  ; página 2'
+        '        LOAD AX, [P3]  ; página 3'
+        '        STORE [P4], BX ; página 4: queda sucia (D = 1)'
+        '        LOAD AX, [P5]  ; página 5'
+        '        LOAD AX, [P6]  ; página 6: los 7 marcos llenos'
+        '        LOAD AX, [P8]  ; página 8: hay que sustituir'
+        '        DEC CX'
+        '        JNZ vuelta'
+        '        HLT'
+        ''
+        '        ORG 020h'
+        'P1:     DB 11h'
+        'P1B:    DB 22h'
+        '        ORG 040h'
+        'P2:     DB 33h'
+        '        ORG 060h'
+        'P3:     DB 44h'
+        '        ORG 080h'
+        'P4:     DB 0'
+        '        ORG 0A0h'
+        'P5:     DB 55h'
+        '        ORG 0C0h'
+        'P6:     DB 66h'
+        '        ORG 100h'
+        'P8:     DB 77h'
+    )
 }
 
 # =====================================================================
@@ -203,7 +292,7 @@ try {
     while ($wb.Worksheets.Count -gt 1) { $wb.Worksheets.Item($wb.Worksheets.Count).Delete() }
     $ws = $wb.Worksheets.Item(1)
     $ws.Name = 'Simulador'
-    foreach ($n in @('Log', 'Teoria', '_CPU', '_RAM', '_Swap', '_Micro', '_Rutas', '_Aristas', '_Ejemplos', '_ES', '_Cache')) {
+    foreach ($n in @('Log', 'Teoria', '_CPU', '_RAM', '_Swap', '_Micro', '_Rutas', '_Aristas', '_Ejemplos', '_ES', '_Cache', '_Consola')) {
         $nueva = $wb.Worksheets.Add([System.Reflection.Missing]::Value, $wb.Worksheets.Item($wb.Worksheets.Count))
         $nueva.Name = $n
     }
@@ -506,6 +595,33 @@ try {
         $r = RangoMapa $c0 ($f0 + $fi[0]) ($c0 + 12) ($f0 + $fi[0]); $r.Merge(); $r.Value2 = $fi[1]
         $r.Font.Size = 7.5; $r.Font.Italic = $true; $r.Font.Color = (Hex2Rgb '595959')
     }
+
+    # --- consola del sistema (T44), junto al teclado y el LCD: título, 19
+    #     líneas (CONSOLA_SALIDA, las últimas del historial de _Consola),
+    #     la entrada tras «>» (CONSOLA_ENTRADA) con Send, y una pista.
+    #     Fondo negro y Consolas; ModConsola pinta cada línea con su color ---
+    $p = $pc['CELDAS_CONSOLA']; $c0 = $p.col; $f0 = $p.fila; $c1 = $c0 + $p.cols - 1
+    $r = RangoMapa $c0 $f0 $c1 ($f0 + $p.filas - 1)
+    $r.Interior.Color = (Hex2Rgb '0C0C0C'); $r.Font.Name = 'Consolas'; $r.Font.Size = 8.5; $r.Font.Color = (Hex2Rgb 'D0D0D0')
+    $r = RangoMapa $c0 $f0 $c1 $f0; $r.Merge(); $r.Value2 = 'System console · AYUDA / HELP lists the commands'
+    $r.Interior.Color = (Hex2Rgb '262626'); $r.Font.Color = (Hex2Rgb 'FFFFFF'); $r.Font.Bold = $true; $r.Font.Name = 'Segoe UI'; $r.Font.Size = 9.5
+    for ($k = 1; $k -le 19; $k++) {
+        $m = RangoMapa $c0 ($f0 + $k) $c1 ($f0 + $k); $m.Merge(); $m.HorizontalAlignment = -4131; $m.ShrinkToFit = $true
+    }
+    $r = RangoMapa $c0 ($f0 + 1) $c1 ($f0 + 19)
+    [void]$wb.Names.Add('CONSOLA_SALIDA', "='Simulador'!" + $r.Address(), $false)
+    $r = Celda $c0 ($f0 + 20); $r.Value2 = '>'; $r.Font.Color = (Hex2Rgb '4EC94E'); $r.Font.Bold = $true; $r.HorizontalAlignment = -4152
+    $r = RangoMapa ($c0 + 1) ($f0 + 20) ($c1 - 3) ($f0 + 20); $r.Merge()
+    $r.Interior.Color = (Hex2Rgb '1A1A1A'); $r.Font.Color = (Hex2Rgb '4EC94E'); $r.ShrinkToFit = $true
+    $r.Borders.LineStyle = 1; $r.Borders.Color = (Hex2Rgb '4EC94E')
+    [void]$wb.Names.Add('CONSOLA_ENTRADA', "='Simulador'!" + $r.Cells(1, 1).Address(), $false)
+    $rb = RangoMapa ($c1 - 2) ($f0 + 20) $c1 ($f0 + 20)
+    $sh = Nuevo-Boton $ws 'BTN_CONSOLA_ENVIAR' ([double]$rb.Left + 2) ([double]$rb.Top + 1) ([double]$rb.Width - 4) ([double]$rb.Height - 2) 'Send' 'Btn_ConsolaEnviar' '2DA865'
+    $sh.TextFrame2.TextRange.Font.Size = 8.5
+    $r = RangoMapa $c0 ($f0 + 21) $c1 ($f0 + 21); $r.Merge(); $r.ShrinkToFit = $true; $r.Font.Size = 7.5; $r.Font.Color = (Hex2Rgb '9E9E9E')
+    $r.Value2 = 'Enter or Send runs the command · green ok · cyan info · amber warning · red error'
+    $hc = $wb.Worksheets.Item('_Consola')
+    Set-Valor $hc.Range('A1') 'texto'; Set-Valor $hc.Range('B1') 'tipo'; $hc.Range('D1').Value2 = 0
 
     # --- cachés (T24), en su zona: L1I, L1D y L2 como tablas TAG | DATA.
     #     Fila 0: nombre, indicador HIT/MISS (CACHE_<nivel>_IND) y contadores
@@ -1195,7 +1311,7 @@ try {
     $te.Columns(1).ColumnWidth = [double]12; $te.Columns(2).ColumnWidth = [double]18; $te.Columns(3).ColumnWidth = [double]7
     $te.Columns(4).ColumnWidth = [double]26; $te.Columns(5).ColumnWidth = [double]16; $te.Columns(6).ColumnWidth = [double]18
 
-    foreach ($n in @('_CPU', '_RAM', '_Swap', '_Micro', '_Rutas', '_Aristas', '_Ejemplos', '_ES', '_Cache')) {
+    foreach ($n in @('_CPU', '_RAM', '_Swap', '_Micro', '_Rutas', '_Aristas', '_Ejemplos', '_ES', '_Cache', '_Consola')) {
         $wb.Worksheets.Item($n).Visible = 2      # xlSheetVeryHidden
     }
     $ws.Tab.Color = (Hex2Rgb '1F3864'); $te.Tab.Color = (Hex2Rgb '2D6A4A')
@@ -1231,6 +1347,7 @@ try {
     $cs.ControlFormat.Value = -4146       # xlOff: la vista solo se mueve si lo pides
     $res = $xl.Run('Ui_Inicializar')
     Write-Host "Inicializacion: $res"
+    [void]$xl.Run('ConsolaReiniciar')     # consola del sistema vacía con su saludo (T44)
     $wb.Save()
     $wb.Close($false)
     Write-Host "OK -> $Salida"

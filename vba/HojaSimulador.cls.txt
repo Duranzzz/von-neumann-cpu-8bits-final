@@ -13,6 +13,8 @@ Option Explicit
 '     la cola de E0h-E7h (ModES); la celda queda vacia para seguir.
 '   - El bufer de video (E8h-EFh) es la pantalla del LCD: editarlo en la
 '     matriz la repinta.
+'   - Consola del sistema (T44): Enter en CONSOLA_ENTRADA ejecuta la orden
+'     (ModConsola) y la celda queda vacia para la siguiente.
 '   - Catalogo del disco (T28): elegir un programa en el desplegable o
 '     hacer clic en su fila de la lista lo marca como el elegido.
 ' =====================================================================
@@ -50,6 +52,17 @@ Private Sub Worksheet_Change(ByVal Target As Range)
         Application.EnableEvents = False
         SwapPintarTodo
         Estado T("El swap no se edita a mano: lo llenan LOAD y la paginaci~on."), True
+        GoTo fin
+    End If
+
+    Set zona = Intersect(Target, Me.Range("CONSOLA_ENTRADA").MergeArea)
+    If Not zona Is Nothing Then
+        Application.EnableEvents = False
+        s = CStr(Me.Range("CONSOLA_ENTRADA").Value)
+        Me.Range("CONSOLA_ENTRADA").MergeArea.ClearContents
+        Application.EnableEvents = True
+        ConsolaEjecutar s
+        Me.Range("CONSOLA_ENTRADA").Select
         GoTo fin
     End If
 
