@@ -634,11 +634,8 @@ try {
         $sh = Nueva-Caja $ws $r.n (PX $r.x) (PY $r.y) (PL $r.w) (PL $r.h) 'FFFFFF' $PAL.RES_LINE 0.75 5
         $sh.Line.DashStyle = 4
         $sh.Fill.Transparency = 0.35
-        if ($r.tri) { Set-Texto $sh $r.t (6.5 * $FS) $true $PAL.RES_TXT 2 $false 3 }
-        else {
-            Set-Texto $sh $r.t (8 * $FS) $false $PAL.RES_TXT 2 $true 3
-            $sh.TextFrame2.TextRange.Font.Italic = -1
-        }
+        Set-Texto $sh $r.t (8 * $FS) $false $PAL.RES_TXT 2 $true 3
+        $sh.TextFrame2.TextRange.Font.Italic = -1
     }
 
     # --- bus externo: carriles con su nombre y la nota de la reserva ---
@@ -656,6 +653,14 @@ try {
         $sh = Nueva-Caja $ws $tg.n (PX $tg.x) (PY $tg.y) (PL $tg.w) (PL $tg.h) 'F2F2F2' $tg.color 0.75 5
         Set-Texto $sh $tg.t (7 * $FS) $true '7F7F7F' 2
     }
+    # buffers tri-estado (T13): todos en «Z»; ModBus los pinta en cada micro-operación
+    foreach ($tb in $Triestado) {
+        $anchoTri = if ($tb.w) { $tb.w } else { $TriGeo.w }
+        $sh = Nueva-Caja $ws $tb.n (PX $tb.x) (PY $tb.y) (PL $anchoTri) (PL $TriGeo.h) 'F2F2F2' '7F7F7F' 0.5 5
+        Set-Texto $sh 'Z' (6.5 * $FS) $true '7F7F7F' 2 $false 3 'Consolas'
+    }
+    $tn = $TriNota
+    [void](Nueva-Etiqueta $ws $tn.n (PX $tn.x) (PY $tn.y) (PL $tn.w) (PL $tn.h) $tn.t (7.5 * $FS) $false '595959' 1 $true 1)
 
     # --- guías: caminos reservados de los flujos que aún no se animan ---
     foreach ($gd in $Guias) {
