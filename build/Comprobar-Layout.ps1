@@ -46,6 +46,7 @@ foreach ($e in $Etiquetas) { $hojas += Rect $e.n $e.x $e.y $e.w $e.h }
 foreach ($e in $BusExterno.etiquetas) { $hojas += Rect $e.n $e.x $e.y $e.w $e.h }
 foreach ($tb in $Triestado) { $hojas += Rect $tb.n $tb.x $tb.y $(if ($tb.w) { $tb.w } else { $TriGeo.w }) $TriGeo.h }
 $hojas += Rect $TriNota.n $TriNota.x $TriNota.y $TriNota.w $TriNota.h
+$hojas += Rect $PanelControl.n $PanelControl.x $PanelControl.y $PanelControl.w $PanelControl.h
 
 # 1. sin solapes
 for ($i = 0; $i -lt $hojas.Count; $i++) {
@@ -84,6 +85,7 @@ foreach ($r in $Reservas) {
 #    (el ancho del título se estima: unas 6,6 unidades por carácter)
 $obstaculos = @($Reservas | ForEach-Object { Rect $_.n $_.x $_.y $_.w $_.h })
 $obstaculos += @($Triestado | ForEach-Object { Rect $_.n $_.x $_.y $(if ($_.w) { $_.w } else { $TriGeo.w }) $TriGeo.h })
+$obstaculos += Rect $PanelControl.n $PanelControl.x $PanelControl.y $PanelControl.w $PanelControl.h
 foreach ($z in @($Zonas) + @($Paneles)) {
     if (-not $z.titulo) { continue }
     $tx = if ($z.tx) { $z.tx } else { $z.x }
