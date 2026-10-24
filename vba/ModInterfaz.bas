@@ -210,7 +210,7 @@ End Sub
 
 ' Tabla de la ISA en la hoja Teoria, generada desde ModISA (una sola fuente)
 Public Sub TeoriaEscribirISA()
-    Dim ws As Worksheet, f As Long, ops As Variant, k As Long, i As TInstr, flags As String
+    Dim ws As Worksheet, f As Long, ops As Variant, k As Long, i As TInstr, fl As String
     Set ws = ThisWorkbook.Worksheets("Teoria")
     f = ws.Range("ISA_INICIO").Row
     ' hasta 256 opcodes mas la cabecera
@@ -227,17 +227,17 @@ Public Sub TeoriaEscribirISA()
     ops = IsaListaOpcodes()
     For k = LBound(ops) To UBound(ops)
         i = IsaInfo(ops(k))
-        flags = ""
-        If InStr(i.Flags, "Z") > 0 Then flags = flags & "ZF "
-        If InStr(i.Flags, "C") > 0 Then flags = flags & "CF "
-        If InStr(i.Flags, "S") > 0 Then flags = flags & "SF "
-        If InStr(i.Flags, "O") > 0 Then flags = flags & "OF "
-        If flags = "" Then flags = "-"
+        fl = ""
+        If InStr(i.Flags, "Z") > 0 Then fl = fl & "ZF "
+        If InStr(i.Flags, "C") > 0 Then fl = fl & "CF "
+        If InStr(i.Flags, "S") > 0 Then fl = fl & "SF "
+        If InStr(i.Flags, "O") > 0 Then fl = fl & "OF "
+        If fl = "" Then fl = "-"
         ws.Cells(f + 1 + k, 1).Value = "'" & HexH(ops(k))
         ws.Cells(f + 1 + k, 2).Value = IsaFormato(ops(k))
         ws.Cells(f + 1 + k, 3).Value = i.Bytes
         ws.Cells(f + 1 + k, 4).Value = T(i.Desc)
-        ws.Cells(f + 1 + k, 5).Value = Trim$(flags)
+        ws.Cells(f + 1 + k, 5).Value = Trim$(fl)
         ws.Cells(f + 1 + k, 6).Value = IsaModo(ops(k))
     Next k
 End Sub
@@ -339,11 +339,11 @@ fallo:
 End Function
 
 ' Escribe un registro como el Sequencer (RegEscribir) y devuelve
-' "valor leido | texto de su chip". Con valor < 0 solo lee.
-Public Function Test_Reg(ByVal nombre As String, ByVal valor As Long) As String
+' "valor leido | texto de su chip". Con v < 0 solo lee.
+Public Function Test_Reg(ByVal reg As String, ByVal v As Long) As String
     On Error GoTo fallo
-    If valor >= 0 Then RegEscribir nombre, valor
-    Test_Reg = RegLeer(nombre) & " | " & Forma(ChipDe(nombre)).TextFrame2.TextRange.Text
+    If v >= 0 Then RegEscribir reg, v
+    Test_Reg = RegLeer(reg) & " | " & Forma(ChipDe(reg)).TextFrame2.TextRange.Text
     Exit Function
 fallo:
     Test_Reg = "ERR " & Err.Description

@@ -69,8 +69,8 @@ Public Sub CpuSet(ByVal r As Long, ByVal v As Variant)
 End Sub
 
 ' Fila de estado de un registro visible por su nombre
-Public Function FilaReg(ByVal nombre As String) As Long
-    Select Case UCase$(nombre)
+Public Function FilaReg(ByVal reg As String) As Long
+    Select Case UCase$(reg)
         Case "PC": FilaReg = R_PC
         Case "IROP": FilaReg = R_IROP
         Case "IRARG", "IR": FilaReg = R_IRARG
@@ -89,11 +89,11 @@ Public Function FilaReg(ByVal nombre As String) As Long
     End Select
 End Function
 
-Public Function RegLeer(ByVal nombre As String) As Long
+Public Function RegLeer(ByVal reg As String) As Long
     Dim f As Long
-    f = FilaReg(nombre)
+    f = FilaReg(reg)
     If f = 0 Then RegLeer = 1: Exit Function        ' la constante "1" de INC/DEC
-    If f < 0 Then Err.Raise vbObjectError + 1, "RegLeer", "Registro desconocido: " & nombre
+    If f < 0 Then Err.Raise vbObjectError + 1, "RegLeer", "Registro desconocido: " & reg
     RegLeer = CpuNum(f) And RegMascara(f)
 End Function
 
@@ -103,36 +103,36 @@ Private Function RegMascara(ByVal fila As Long) As Long
 End Function
 
 ' Escribe un registro (8 bits; 9 el MAR) y refresca su chip en el diagrama
-Public Sub RegEscribir(ByVal nombre As String, ByVal v As Long)
+Public Sub RegEscribir(ByVal reg As String, ByVal v As Long)
     Dim f As Long
-    f = FilaReg(nombre)
+    f = FilaReg(reg)
     If f > 0 Then v = v And RegMascara(f)
-    If f <= 0 Then Err.Raise vbObjectError + 2, "RegEscribir", "Registro no escribible: " & nombre
+    If f <= 0 Then Err.Raise vbObjectError + 2, "RegEscribir", "Registro no escribible: " & reg
     CpuSet f, v
-    RegPintar nombre
-    If UCase$(nombre) = "MAR" Then MemVentana v
+    RegPintar reg
+    If UCase$(reg) = "MAR" Then MemVentana v
 End Sub
 
 ' True para los registros de proposito general (AX, BX, CX, DX)
-Public Function EsRegGeneral(ByVal nombre As String) As Boolean
-    Select Case UCase$(nombre)
+Public Function EsRegGeneral(ByVal reg As String) As Boolean
+    Select Case UCase$(reg)
         Case "AX", "BX", "CX", "DX": EsRegGeneral = True
     End Select
 End Function
 
 ' Texto del chip de un registro
-Public Function RegTexto(ByVal nombre As String) As String
+Public Function RegTexto(ByVal reg As String) As String
     Dim v As Long
-    Select Case UCase$(nombre)
+    Select Case UCase$(reg)
         Case "AX", "BX", "CX", "DX"
-            v = RegLeer(nombre)
+            v = RegLeer(reg)
             RegTexto = HexH(v) & " (" & v & ")"
         Case "IROP", "IRARG", "IR"
             RegTexto = TextoIR()
         Case "MAR"
-            RegTexto = HexV(RegLeer(nombre))
+            RegTexto = HexV(RegLeer(reg))
         Case Else
-            RegTexto = HexH(RegLeer(nombre))
+            RegTexto = HexH(RegLeer(reg))
     End Select
 End Function
 
@@ -147,27 +147,27 @@ Public Function TextoIR() As String
     TextoIR = Hex2(op) & " " & Hex2(CpuNum(R_IRARG))
 End Function
 
-Public Sub RegPintar(ByVal nombre As String)
-    Select Case UCase$(nombre)
+Public Sub RegPintar(ByVal reg As String)
+    Select Case UCase$(reg)
         Case "IROP", "IRARG", "IR": FijarTexto "VAL_IR", TextoIR()
         Case "ALU", "UNO": ' sin chip propio
-        Case Else: FijarTexto "VAL_" & UCase$(nombre), RegTexto(nombre)
+        Case Else: FijarTexto "VAL_" & UCase$(reg), RegTexto(reg)
     End Select
 End Sub
 
 ' =====================================================================
 '  FLAGS
 ' =====================================================================
-Public Sub FlagEscribir(ByVal nombre As String, ByVal b As Boolean)
+Public Sub FlagEscribir(ByVal flag As String, ByVal b As Boolean)
     Dim r As Long, s As Shape
-    Select Case nombre
+    Select Case flag
         Case "ZF": r = R_ZF
         Case "CF": r = R_CF
         Case "SF": r = R_SF
         Case "OF": r = R_OF
     End Select
     CpuSet r, IIf(b, 1, 0)
-    Set s = Forma("FLAG_" & nombre)
+    Set s = Forma("FLAG_" & flag)
     If s Is Nothing Then Exit Sub
     s.TextFrame2.TextRange.Text = IIf(b, "1", "0")
     If b Then
@@ -179,8 +179,8 @@ Public Sub FlagEscribir(ByVal nombre As String, ByVal b As Boolean)
     End If
 End Sub
 
-Public Function FlagLeer(ByVal nombre As String) As Boolean
-    Select Case nombre
+Public Function FlagLeer(ByVal flag As String) As Boolean
+    Select Case flag
         Case "ZF": FlagLeer = (CpuNum(R_ZF) = 1)
         Case "CF": FlagLeer = (CpuNum(R_CF) = 1)
         Case "SF": FlagLeer = (CpuNum(R_SF) = 1)

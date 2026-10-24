@@ -47,9 +47,9 @@ Public Function MemRead(ByVal direccion As Long) As Long
     MemRead = CLng(Val(CStr(ThisWorkbook.Worksheets(HOJA_RAM).Cells(direccion + 1, 1).Value))) And &HFF
 End Function
 
-Public Sub MemWrite(ByVal direccion As Long, ByVal valor As Long)
+Public Sub MemWrite(ByVal direccion As Long, ByVal v As Long)
     direccion = direccion And &HFF
-    ThisWorkbook.Worksheets(HOJA_RAM).Cells(direccion + 1, 1).Value = valor And &HFF
+    ThisWorkbook.Worksheets(HOJA_RAM).Cells(direccion + 1, 1).Value = v And &HFF
     MemPintar direccion
     If Abs(direccion - AccesoDireccionFisica(CpuNum(R_MAR))) <= 4 Then MemVentana CpuNum(R_MAR)
 End Sub
@@ -243,15 +243,15 @@ End Sub
 
 ' Resalta (o no) la fila del MAR en la ventana del diagrama
 Public Sub MemVentanaResaltar(ByVal tipo As String)
-    Dim n As Variant, s As Shape, color As Long
+    Dim n As Variant, s As Shape, tinte As Long
     Select Case tipo
-        Case "R": color = RGB(255, 230, 153)
-        Case "W": color = RGB(248, 203, 173)
-        Case Else: color = RGB(255, 242, 204)
+        Case "R": tinte = RGB(255, 230, 153)
+        Case "W": tinte = RGB(248, 203, 173)
+        Case Else: tinte = RGB(255, 242, 204)
     End Select
     For Each n In Array("MEMW_D4", "MEMW_H4", "MEMW_B4")
         Set s = Forma(CStr(n))
-        If Not s Is Nothing Then s.Fill.ForeColor.RGB = color
+        If Not s Is Nothing Then s.Fill.ForeColor.RGB = tinte
     Next n
 End Sub
 
@@ -259,7 +259,7 @@ End Sub
 '  INSPECTOR (celda seleccionada de la matriz)
 ' =====================================================================
 Public Sub MemInspeccionar(ByVal direccion As Long)
-    Dim v As Long, ws As Worksheet, desc As String, tipo As String, op As Long
+    Dim v As Long, ws As Worksheet, detalle As String, tipo As String, op As Long
     Set ws = Sim()
     direccion = direccion And &HFF
     v = MemRead(direccion)
@@ -267,19 +267,19 @@ Public Sub MemInspeccionar(ByVal direccion As Long)
 
     Select Case tipo
         Case "I"
-            desc = T("Instrucci~on: ") & IsaTexto(v, MemRead(direccion + 1))
+            detalle = T("Instrucci~on: ") & IsaTexto(v, MemRead(direccion + 1))
         Case "O"
             op = MemRead(direccion - 1)
-            desc = T("Operando de ") & IsaTexto(op, v)
+            detalle = T("Operando de ") & IsaTexto(op, v)
         Case "D"
-            desc = "Dato (DB)"
+            detalle = "Dato (DB)"
         Case Else
             If IsaExiste(v) And direccion \ PAG_TAM <> MARCO_ES And v <> 0 Then
-                desc = T("Como instrucci~on ser~ia: ") & IsaTexto(v, MemRead(direccion + 1))
+                detalle = T("Como instrucci~on ser~ia: ") & IsaTexto(v, MemRead(direccion + 1))
             ElseIf v = 0 Then
-                desc = T("Libre (00h = HLT si se ejecutara)")
+                detalle = T("Libre (00h = HLT si se ejecutara)")
             Else
-                desc = "Dato"
+                detalle = "Dato"
             End If
     End Select
 
@@ -289,7 +289,7 @@ Public Sub MemInspeccionar(ByVal direccion As Long)
     ws.Range("INSP_HEX").Value = "'" & HexH(v)
     ws.Range("INSP_BIN").Value = "'" & Bin8(v) & "b"
     ws.Range("INSP_DEC").Value = "'" & v & T("   (con signo: ") & ConSigno(v) & ")"
-    ws.Range("INSP_MNEM").Value = desc
+    ws.Range("INSP_MNEM").Value = detalle
     Application.EnableEvents = True
 End Sub
 

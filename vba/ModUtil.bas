@@ -137,27 +137,27 @@ End Function
 ' =====================================================================
 '  HOJAS
 ' =====================================================================
-Public Function Hoja(ByVal nombre As String) As Worksheet
-    Set Hoja = ThisWorkbook.Worksheets(nombre)
+Public Function Hoja(ByVal nombreHoja As String) As Worksheet
+    Set Hoja = ThisWorkbook.Worksheets(nombreHoja)
 End Function
 
 Public Function Sim() As Worksheet
     Set Sim = ThisWorkbook.Worksheets(HOJA_SIM)
 End Function
 
-Public Function Forma(ByVal nombre As String) As Shape
+Public Function Forma(ByVal nombreForma As String) As Shape
     Dim s As Shape
     On Error Resume Next
-    Set s = Sim().Shapes(nombre)
+    Set s = Sim().Shapes(nombreForma)
     On Error GoTo 0
     Set Forma = s
 End Function
 
 ' OJO: el parametro no puede llamarse "t": VBA unifica las mayusculas de
 ' cada nombre en todo el proyecto y la funcion T() pasaria a guardarse t()
-Public Sub FijarTexto(ByVal nombre As String, ByVal texto As String)
+Public Sub FijarTexto(ByVal nombreForma As String, ByVal texto As String)
     Dim s As Shape
-    Set s = Forma(nombre)
+    Set s = Forma(nombreForma)
     If s Is Nothing Then Exit Sub
     s.TextFrame2.TextRange.Text = texto
 End Sub
