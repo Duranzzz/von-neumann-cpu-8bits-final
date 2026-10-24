@@ -88,15 +88,6 @@ $Global:Paneles = @(
 $Global:Reservas = @(
     # CPU
     @{ n = 'RES_CW';       x = 1473; y = 228;  w = 282; h = 170; t = 'Control word · micro-palabra: En/Ld bits, MEM_R/W, IO_R/W, ALU op (T14)' }
-    # buffers tri-estado (T13): un indicador 1/0/Z junto al ramal de cada emisor
-    @{ n = 'RES_TRI_PC';   x = 1843; y = 414;  w = 22;  h = 14;  t = 'Z'; tri = $true }
-    @{ n = 'RES_TRI_IR';   x = 1889; y = 414;  w = 22;  h = 14;  t = 'Z'; tri = $true }
-    @{ n = 'RES_TRI_ALU';  x = 2108; y = 414;  w = 22;  h = 14;  t = 'Z'; tri = $true }
-    @{ n = 'RES_TRI_AX';   x = 1933; y = 442;  w = 22;  h = 14;  t = 'Z'; tri = $true }
-    @{ n = 'RES_TRI_BX';   x = 2021; y = 442;  w = 22;  h = 14;  t = 'Z'; tri = $true }
-    @{ n = 'RES_TRI_CX';   x = 2093; y = 442;  w = 22;  h = 14;  t = 'Z'; tri = $true }
-    @{ n = 'RES_TRI_DX';   x = 2197; y = 442;  w = 22;  h = 14;  t = 'Z'; tri = $true }
-    @{ n = 'RES_TRI_MDR';  x = 2323; y = 442;  w = 22;  h = 14;  t = 'Z'; tri = $true }
     # disco y memoria virtual
     @{ n = 'RES_CATALOGO'; x = 60;   y = 80;   w = 540; h = 220; t = 'Program catalog · list, open, verify, load, save as (T28)' }
     # cachés
@@ -106,6 +97,44 @@ $Global:Reservas = @(
     # entrada / salida
     @{ n = 'RES_CONSOLA';  x = 2520; y = 780;  w = 420; h = 440; t = 'System console · 18+ lines, input and Send (T44)' }
 )
+
+# --- buffers tri-estado (T13): un indicador por componente de cada bus ----
+#   ModBus pinta su estado en cada micro-operación: el valor en naranja si
+#   pone el dato en su bus (Enable = 1), «Ld» en verde si lo carga (Load = 1)
+#   y «Z» en gris si está desconectado. w = ancho si no es el de TriGeo.
+$Global:TriGeo = @{ w = 22; h = 14 }
+$Global:Triestado = @(
+    # bus interno de datos: junto al ramal de cada componente
+    @{ n = 'TRI_PC';      x = 1843; y = 414 }
+    @{ n = 'TRI_IR';      x = 1889; y = 414 }
+    @{ n = 'TRI_ALU';     x = 2108; y = 414 }
+    @{ n = 'TRI_REN1';    x = 2162; y = 414 }
+    @{ n = 'TRI_REN2';    x = 2254; y = 414 }
+    @{ n = 'TRI_AX';      x = 1933; y = 442 }
+    @{ n = 'TRI_BX';      x = 2021; y = 442 }
+    @{ n = 'TRI_CX';      x = 2093; y = 442 }
+    @{ n = 'TRI_DX';      x = 2197; y = 442 }
+    @{ n = 'TRI_MDR';     x = 2323; y = 442 }
+    # camino interno de direcciones: PC e IR -> MAR
+    @{ n = 'TRI_PCA';     x = 1813; y = 380 }
+    @{ n = 'TRI_IRA';     x = 1771; y = 380 }
+    @{ n = 'TRI_MAR';     x = 1735; y = 462 }
+    # bus externo: salidas del MAR y del MDR, Unidad de Control, MMU, RAM,
+    # caché, teclado y LCD (junto a su enganche con los carriles)
+    @{ n = 'TRI_MARX';    x = 1779; y = 537 }
+    @{ n = 'TRI_MDRX';    x = 2293; y = 537 }
+    @{ n = 'TRI_CU';      x = 1494; y = 560; w = 40 }
+    @{ n = 'TRI_MMU_VA';  x = 1034; y = 563 }
+    @{ n = 'TRI_MMU_PA';  x = 964;  y = 563 }
+    @{ n = 'TRI_RAM_A';   x = 799;  y = 744 }
+    @{ n = 'TRI_RAM_D';   x = 950;  y = 744 }
+    @{ n = 'TRI_CACHE_A'; x = 1704; y = 744 }
+    @{ n = 'TRI_CACHE_D'; x = 1744; y = 744 }
+    @{ n = 'TRI_KBD_D';   x = 2324; y = 744 }
+    @{ n = 'TRI_LCD_D';   x = 2090; y = 744 }
+)
+$Global:TriNota = @{ n = 'LBL_TRI_NOTA'; x = 1161; y = 540; w = 320; h = 32
+    t = 'Tri-state buffers (small boxes): value = Enable, drives its bus · Ld = Load, takes the bus value · Z = high impedance. An active bus has exactly one driver.' }
 
 # --- paneles de celdas dentro del mapa ------------------------------------
 #   col/fila = esquina en la rejilla del mapa; cols/filas = tamaño
