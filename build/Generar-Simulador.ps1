@@ -467,6 +467,37 @@ try {
     $nt.Font.Size = 7.5; $nt.Font.Italic = $true; $nt.Font.Color = (Hex2Rgb '595959'); $nt.ShrinkToFit = $true
     [void]$wb.Names.Add('TABLA_FILAS', "='Simulador'!" + $tf.Address(), $false)
 
+    # --- MMU (T19), bajo la tabla de marcos: la traducción del último acceso ---
+    #   fila 0 título y cuenta (MMU_CUENTA) | 1 cabecera | 2-3 VA, VPN, offset,
+    #   PFN y PA en hexadecimal y en binario (MMU_CAMPOS, 2 × 12; cada campo
+    #   ocupa las columnas 0-2, 3-4, 5-6, 7-8 y 9-11) | 4 cálculo (MMU_CALC) |
+    #   5 aviso (MMU_AVISO). Los valores y colores los pinta ModVirtual
+    $p = $pc['CELDAS_MMU']; $c0 = $p.col; $f0 = $p.fila
+    $r = RangoMapa $c0 $f0 ($c0 + 6) $f0; $r.Merge(); $r.Value2 = 'MMU · VA → PA'
+    $r.Font.Size = 10.5; $r.Font.Bold = $true; $r.Font.Color = (Hex2Rgb '1F6377')
+    $r = RangoMapa ($c0 + 7) $f0 ($c0 + 11) $f0; $r.Merge(); $r.HorizontalAlignment = -4152
+    $r.Font.Size = 8; $r.Font.Color = (Hex2Rgb '595959'); $r.ShrinkToFit = $true
+    [void]$wb.Names.Add('MMU_CUENTA', "='Simulador'!" + $r.Cells(1, 1).Address(), $false)
+    $bb = (RangoMapa $c0 $f0 ($c0 + 11) $f0).Borders.Item(9); $bb.LineStyle = 1; $bb.Weight = -4138; $bb.Color = (Hex2Rgb '1F6377')
+    foreach ($cm in @(@(0, 2, 'VA'), @(3, 4, 'VPN'), @(5, 6, 'offset'), @(7, 8, 'PFN'), @(9, 11, 'PA'))) {
+        for ($q = 1; $q -le 3; $q++) { [void](RangoMapa ($c0 + $cm[0]) ($f0 + $q) ($c0 + $cm[1]) ($f0 + $q)).Merge() }
+        (Celda ($c0 + $cm[0]) ($f0 + 1)).Value2 = $cm[2]
+    }
+    $cab = RangoMapa $c0 ($f0 + 1) ($c0 + 11) ($f0 + 1)
+    $cab.Font.Bold = $true; $cab.Font.Size = 8.5; $cab.HorizontalAlignment = -4108
+    $cab.Interior.Color = (Hex2Rgb '1F6377'); $cab.Font.Color = (Hex2Rgb 'FFFFFF')
+    $mc = RangoMapa $c0 ($f0 + 2) ($c0 + 11) ($f0 + 3)
+    $mc.Font.Name = 'Consolas'; $mc.HorizontalAlignment = -4108; $mc.Interior.Color = (Hex2Rgb 'FFFFFF')
+    $mc.Borders.LineStyle = 1; $mc.Borders.Color = (Hex2Rgb 'C9D8DD')
+    $r = RangoMapa $c0 ($f0 + 2) ($c0 + 11) ($f0 + 2); $r.Font.Size = 10; $r.Font.Bold = $true
+    (RangoMapa $c0 ($f0 + 3) ($c0 + 11) ($f0 + 3)).Font.Size = 8
+    Ocultar-AvisoTexto $ws $mc.Address()
+    [void]$wb.Names.Add('MMU_CAMPOS', "='Simulador'!" + $mc.Address(), $false)
+    foreach ($fi in @(@(4, 'MMU_CALC'), @(5, 'MMU_AVISO'))) {
+        $r = RangoMapa $c0 ($f0 + $fi[0]) ($c0 + 11) ($f0 + $fi[0]); $r.Merge(); $r.Font.Size = 8; $r.ShrinkToFit = $true
+        [void]$wb.Names.Add($fi[1], "='Simulador'!" + $r.Cells(1, 1).Address(), $false)
+    }
+
     # --- log de micro-operaciones, junto a la CPU (fórmulas sobre la hoja
     #     Log: lo más reciente arriba) ---
     $p = $pc['CELDAS_LOG']; $c0 = $p.col; $f0 = $p.fila
@@ -812,6 +843,8 @@ try {
     $swp.Range('G1:G16').Value2 = -1
     $swp.Range('I1').Value2 = 0
     $swp.Range('I2').Value2 = -1
+    # MMU (T19): I3 = traducciones, I4 = páginas ausentes (P = 0)
+    $swp.Range('I3:I4').Value2 = 0
 
     $mic = $wb.Worksheets.Item('_Micro')
     $enc = @('fase', 'codigo', 'texto', 'accion', 'arg1', 'arg2')
