@@ -33,11 +33,16 @@ Option Explicit
 '  MEMREAD y MEMWRITE pasan por la interfaz de acceso (ModAcceso); tipo =
 '  ACC_INSTR en la busqueda de la instruccion (F2, D3) y ACC_DATO en E2.
 '  IOREAD e IOWRITE (T27) no pasan por ella: el puerto va en el bus de
-'  direcciones y la linea es IO_R o IO_W. Para la micro-palabra (T14):
+'  direcciones y la linea es IO_R o IO_W. En la micro-palabra (T14):
 '    IOREAD   IO_R + En_KBD + Ld_MDR   el teclado pone la cabeza de su cola
 '                                      en el bus de datos (00h si esta vacia)
 '    IOWRITE  IO_W + En_MDR + Ld_LCD   el latch del LCD toma el dato del MDR
 '  En_KBD y Ld_LCD vuelven a 0 al empezar la micro-operacion siguiente.
+'
+'  Micro-palabra (T14): al terminar cada micro-operacion, ControlEmitir
+'  (ModControl) deriva de su accion el vector horizontal de 32 senales,
+'  pinta el panel y la fila del Log lleva la palabra en hex, binario y
+'  vertical.
 ' =====================================================================
 
 Private Const N_MAX_MICRO As Long = 40
@@ -454,6 +459,7 @@ Private Sub MicroEjecutar(ByVal k As Long)
             detalle = "IO_W port=" & Hex0x(d) & " Ld_LCD=1 <- MDR=" & Hex0x(v)
     End Select
 
+    ControlEmitir accion, a1, a2           ' micro-palabra de este pulso (ModControl)
     LogAgregar fase, codigo, texto, detalle
 End Sub
 
@@ -517,10 +523,11 @@ End Function
 ' =====================================================================
 '  LOG DE MICRO-OPERACIONES (hoja Log)
 '  A # | B instr | C fase | D micro | E operacion | F detalle |
-'  G..N PC IR MAR MDR AX BX CX DX | O..R ZF CF SF OF | S linea formateada
+'  G..N PC IR MAR MDR AX BX CX DX | O..R ZF CF SF OF | S linea formateada |
+'  T..V micro-palabra: horizontal en hex y en binario, y vertical (T14)
 ' =====================================================================
 Public Sub LogAgregar(ByVal fase As String, ByVal codigo As String, ByVal texto As String, ByVal detalle As String)
-    Dim ws As Worksheet, n As Long, f As Long, linea As String, fila(1 To 19) As Variant
+    Dim ws As Worksheet, n As Long, f As Long, linea As String, fila(1 To 22) As Variant, cw As String
     Set ws = Hoja(HOJA_LOG)
     n = CpuNum(R_LOGN) + 1
     CpuSet R_LOGN, n
@@ -536,7 +543,9 @@ Public Sub LogAgregar(ByVal fase As String, ByVal codigo As String, ByVal texto 
     fila(13) = Hex0x(CpuNum(R_CX)): fila(14) = Hex0x(CpuNum(R_DX))
     fila(15) = CpuNum(R_ZF): fila(16) = CpuNum(R_CF): fila(17) = CpuNum(R_SF): fila(18) = CpuNum(R_OF)
     fila(19) = linea
-    ws.Range(ws.Cells(f, 1), ws.Cells(f, 19)).Value = fila
+    cw = ControlPalabra()
+    fila(20) = ControlHex(cw): fila(21) = ControlBin(cw): fila(22) = ControlHex(ControlCodificar(cw))
+    ws.Range(ws.Cells(f, 1), ws.Cells(f, 22)).Value = fila
     ' el IR ("10 00") si parece un numero en configuraciones regionales que
     ' separan los miles con espacio: se marca el aviso como ignorado
     On Error Resume Next
@@ -546,7 +555,7 @@ End Sub
 
 Public Sub LogLimpiar()
     With Hoja(HOJA_LOG)
-        .Range("A2:S" & .Rows.Count).ClearContents
+        .Range("A2:V" & .Rows.Count).ClearContents
     End With
     CpuSet R_LOGN, 0
 End Sub

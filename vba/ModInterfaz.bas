@@ -150,6 +150,7 @@ End Sub
 Public Sub VistaInicial()
     ApagarRutas
     AluSenalesReposo
+    ControlReiniciar                   ' micro-palabra a cero (ModControl)
     FaseMostrar ""
     FijarTexto "SEC_TXT", "READY"
     Hoja(HOJA_MICRO).Range("A2:F41").ClearContents

@@ -86,8 +86,6 @@ $Global:Paneles = @(
 #   Las de fuera de la CPU están alineadas a la rejilla, así que pueden
 #   llenarse con celdas o con formas.
 $Global:Reservas = @(
-    # CPU
-    @{ n = 'RES_CW';       x = 1473; y = 228;  w = 282; h = 170; t = 'Control word · micro-palabra: En/Ld bits, MEM_R/W, IO_R/W, ALU op (T14)' }
     # disco y memoria virtual
     @{ n = 'RES_CATALOGO'; x = 60;   y = 80;   w = 540; h = 220; t = 'Program catalog · list, open, verify, load, save as (T28)' }
     # entrada / salida
@@ -299,12 +297,25 @@ $Global:Etiquetas = @(
     @{ n = 'LBL_G_ENS';  x = 6;    y = 404; w = 52;  h = 14; t = 'ensamblador';         size = 7;  bold = $false; color = '595959' }
 )
 
-# --- micro-órdenes del secuenciador hacia la micro-palabra (RES_CW) ------
-$Global:MicroFlechas = @()
-for ($i = 0; $i -lt 8; $i++) {
-    $mx = 1587 + $i * 16.5
-    $Global:MicroFlechas += , @{ n = "MICRO_$i"; pts = @(@($mx, 184), @($mx, 224)) }
-}
+# --- micro-palabra (T14): el panel de la Control word bajo el Sequencer ---
+#   Una caja por bit del vector horizontal, 8 por fila, del bit 31 al 0
+#   (los nombres, en el orden de ModControl), y debajo la palabra en hex y
+#   binario (CW_HEX) y la vertical (CW_VERT). ModControl pinta cada bit en
+#   cada micro-operación: naranja En, verde Ld, morado MEM/IO, azul la ALU.
+#   La flecha baja del Sequencer al panel.
+$Global:PanelControl = @{ n = 'PANEL_CW'; x = 1473; y = 228; w = 282; h = 170 }
+$Global:ControlNombres = @('En_PC', 'Ld_PC', 'Ld_MAR', 'MEM_R', 'MEM_W', 'Ld_MDR', 'En_MDR', 'Ld_IR',
+    'Ld_IRop', 'En_IR', 'Ld_TMP1', 'Ld_TMP2', 'SEL_A', 'SEL_B', 'ALU_OP2', 'ALU_OP1',
+    'ALU_OP0', 'Ld_ALU', 'Ld_FLG', 'En_ALU', 'Ld_AX', 'En_AX', 'Ld_BX', 'En_BX',
+    'Ld_CX', 'En_CX', 'Ld_DX', 'En_DX', 'IO_R', 'IO_W', 'En_KBD', 'Ld_LCD')
+$Global:ControlBits = @{ x = 1478; y = 248; w = 33; h = 24; sepX = 1.5; sepY = 2; porFila = 8 }
+$Global:ControlTextos = @(
+    @{ n = 'CW_TITULO';  x = 1478; y = 231; w = 272; h = 14; size = 8;   bold = $true;  color = '2C4A7A'; t = 'Control word (micro-palabra) · 32 bits, 1 = active' }
+    @{ n = 'CW_HEX';     x = 1478; y = 353; w = 272; h = 13; size = 7;   bold = $true;  color = '1F3864'; t = 'H 0x00000000 · 0000 0000 0000 0000 0000 0000 0000 0000' }
+    @{ n = 'CW_VERT';    x = 1478; y = 367; w = 272; h = 13; size = 7;   bold = $false; color = '1F3864'; t = 'V 0x0000 = EMISOR -, DESTINO -, ALU -, MEM/IO 0000' }
+    @{ n = 'CW_LEYENDA'; x = 1478; y = 382; w = 272; h = 12; size = 6.5; bold = $false; color = '6B7280'; t = 'orange En (drives) · green Ld (loads) · purple MEM/IO line · blue ALU' }
+)
+$Global:ControlFlecha = @{ n = 'CW_FLECHA'; pts = @(@(1645, 184), @(1645, 228)) }
 
 # =====================================================================
 #  CAMINOS RESERVADOS: puntos de conexión, guías y flujos
