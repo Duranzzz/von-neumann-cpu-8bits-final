@@ -104,7 +104,7 @@ Public Sub Btn_Reset()
     LogLimpiar
     VistaInicial
     Application.ScreenUpdating = True
-    Estado T("RESET: registros y PC a cero. La memoria conserva su contenido (LOAD recarga el programa).")
+    Estado T("RESET: registros y PC a cero. Las p~aginas modificadas vuelven al swap, que conserva el programa, y los marcos 0-6 quedan a 00h (LOAD recarga el programa).")
     Exit Sub
 fallo:
     ErrorInterno "RESET"
