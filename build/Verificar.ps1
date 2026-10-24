@@ -665,6 +665,64 @@ try {
     [void]$xl.Run('Btn_Reset')
     Comprobar 'RESET: cola vacía y E0h-E7h a 00h' ("{0} | {1} | {2} | aviso «{3}»" -f $xl.Run('TecladoEstado'), (ColaRamT25), $xl.Run('Test_TecladoPanel'), $ws.Range('KBD_AVISO').Text) 'H=0 T=0 N=0 | | 00 00 00 00 00 00 00 00 | . . . . . . . . | HT . . . . . . . | 0 / 8 | EMPTY | aviso «»'
 
+    Write-Host "`n15. MMU: traducción de cada acceso (T19)"
+    # MmuEstado da la última traducción; Test_MmuPanel, el panel entero:
+    # estado | binario (VA = VPN offset / VPN / offset / PFN / PA = PFN offset)
+    # | cálculo | aviso | cuenta | on u off. FilaTablaT19 lee del panel de la
+    # tabla VPN | P | PFN | D | R | FIFO | LRU
+    function FilaTablaT19([int]$vpn) {
+        $fila = $ws.Range('TABLA_FILAS').Rows($vpn + 1)
+        return ((1, 4, 5, 6, 7, 8, 10 | ForEach-Object { [string]$fila.Cells(1, $_).Text }) -join ' | ')
+    }
+    [void]$xl.Run('Test_Cargar', '2. c = a + b (diapositiva C++ y ASM)')
+    Comprobar 'T19 · tras LOAD, panel vacío' ([string]$xl.Run('Test_MmuPanel')) '-- |  | PA = PFN * 32 + offset | No access yet: every page starts with P = 0 | Accesses 0 * faults 0 | off'
+    # tabla conocida y llamadas directas a la MMU (casos de #19)
+    foreach ($parT19 in @(@(0, 3), @(1, 5), @(9, 2), @(15, 6))) { [void]$xl.Run('TablaCargar', $parT19[0], $parT19[1]) }
+    $vasT19 = @(0x000, 0x01F, 0x020, 0x13A, 0x1FF)
+    $trT19 = $vasT19 | ForEach-Object { '{0:X3}h->{1:X2}h' -f $_, [int]$xl.Run('MmuTraducir', $_, $false) }
+    Comprobar 'T19 · cinco traducciones' ($trT19 -join ' ') '000h->60h 01Fh->7Fh 020h->A0h 13Ah->5Ah 1FFh->DFh'
+    Comprobar 'T19 · panel tras 1FFh' ([string]$xl.Run('Test_MmuPanel')) 'VA 1FFh VPN 15 off 31 PFN 6 PA DFh | 1111 11111 / 1111 / 11111 / 110 / 110 11111 | PA = PFN * 32 + offset = 6 * 32 + 31 = DFh * read | Page 15 in frame 6 * R = 1 | Accesses 5 * faults 0 | on'
+    $consT19 = $vasT19 | ForEach-Object { '{0:X2}h' -f [int]$xl.Run('AccesoDireccionFisica', $_) }
+    Comprobar 'T19 · la consulta no cuenta' ("{0} | {1}" -f ($consT19 -join ' '), $xl.Run('MmuContadores')) '60h 7Fh A0h 5Ah DFh | T=5 F=0'
+    Comprobar 'T19 · R = 1 y D = 0 tras leer' ((0, 1, 9, 15 | ForEach-Object { FilaTablaT19 $_ }) -join ' || ') '0 | 1 | 3 | 0 | 1 | 1 | T 1 || 1 | 1 | 5 | 0 | 1 | 2 | T 1 || 9 | 1 | 2 | 0 | 1 | 3 | T 1 || 15 | 1 | 6 | 0 | 1 | 4 | T 1'
+    # página ausente: provisional hasta #20 (su marco de carga, sin copiar);
+    # la 15 no recibe el marco 7 de E/S y sigue con P = 0
+    [void]$xl.Run('Btn_Reset')
+    $paT19 = '{0:X2}h' -f [int]$xl.Run('MmuTraducir', 0x13A, $true)
+    Comprobar 'T19 · página 9 ausente' ("{0} | {1} | {2}" -f $paT19, (FilaTablaT19 9), ($ws.Range('MMU_AVISO').Text)) '3Ah | 9 | 1 | 1 | 1 | 1 | 1 | T * | Page fault (P = 0) * provisional until #20: frame 1, no swap copy'
+    $paT19 = '{0:X2}h' -f [int]$xl.Run('MmuTraducir', 0x1F0, $true)
+    Comprobar 'T19 · página 15 sin marco' ("{0} | {1} | {2} | {3}" -f $paT19, (FilaTablaT19 15), $xl.Run('MmuContadores'), $xl.Run('Test_MmuPanel')) 'F0h | 15 | 0 | - | 0 | 0 | - | - | T=2 F=2 | VA 1F0h VPN 15 off 16 PFN - PA F0h | 1111 10000 / 1111 / 10000 / --- / 111 10000 | No PFN: the 8 low bits give the cell F0h * write | Page 15: P = 0 and frame 7 is for I/O, so no frame (until #20) | Accesses 2 * faults 2 | on'
+    # ejecución real: lectura y luego escritura en la página 4; D = 1 solo
+    # tras la escritura (E2 del LOAD = T 13, S1 del STORE = T 28)
+    [void]$xl.Run('Test_Programa', 'LOAD AX, [80h]|STORE [81h], AX|HLT|ORG 80h|DB 7', 13)
+    Comprobar 'T19 · LOAD [80h]: E2 lee la página 4' ("{0} || {1} || {2}" -f (FilaTablaT19 0), (FilaTablaT19 4), $xl.Run('Test_MmuPanel')) '0 | 1 | 0 | 0 | 1 | 1 | T 8 || 4 | 1 | 4 | 0 | 1 | 2 | T 13 || VA 080h VPN 4 off 0 PFN 4 PA 80h | 0100 00000 / 0100 / 00000 / 100 / 100 00000 | PA = PFN * 32 + offset = 4 * 32 + 0 = 80h * read | Page fault (P = 0) * provisional until #20: frame 4, no swap copy | Accesses 3 * faults 2 | on'
+    [void]$xl.Run('Test_Correr', 15)
+    Comprobar 'T19 · STORE [81h]: S1 pone D = 1' ("{0} || {1} || {2}" -f (FilaTablaT19 0), (FilaTablaT19 4), $xl.Run('Test_MmuPanel')) '0 | 1 | 0 | 0 | 1 | 1 | T 22 || 4 | 1 | 4 | 1 | 1 | 2 | T 28 || VA 081h VPN 4 off 1 PFN 4 PA 81h | 0100 00001 / 0100 / 00001 / 100 / 100 00001 | PA = PFN * 32 + offset = 4 * 32 + 1 = 81h * write | Page 4 in frame 4 * R = 1, D = 1 (write) | Accesses 6 * faults 2 | on'
+    Comprobar 'T19 · el bus conserva VA y PA' ("{0} | M[81h] = {1:X2}" -f $xl.Run('BusEstado'), $xl.Run('Test_Mem', 0x81)) 'MEM_W VA 081h PA 81h W 07h | M?81h? = 07'
+    [void]$xl.Run('Test_Correr', 1)
+    Comprobar 'T19 · sin acceso (F1), panel en gris' ([string]$xl.Run('Test_MmuPanel')) 'VA 081h VPN 4 * | off'
+    # la ejecución sigue la tabla: con la página 9 en el marco 5, LOAD [125h] lee A5h
+    [void]$xl.Run('Test_Programa', 'LOAD AX, [125h]|HLT', 0)
+    [void]$xl.Run('TablaCargar', 9, 5)
+    [void]$xl.Run('MemWrite', 0xA5, 0x3C)
+    [void]$xl.Run('Test_Correr', 13)
+    Comprobar 'T19 · LOAD [125h] con la página 9 en M5' ("{0} | {1} | {2}" -f $xl.Run('MmuEstado'), $xl.Run('BusEstado'), (FilaTablaT19 9)) 'VA 125h VPN 9 off 5 PFN 5 PA A5h | MEM_R VA 125h PA A5h R 3Ch | 9 | 1 | 5 | 0 | 1 | 1 | T 13'
+    [void]$xl.Run('Test_Correr', 1)
+    Comprobar 'T19 · AX recibe el byte de A5h' ([string]$xl.Run('Test_Regs')) 'AX=60 *'
+    # dos páginas con el mismo marco de carga (4 y 12): la segunda saca a la
+    # primera de la tabla; la residencia sigue siendo una sola
+    $resT19 = [string]$xl.Run('Test_Programa', 'LOAD AX, [80h]|LOAD BX, [181h]|HLT|ORG 80h|DB 1|ORG 181h|DB 2', 200)
+    $marco4T19 = $ws.Range('MEM_MARCOS').Cells(9, 1).Text -replace "`n", ' '
+    Comprobar 'T19 · páginas 4 y 12 en el marco 4' ("{0} | {1} || {2} || {3} | {4}" -f ($resT19 -replace ' CX=.*$', ''), (FilaTablaT19 4), (FilaTablaT19 12), $marco4T19, $xl.Run('MmuContadores')) 'OK | AX=1 BX=2 | 4 | 0 | - | 0 | 0 | - | - || 12 | 1 | 4 | 0 | 1 | 3 | T * || M4 P12 | T=7 F=3'
+    # el inspector y la ventana de memoria consultan sin contar ni marcar
+    $antesT19 = "{0} | {1}" -f $xl.Run('MmuContadores'), (FilaTablaT19 12)
+    [void]$xl.Run('MemInspeccionar', 0x81)
+    [void]$xl.Run('MemVentana', 0x181)
+    Comprobar 'T19 · el inspector no cuenta' ("{0} | {1}" -f $xl.Run('MmuContadores'), (FilaTablaT19 12)) $antesT19
+    Comprobar 'T19 · inspector de la celda 81h' ([string]$ws.Range('INSP_DIR').Value2) '*VA 081h y 181h'
+    [void]$xl.Run('Btn_Reset')
+    Comprobar 'T19 · RESET vacía panel y cuenta' ("{0} | {1} | {2}" -f $xl.Run('MmuEstado'), $xl.Run('MmuContadores'), (FilaTablaT19 12)) '-- | T=0 F=0 | 12 | 0 | - | 0 | 0 | - | -'
+
     Write-Host "`n16. Cachés L1I, L1D y L2 (T23)"
     # CacheUltimo da el resultado de un acceso en L1 y en L2 y quién lo
     # atendió; CacheEstado, la dirección inicial de cada línea válida (en L2,
