@@ -1054,8 +1054,13 @@ try {
     Comprobar 'T24 · ejemplo 1: contadores y tasas' $ctaT24 (('L1I', 'L1D', 'L2' | ForEach-Object { TasaT24 $_ }) -join ' || ')
     Comprobar 'T24 · ejemplo 1: líneas = caché' ("{0} {1} {2}" -f (LineaPanelT24 'L1I' 0), (LineaPanelT24 'L1D' 0), ((0..3 | ForEach-Object { LineaPanelT24 'L2' $_ }) -join ' ')) 'igual igual *'
     [void]$xl.Run('Btn_Reset')
-    $cpuHoja.Range('B24').Value2 = $animabaT24
+    # [bool] (T47): tras la sección 19, el enlace COM de PowerShell rechaza
+    # («Specified cast is not valid») volver a escribir en Value2 el Boolean
+    # leído de Excel, aunque B24 vale True igual que sin la 19; un Boolean
+    # nuevo con el mismo valor sí se escribe
+    $cpuHoja.Range('B24').Value2 = [bool]$animabaT24
     Comprobar 'T24 · RESET vacía los paneles' ("{0} || {1}" -f $xl.Run('Test_CachePanel', 'L1D'), $ws.Range('CACHE_RAM').Text) "- | $ceroT24 | H 0 . M 0 . - % || RAM: 0 lines read (0 B) · 0 bytes written · I/O frame 0 (no cache)"
+    Comprobar 'T24 · ajuste de animación restaurado' ("{0} = {1}" -f $cpuHoja.Range('B24').Value2, $animabaT24) ("{0} = {0}" -f $animabaT24)
 
     Write-Host "`n21. Instrucciones IN y OUT (T27)"
     # IN reg, [KBD] (B0h-B3h) y OUT [LCD], reg (B4h-B7h): 1 byte, ciclo de
