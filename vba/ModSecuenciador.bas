@@ -261,7 +261,8 @@ Private Sub MicroEjecutar(ByVal k As Long)
 
         ' d = direccion virtual (MAR, 9 bits); pa = la celda fisica que le
         ' corresponde (sin MMU, sus 8 bits bajos). Read y Write son las
-        ' primitivas de la RAM, asi que llevan la direccion fisica.
+        ' primitivas de la RAM, asi que llevan la direccion fisica. El ciclo
+        ' del bus externo (ModBus): direccion y MEM_R o MEM_W, y luego el dato.
         Case "MEMREAD"
             d = CpuNum(R_MAR)
             v = AccesoLeer(d, a1)
@@ -270,11 +271,13 @@ Private Sub MicroEjecutar(ByVal k As Long)
             Narrar fase & " | " & texto & T(": direcci~on virtual ") & HexV(d) & T(" -> celda ") & HexH(pa) & _
                    ". Read(" & HexH(pa) & T("): el Selector localiza la celda y su contenido (") & HexH(v) & _
                    T(") llega al MDR por el bus de datos.")
+            BusCiclo "MEM_R", pa, d
             Transferir "MAR>SEL", HexH(pa)
             RegEscribir "SEL", pa
             Transferir "SEL>MEM", HexH(pa)
             MemMarcarAcceso pa, "R"
             MemVentanaResaltar "R"
+            BusDato v
             Transferir "MEM>MDR", HexH(v)
             RegEscribir "MDR", v
             Destello "VAL_MDR"
@@ -286,9 +289,11 @@ Private Sub MicroEjecutar(ByVal k As Long)
             pa = AccesoDireccionFisica(d)
             Narrar fase & " | " & texto & T(": direcci~on virtual ") & HexV(d) & T(" -> celda ") & HexH(pa) & _
                    ". Write(" & HexH(pa) & ", " & HexH(v) & T("): el dato del MDR se escribe en la celda.")
+            BusCiclo "MEM_W", pa, d
             Transferir "MAR>SEL", HexH(pa)
             RegEscribir "SEL", pa
             Transferir "SEL>MEM", HexH(pa)
+            BusDato v
             Transferir "MDR>MEM", HexH(v)
             AccesoEscribir d, v
             PrimitivaMostrar "Write(" & HexH(pa) & ", " & HexH(v) & ")", "W"

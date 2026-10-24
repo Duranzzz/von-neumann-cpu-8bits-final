@@ -100,6 +100,7 @@ Public Sub ApagarRutas()
             End If
         End If
     Next r
+    BusReposo                          ' el bus externo tambien queda libre (ModBus)
 End Sub
 
 ' Enciende la ruta y, si la animacion esta activa, hace viajar el dato

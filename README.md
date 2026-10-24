@@ -180,6 +180,29 @@ flowchart LR
 `INC` y `DEC` no tocan `CF`; `AND`, `OR` y `XOR` ponen `CF = OF = 0`; `NOT`,
 `MOV`, `LOAD` y `STORE` no alteran ningún flag.
 
+**Bus interno y bus externo (#12).** El bus interno une la ALU con AX, BX,
+CX, DX, PC, IR, MAR y MDR dentro de la CPU, y sus rutas se encienden en
+naranja. El bus externo ocupa la franja central del mapa y une la CPU con la
+MMU, las cachés, la RAM y la E/S:
+
+| Bus | Carril | Sentido | Etiqueta |
+|---|---|---|---|
+| Dirección virtual | `BUSX_VA` | MAR → MMU (9 bits) | `VA 080h` |
+| Direcciones | `BUSX_DIR` | sale de la CPU (dirección física) | `PA 80h`, o `Port 00h` con `IO_R`/`IO_W` |
+| Datos | `BUSX_DATR`, `BUSX_DATW` | bidireccional: lectura hacia la CPU, escritura desde ella | `Read 07h`, `Write 0Fh` |
+| Control | `BUSX_CTL` | `MEM_R`, `MEM_W`, `IO_R`, `IO_W` y `CLK` | `MEM_R=1  MEM_W=0  IO_R=0  IO_W=0` |
+
+La etiqueta de cada bus, al final de su carril, muestra el valor en cada
+micro-operación: en azul marino si el bus está en uso y en gris en reposo.
+El carril es discontinuo cuando está libre y continuo cuando está en uso.
+`CLK` es el pulso de cada ciclo; su cuenta está en el reloj (`T n`).
+
+Solo `MEMREAD` (F2, D3 y el E2 de `LOAD`) y `MEMWRITE` (el S1 de `STORE`)
+abren un ciclo de bus. Las demás micro-operaciones (la ALU, los `XFER` entre
+registros, `DECODE`) dejan libre todo el bus externo. `ModBus` ofrece
+`BusCiclo`, `BusDato`, `BusLinea` y `BusEstado` para los buffers tri-estado
+(#13), la micro-palabra (#14) e `IN`/`OUT` (#27).
+
 ---
 
 ## 3. Ciclo de instrucción
@@ -875,6 +898,7 @@ vba/
 ├── ModEnsamblador.bas     Ensamblador de dos pasadas y ejemplos
 ├── ModSecuenciador.bas    Control Unit: microprogramas y log
 ├── ModAnimacion.bas       Buses, dato viajero, paneles y velocidad
+├── ModBus.bas             Bus externo: ciclos de bus, carriles y etiquetas
 ├── ModVista.bas           Vistas del mapa y seguimiento de la acción
 ├── ModInterfaz.bas        Botones y API de pruebas
 ├── ModUtil.bas            Formatos, tiempos y textos

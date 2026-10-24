@@ -493,6 +493,11 @@ try {
     $nt = $BusExterno.nota
     $sh = Nueva-Etiqueta $ws 'LBL_BUSX_NOTA' (PX $nt.x) (PY $nt.y) (PL $nt.w) (PL 11) $nt.t (7.5 * $FS) $false $PAL.RES_TXT 3
     $sh.TextFrame2.TextRange.Font.Italic = -1
+    # etiquetas de valor (T12): en reposo, gris; ModBus las pinta en cada ciclo de bus
+    foreach ($tg in $BusExterno.etiquetas) {
+        $sh = Nueva-Caja $ws $tg.n (PX $tg.x) (PY $tg.y) (PL $tg.w) (PL $tg.h) 'F2F2F2' $tg.color 0.75 5
+        Set-Texto $sh $tg.t (7 * $FS) $true '7F7F7F' 2
+    }
 
     # --- guías: caminos reservados de los flujos que aún no se animan ---
     foreach ($gd in $Guias) {
