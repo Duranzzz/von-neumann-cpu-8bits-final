@@ -1375,6 +1375,70 @@ try {
     Comprobar 'T28 · Delete (limpieza)' ("{0} | {1}" -f $xl.Run('CatalogoBorrar', $nomT28), @(([string]$xl.Run('CatalogoListar')).Split('|')).Count) 'OK Prueba T28 borrado del catálogo | 5'
     Comprobar 'T28 · botones del panel' ((@('BTN_CAT_ABRIR', 'BTN_CAT_VERIFICAR', 'BTN_CAT_CARGAR', 'BTN_CAT_GUARDAR') | ForEach-Object { $ws.Shapes.Item($_).OnAction -replace '^.*!', '' }) -join ' ') 'Btn_CatAbrir Btn_CatVerificar Btn_CatCargar Btn_CatGuardar'
 
+    Write-Host "`n31. Consola del sistema (T44)"
+    # Test_Consola ejecuta una orden y devuelve sus líneas («OK: …»,
+    # «INFO: …», «AVISO: …» o «ERR: …», sin la de la orden); cada orden llama
+    # a la rutina de su botón o panel. Test_ConsolaPantalla(0) da «líneas
+    # del historial | filas | texto | color» de la última fila de la pantalla
+    $cpuT44 = $wb.Worksheets.Item('_CPU')
+    $animabaT44 = $cpuT44.Range('B24').Value2
+    $cpuT44.Range('B24').Value2 = $false
+    function UltimaT44 { [string]$xl.Run('Test_ConsolaPantalla', 0) }
+    # swap (A: bytes, K: origen I/O/D) y tabla de marcos (C:G)
+    function FotoT44 { $sw = $wb.Worksheets.Item('_Swap'); "{0}|{1}|{2}" -f (($sw.Range('A1:A512').Value2 | ForEach-Object { [int]$_ }) -join ','), (($sw.Range('K1:K512').Value2 | ForEach-Object { [string]$_ }) -join ','), (($sw.Range('C1:G16').Value2 | ForEach-Object { [string]$_ }) -join ',') }
+    [void]$xl.Run('Test_Cargar', '1. Multiplicación por sumas sucesivas')
+    $ayudaT44 = [string]$xl.Run('Test_Consola', 'AYUDA')
+    $faltanT44 = @('AYUDA / HELP', 'LIMPIAR / CLEAR', 'ESTADO / STATUS', 'CATALOGO / CATALOG', 'ABRIR / OPEN n', 'VERIFICAR / VERIFY', 'CARGAR / LOAD', 'PASO / STEP [n]', 'INSTR ', 'EJECUTAR / RUN', 'PAUSA / PAUSE', 'RESET ', 'REG / REGS', 'MEM dir [n]', 'PAGINAS / PAGES', 'CACHE ', 'TECLA / KEY texto') | Where-Object { -not $ayudaT44.Contains($_) }
+    Comprobar 'T44 · AYUDA lista las 17 órdenes' ("{0} líneas | faltan «{1}»" -f @($ayudaT44.Split('|')).Count, ($faltanT44 -join ', ')) '18 líneas | faltan «»'
+    Comprobar 'T44 · orden desconocida: rojo con AYUDA' ("{0} | color {1}" -f $xl.Run('Test_Consola', 'FOO 1'), ((UltimaT44) -replace '^.* \| ', '')) 'ERR: Orden desconocida: FOO. Escribe AYUDA para ver las órdenes. | color 5592575'
+    [void]$xl.Run('Test_Consola', 'LIMPIAR')
+    Comprobar 'T44 · LIMPIAR' (UltimaT44) '0 | 19 | *'
+    Comprobar 'T44 · CATALOGO' ([string]$xl.Run('Test_Consola', 'CATALOGO')) 'INFO: ? ?1? 1. Multiplicación por sumas sucesivas | INFO: ? ?2? 2. c = a + b (diapositiva C++ y ASM) | *| INFO: ABRIR n lo abre en el editor; ver el panel del catálogo en el disco.'
+    Comprobar 'T44 · ABRIR 2 (Open del catálogo)' ("{0} | {1}" -f $xl.Run('Test_Consola', 'ABRIR 2'), $ws.Range('EJEMPLO_SEL').Text) 'OK: 2. c = a + b (diapositiva C++ y ASM) abierto en el editor: 11 líneas. Verify lo comprueba y Load lo carga. | ver el editor y el catálogo | 2. c = a + b (diapositiva C++ y ASM)'
+    Comprobar 'T44 · OPEN fuera de rango' ([string]$xl.Run('Test_Consola', 'OPEN 99')) 'ERR: No hay programa 99: CATALOGO lista *.'
+    Comprobar 'T44 · VERIFY' ([string]$xl.Run('Test_Consola', 'VERIFY')) 'OK: verificación correcta: 11 bytes, sin errores (no se ha cargado nada) | ver el editor (línea marcada si hay error)'
+    # CARGAR deja el mismo swap y la misma tabla de marcos que el botón Load
+    [void]$xl.Run('Btn_CatCargar')
+    $botonT44 = FotoT44
+    $cargarT44 = [string]$xl.Run('Test_Consola', 'CARGAR')
+    Comprobar 'T44 · CARGAR = Load del catálogo' ("{0} | {1}" -f ((FotoT44) -eq $botonT44), $cargarT44) 'True | OK: CARGAR → 11 bytes cargados en las páginas virtuales: STEP o RUN | páginas del swap: 0, 4 (P = 0); ver la tabla de marcos y el swap.'
+    Comprobar 'T44 · PASO 3 (STEP ×3)' ([string]$xl.Run('Test_Consola', 'PASO 3')) 'OK: PASO → 3 micro-operación(es); la última: FETCH F3 IR ← MDR | PC=00h | ver el Log y el diagrama'
+    Comprobar 'T44 · STEP 2 (alias)' ([string]$xl.Run('Test_Consola', 'STEP 2')) 'OK: PASO → 2 micro-operación(es); la última: FETCH F5 PC ← ALU | PC=01h | ver el Log y el diagrama'
+    Comprobar 'T44 · INSTR (STEP INSTR)' ([string]$xl.Run('Test_Consola', 'INSTR')) 'OK: INSTR → 9 micro-operación(es); la última: STORE S1 AX ← MDR | PC=02h | ver el Log y el diagrama'
+    Comprobar 'T44 · RUN hasta HLT' ("{0} | M[82h] = {1}" -f $xl.Run('Test_Consola', 'RUN'), $xl.Run('Test_MemV', 0x82)) 'OK: EJECUTAR → * micro-operación(es); la última: * | PC=* | ver el Log y el diagrama | INFO: CPU detenida: * | M?82h? = 8'
+    Comprobar 'T44 · PAUSA sin RUN en marcha' ([string]$xl.Run('Test_Consola', 'PAUSE')) 'AVISO: PAUSA → no hay un RUN en marcha; solo detiene un RUN (como el botón PAUSE).'
+    Comprobar 'T44 · RESET (botón RESET), en verde' ("{0} | color {1}" -f $xl.Run('Test_Consola', 'RESET'), ((UltimaT44) -replace '^.* \| ', '')) 'OK: RESET: registros y PC a cero; las páginas modificadas vuelven al swap y los marcos 0-6 a 00h. Ver la CPU y la tabla de marcos. | color 5163342'
+    Comprobar 'T44 · REG' ([string]$xl.Run('Test_Consola', 'REGS')) 'INFO: AX=00h BX=00h CX=00h DX=00h | PC=00h IR=00 -- MAR=000h MDR=00h | INFO: ZF=0 CF=0 SF=0 OF=0 | ver los registros y los flags de la CPU'
+    Comprobar 'T44 · ESTADO' ([string]$xl.Run('Test_Consola', 'STATUS')) 'INFO: PC=00h IR=00 -- MAR=000h | fase READY | instr 0 | ciclos 0 | INFO: Programa elegido: 2. c = a + b (diapositiva C++ y ASM) | hay un programa cargado | ver la CPU y la barra de estado'
+    Comprobar 'T44 · MEM (el write-back de RESET)' ([string]$xl.Run('Test_Consola', 'MEM 80h 3')) 'INFO: MEM 080h: 05 03 08 | INFO: página 4 solo en el swap (ver el panel del swap)'
+    Comprobar 'T44 · MEM con error' ([string]$xl.Run('Test_Consola', 'MEM 2FFh')) "ERR: MEM: dirección inválida '2FFh' (000h-1FFh)."
+    Comprobar 'T44 · PAGINAS' ([string]$xl.Run('Test_Consola', 'PAGES')) 'INFO: ninguna página en RAM | INFO: F=0 E=0 W=0 T=0 F=0 | política * | ver la tabla de marcos'
+    Comprobar 'T44 · CACHE' ([string]$xl.Run('Test_Consola', 'CACHE')) 'INFO: L1I * | L1D * | L2 * | INFO: L1I 0/0 L1D 0/0 L2 0/0 RAM 0/0 E/S 0 (aciertos/fallos) | ver los paneles de caché'
+    # TECLA pasa por la cola de 8 B del teclado (T25): «abc» son 61 62 63 y
+    # la cola avanza 3; con 9 en la cola vacía entran 8 y la novena se
+    # rechaza en rojo
+    Comprobar 'T44 · TECLA abc' ("{0} | E0h-E2h {1:X2} {2:X2} {3:X2}" -f $xl.Run('Test_Consola', 'TECLA abc'), [int]$xl.Run('Test_Mem', 0xE0), [int]$xl.Run('Test_Mem', 0xE1), [int]$xl.Run('Test_Mem', 0xE2)) 'OK: TECLA → 3 de 3 en la cola (E0h-E7h): H=0 T=3 N=3 | 61 62 63 | ver el teclado | E0h-E2h 61 62 63'
+    [void]$xl.Run('Test_Consola', 'RESET')
+    Comprobar 'T44 · KEY con 9 en la cola vacía' ("{0} | color {1}" -f $xl.Run('Test_Consola', 'KEY ABCDEFGHI'), ((UltimaT44) -replace '^.* \| ', '')) "OK: TECLA → 8 de 9 en la cola (E0h-E7h): H=0 T=0 N=8 | 41 42 43 44 45 46 47 48 | ver el teclado | ERR: TECLA → 1 rechazada(s): Queue full (8 of 8): key 'I' rejected | color 5592575"
+    # Enter (evento de la hoja) y Send ejecutan lo escrito y vacían la entrada
+    $ws.Range('CONSOLA_ENTRADA').Value2 = 'CACHE'
+    Comprobar 'T44 · Enter ejecuta y vacía la entrada' ("«{0}» | {1}" -f $ws.Range('CONSOLA_ENTRADA').Text, ((UltimaT44) -replace ' \| \d+$', '')) '«» | * | 19 | L1I * (aciertos/fallos) | ver los paneles de caché'
+    $xl.EnableEvents = $false
+    $ws.Range('CONSOLA_ENTRADA').Value2 = 'REG'
+    $xl.EnableEvents = $true
+    [void]$xl.Run('Btn_ConsolaEnviar')
+    Comprobar 'T44 · Send' ("«{0}» | {1}" -f $ws.Range('CONSOLA_ENTRADA').Text, ((UltimaT44) -replace ' \| \d+$', '')) '«» | * | 19 | ZF=0 CF=0 SF=0 OF=0 | ver los registros y los flags de la CPU'
+    Comprobar 'T44 · 19 líneas a la vista y más en el historial' ([bool]([int](((UltimaT44) -split ' \| ')[0]) -gt 19)) 'True'
+    # los eventos del editor, la matriz y el catálogo siguen funcionando
+    $ws.Range('EDITOR_COD').Cells(1, 1).Value2 = '; editado'
+    $editorT44 = [string]$ws.Range('ESTADO').Text
+    $ws.Range('MEM_GRID').Cells(1, 2).Value2 = 'A5'
+    $ws.Range('EJEMPLO_SEL').Value2 = '3. Mayor de dos números (CMP + JC)'
+    Comprobar 'T44 · eventos de editor, matriz y catálogo' ("{0} | M[01h] {1:X2} | {2}" -f $editorT44, [int]$xl.Run('Test_Mem', 1), ([string]$xl.Run('Test_CatalogoPanel') -replace '^.*\|\| ', '')) 'Programa modificado*| M?01h? A5 | elegida 3'
+    $docT44 = [string]$xl.Run('Doc_ConsolaMarkdown')
+    Comprobar 'T44 · referencia para el manual (T38)' ("{0} filas | {1}" -f (@($docT44.Split("`n") | Where-Object { $_.StartsWith('| `') }).Count), ($docT44.Split("`n")[0])) '17 filas | | Orden | Alias | Argumentos | Qué hace |'
+    $cpuT44.Range('B24').Value2 = [bool]$animabaT44
+
     if ($Guardar) {
         [void]$xl.Run('Test_Cargar', '1. Multiplicación por sumas sucesivas')
         $wb.Save()
