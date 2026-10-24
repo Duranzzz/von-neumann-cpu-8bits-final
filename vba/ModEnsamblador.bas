@@ -182,7 +182,7 @@ End Function
 Private Function SegundaPasada(ByVal cod As Range, ByVal etiquetas As Object, _
                                ByRef total As Long, ByRef maxDir As Long, ByRef minDato As Long) As Boolean
     Dim ws As Worksheet, i As Long, k As Long, v As Long, bytesTxt As String, op As Long
-    Dim ocupado(0 To &H1FF) As Boolean, dueno(0 To 255) As Long, vals() As String, d As Long
+    Dim ocupadas(0 To &H1FF) As Boolean, dueno(0 To 255) As Long, vals() As String, d As Long
     Dim info As TInstr, tipoArg As String
 
     Set ws = Sim()
@@ -207,11 +207,11 @@ Private Function SegundaPasada(ByVal cod As Range, ByVal etiquetas As Object, _
                     If tipoArg = "MEM" And v >= &H100 Then op = op Or 4     ' bit A8
                 End If
                 bytesTxt = Hex2(op)
-                If Not Reservar(i, mLoc(i), ocupado, dueno) Then GoTo fin
+                If Not Reservar(i, mLoc(i), ocupadas, dueno) Then GoTo fin
                 MemWrite AccesoDireccionFisica(mLoc(i)), op
                 MemMarcarOrigen AccesoDireccionFisica(mLoc(i)), i, "I"
                 If mTam(i) = 2 Then
-                    If Not Reservar(i, mLoc(i) + 1, ocupado, dueno) Then GoTo fin
+                    If Not Reservar(i, mLoc(i) + 1, ocupadas, dueno) Then GoTo fin
                     MemWrite AccesoDireccionFisica(mLoc(i) + 1), v And &HFF
                     MemMarcarOrigen AccesoDireccionFisica(mLoc(i) + 1), i, "O"
                     bytesTxt = bytesTxt & " " & Hex2(v)
@@ -227,7 +227,7 @@ Private Function SegundaPasada(ByVal cod As Range, ByVal etiquetas As Object, _
                 For k = 0 To UBound(vals)
                     d = mLoc(i) + k
                     If Not Valor(i, vals(k), etiquetas, v) Then GoTo fin
-                    If Not Reservar(i, d, ocupado, dueno) Then GoTo fin
+                    If Not Reservar(i, d, ocupadas, dueno) Then GoTo fin
                     MemWrite AccesoDireccionFisica(d), v
                     MemMarcarOrigen AccesoDireccionFisica(d), i, "D"
                     bytesTxt = bytesTxt & IIf(k > 0, " ", "") & Hex2(v)
@@ -248,17 +248,17 @@ End Function
 
 ' Reserva la direccion virtual d y su celda de RAM. dueno(pa) = va + 1 de
 ' quien ocupa ya la celda (0 = libre)
-Private Function Reservar(ByVal i As Long, ByVal d As Long, ocupado() As Boolean, dueno() As Long) As Boolean
+Private Function Reservar(ByVal i As Long, ByVal d As Long, ocupadas() As Boolean, dueno() As Long) As Boolean
     Dim pa As Long
     If d > &H1FF Then Falla i, T("Se sale del espacio virtual (m~as all~a de 1FFh)"): Exit Function
-    If ocupado(d) Then Falla i, T("Solapamiento: la direcci~on ") & HexV(d) & T(" ya est~a ocupada"): Exit Function
+    If ocupadas(d) Then Falla i, T("Solapamiento: la direcci~on ") & HexV(d) & T(" ya est~a ocupada"): Exit Function
     pa = AccesoDireccionFisica(d)
     If dueno(pa) > 0 Then
         Falla i, T("La direcci~on ") & HexV(d) & T(" cae en la misma celda de RAM (") & HexH(pa) & ") que " & _
                  HexV(dueno(pa) - 1) & T(": sin MMU, cada celda guarda solo una de las dos")
         Exit Function
     End If
-    ocupado(d) = True
+    ocupadas(d) = True
     dueno(pa) = d + 1
     Reservar = True
 End Function
@@ -398,7 +398,7 @@ End Sub
 ' =====================================================================
 '  EJEMPLOS  (hoja oculta _Ejemplos: A nombre | B linea)
 ' =====================================================================
-Public Sub EjemploCargar(ByVal nombre As String)
+Public Sub EjemploCargar(ByVal titulo As String)
     Dim ws As Worksheet, r As Long, ultima As Long, k As Long, cod As Range
     Set ws = Hoja(HOJA_EJEMPLOS)
     Set cod = Sim().Range("EDITOR_COD")
@@ -410,7 +410,7 @@ Public Sub EjemploCargar(ByVal nombre As String)
     ultima = ws.Cells(ws.Rows.Count, 1).End(xlUp).Row
     k = 0
     For r = 2 To ultima
-        If CStr(ws.Cells(r, 1).Value) = nombre Then
+        If CStr(ws.Cells(r, 1).Value) = titulo Then
             k = k + 1
             If k > N_LINEAS Then Exit For
             cod.Cells(k, 1).Value = "'" & CStr(ws.Cells(r, 2).Value)

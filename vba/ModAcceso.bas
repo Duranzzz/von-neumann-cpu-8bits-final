@@ -8,7 +8,7 @@ Option Explicit
 '  las micro-operaciones MEMREAD y MEMWRITE (MicroEjecutar):
 '
 '    AccesoLeer(va, tipo) As Long   lee un byte de la direccion virtual va
-'    AccesoEscribir(va, valor)      escribe un byte (siempre es un dato)
+'    AccesoEscribir(va, v)          escribe un byte (siempre es un dato)
 '
 '    va    direccion virtual de 9 bits (000h-1FFh, ver el mapa de memoria)
 '    tipo  ACC_INSTR  busqueda de instruccion (F2, D3): ira a L1I
@@ -17,7 +17,7 @@ Option Explicit
 '  Orden de cada acceso:
 '    1. MMU    pa = AccesoTraducir(va, escritura)            MMU (T19)
 '    2. cache  AccesoCacheLeer(pa, tipo) / AccesoCacheEscribir   cache (T23)
-'    3. RAM    MemRead(pa) / MemWrite(pa, valor)
+'    3. RAM    MemRead(pa) / MemWrite(pa, v)
 '  Cada etapa tiene su propio cuerpo, abajo, y cada tarea sustituye solo
 '  el suyo. Una etapa que aun no existe es un stub que deja pasar el acceso.
 '
@@ -55,11 +55,11 @@ Public Function AccesoLeer(ByVal va As Long, ByVal tipo As String) As Long
     AccesoLeer = AccesoCacheLeer(pa, tipo)
 End Function
 
-Public Sub AccesoEscribir(ByVal va As Long, ByVal valor As Long)
+Public Sub AccesoEscribir(ByVal va As Long, ByVal v As Long)
     Dim pa As Long
     mEscrituras = mEscrituras + 1
     pa = AccesoTraducir(va, True)
-    AccesoCacheEscribir pa, valor
+    AccesoCacheEscribir pa, v
 End Sub
 
 ' La MMU avisa de que el marco pfn pasa a guardar otra pagina
@@ -110,6 +110,6 @@ Private Function AccesoCacheLeer(ByVal pa As Long, ByVal tipo As String) As Long
 End Function
 
 ' Cache (T23): write-through sin write-allocate, siempre llega a la RAM
-Private Sub AccesoCacheEscribir(ByVal pa As Long, ByVal valor As Long)
-    CacheEscribir pa, valor
+Private Sub AccesoCacheEscribir(ByVal pa As Long, ByVal v As Long)
+    CacheEscribir pa, v
 End Sub

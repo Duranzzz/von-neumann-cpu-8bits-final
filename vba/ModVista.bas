@@ -39,13 +39,13 @@ End Sub
 ' Elige el zoom con el que el rango cabe en la ventana y lo lleva a la
 ' esquina superior izquierda. Si hubiera paneles inmovilizados, descuenta
 ' su tamano.
-Public Sub VistaIr(ByVal nombre As String)
+Public Sub VistaIr(ByVal nombreRango As String)
     Dim ws As Worksheet, r As Range, ev As Boolean
     Dim anchoFijo As Double, altoFijo As Double, z As Double, zh As Double
     ev = Application.EnableEvents
     On Error GoTo fin
     Set ws = Sim()
-    Set r = ws.Range(nombre)
+    Set r = ws.Range(nombreRango)
     Application.EnableEvents = False
     If Not ActiveSheet Is ws Then ws.Activate
     With ActiveWindow

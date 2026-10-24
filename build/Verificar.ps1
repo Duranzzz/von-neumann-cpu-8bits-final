@@ -15,8 +15,8 @@
 #                          en 180h, MAR, ventana, Log e inspector, y errores
 #    8. Hoja Log           E, F y S sin recortes con los textos de los cinco
 #                          ejemplos; color de fase en todas las filas
-#    9. Código VBA         el del libro es igual a vba/ salvo mayúsculas, y T()
-#                          no se convierte en t(); avisa de otras colisiones
+#    9. Código VBA         el del libro es igual a vba/, mayúsculas incluidas:
+#                          T() no se convierte en t() y ningún nombre colisiona
 #   10. Memoria virtual    swap de 16 páginas × 32 B: bytes y panel, page-in y
 #                          page-out, residencia, RESET y LOAD (T05)
 #   11. RAM en marcos      inspector en el límite de cada marco, rótulos y
@@ -468,11 +468,11 @@ try {
         return , @($lista[0..($n - 1)])
     }
     # Cada línea distinta se clasifica por las palabras que cambian. Si es
-    # algo más que mayúsculas, o si la palabra es T, falla. Las demás
-    # colisiones de mayúsculas ya conocidas (Color, Desc, Flags, Nombre,
-    # Ocupado, Valor) se avisan sin contar como fallo, hasta que se renombren
-    # en su propia tarea.
-    $conT = @(); $otrasLineas = @(); $avisos = @{}
+    # algo más que mayúsculas, falla. Si solo cambian mayúsculas, también:
+    # T aparte, y cualquier otra palabra porque dos identificadores comparten
+    # nombre (las seis colisiones antiguas, Color, Desc, Flags, Nombre,
+    # Ocupado y Valor, se renombraron en #61 y no deben volver).
+    $conT = @(); $otrasLineas = @(); $colisiones = @{}; $lineasColision = @()
     foreach ($nom in $fuentes.Keys) {
         $fuente = SinBlancosFinales @(Get-Content $fuentes[$nom].ruta -Encoding UTF8 | Where-Object { $_ -notmatch '^Attribute\s+VB_' })
         $cm = $fuentes[$nom].comp.CodeModule
@@ -485,14 +485,19 @@ try {
             $pa = [regex]::Matches($fuente[$i], '\w+'); $pb = [regex]::Matches($enLibro[$i], '\w+')
             for ($k = 0; $k -lt $pa.Count; $k++) {
                 if ($pa[$k].Value -ceq $pb[$k].Value) { continue }
-                if ($pa[$k].Value -eq 't') { $conT += "$donde «$(([string]$enLibro[$i]).Trim())»" }
-                else { $avisos[$pa[$k].Value.ToLower()] = 1 + $avisos[$pa[$k].Value.ToLower()] }
+                if ($pa[$k].Value -eq 't') { $conT += "$donde «$(([string]$enLibro[$i]).Trim())»"; continue }
+                $w = '{0} > {1}' -f $pa[$k].Value, $pb[$k].Value
+                $colisiones[$w] = 1 + $colisiones[$w]
+                if ($lineasColision -notcontains $donde) { $lineasColision += $donde }
             }
         }
     }
     Comprobar ("T() conserva su nombre ({0} módulos)" -f $fuentes.Count) ("{0} líneas con t{1}" -f $conT.Count, $(if ($conT) { ': ' + (($conT | Select-Object -First 3) -join ' | ') })) '0 líneas con t'
     Comprobar 'Sin otras diferencias que mayúsculas' ("{0}{1}" -f $otrasLineas.Count, $(if ($otrasLineas) { ': ' + (($otrasLineas | Select-Object -First 3) -join ' | ') })) '0'
-    foreach ($w in $avisos.Keys | Sort-Object) { Write-Host ("  AVISO {0,-34} {1} apariciones cambian de mayúsculas al cargarse (otra tarea)" -f $w, $avisos[$w]) }
+    # cada grafía de vba/ que el libro cambia, con sus apariciones, y las
+    # primeras líneas afectadas
+    $resumenColisiones = ($colisiones.Keys | Sort-Object | ForEach-Object { '{0} ({1})' -f $_, $colisiones[$_] }) -join ', '
+    Comprobar 'Mismas mayúsculas en cada nombre' ("{0} líneas{1}" -f $lineasColision.Count, $(if ($lineasColision) { ": $resumenColisiones | " + (($lineasColision | Select-Object -First 3) -join ' ') })) '0 líneas'
 
     Write-Host "`n10. Memoria virtual y swap (512 B en 16 páginas)"
     [void]$xl.Run('Test_Cargar', '2. c = a + b (diapositiva C++ y ASM)')
