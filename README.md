@@ -253,6 +253,91 @@ el resultado vuelve al PC. En esa operación el Sequencer **no habilita la
 carga del registro de estado**: si el incremento cambiara ZF, un `CMP`
 seguido de `JZ` perdería su resultado al buscar el `JZ`.
 
+### Micro-palabra (#14)
+
+En cada pulso de reloj el Sequencer emite la **micro-palabra** (*control
+word*): un vector **horizontal** de 32 señales, una por bit, que habilitan
+los caminos de esa micro-operación. `ModControl` la deriva de la acción de
+la micro-operación y la pinta en el panel *Control word*, bajo el Sequencer:
+naranja las `En` (el componente pone su dato), verde las `Ld` (lo carga),
+morado las líneas de memoria y E/S, y azul la ALU. La hoja Log la guarda en
+cada fila: en hex (columna T), en binario (U) y en vertical (V).
+
+| Acción de la micro-operación | Señales activas |
+|---|---|
+| `XFER src dst` | `En_src` + `Ld_dst`; el operando, la dirección (A8, IR.op) y el puerto salen con `En_IR` |
+| `MEMREAD` | `MEM_R` + `Ld_MDR` |
+| `MEMWRITE` | `MEM_W` + `En_MDR` |
+| `IOREAD` (`IN`) | `IO_R` + `En_KBD` + `Ld_MDR` |
+| `IOWRITE` (`OUT`) | `IO_W` + `En_MDR` + `Ld_LCD` |
+| `ALU op` | `Ld_ALU`, `ALU_OP`, `SEL_A`, `SEL_B` y `Ld_FLG`. PC + 1: `SEL_A` = `SEL_B` = 1 e `INC`, sin flags; `NOT`, sin flags; `CMP` = `SUB` |
+| `JMPIF` | `En_IR` + `Ld_PC` si se cumple la condición; ninguna si no |
+| `DECODE`, `CHK`, `HALT`, `NOTA` | Ninguna: las resuelve el propio Sequencer |
+
+**Especificación**, del bit 31 al 0; todas las señales son activas en alto:
+
+| Bit | Señal | Significado | Nivel activo |
+|---:|---|---|---|
+| 31 | `En_PC` | Pone su valor: al MAR por el camino de direcciones o al bus interno | 1 (alto) |
+| 30 | `Ld_PC` | Carga el dato del bus interno | 1 (alto) |
+| 29 | `Ld_MAR` | Carga la dirección (camino de direcciones o bus interno) | 1 (alto) |
+| 28 | `MEM_R` | Línea de lectura de memoria del bus de control | 1 (alto) |
+| 27 | `MEM_W` | Línea de escritura de memoria | 1 (alto) |
+| 26 | `Ld_MDR` | Carga el dato: del bus interno o del bus de datos | 1 (alto) |
+| 25 | `En_MDR` | Pone su dato: en el bus interno o en el bus de datos | 1 (alto) |
+| 24 | `Ld_IR` | Carga el opcode | 1 (alto) |
+| 23 | `Ld_IRop` | Carga el byte de operando | 1 (alto) |
+| 22 | `En_IR` | Pone el operando, la dirección (A8, IR.op) o el puerto | 1 (alto) |
+| 21 | `Ld_TMP1` | Carga el Operand 1 de la ALU | 1 (alto) |
+| 20 | `Ld_TMP2` | Carga el Operand 2 de la ALU | 1 (alto) |
+| 19 | `SEL_A` | Selector del Operand 1: 0 = TMP1, 1 = PC | 1 (alto) |
+| 18 | `SEL_B` | Selector del Operand 2: 0 = TMP2, 1 = constante 1 | 1 (alto) |
+| 17 | `ALU_OP2` | Operación de la ALU, bit 2 (ver la tabla) | 1 (alto) |
+| 16 | `ALU_OP1` | Operación de la ALU, bit 1 | 1 (alto) |
+| 15 | `ALU_OP0` | Operación de la ALU, bit 0 | 1 (alto) |
+| 14 | `Ld_ALU` | La ALU calcula y retiene el resultado | 1 (alto) |
+| 13 | `Ld_FLG` | El registro de estado carga los flags | 1 (alto) |
+| 12 | `En_ALU` | La ALU pone el resultado en el bus interno | 1 (alto) |
+| 11 | `Ld_AX` | AX carga | 1 (alto) |
+| 10 | `En_AX` | AX pone su valor | 1 (alto) |
+| 9 | `Ld_BX` | BX carga | 1 (alto) |
+| 8 | `En_BX` | BX pone su valor | 1 (alto) |
+| 7 | `Ld_CX` | CX carga | 1 (alto) |
+| 6 | `En_CX` | CX pone su valor | 1 (alto) |
+| 5 | `Ld_DX` | DX carga | 1 (alto) |
+| 4 | `En_DX` | DX pone su valor | 1 (alto) |
+| 3 | `IO_R` | Línea de lectura de E/S | 1 (alto) |
+| 2 | `IO_W` | Línea de escritura de E/S | 1 (alto) |
+| 1 | `En_KBD` | El teclado pone la cabeza de su cola en el bus de datos | 1 (alto) |
+| 0 | `Ld_LCD` | El latch del LCD carga el dato del bus de datos | 1 (alto) |
+
+`ALU_OP` (bits 17–15): `000` ADD · `001` SUB · `010` INC · `011` DEC ·
+`100` AND · `101` OR · `110` XOR · `111` NOT.
+
+**Palabra vertical** (lámina 17): los mismos pulsos en 16 bits, con los
+campos `EMISOR` (4), `DESTINO` (4), `ALU` (4) y `MEM_R MEM_W IO_R IO_W`.
+Cada micro-operación tiene como mucho un emisor y un destino, así que
+basta con sus códigos:
+
+| Campo | Códigos |
+|---|---|
+| EMISOR | 0 ninguno · 1 PC · 2 IR · 3 MDR · 4 ALU · 5 AX · 6 BX · 7 CX · 8 DX · 9 KBD |
+| DESTINO | 0 ninguno · 1 MAR · 2 MDR · 3 IR · 4 IR.op · 5 PC · 6 TMP1 · 7 TMP2 · 8 AX · 9 BX · 10 CX · 11 DX · 12 LCD |
+| ALU | 0 ninguna · 1 ADD · 2 SUB · 3 INC · 4 DEC · 5 AND · 6 OR · 7 XOR · 8 NOT · 9 PC + 1 |
+
+Al decodificarla sale exactamente el vector horizontal. La sección 22 de
+`Verificar.ps1` lo comprueba en cada micro-operación del ejemplo 1, y también
+que los buffers tri-estado (#13) muestren los mismos emisores, destinos y
+línea de control. La regla de un solo emisor por bus es de #15.
+
+| Micro | Operación | Horizontal | Vertical | Señales |
+|---|---|---|---|---|
+| F1 | `MAR ← PC` | `0xA0000000` | `0x1100` | `En_PC`, `Ld_MAR` |
+| F2 | `MDR ← M[MAR]` | `0x14000000` | `0x0208` | `MEM_R`, `Ld_MDR` |
+| F3 | `IR ← MDR` | `0x03000000` | `0x3300` | `En_MDR`, `Ld_IR` |
+| F4 | `ALU INC` (PC + 1) | `0x000D4000` | `0x0090` | `SEL_A`, `SEL_B`, `ALU_OP1`, `Ld_ALU` |
+| F5 | `PC ← ALU` | `0x40001000` | `0x4500` | `Ld_PC`, `En_ALU` |
+
 ---
 
 ## 4. Memoria
@@ -1077,6 +1162,7 @@ vba/
 ├── ModVirtual.bas         Memoria virtual de 512 B: swap, tabla de marcos, MMU, fallos de página y sus paneles
 ├── ModEnsamblador.bas     Ensamblador de dos pasadas y ejemplos
 ├── ModSecuenciador.bas    Control Unit: microprogramas y log
+├── ModControl.bas         Micro-palabra: vector horizontal, palabra vertical, panel y Log
 ├── ModAnimacion.bas       Buses, dato viajero, paneles y velocidad
 ├── ModBus.bas             Bus externo y buffers tri-estado: ciclos, carriles, etiquetas e indicadores
 ├── ModCache.bas           Cachés L1I, L1D y L2: aciertos, fallos, contadores y sus paneles

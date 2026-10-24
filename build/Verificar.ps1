@@ -424,14 +424,15 @@ try {
 
     Write-Host "`n8. Hoja Log (anchos y colores de fase)"
     # E, F y S caben en una línea con los textos más largos de los cinco
-    # ejemplos (medidos en la sección 3); S queda dentro de su banda (A:S)
+    # ejemplos (medidos en la sección 3); S queda dentro de su banda, que
+    # sigue hasta la micro-palabra (A:V, T14)
     $nombresCol = @{ E = 'Operación'; F = 'Detalle'; S = 'Línea' }
     foreach ($col in 'E', 'F', 'S') {
         $ancho = [double]$lgHoja.Columns($col).ColumnWidth
         $cabe = if ($necesario[$col] -le $ancho) { 'cabe' } else { 'se recorta' }
         Comprobar ("Log: {0} ({1}) sin recortes" -f $col, $nombresCol[$col]) ("{0} (necesita {1:N1}, tiene {2:N1})" -f $cabe, $necesario[$col], $ancho) 'cabe*'
     }
-    Comprobar 'Log: banda y cabecera hasta S' ("{0} / {1}" -f $lgHoja.Range('A1:S1').Interior.Color, $lgHoja.Range('S1').Interior.Color) ("{0} / {0}" -f $lgHoja.Range('A1').Interior.Color)
+    Comprobar 'Log: banda y cabecera hasta V' ("{0} / {1}" -f $lgHoja.Range('A1:V1').Interior.Color, $lgHoja.Range('V1').Interior.Color) ("{0} / {0}" -f $lgHoja.Range('A1').Interior.Color)
     # color de fase en todas las filas, pares e impares: 60 micro-pasos del
     # ejemplo 1 (FETCH, DECODE, EXECUTE y STORE)
     [void]$xl.Run('Test_Cargar', '1. Multiplicación por sumas sucesivas')
@@ -1104,6 +1105,66 @@ try {
     # la hoja Teoria ya lista IN y OUT entre las instrucciones
     $teoriaT27 = $wb.Worksheets.Item('Teoria').UsedRange
     Comprobar 'T27 · IN y OUT en la hoja Teoria' ("{0} | {1}" -f ($null -ne $teoriaT27.Find('IN AX, [KBD]')), ($null -ne $teoriaT27.Find('OUT [LCD], DX'))) 'True | True'
+
+    Write-Host "`n22. Micro-palabra (T14)"
+    # Test_ControlAccion da la palabra horizontal de 32 bits de una acción y
+    # su vertical, en hex ("A0000000 1100"): la especificación del README
+    $accionesT14 = @(
+        @('F1 XFER PC>MAR',          'XFER', 'PC', 'MAR', $false, 'A0000000 1100'),
+        @('F2 MEMREAD',              'MEMREAD', 'INSTR', '', $false, '14000000 0208'),
+        @('F3 XFER MDR>IR',          'XFER', 'MDR', 'IROP', $false, '03000000 3300'),
+        @('F4 ALU PC + 1',           'ALU', 'INCPC', '', $false, '000D4000 0090'),
+        @('F5 XFER ALU>PC',          'XFER', 'ALU', 'PC', $false, '40001000 4500'),
+        @('D4 XFER MDR>IR.op',       'XFER', 'MDR', 'IRARG', $false, '02800000 3400'),
+        @('MEMWRITE (STORE)',        'MEMWRITE', '', '', $false, '0A000000 3004'),
+        @('IOREAD (IN)',             'IOREAD', '', '', $false, '0400000A 9202'),
+        @('IOWRITE (OUT)',           'IOWRITE', '', '', $false, '02000005 3C01'),
+        @('ALU ADD',                 'ALU', 'ADD', '', $false, '00006000 0010'),
+        @('ALU CMP (= SUB)',         'ALU', 'CMP', '', $false, '0000E000 0020'),
+        @('ALU INC (Op2 = 1)',       'ALU', 'INC', '', $false, '00056000 0030'),
+        @('ALU NOT (sin flags)',     'ALU', 'NOT', '', $false, '0003C000 0080'),
+        @('XFER AX>TMP1',            'XFER', 'AX', 'REN1', $false, '00200400 5600'),
+        @('XFER IR.op>AX (MOV)',     'XFER', 'IRARG', 'AX', $false, '00400800 2800'),
+        @('JMPIF con salto',         'JMPIF', '', '', $true, '40400000 2500'),
+        @('JMPIF sin salto',         'JMPIF', '', '', $false, '00000000 0000'),
+        @('DECODE: solo el Sequencer', 'DECODE', '', '', $false, '00000000 0000')
+    )
+    foreach ($ac in $accionesT14) { Comprobar ("T14 · " + $ac[0]) ([string]$xl.Run('Test_ControlAccion', $ac[1], $ac[2], $ac[3], $ac[4])) $ac[5] }
+    # controles de errores esperados: sin codificación vertical (dos
+    # emisores, o una combinación de la ALU fuera de la tabla) y un código
+    # vertical fuera de la tabla, que no activa nada
+    $dosEmT14 = '1' + ('0' * 20) + '1' + ('0' * 10)                        # En_PC y En_AX
+    $aluMalT14 = ('0' * 12) + '1' + ('0' * 4) + '1' + ('0' * 14)           # SEL_A y Ld_ALU sin INC
+    Comprobar 'T14 · sin vertical: errores esperados' ("«{0}» «{1}» | {2}" -f $xl.Run('ControlCodificar', $dosEmT14), $xl.Run('ControlCodificar', $aluMalT14), $xl.Run('ControlDecodificar', '1111111111110000')) ("«» «» | {0}" -f ('0' * 32))
+    # la búsqueda real del ejemplo 2: F1 a F5 y el panel tras F5
+    [void]$xl.Run('Test_Cargar', '2. c = a + b (diapositiva C++ y ASM)')
+    Comprobar 'T14 · F1 a F5 del ejemplo 2' ([string]$xl.Run('Test_ControlPasos', 5)) 'F1 A0000000 1100 | F2 14000000 0208 | F3 03000000 3300 | F4 000D4000 0090 | F5 40001000 4500'
+    Comprobar 'T14 · panel tras F5' ([string]$xl.Run('Test_ControlPanel')) 'Ld_PC En_ALU | H 0x40001000 · 0100 0000 0000 0000 0001 0000 0000 0000 | V 0x4500 = EMISOR ALU, DESTINO PC, ALU -, MEM/IO 0000'
+    Comprobar 'T14 · colores: En, Ld y apagado' ("{0} {1} {2}" -f $ws.Shapes.Item('CW_En_ALU').Fill.ForeColor.RGB, $ws.Shapes.Item('CW_Ld_PC').Fill.ForeColor.RGB, $ws.Shapes.Item('CW_MEM_R').Fill.ForeColor.RGB) '3243501 3506772 15921906'
+    # control negativo de la comprobación con los buses: en D1 no hay bus, y
+    # una palabra que no es la de F2 no coincide con lo que muestran en F2
+    [void]$xl.Run('Test_Cargar', '2. c = a + b (diapositiva C++ y ASM)')
+    [void]$xl.Run('Test_ControlPasos', 2)
+    $obsT14 = [string]$xl.Run('ControlObservado')
+    Comprobar 'T14 · F2: palabra = buses; otra no' ("{0} | {1}" -f ([string]$xl.Run('ControlComparable', [string]$xl.Run('ControlPalabra')) -eq $obsT14), ([string]$xl.Run('ControlComparable', [string]$xl.Run('ControlDerivar', 'MEMWRITE', '', '', $false)) -eq $obsT14)) 'True | False'
+    # ida y vuelta horizontal -> vertical -> horizontal, palabra = buses
+    # tri-estado (T13) y la fila del Log, en cada micro-operación del
+    # ejemplo 1 y de un programa con memoria, ALU, E/S y saltos
+    [void]$xl.Run('Test_Cargar', '1. Multiplicación por sumas sucesivas')
+    Comprobar 'T14 · ejemplo 1 entero' ("{0} | colisiones {1}" -f $xl.Run('Test_ControlRevisar', 20000), $xl.Run('TriColisiones')) 'OK 470 pasos, * palabras distintas | colisiones 0'
+    [void]$xl.Run('Test_Programa', 'MOV AX, 5|MOV BX, 3|STORE [90h], AX|LOAD CX, [90h]|ADD AX, BX|SUB AX, BX|AND AX, BX|OR AX, BX|XOR AX, BX|CMP AX, BX|NOT AX|INC CX|DEC DX|OUT [LCD], AX|IN BX, [KBD]|JZ fin|JMP fin|fin: HLT', 0)
+    Comprobar 'T14 · memoria, ALU, E/S y saltos' ([string]$xl.Run('Test_ControlRevisar', 20000)) 'OK * pasos, * palabras distintas'
+    # el Log: cabeceras y la primera fila (F1) en hex, binario y vertical
+    $lgT14 = $wb.Worksheets.Item('Log')
+    [void]$xl.Run('Test_Cargar', '1. Multiplicación por sumas sucesivas')
+    [void]$xl.Run('Test_Correr', 5)
+    Comprobar 'T14 · Log: columnas T, U y V' ("{0} | {1} | {2} || {3} | {4} | {5}" -f $lgT14.Range('T1').Text, $lgT14.Range('U1').Text, $lgT14.Range('V1').Text, $lgT14.Range('T2').Text, $lgT14.Range('U2').Text, $lgT14.Range('V2').Text) 'Control (hex) | Control (binario) | Vertical || 0xA0000000 | 1010 0000 0000 0000 0000 0000 0000 0000 | 0x1100'
+    # RESET deja el panel a cero
+    [void]$xl.Run('Btn_Reset')
+    Comprobar 'T14 · RESET: panel a cero' ([string]$xl.Run('Test_ControlPanel')) '- | H 0x00000000 · 0000 0000 0000 0000 0000 0000 0000 0000 | V 0x0000 = EMISOR -, DESTINO -, ALU -, MEM/IO 0000'
+    # la especificación del README es la de ModControl
+    $readmeT14 = (Get-Content "$RaizProyecto\README.md" -Raw -Encoding UTF8) -replace "`r`n", "`n"
+    Comprobar 'T14 · especificación en el README' ($readmeT14.Contains([string]$xl.Run('Doc_ControlMarkdown'))) 'True'
 
     Write-Host "`n23. Cargador en las páginas virtuales (T21)"
     # LOAD escribe cada byte en su dirección virtual del swap con su origen
