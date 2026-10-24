@@ -451,6 +451,52 @@ try {
         $r.Font.Size = 7.5; $r.Font.Italic = $true; $r.Font.Color = (Hex2Rgb '595959')
     }
 
+    # --- cachés (T24), en su zona: L1I, L1D y L2 como tablas TAG | DATA.
+    #     Fila 0: nombre, indicador HIT/MISS (CACHE_<nivel>_IND) y contadores
+    #     (CACHE_<nivel>_CTA); fila 1: cabecera; después las líneas
+    #     (CACHE_<nivel>_LIN: V, Tag, Line, +0..+7 y LRU; a su derecha, en L2,
+    #     el último uso) y la nota del último acceso (CACHE_<nivel>_NOTA). L2
+    #     añade el tráfico con la RAM (CACHE_RAM) y una leyenda. ModCache
+    #     pinta los valores ---
+    $titulosCache = @('V', 'Tag', 'Line', '+0', '+1', '+2', '+3', '+4', '+5', '+6', '+7', 'LRU')
+    foreach ($cn in @(@('CELDAS_L1I', 'L1I', 'L1I · instruction cache · 1 line × 8 B', 1),
+            @('CELDAS_L1D', 'L1D', 'L1D · data cache · 1 line × 8 B', 1),
+            @('CELDAS_L2', 'L2', 'L2 · unified · 4 lines × 8 B · fully associative, LRU', 4))) {
+        $p = $pc[$cn[0]]; $c0 = $p.col; $f0 = $p.fila; $nl = $cn[3]
+        $r = RangoMapa $c0 $f0 ($c0 + 7) $f0; $r.Merge(); $r.Value2 = $cn[2]
+        $r.Font.Size = 9.5; $r.Font.Bold = $true; $r.Font.Color = (Hex2Rgb '7F6000'); $r.ShrinkToFit = $true
+        $r = RangoMapa ($c0 + 8) $f0 ($c0 + 9) $f0; $r.Merge(); $r.HorizontalAlignment = -4108
+        $r.Font.Bold = $true; $r.Font.Size = 8.5; $r.Borders.LineStyle = 1; $r.Borders.Color = (Hex2Rgb 'BFBFBF')
+        [void]$wb.Names.Add("CACHE_$($cn[1])_IND", "='Simulador'!" + $r.Cells(1, 1).Address(), $false)
+        $r = RangoMapa ($c0 + 10) $f0 ($c0 + 13) $f0; $r.Merge(); $r.HorizontalAlignment = -4152
+        $r.Font.Size = 8; $r.Font.Color = (Hex2Rgb '595959'); $r.ShrinkToFit = $true
+        [void]$wb.Names.Add("CACHE_$($cn[1])_CTA", "='Simulador'!" + $r.Cells(1, 1).Address(), $false)
+        $bb = (RangoMapa $c0 $f0 ($c0 + 13) $f0).Borders.Item(9); $bb.LineStyle = 1; $bb.Weight = -4138; $bb.Color = (Hex2Rgb '7F6000')
+        for ($k = 0; $k -lt 12; $k++) { (Celda ($c0 + $k) ($f0 + 1)).Value2 = $titulosCache[$k] }
+        $r = RangoMapa ($c0 + 12) ($f0 + 1) ($c0 + 13) ($f0 + 1); $r.Merge(); if ($nl -gt 1) { $r.Value2 = 'Last use' }
+        $cab = RangoMapa $c0 ($f0 + 1) ($c0 + 13) ($f0 + 1)
+        $cab.Font.Bold = $true; $cab.Font.Size = 8; $cab.HorizontalAlignment = -4108
+        $cab.Interior.Color = (Hex2Rgb '7F6000'); $cab.Font.Color = (Hex2Rgb 'FFFFFF')
+        $lin = RangoMapa $c0 ($f0 + 2) ($c0 + 11) ($f0 + 1 + $nl)
+        $lin.Font.Name = 'Consolas'; $lin.Font.Size = 9; $lin.HorizontalAlignment = -4108
+        $lin.Interior.Color = (Hex2Rgb 'FFFFFF'); $lin.Borders.LineStyle = 1; $lin.Borders.Color = (Hex2Rgb 'E6C35C')
+        Ocultar-AvisoTexto $ws $lin.Address()
+        [void]$wb.Names.Add("CACHE_$($cn[1])_LIN", "='Simulador'!" + $lin.Address(), $false)
+        for ($q = 0; $q -lt $nl; $q++) {
+            $u = RangoMapa ($c0 + 12) ($f0 + 2 + $q) ($c0 + 13) ($f0 + 2 + $q); $u.Merge()
+            $u.Font.Name = 'Consolas'; $u.Font.Size = 8; $u.Font.Color = (Hex2Rgb '7F7F7F'); $u.HorizontalAlignment = -4108
+        }
+        $r = RangoMapa $c0 ($f0 + 2 + $nl) ($c0 + 13) ($f0 + 2 + $nl); $r.Merge()
+        $r.Font.Name = 'Consolas'; $r.Font.Size = 8; $r.ShrinkToFit = $true
+        [void]$wb.Names.Add("CACHE_$($cn[1])_NOTA", "='Simulador'!" + $r.Cells(1, 1).Address(), $false)
+    }
+    $p = $pc['CELDAS_L2']; $c0 = $p.col; $f0 = $p.fila
+    $r = RangoMapa $c0 ($f0 + 7) ($c0 + 13) ($f0 + 7); $r.Merge(); $r.Font.Size = 8; $r.ShrinkToFit = $true
+    [void]$wb.Names.Add('CACHE_RAM', "='Simulador'!" + $r.Cells(1, 1).Address(), $false)
+    $r = RangoMapa $c0 ($f0 + 8) ($c0 + 13) ($f0 + 9); $r.Merge(); $r.WrapText = $true; $r.VerticalAlignment = -4160
+    $r.Value2 = 'HIT green · MISS red · «-» level not used · V valid · Tag = PA \ 8 · LRU 1 = most recent, 4 = next victim · a line travels RAM → L2 → L1 (8 B) · write-through, no write-allocate · I/O frame E0h–FFh not cached'
+    $r.Font.Size = 7.5; $r.Font.Italic = $true; $r.Font.Color = (Hex2Rgb '595959')
+
     # --- área de swap, en el disco: 16 páginas × 32 B, dos filas por página ---
     #   columna c0 = dirección virtual de la fila, c0+1..c0+16 = bytes,
     #   c0+17 = página y marco de RAM (dos celdas combinadas por página).

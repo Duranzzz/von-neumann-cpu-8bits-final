@@ -46,6 +46,16 @@ Option Explicit
 '    CacheValida(nivel, k), CacheEtiqueta(nivel, k), CacheByte(nivel, k, i),
 '    CacheUltimoUso(k), CacheLinea(nivel, k), CacheEstado
 '  (k = linea: 0 en L1I y L1D, 0-3 en L2; i = byte de la linea, 0-7)
+'
+'  Paneles (T24): L1I, L1D y L2 en la zona de cache, como tablas TAG |
+'  DATA: V, etiqueta, direccion de la linea, sus 8 bytes, el orden LRU en
+'  L2 (1 = la usada mas recientemente, 4 = la proxima victima) y su ultimo
+'  uso. Cada acceso pinta en cada nivel HIT en verde, MISS en rojo o "-" si
+'  no lo toco, y los contadores con la tasa de aciertos. Con "Animar
+'  datos", una linea que se carga se ve viajar RAM -> L2 -> L1 por las
+'  guias de la cache. Se repinta solo lo que cambia: un acierto en L1 solo
+'  toca los indicadores y los contadores. CachePanelPintar repinta todo y
+'  Test_CachePanel(nivel) devuelve lo que muestra un panel.
 ' =====================================================================
 
 Private Const HOJA_CACHE As String = "_Cache"
@@ -61,6 +71,15 @@ Private Const F_CUENTA As Long = 8           ' 8 L1I, 9 L1D, 10 L2
 Private Const F_RAM As Long = 11
 Private Const F_RELOJ As Long = 12
 Private Const F_ULTIMO As Long = 13
+
+' paneles (T24): colores de HIT, MISS y "-", y de la linea que se carga
+Private Const C_HIT_FONDO As Long = 13561798     ' C6EFCE
+Private Const C_HIT_TEXTO As Long = 24832        ' 006100
+Private Const C_MISS_FONDO As Long = 13551615    ' FFC7CE
+Private Const C_MISS_TEXTO As Long = 393372      ' 9C0006
+Private Const C_NADA_FONDO As Long = 15921906    ' F2F2F2
+Private Const C_GRIS As Long = 8355711           ' 7F7F7F
+Private Const C_VIAJE As Long = 10086143         ' FFE699: la linea que viaja
 
 ' =====================================================================
 '  ETAPAS DE LA INTERFAZ DE ACCESO
@@ -144,6 +163,7 @@ Public Sub CacheInvalidarMarco(ByVal pfn As Long)
             If Etiqueta(f) \ 4 = (pfn And 7) Then Hoja(HOJA_CACHE).Cells(f, 2).Value = 0
         End If
     Next f
+    PanelLineas
 End Sub
 
 ' La RAM cambio sin pasar por la CPU: la linea de pa sale de las tres caches
@@ -152,6 +172,7 @@ Public Sub CacheInvalidarDireccion(ByVal pa As Long)
     For f = F_L1I To F_L2 + L2_LINEAS - 1
         If Tiene(f, (pa And &HFF) \ LIN_TAM) Then Hoja(HOJA_CACHE).Cells(f, 2).Value = 0
     Next f
+    PanelLineas
 End Sub
 
 ' LOAD y RESET: las tres caches invalidas y vacias, contadores a cero
@@ -161,6 +182,7 @@ Public Sub CacheReiniciar()
         .Range("B8:C12").Value = 0
         .Range("B13:F13").Value = "-"
     End With
+    CachePanelPintar
 End Sub
 
 ' =====================================================================
@@ -268,6 +290,188 @@ Public Function Test_CacheIgualRam() As String
 End Function
 
 ' =====================================================================
+'  PANELES (T24)
+' =====================================================================
+' Todo el panel: lineas, indicadores en "-", contadores y notas
+Public Sub CachePanelPintar()
+    Dim nivel As Variant, eventos As Boolean
+    eventos = Application.EnableEvents
+    Application.EnableEvents = False
+    PanelLineas
+    For Each nivel In Array("L1I", "L1D", "L2")
+        PanelIndicador CStr(nivel), "-"
+        PanelCuenta CStr(nivel)
+        Sim().Range("CACHE_" & nivel & "_NOTA").Value = ""
+    Next nivel
+    PanelRam
+    Application.EnableEvents = eventos
+End Sub
+
+' Lo que muestra el panel de un nivel: indicador | lineas | contadores
+'   "MISS | 1 14h A0h 00 00 00 00 00 3C 00 00 - | H 1 . M 6 . 14.3 %"
+' (en L2, las cuatro lineas separadas por " / ", con su orden LRU)
+Public Function Test_CachePanel(ByVal nivel As String) As String
+    Dim r As Range, k As Long, i As Long, s As String, fila As String
+    nivel = UCase$(nivel)
+    Set r = Sim().Range("CACHE_" & nivel & "_LIN")
+    For k = 1 To r.Rows.Count
+        fila = ""
+        For i = 1 To r.Columns.Count
+            fila = fila & IIf(i > 1, " ", "") & r.Cells(k, i).Text
+        Next i
+        s = s & IIf(k > 1, " / ", "") & fila
+    Next k
+    Test_CachePanel = Sim().Range("CACHE_" & nivel & "_IND").Text & " | " & s & " | " & _
+                      Replace(Sim().Range("CACHE_" & nivel & "_CTA").Text, ChrW(183), ".")
+End Function
+
+' Un acceso: indicadores, contadores y notas; las lineas, si algo cambio
+' (fallo o escritura); con "Animar datos", el viaje de la linea cargada
+Private Sub PanelAcceso(ByVal tipo As String, ByVal pa As Long, ByVal r1 As String, ByVal r2 As String, ByVal fuente As String)
+    Dim l1 As String, otro As String, eventos As Boolean
+    eventos = Application.EnableEvents
+    Application.EnableEvents = False
+    If tipo = ACC_INSTR Then l1 = "L1I": otro = "L1D" Else l1 = "L1D": otro = "L1I"
+    PanelIndicador l1, r1
+    PanelIndicador otro, "-"
+    PanelIndicador "L2", r2
+    If r1 <> "-" Then PanelCuenta l1
+    If r2 <> "-" Then PanelCuenta "L2"
+    If fuente = "E/S" Then
+        Sim().Range("CACHE_L2_NOTA").Value = CacheUltimo() & " " & ChrW(183) & " I/O frame, not cached"
+    Else
+        Sim().Range("CACHE_" & l1 & "_NOTA").Value = CacheUltimo()
+        Sim().Range("CACHE_L2_NOTA").Value = CacheUltimo()
+    End If
+    If r1 = "MISS" Or tipo = "W" Then
+        PanelLineas
+        PanelRam
+        If tipo <> "W" And Animando() Then PanelViaje l1, pa, fuente
+    End If
+    Application.EnableEvents = eventos
+End Sub
+
+' HIT en verde, MISS en rojo y "-" en gris
+Private Sub PanelIndicador(ByVal nivel As String, ByVal r As String)
+    Dim fondo As Long, letra As Long
+    Select Case r
+        Case "HIT": fondo = C_HIT_FONDO: letra = C_HIT_TEXTO
+        Case "MISS": fondo = C_MISS_FONDO: letra = C_MISS_TEXTO
+        Case Else: r = "-": fondo = C_NADA_FONDO: letra = C_GRIS
+    End Select
+    With Sim().Range("CACHE_" & nivel & "_IND")
+        .Value = r
+        .Interior.Color = fondo
+        .Font.Color = letra
+    End With
+End Sub
+
+' "H 7 . M 1 . 87.5 %": aciertos, fallos y tasa de aciertos
+Private Sub PanelCuenta(ByVal nivel As String)
+    Dim h As Long, m As Long, pt As String, decimas As Long
+    h = CacheAciertos(nivel): m = CacheFallos(nivel)
+    pt = " " & ChrW(183) & " "
+    If h + m = 0 Then
+        Sim().Range("CACHE_" & nivel & "_CTA").Value = "H 0" & pt & "M 0" & pt & "- %"
+    Else
+        decimas = (1000 * h + (h + m) \ 2) \ (h + m)           ' redondeo, sin depender de la coma decimal
+        Sim().Range("CACHE_" & nivel & "_CTA").Value = "H " & h & pt & "M " & m & pt & _
+            (decimas \ 10) & "." & (decimas Mod 10) & " %"
+    End If
+End Sub
+
+Private Sub PanelRam()
+    Dim pt As String
+    pt = " " & ChrW(183) & " "
+    Sim().Range("CACHE_RAM").Value = "RAM: " & CacheLineasLeidas() & " lines read (" & 8 * CacheLineasLeidas() & _
+        " B)" & pt & CacheBytesEscritos() & " bytes written" & pt & "I/O frame " & Campo(F_RELOJ, 3) & " (no cache)"
+End Sub
+
+' Las seis lineas: V, etiqueta, direccion, 8 bytes, orden LRU y ultimo uso.
+' Una linea invalida conserva lo que tenia, en gris
+Private Sub PanelLineas()
+    Dim f As Long, r As Range, d(1 To 1, 1 To 12) As Variant, i As Long, k As Long, orden As Long
+    For f = F_L1I To F_L2 + L2_LINEAS - 1
+        If f = F_L1I Then
+            Set r = Sim().Range("CACHE_L1I_LIN")
+        ElseIf f = F_L1D Then
+            Set r = Sim().Range("CACHE_L1D_LIN")
+        Else
+            Set r = Sim().Range("CACHE_L2_LIN").Rows(f - F_L2 + 1)
+        End If
+        d(1, 1) = IIf(Valida(f), 1, 0)
+        d(1, 2) = "'" & Hex2(Etiqueta(f))
+        d(1, 3) = "'" & Hex2(Etiqueta(f) * LIN_TAM)
+        For i = 0 To LIN_TAM - 1
+            d(1, 4 + i) = "'" & Hex2(LeerByte(f, i))
+        Next i
+        d(1, 12) = "-"
+        If f >= F_L2 And Valida(f) Then
+            orden = 1
+            For k = F_L2 To F_L2 + L2_LINEAS - 1
+                If k <> f And Valida(k) Then
+                    If Campo(k, 4) > Campo(f, 4) Then orden = orden + 1
+                End If
+            Next k
+            d(1, 12) = orden
+        End If
+        r.Value = d
+        r.Font.Color = IIf(Valida(f), vbBlack, C_GRIS)
+        If f >= F_L2 Then
+            r.Cells(1, 13).Value = IIf(Valida(f), "@" & Campo(f, 4), "")
+        End If
+    Next f
+End Sub
+
+' El viaje de la linea cargada: de la RAM (si fallo L2) a L2 y de L2 a L1,
+' por la guia de la cache y la que une L2 con L1I o L1D
+Private Sub PanelViaje(ByVal l1 As String, ByVal pa As Long, ByVal fuente As String)
+    Dim filaL2 As Long, celdas As Range, k As Long, base As Long
+    filaL2 = BuscarL2(pa \ LIN_TAM)
+    If filaL2 = 0 Then Exit Sub
+    base = (pa \ LIN_TAM) * LIN_TAM
+    If fuente = "RAM" Then
+        Set celdas = Sim().Range("MEM_GRID").Cells(base \ 16 + 1, base Mod 16 + 1).Resize(1, LIN_TAM)
+        PintarFondo celdas, C_VIAJE
+        GuiaEncender "G_CACHE_D", True
+        Pausa 0.3
+        PintarFondo Sim().Range("CACHE_L2_LIN").Rows(filaL2 - F_L2 + 1), C_VIAJE
+        Pausa 0.3
+        GuiaEncender "G_CACHE_D", False
+        For k = 0 To LIN_TAM - 1
+            MemPintar base + k
+        Next k
+    Else
+        PintarFondo Sim().Range("CACHE_L2_LIN").Rows(filaL2 - F_L2 + 1), C_VIAJE
+    End If
+    GuiaEncender "G_L2_" & l1, True
+    PintarFondo Sim().Range("CACHE_" & l1 & "_LIN"), C_VIAJE
+    Pausa 0.3
+    GuiaEncender "G_L2_" & l1, False
+    PintarFondo Sim().Range("CACHE_L2_LIN").Rows(filaL2 - F_L2 + 1), vbWhite
+    PintarFondo Sim().Range("CACHE_" & l1 & "_LIN"), vbWhite
+End Sub
+
+Private Sub PintarFondo(ByVal rango As Range, ByVal tono As Long)
+    rango.Interior.Color = tono
+End Sub
+
+' Una guia de la cache en naranja y continua mientras pasa la linea; luego,
+' su verde discontinuo de reposo (como la dibuja el generador)
+Private Sub GuiaEncender(ByVal guia As String, ByVal activa As Boolean)
+    Dim s As Shape
+    Set s = Forma(guia)
+    If s Is Nothing Then Exit Sub
+    With s.Line
+        If activa Then
+            .ForeColor.RGB = RGB(237, 125, 49): .DashStyle = msoLineSolid: .Weight = 2.25
+        Else
+            .ForeColor.RGB = RGB(84, 130, 53): .DashStyle = msoLineDash: .Weight = 1.25
+        End If
+    End With
+End Sub
+
+' =====================================================================
 '  LINEAS (f = fila de _Cache)
 ' =====================================================================
 Private Function Valida(ByVal f As Long) As Boolean
@@ -341,8 +545,10 @@ Private Sub UsarL2(ByVal f As Long)
     Hoja(HOJA_CACHE).Cells(f, 4).Value = Campo(F_RELOJ, 2)
 End Sub
 
+' Anota el acceso y el panel lo muestra (T24)
 Private Sub Anotar(ByVal tipo As String, ByVal pa As Long, ByVal r1 As String, ByVal r2 As String, ByVal fuente As String)
     Hoja(HOJA_CACHE).Range("B13:F13").Value = Array(tipo, pa, r1, r2, fuente)
+    PanelAcceso tipo, pa, r1, r2, fuente
 End Sub
 
 Private Sub Contar(ByVal f As Long, ByVal col As Long)
