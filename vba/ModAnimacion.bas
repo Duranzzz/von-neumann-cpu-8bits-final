@@ -106,6 +106,7 @@ End Sub
 
 ' Enciende la ruta y, si la animacion esta activa, hace viajar el dato
 Public Sub Transferir(ByVal id As String, ByVal texto As String)
+    TriRuta id, texto                  ' buffers tri-estado del bus (ModBus)
     EncenderRuta id
     If Animando() Then
         Pausa 0.05

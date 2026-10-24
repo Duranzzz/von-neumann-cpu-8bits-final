@@ -284,9 +284,10 @@ Private Sub MicroEjecutar(ByVal k As Long)
             If a2 = "MAR" Then detalle = "MAR=" & Hex0xV(v) Else detalle = Nombre(a2) & "=" & Hex0x(v)
 
         ' d = direccion virtual (MAR, 9 bits); pa = la celda fisica que le
-        ' corresponde (sin MMU, sus 8 bits bajos). Read y Write son las
-        ' primitivas de la RAM, asi que llevan la direccion fisica. El ciclo
-        ' del bus externo (ModBus): direccion y MEM_R o MEM_W, y luego el dato.
+        ' da la MMU al traducir (tras un fallo de pagina, si lo hubo). Read y
+        ' Write son las primitivas de la RAM, asi que llevan la direccion
+        ' fisica. El ciclo del bus externo (ModBus): direccion y MEM_R o
+        ' MEM_W, y luego el dato.
         Case "MEMREAD"
             d = CpuNum(R_MAR)
             v = AccesoLeer(d, a1)
@@ -310,6 +311,9 @@ Private Sub MicroEjecutar(ByVal k As Long)
         Case "MEMWRITE"
             d = CpuNum(R_MAR)
             v = CpuNum(R_MDR)
+            ' primero el acceso (la MMU traduce y atiende un fallo de pagina):
+            ' la celda que se muestra es la de despues de traducir (T20)
+            AccesoEscribir d, v
             pa = AccesoDireccionFisica(d)
             Narrar fase & " | " & texto & T(": direcci~on virtual ") & HexV(d) & T(" -> celda ") & HexH(pa) & _
                    ". Write(" & HexH(pa) & ", " & HexH(v) & T("): el dato del MDR se escribe en la celda.")
@@ -319,7 +323,6 @@ Private Sub MicroEjecutar(ByVal k As Long)
             Transferir "SEL>MEM", HexH(pa)
             BusDato v
             Transferir "MDR>MEM", HexH(v)
-            AccesoEscribir d, v
             PrimitivaMostrar "Write(" & HexH(pa) & ", " & HexH(v) & ")", "W"
             MemMarcarAcceso pa, "W"
             MemVentanaResaltar "W"

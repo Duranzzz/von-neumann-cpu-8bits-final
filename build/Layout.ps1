@@ -88,24 +88,49 @@ $Global:Paneles = @(
 $Global:Reservas = @(
     # CPU
     @{ n = 'RES_CW';       x = 1473; y = 228;  w = 282; h = 170; t = 'Control word · micro-palabra: En/Ld bits, MEM_R/W, IO_R/W, ALU op (T14)' }
-    # buffers tri-estado (T13): un indicador 1/0/Z junto al ramal de cada emisor
-    @{ n = 'RES_TRI_PC';   x = 1843; y = 414;  w = 22;  h = 14;  t = 'Z'; tri = $true }
-    @{ n = 'RES_TRI_IR';   x = 1889; y = 414;  w = 22;  h = 14;  t = 'Z'; tri = $true }
-    @{ n = 'RES_TRI_ALU';  x = 2108; y = 414;  w = 22;  h = 14;  t = 'Z'; tri = $true }
-    @{ n = 'RES_TRI_AX';   x = 1933; y = 442;  w = 22;  h = 14;  t = 'Z'; tri = $true }
-    @{ n = 'RES_TRI_BX';   x = 2021; y = 442;  w = 22;  h = 14;  t = 'Z'; tri = $true }
-    @{ n = 'RES_TRI_CX';   x = 2093; y = 442;  w = 22;  h = 14;  t = 'Z'; tri = $true }
-    @{ n = 'RES_TRI_DX';   x = 2197; y = 442;  w = 22;  h = 14;  t = 'Z'; tri = $true }
-    @{ n = 'RES_TRI_MDR';  x = 2323; y = 442;  w = 22;  h = 14;  t = 'Z'; tri = $true }
     # disco y memoria virtual
     @{ n = 'RES_CATALOGO'; x = 60;   y = 80;   w = 540; h = 220; t = 'Program catalog · list, open, verify, load, save as (T28)' }
-    # cachés
-    @{ n = 'RES_L1I';      x = 1560; y = 780;  w = 420; h = 80;  t = 'L1I · 1 line × 8 B: V, tag, data, HIT/MISS (T24)' }
-    @{ n = 'RES_L1D';      x = 1560; y = 880;  w = 420; h = 80;  t = 'L1D · 1 line × 8 B: V, tag, data, HIT/MISS (T24)' }
-    @{ n = 'RES_L2';       x = 1560; y = 980;  w = 420; h = 200; t = 'L2 · 4 lines × 8 B, LRU, counters and hit rate (T24)' }
     # entrada / salida
     @{ n = 'RES_CONSOLA';  x = 2520; y = 780;  w = 420; h = 440; t = 'System console · 18+ lines, input and Send (T44)' }
 )
+
+# --- buffers tri-estado (T13): un indicador por componente de cada bus ----
+#   ModBus pinta su estado en cada micro-operación: el valor en naranja si
+#   pone el dato en su bus (Enable = 1), «Ld» en verde si lo carga (Load = 1)
+#   y «Z» en gris si está desconectado. w = ancho si no es el de TriGeo.
+$Global:TriGeo = @{ w = 22; h = 14 }
+$Global:Triestado = @(
+    # bus interno de datos: junto al ramal de cada componente
+    @{ n = 'TRI_PC';      x = 1843; y = 414 }
+    @{ n = 'TRI_IR';      x = 1889; y = 414 }
+    @{ n = 'TRI_ALU';     x = 2108; y = 414 }
+    @{ n = 'TRI_REN1';    x = 2162; y = 414 }
+    @{ n = 'TRI_REN2';    x = 2254; y = 414 }
+    @{ n = 'TRI_AX';      x = 1933; y = 442 }
+    @{ n = 'TRI_BX';      x = 2021; y = 442 }
+    @{ n = 'TRI_CX';      x = 2093; y = 442 }
+    @{ n = 'TRI_DX';      x = 2197; y = 442 }
+    @{ n = 'TRI_MDR';     x = 2323; y = 442 }
+    # camino interno de direcciones: PC e IR -> MAR
+    @{ n = 'TRI_PCA';     x = 1813; y = 380 }
+    @{ n = 'TRI_IRA';     x = 1771; y = 380 }
+    @{ n = 'TRI_MAR';     x = 1735; y = 462 }
+    # bus externo: salidas del MAR y del MDR, Unidad de Control, MMU, RAM,
+    # caché, teclado y LCD (junto a su enganche con los carriles)
+    @{ n = 'TRI_MARX';    x = 1779; y = 537 }
+    @{ n = 'TRI_MDRX';    x = 2293; y = 537 }
+    @{ n = 'TRI_CU';      x = 1494; y = 560; w = 40 }
+    @{ n = 'TRI_MMU_VA';  x = 1034; y = 563 }
+    @{ n = 'TRI_MMU_PA';  x = 964;  y = 563 }
+    @{ n = 'TRI_RAM_A';   x = 799;  y = 744 }
+    @{ n = 'TRI_RAM_D';   x = 950;  y = 744 }
+    @{ n = 'TRI_CACHE_A'; x = 1704; y = 744 }
+    @{ n = 'TRI_CACHE_D'; x = 1744; y = 744 }
+    @{ n = 'TRI_KBD_D';   x = 2324; y = 744 }
+    @{ n = 'TRI_LCD_D';   x = 2090; y = 744 }
+)
+$Global:TriNota = @{ n = 'LBL_TRI_NOTA'; x = 1161; y = 540; w = 320; h = 32
+    t = 'Tri-state buffers (small boxes): value = Enable, drives its bus · Ld = Load, takes the bus value · Z = high impedance. An active bus has exactly one driver.' }
 
 # --- paneles de celdas dentro del mapa ------------------------------------
 #   col/fila = esquina en la rejilla del mapa; cols/filas = tamaño
@@ -115,10 +140,14 @@ $Global:PanelesCeldas = @(
     @{ n = 'CELDAS_INSPECTOR'; col = 32; fila = 59; cols = 17; filas = 6 }    # título + 5 filas
     @{ n = 'CELDAS_KBD';       col = 70; fila = 39; cols = 13; filas = 10 }   # teclado (T25): entrada, cola E0h–E7h, punteros, En_KBD y aviso
     @{ n = 'CELDAS_LCD';       col = 70; fila = 51; cols = 13; filas = 10 }   # LCD (T26): pantalla y Ld_LCD, búfer E8h–EFh y cursor, latch, última escritura y leyenda
+    @{ n = 'CELDAS_L1I';       col = 52; fila = 39; cols = 14; filas = 4 }    # caché L1I (T24): título, cabecera, 1 línea y último acceso
+    @{ n = 'CELDAS_L1D';       col = 52; fila = 44; cols = 14; filas = 4 }    # caché L1D (T24): lo mismo
+    @{ n = 'CELDAS_L2';        col = 52; fila = 49; cols = 14; filas = 10 }   # caché L2 (T24): título, cabecera, 4 líneas, último acceso, RAM y leyenda
     @{ n = 'CELDAS_EJEMPLO';   col = 2;  fila = 2;  cols = 18; filas = 1 }    # selector de ejemplo (semilla del catálogo)
     @{ n = 'CELDAS_SWAP';      col = 2;  fila = 17; cols = 18; filas = 34 }   # swap (T16): título, cabecera y 16 páginas × 2 filas
     @{ n = 'CELDAS_TABLA';     col = 23; fila = 2;  cols = 12; filas = 19 }   # tabla de marcos (T18): título, cabecera, 16 entradas y nota
     @{ n = 'CELDAS_MMU';       col = 23; fila = 22; cols = 12; filas = 6 }    # MMU (T19): título y cuenta, cabecera, VA/VPN/offset/PFN/PA en hex y binario, cálculo y aviso
+    @{ n = 'CELDAS_POLITICA';  col = 23; fila = 28; cols = 9;  filas = 1 }    # fallos de página (T20): política FIFO/LRU, expulsiones y write-back
 )
 function Global:RectCeldas($p) {
     return @{ x = $p.col * $Global:GRID_X; y = $p.fila * $Global:GRID_Y; w = $p.cols * $Global:GRID_X; h = $p.filas * $Global:GRID_Y }
