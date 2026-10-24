@@ -51,6 +51,7 @@ Public Sub Btn_StepInstr()
     CpuSet R_PAUSA, 0
     Do
         If Not MicroPaso() Then Exit Do
+        If CpuNum(R_HALT) = 1 Then Exit Do          ' HLT o colision de buses (T15): se conserva su aviso
         If EnFrontera() Then Exit Do
         If CpuNum(R_PAUSA) = 1 Then Exit Do
         EsperaEntreMicros

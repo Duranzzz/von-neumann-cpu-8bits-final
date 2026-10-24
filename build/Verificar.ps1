@@ -1260,6 +1260,34 @@ try {
     # seguimiento apagado
     Comprobar 'T31 · vista inicial de T43' ("{0} | fila {1} | seguir {2}" -f $xl.ActiveWindow.Zoom, $xl.ActiveWindow.ScrollRow, $ws.Shapes.Item('CTL_SEGUIR').ControlFormat.Value) '50 | fila 1 | seguir -4146'
 
+    Write-Host "`n27. Reglas de los buses (T15)"
+    # Test_ControlInyectar aplica las reglas a un pulso inyectado (cada En
+    # pone su componente en su bus, cada Ld lo carga, MEM/IO van en la
+    # palabra); una infracción detiene la CPU y dice qué señales chocan
+    $cargaT15 = '2. c = a + b (diapositiva C++ y ASM)'
+    [void]$xl.Run('Test_Cargar', $cargaT15)
+    Comprobar 'T15 · En_AX + En_BX: colisión en INT' ([string]$xl.Run('Test_ControlInyectar', 'En_AX En_BX Ld_MDR')) 'bus INT: En_AX + En_BX | HALT'
+    Comprobar 'T15 · aviso en estado, panel y cuenta' ("{0} || {1} || {2}" -f $ws.Range('ESTADO').Text, $ws.Shapes.Item('CW_VERT').TextFrame2.TextRange.Text, $xl.Run('ControlInfracciones')) 'Colisión de buses en 00h: bus INT: En_AX + En_BX. La CPU se detiene. || BUS COLLISION: bus INT: En_AX + En_BX || 1'
+    Comprobar 'T15 · la CPU detenida no avanza' ([string]$xl.Run('Test_Correr', 5) -replace ' instr=.*$', '') 'HALT micro=0'
+    [void]$xl.Run('Test_Cargar', $cargaT15)
+    Comprobar 'T15 · MEM_R + IO_R: colisión de control' ([string]$xl.Run('Test_ControlInyectar', 'MEM_R IO_R Ld_MDR')) 'control: MEM_R + IO_R | HALT'
+    [void]$xl.Run('Test_Cargar', $cargaT15)
+    Comprobar 'T15 · un Enable y tres Load: válido' ("{0} | {1} | {2}" -f $xl.Run('Test_ControlInyectar', 'En_AX Ld_BX Ld_CX Ld_MDR'), $xl.Run('ControlInfracciones'), ([string]$xl.Run('Test_Correr', 0) -replace ' instr=.*$', '')) 'OK | 0 | CORRIENDO micro=0'
+    Comprobar 'T15 · IO_W con En_MDR y Ld_LCD: válido' ([string]$xl.Run('Test_ControlInyectar', 'En_MDR Ld_LCD IO_W')) 'OK'
+    # RESET quita la parada y la cuenta
+    [void]$xl.Run('Test_ControlInyectar', 'En_AX En_BX')
+    [void]$xl.Run('Btn_Reset')
+    Comprobar 'T15 · RESET: sin infracciones y en marcha' ("{0} | {1} | {2}" -f $xl.Run('ControlInfracciones'), $ws.Shapes.Item('CW_VERT').TextFrame2.TextRange.Text, ([string]$xl.Run('Test_Correr', 3) -replace ' instr=.*$', '')) '0 | V 0x0000 = EMISOR -, DESTINO -, ALU -, MEM/IO 0000 | CORRIENDO micro=3'
+    # ningún programa real incumple las reglas: los cinco ejemplos y uno de
+    # E/S con sondeo, IN y OUT, de principio a fin (los del catálogo, #29 y
+    # #30, aún no existen)
+    $ejT15 = @('1. Multiplicación por sumas sucesivas', '2. c = a + b (diapositiva C++ y ASM)', '3. Mayor de dos números (CMP + JC)', '4. Cuenta regresiva (bucle con JNZ)', '5. Fibonacci hasta desbordar 8 bits (CF)')
+    $resT15 = foreach ($e in $ejT15) { [void]$xl.Run('Test_Cargar', $e); '{0}:{1}/{2}' -f $e.Substring(0, 1), ([string]$xl.Run('Test_Correr', 20000) -replace ' micro=.*$', ''), $xl.Run('ControlInfracciones') }
+    Comprobar 'T15 · cinco ejemplos sin infracciones' ($resT15 -join ' ') '1:HALT/0 2:HALT/0 3:HALT/0 4:HALT/0 5:HALT/0'
+    [void]$xl.Run('Test_Programa', 'espera: IN AX, [KBD]|CMP AX, 0|JZ espera|OUT [LCD], AX|IN BX, [KBD]|OUT [LCD], BX|STORE [90h], BX|HLT', 0)
+    [void]$xl.Run('TecladoEscribir', 'OK')
+    Comprobar 'T15 · E/S sin infracciones' ("{0} | {1} | «{2}» | colisiones T13 {3}" -f ([string]$xl.Run('Test_Correr', 20000) -replace ' micro=.*$', ''), $xl.Run('ControlInfracciones'), $xl.Run('LcdTexto'), $xl.Run('TriColisiones')) 'HALT | 0 | «OK      » | colisiones T13 0'
+
     if ($Guardar) {
         [void]$xl.Run('Test_Cargar', '1. Multiplicación por sumas sucesivas')
         $wb.Save()

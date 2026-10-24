@@ -63,6 +63,11 @@ Option Explicit
 '  Panel del mapa (bajo el Sequencer): una caja por bit (CW_<senal>) y las
 '  palabras en hex, binario y vertical (CW_HEX, CW_VERT). Solo se repintan
 '  los bits que cambian. La hoja Log guarda cada palabra (columnas T-V).
+'
+'  Reglas de los buses (T15): despues de emitir la palabra, ControlEmitir
+'  comprueba que cada bus tiene como mucho un emisor y que hay como mucho
+'  una linea MEM_R, MEM_W, IO_R o IO_W; si no, la CPU se detiene y dice que
+'  senales chocan (ControlReglas, ControlInfracciones).
 ' =====================================================================
 
 Private Const CW_N As Long = 32
@@ -87,8 +92,13 @@ Private Const C_CW_LINEA As Long = 11035003   ' 7B61A8 morado: MEM_R/W, IO_R/W
 Private Const C_CW_ALU As Long = 9917743      ' 2F5597 azul: la ALU
 Private Const C_CW_OFF As Long = 15921906     ' F2F2F2 gris: inactiva
 
+' buses del observador tri-estado que vigilan las reglas (T15)
+Private Const CW_BUSES As String = "INT DIRI VA PA DAT CTL"
+
 Private mPalabra As String      ' ultima palabra horizontal emitida
 Private mPintada As String      ' la que muestra el panel ("" = sin saber)
+Private mInfracciones As Long   ' colisiones de buses desde LOAD o RESET (T15)
+Private mUltimaInfraccion As String
 
 ' =====================================================================
 '  DERIVACION, CODIFICACION Y DECODIFICACION
@@ -243,15 +253,123 @@ End Function
 '  EMISION EN CADA PULSO (ModSecuenciador) Y PANEL
 ' =====================================================================
 Public Sub ControlEmitir(ByVal accion As String, ByVal a1 As String, ByVal a2 As String)
+    Dim choque As String
     mPalabra = ControlDerivar(accion, a1, a2, CpuNum(R_SALTO) = 1)
     ControlPintar
+    choque = ControlReglas()
+    If Len(choque) > 0 Then ControlDetener choque
 End Sub
 
-' LOAD y RESET: ninguna senal activa; el panel se repinta entero
+' LOAD y RESET: ninguna senal activa y ninguna infraccion; el panel se
+' repinta entero
 Public Sub ControlReiniciar()
     mPalabra = String$(CW_N, "0")
     mPintada = ""
+    mInfracciones = 0
+    mUltimaInfraccion = ""
     ControlPintar
+End Sub
+
+' =====================================================================
+'  REGLAS DE LOS BUSES (T15, lamina 17)
+'  En cada pulso, como mucho un Enable por bus (los buffers tri-estado de
+'  T13: TriEmisores en INT, DIRI, VA, PA, DAT y CTL) y como mucho una de
+'  las lineas MEM_R, MEM_W, IO_R e IO_W en la palabra. Varios Load a la vez
+'  son validos. Una infraccion detiene la CPU, como un opcode invalido, y
+'  dice que senales chocan (estado, narracion y panel).
+' =====================================================================
+' "" si se cumplen; si no, lo que choca: "bus INT: En_AX + En_BX" y/o
+' "control: MEM_R + IO_R"
+Public Function ControlReglas() As String
+    Dim b As Variant, k As Variant, s As String, lineas As String, n As Long
+    For Each b In Split(CW_BUSES, " ")
+        If TriEmisores(CStr(b)) > 1 Then s = s & IIf(Len(s) > 0, "; ", "") & "bus " & b & ": " & SenalesEmisoras(CStr(b))
+    Next b
+    For Each k In Array("MEM_R", "MEM_W", "IO_R", "IO_W")
+        If EstaActiva(ControlPalabra(), CStr(k)) Then n = n + 1: lineas = lineas & IIf(n > 1, " + ", "") & k
+    Next k
+    If n > 1 Then s = s & IIf(Len(s) > 0, "; ", "") & "control: " & lineas
+    ControlReglas = s
+End Function
+
+' Infracciones desde el ultimo LOAD o RESET, y la ultima
+Public Function ControlInfracciones() As Long
+    ControlInfracciones = mInfracciones
+End Function
+
+Public Function ControlUltimaInfraccion() As String
+    ControlUltimaInfraccion = mUltimaInfraccion
+End Function
+
+' La CPU se detiene y dice que senales chocan
+Private Sub ControlDetener(ByVal choque As String)
+    mInfracciones = mInfracciones + 1
+    mUltimaInfraccion = choque
+    CpuSet R_HALT, 1
+    Estado T("Colisi~on de buses en ") & HexH(CpuNum(R_PCINSTR)) & ": " & choque & T(". La CPU se detiene."), True
+    Narrar T("Colisi~on de buses: ") & choque & T(". Con dos emisores en un bus, o dos l~ineas de memoria o E/S a la vez, ") & _
+           T("el valor ser~ia indeterminado: la CPU se detiene (l~amina 17). LOAD o RESET para seguir.")
+    FijarTexto "CW_VERT", "BUS COLLISION: " & choque
+End Sub
+
+' "En_AX + En_BX": las senales de los emisores de un bus; los que no son de
+' la CPU van con su nombre (RAM_D, CACHE_D...)
+Private Function SenalesEmisoras(ByVal bus As String) As String
+    Dim izq As String, e As Variant, s As String, q As String
+    izq = TriEstado(bus)
+    If InStr(izq, " > ") > 0 Then izq = Left$(izq, InStr(izq, " > ") - 1)
+    For Each e In Split(izq, " + ")
+        q = Split(Trim$(CStr(e)), " ")(0)
+        Select Case q
+            Case "PC", "PCA": q = "En_PC"
+            Case "IR", "IRA": q = "En_IR"
+            Case "MDR", "MDRX": q = "En_MDR"
+            Case "ALU", "AX", "BX", "CX", "DX": q = "En_" & q
+            Case "KBD_D": q = "En_KBD"
+        End Select
+        s = s & IIf(Len(s) > 0, " + ", "") & q
+    Next e
+    SenalesEmisoras = s
+End Function
+
+' Pruebas (T15): un pulso inyectado con estas senales ("En_AX En_BX
+' Ld_MDR"): cada En pone su componente en su bus, cada Ld lo carga y las
+' lineas MEM/IO van en la palabra y en el bus de control. Se aplican las
+' reglas como en un pulso real. Devuelve "OK" o lo que choca, con
+' " | HALT" si la CPU quedo detenida. Sin dialogos: los errores vuelven
+' como "ERR ..."
+Public Function Test_ControlInyectar(ByVal senales As String) As String
+    Dim h As String, s As Variant, choque As String
+    On Error GoTo fallo
+    BusReposo
+    h = String$(CW_N, "0")
+    For Each s In Split(Trim$(senales), " ")
+        Activar h, CStr(s)
+        InyectarTri CStr(s)
+    Next s
+    mPalabra = h
+    ControlPintar
+    choque = ControlReglas()
+    If Len(choque) > 0 Then ControlDetener choque
+    Test_ControlInyectar = IIf(Len(choque) > 0, choque, "OK") & IIf(CpuNum(R_HALT) = 1, " | HALT", "")
+    Exit Function
+fallo:
+    Test_ControlInyectar = "ERR " & Err.Description
+End Function
+
+Private Sub InyectarTri(ByVal senal As String)
+    Dim quien As String
+    quien = Mid$(senal, 4)
+    Select Case senal
+        Case "En_KBD": TriEmisor "DAT", "KBD_D", "00"
+        Case "Ld_LCD": TriCarga "DAT", "LCD_D"
+        Case "Ld_TMP1": TriCarga "INT", "REN1"
+        Case "Ld_TMP2": TriCarga "INT", "REN2"
+        Case "Ld_IRop": TriCarga "INT", "IR"
+        Case "MEM_R", "MEM_W", "IO_R", "IO_W": TriEmisor "CTL", "CU", senal
+        Case "En_PC", "En_IR", "En_MDR", "En_ALU", "En_AX", "En_BX", "En_CX", "En_DX": TriEmisor "INT", quien, "00"
+        Case "Ld_PC", "Ld_MAR", "Ld_MDR", "Ld_IR", "Ld_AX", "Ld_BX", "Ld_CX", "Ld_DX": TriCarga "INT", quien
+    End Select
 End Sub
 
 ' Ultima palabra horizontal emitida (32 caracteres "0"/"1")
