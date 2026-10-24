@@ -328,7 +328,7 @@ basta con sus códigos:
 Al decodificarla sale exactamente el vector horizontal. La sección 22 de
 `Verificar.ps1` lo comprueba en cada micro-operación del ejemplo 1, y también
 que los buffers tri-estado (#13) muestren los mismos emisores, destinos y
-línea de control. La regla de un solo emisor por bus es de #15.
+línea de control.
 
 | Micro | Operación | Horizontal | Vertical | Señales |
 |---|---|---|---|---|
@@ -337,6 +337,20 @@ línea de control. La regla de un solo emisor por bus es de #15.
 | F3 | `IR ← MDR` | `0x03000000` | `0x3300` | `En_MDR`, `Ld_IR` |
 | F4 | `ALU INC` (PC + 1) | `0x000D4000` | `0x0090` | `SEL_A`, `SEL_B`, `ALU_OP1`, `Ld_ALU` |
 | F5 | `PC ← ALU` | `0x40001000` | `0x4500` | `Ld_PC`, `En_ALU` |
+
+**Reglas de los buses (#15).** Después de emitir cada palabra, `ModControl`
+comprueba las dos reglas de la lámina 17: cada bus (interno, camino de
+direcciones, VA, PA, datos y control) tiene **como mucho un emisor**, según
+los buffers tri-estado de #13, y **como mucho una** de las líneas `MEM_R`,
+`MEM_W`, `IO_R` e `IO_W` está activa. Varios `Ld` a la vez son válidos (un
+dato puede ir a varios registros). Si una se incumple, la CPU se detiene
+como ante un opcode inválido, y la barra de estado, la narración y el panel
+de la micro-palabra dicen qué señales chocan, por ejemplo
+`bus INT: En_AX + En_BX` o `control: MEM_R + IO_R`. LOAD o RESET permiten
+seguir. Ningún
+microprograma de la ISA las incumple: la sección 27 de `Verificar.ps1` lo
+comprueba con los ejemplos y con un programa de E/S, e inyecta pulsos
+inválidos para ver que la CPU se detiene.
 
 ---
 
