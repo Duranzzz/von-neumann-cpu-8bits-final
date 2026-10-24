@@ -23,9 +23,9 @@ Option Explicit
 '    datos (ORG, DB, [dir])   en todo el espacio; un [dir] >= 100h pone el
 '                             bit A8 en el opcode de LOAD/STORE
 '    codigo y saltos          en 000h-0FFh (paginas 0-7: el PC es de 8 bits)
-'  Cada byte va a la celda de RAM que le corresponde (AccesoDireccionFisica).
-'  Sin MMU, va y va + 100h comparten celda: si un programa usa las dos, es
-'  un error de ensamblado en lugar de pisarse en silencio.
+'  Cargador virtual (T21): cada byte va a su direccion virtual del swap,
+'  con su origen (fila del editor y tipo). La RAM queda vacia y todas las
+'  paginas con P = 0: al ejecutar, los fallos de pagina las traen.
 ' =====================================================================
 
 Private Const N_LINEAS As Long = 40
@@ -61,9 +61,8 @@ Public Function Ensamblar() As String
 
     If Not PrimeraPasada(cod, etiquetas) Then GoTo fallo
     MemReset
-    SwapVaciar          ' LOAD vacia el swap (T05); T21 cargara aqui el programa
+    SwapVaciar          ' LOAD vacia el swap (T05) y el programa se carga en el (T21)
     If Not SegundaPasada(cod, etiquetas, total, maxDir, minDato) Then GoTo fallo
-    SwapSembrarCarga    ' temporal hasta T21: la imagen cargada en la RAM pasa al swap (ModVirtual)
 
     CpuSet R_PROGOK, 1
     EditorColorearTodo
@@ -182,7 +181,7 @@ End Function
 Private Function SegundaPasada(ByVal cod As Range, ByVal etiquetas As Object, _
                                ByRef total As Long, ByRef maxDir As Long, ByRef minDato As Long) As Boolean
     Dim ws As Worksheet, i As Long, k As Long, v As Long, bytesTxt As String, op As Long
-    Dim ocupadas(0 To &H1FF) As Boolean, dueno(0 To 255) As Long, vals() As String, d As Long
+    Dim ocupadas(0 To &H1FF) As Boolean, vals() As String, d As Long
     Dim info As TInstr, tipoArg As String
 
     Set ws = Sim()
@@ -207,13 +206,13 @@ Private Function SegundaPasada(ByVal cod As Range, ByVal etiquetas As Object, _
                     If tipoArg = "MEM" And v >= &H100 Then op = op Or 4     ' bit A8
                 End If
                 bytesTxt = Hex2(op)
-                If Not Reservar(i, mLoc(i), ocupadas, dueno) Then GoTo fin
-                MemWrite AccesoDireccionFisica(mLoc(i)), op
-                MemMarcarOrigen AccesoDireccionFisica(mLoc(i)), i, "I"
+                If Not Reservar(i, mLoc(i), ocupadas) Then GoTo fin
+                SwapEscribir mLoc(i), op
+                SwapMarcarOrigen mLoc(i), i, "I"
                 If mTam(i) = 2 Then
-                    If Not Reservar(i, mLoc(i) + 1, ocupadas, dueno) Then GoTo fin
-                    MemWrite AccesoDireccionFisica(mLoc(i) + 1), v And &HFF
-                    MemMarcarOrigen AccesoDireccionFisica(mLoc(i) + 1), i, "O"
+                    If Not Reservar(i, mLoc(i) + 1, ocupadas) Then GoTo fin
+                    SwapEscribir mLoc(i) + 1, v And &HFF
+                    SwapMarcarOrigen mLoc(i) + 1, i, "O"
                     bytesTxt = bytesTxt & " " & Hex2(v)
                 End If
                 If mLoc(i) + mTam(i) - 1 > maxDir Then maxDir = mLoc(i) + mTam(i) - 1
@@ -227,9 +226,9 @@ Private Function SegundaPasada(ByVal cod As Range, ByVal etiquetas As Object, _
                 For k = 0 To UBound(vals)
                     d = mLoc(i) + k
                     If Not Valor(i, vals(k), etiquetas, v) Then GoTo fin
-                    If Not Reservar(i, d, ocupadas, dueno) Then GoTo fin
-                    MemWrite AccesoDireccionFisica(d), v
-                    MemMarcarOrigen AccesoDireccionFisica(d), i, "D"
+                    If Not Reservar(i, d, ocupadas) Then GoTo fin
+                    SwapEscribir d, v
+                    SwapMarcarOrigen d, i, "D"
                     bytesTxt = bytesTxt & IIf(k > 0, " ", "") & Hex2(v)
                 Next k
                 If mLoc(i) < minDato Then minDato = mLoc(i)
@@ -246,20 +245,12 @@ fin:
     Application.EnableEvents = True
 End Function
 
-' Reserva la direccion virtual d y su celda de RAM. dueno(pa) = va + 1 de
-' quien ocupa ya la celda (0 = libre)
-Private Function Reservar(ByVal i As Long, ByVal d As Long, ocupadas() As Boolean, dueno() As Long) As Boolean
-    Dim pa As Long
+' Reserva la direccion virtual d (con la MMU, cada una tiene su propio
+' byte en el swap: va y va + 100h ya no comparten celda)
+Private Function Reservar(ByVal i As Long, ByVal d As Long, ocupadas() As Boolean) As Boolean
     If d > &H1FF Then Falla i, T("Se sale del espacio virtual (m~as all~a de 1FFh)"): Exit Function
     If ocupadas(d) Then Falla i, T("Solapamiento: la direcci~on ") & HexV(d) & T(" ya est~a ocupada"): Exit Function
-    pa = AccesoDireccionFisica(d)
-    If dueno(pa) > 0 Then
-        Falla i, T("La direcci~on ") & HexV(d) & T(" cae en la misma celda de RAM (") & HexH(pa) & ") que " & _
-                 HexV(dueno(pa) - 1) & T(": sin MMU, cada celda guarda solo una de las dos")
-        Exit Function
-    End If
     ocupadas(d) = True
-    dueno(pa) = d + 1
     Reservar = True
 End Function
 
