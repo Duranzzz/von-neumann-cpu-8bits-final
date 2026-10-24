@@ -107,7 +107,6 @@ $Global:Paneles = @(
 #   llenarse con celdas o con formas.
 $Global:Reservas = @(
     # entrada / salida
-    @{ n = 'RES_CONSOLA';  x = 2520; y = 780;  w = 420; h = 440; t = 'System console · 18+ lines, input and Send (T44)' }
 )
 
 # --- buffers tri-estado (T13): un indicador por componente de cada bus ----
@@ -155,6 +154,7 @@ $Global:PanelesCeldas = @(
     @{ n = 'CELDAS_MATRIZ';    col = 32; fila = 38; cols = 18; filas = 20 }   # título, cabecera, 16 filas, leyenda, nota
     @{ n = 'CELDAS_INSPECTOR'; col = 32; fila = 59; cols = 17; filas = 6 }    # título + 5 filas
     @{ n = 'CELDAS_KBD';       col = 70; fila = 39; cols = 13; filas = 10 }   # teclado (T25): entrada, cola E0h–E7h, punteros, En_KBD y aviso
+    @{ n = 'CELDAS_CONSOLA';   col = 84; fila = 39; cols = 14; filas = 22 }   # consola (T44): título, 19 líneas, entrada con Send y pista
     @{ n = 'CELDAS_LCD';       col = 70; fila = 51; cols = 13; filas = 10 }   # LCD (T26): pantalla y Ld_LCD, búfer E8h–EFh y cursor, latch, última escritura y leyenda
     @{ n = 'CELDAS_L1I';       col = 52; fila = 39; cols = 14; filas = 4 }    # caché L1I (T24): título, cabecera, 1 línea y último acceso
     @{ n = 'CELDAS_L1D';       col = 52; fila = 44; cols = 14; filas = 4 }    # caché L1D (T24): lo mismo
