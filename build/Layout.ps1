@@ -53,6 +53,26 @@ $Global:PAL = @{
     DISCO_FILL = 'F2F2F2'; DISCO_LINE = 'B4B4B4'
     TRAZA_FILL = 'F7F9FC'; TRAZA_LINE = 'B8C4D9'
     RES_LINE = '9E9E9E'; RES_TXT = '7F7F7F'
+    # identidad del equipo (T02, README §12): solo en la banda de cabecera;
+    # la zona de simulación sigue clara y con sus colores funcionales
+    EQ_FONDO = '0E1B14'; EQ_VERDE = '2DA865'; EQ_AMBAR = 'E1A744'
+    EQ_CREMA = 'EDEBDE'; EQ_GRIS = 'BCBEB1'; EQ_REJILLA = '233029'
+}
+
+# --- cabecera de identidad (T31) -----------------------------------------
+#   Banda en el fondo del logo a lo ancho de la hoja (fila 1, encima de los
+#   mandos y del mapa): el logo entero, el nombre en crema, los integrantes
+#   en gris y el proyecto en verde. Medidas en puntos de la hoja, no de la
+#   lámina. El logo mide 74 pt (2,6 cm) de lado y deja alrededor 9 pt o más
+#   de banda libre (más del 10 % de su ancho).
+$Global:Cabecera = @{
+    alto = 93                      # múltiplo de 0,75 pt: Excel redondea la altura de fila
+    logo = @{ n = 'IMG_LOGO'; x = 10; y = 9; lado = 74; archivo = 'imgs\logo.jpeg' }
+    textos = @(
+        @{ n = 'LBL_EQUIPO';      x = 100; y = 12; w = 460; h = 32; t = 'En mi compu sí le daba'; size = 20; bold = $true; color = $PAL.EQ_CREMA }
+        @{ n = 'LBL_INTEGRANTES'; x = 100; y = 46; w = 460; h = 18; t = 'Leonardo Durán · Luna Gallego · Belén Mejía'; size = 10.5; bold = $false; color = $PAL.EQ_GRIS }
+        @{ n = 'LBL_PROYECTO';    x = 100; y = 66; w = 620; h = 16; t = 'Simulador de CPU de 8 bits · Von Neumann · Arquitectura de Computadoras, Segundo Parcial'; size = 9; bold = $false; color = $PAL.EQ_VERDE }
+    )
 }
 
 $Global:GRID_X = 30
@@ -292,7 +312,7 @@ $Global:Etiquetas = @(
     @{ n = 'LBL_REN2';   x = 2253; y = 310; w = 40;  h = 16; t = 'TMP 2';                size = 9;  bold = $false; color = '000000' }
     @{ n = 'LBL_BUSDAT'; x = 1915; y = 417; w = 170; h = 14; t = 'Internal data bus (8-bit)'; size = 8.5; bold = $true; color = '548235' }
     @{ n = 'LBL_BUSCTL'; x = 1735; y = 47;  w = 120; h = 13; t = 'control: flags → sequencer'; size = 7.5; bold = $false; color = '2F5597' }
-    @{ n = 'LBL_LEYENDA_DIAG'; x = 2445; y = 548; w = 510; h = 26; t = 'Buses: azul direcciones · verde datos · morado control · celeste dirección virtual  ·  Naranja: camino activo  ·  Ámbar: registro que acaba de cambiar  ·  Azul marino: valor actual  ·  Discontinuo: camino reservado'; size = 7.5; bold = $false; color = '6B7280' }
+    @{ n = 'LBL_LEYENDA_DIAG'; x = 2445; y = 548; w = 510; h = 28; t = 'Legend · buses: blue address · light blue virtual address · green data · purple control · orange = path in use · dashed = idle or reserved · amber = register just changed · navy = current value · tri-state: value = En, Ld, Z, X = collision'; size = 7.5; bold = $false; color = '6B7280' }
     @{ n = 'LBL_G_CAT';  x = 6;    y = 174; w = 52;  h = 14; t = 'editor';              size = 7;  bold = $false; color = '595959' }
     @{ n = 'LBL_G_ENS';  x = 6;    y = 404; w = 52;  h = 14; t = 'ensamblador';         size = 7;  bold = $false; color = '595959' }
 )
