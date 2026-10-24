@@ -249,6 +249,12 @@ seguido de `JZ` perdería su resultado al buscar el `JZ`.
   conserva (tabla de LOAD y RESET, más abajo). Por ahora el programa se
   sigue cargando en la RAM: llevarlo al swap es de #21, y mover páginas
   entre swap y RAM en cada fallo de página, de #20.
+- **Tabla de marcos** (zona de la MMU): una entrada por página, con
+  VPN, P, PFN, D (modificada), R (referenciada), el orden de carga para
+  FIFO y el último uso para LRU, en ciclos T. Se repinta en cuanto cambia y
+  resalta la entrada en uso. P y PFN son la misma marca de residencia que
+  usan el swap y la matriz. La MMU (#19) la actualizará en cada acceso y los
+  fallos de página (#20) elegirán la víctima con ella.
 - **8 marcos de 32 B** en la matriz, dos filas por marco y una línea entre
   marcos: `marco = PA \ 32` y `desplazamiento = PA mod 32`. Los marcos 0–6
   (`00h`–`DFh`) guardan páginas; al lado de cada uno se ve su página
@@ -344,6 +350,12 @@ exactamente, se usa LOAD.
 |:---:|:---:|---|
 | 2 | 5 | `45h` |
 | 6 | 31 | `DFh` |
+
+**Cachés.** Entre la MMU y la RAM hay una L1 de instrucciones, una L1 de
+datos y una L2 común, direccionadas con la dirección física. El diseño
+(tamaños, campos, políticas, diagramas y una traza a mano) está en
+[Jerarquía de caché](#jerarquía-de-caché-diseño-de-22); lo implementan #23
+y #24.
 
 ---
 
@@ -894,7 +906,7 @@ vba/
 ├── ModCPU.bas             Registros, flags y ALU
 ├── ModMemoria.bas         RAM de 256 B en 8 marcos: matriz e inspector
 ├── ModAcceso.bas          Interfaz de acceso de la CPU: MMU, caché y RAM
-├── ModVirtual.bas         Memoria virtual de 512 B: área de swap y su panel
+├── ModVirtual.bas         Memoria virtual de 512 B: swap, tabla de marcos y sus paneles
 ├── ModEnsamblador.bas     Ensamblador de dos pasadas y ejemplos
 ├── ModSecuenciador.bas    Control Unit: microprogramas y log
 ├── ModAnimacion.bas       Buses, dato viajero, paneles y velocidad
@@ -991,6 +1003,130 @@ vista previa (paso 2) desde `develop`.
   «x86 de 8 bits».
 - **Estado en hojas ocultas**, no en variables de VBA: sobrevive a un
   reinicio del proyecto y permite enlazar el deslizador y la casilla.
+
+### Jerarquía de caché (diseño de #22)
+
+Diseño que implementan #23 (lógica) y #24 (paneles). Ocupa la etapa de
+caché de la interfaz de acceso de #7: `AccesoTraducir` (MMU) →
+`AccesoCacheLeer` / `AccesoCacheEscribir` → RAM.
+
+**Tamaños.** Todas trabajan con líneas de 8 B:
+
+| Caché | Líneas | Bytes | Organización | Recibe |
+|---|:---:|:---:|---|---|
+| L1I | 1 | 8 | una línea (totalmente asociativa trivial) | búsquedas de instrucción (`ACC_INSTR`: F2, D3) |
+| L1D | 1 | 8 | una línea | lecturas de datos (`ACC_DATO`: E2 de `LOAD`) y escrituras (S1 de `STORE`) |
+| L2 | 4 | 32 | totalmente asociativa, reemplazo LRU | los fallos de L1I y L1D |
+
+**Direcciones físicas.** Las cachés están detrás de la MMU: usan la PA de
+8 bits, así que dos páginas virtuales nunca comparten línea por error y el
+contenido no depende de la página activa.
+
+| Bits de la PA | 7–3 | 2–0 |
+|---|---|---|
+| Campo | etiqueta, 5 bits: el número de línea, `PA \ 8` | desplazamiento en la línea, 3 bits: `PA mod 8` |
+| Bits 7–5 | el marco, `PA \ 32` (los 3 bits altos de la etiqueta) | |
+
+Cada línea guarda **V** (válida), la **etiqueta** y sus **8 bytes**; las de
+L2, además, su último uso para LRU. Hay acierto si `V = 1` y la etiqueta
+coincide. Un marco de 32 B contiene 4 líneas: las de etiqueta
+`marco × 4` a `marco × 4 + 3`.
+
+**L2 totalmente asociativa con LRU.** Con solo 4 líneas, la alternativa de
+4 conjuntos de correspondencia directa (índice = bits 4–3, etiqueta =
+bits 7–5) choca en el caso más común: el código en `00h` y los datos en
+`80h` caen en el mismo conjunto 0 y se expulsan uno a otro en cada
+iteración. Totalmente asociativa, ese programa cabe entero en L2. LRU se
+actualiza en cada acceso a L2 (lectura o escritura que acierta, o línea
+cargada); los aciertos en L1 no pasan por L2, así que no la cambian.
+
+**Escritura: write-through sin write-allocate.** Cada `STORE` escribe en la
+RAM. Si la línea está en L1D, L1I o L2, se actualiza el byte en esa copia
+(L1I incluida, por si el programa escribe sobre su código); si no está,
+**no se carga** (no-write-allocate). Así ninguna línea queda «sucia»: la
+RAM siempre tiene el valor vigente y descartar una línea nunca pierde datos.
+
+**Inclusión e invalidación.**
+- **Inclusiva:** toda línea de L1I o L1D está también en L2. Se mantiene
+  porque los rellenos van RAM → L2 → L1, y cuando L2 expulsa una línea,
+  la invalida también en L1I y L1D (*back-invalidation*).
+- **Marco reutilizado:** cuando la paginación (#20) carga otra página en un
+  marco, llama a `AccesoMarcoReemplazado(pfn)` (#7). La caché invalida en
+  las tres las 4 líneas de ese marco (etiquetas `pfn × 4` a `pfn × 4 + 3`).
+- **Escrituras que no pasan por la CPU:** la edición en vivo de la matriz
+  escribe la RAM directamente, así que debe invalidar la línea de esa
+  dirección en las tres cachés.
+- **LOAD y RESET:** las tres quedan inválidas y los contadores a 0 (tabla de
+  LOAD y RESET de la sección 4), desde `AccesoReiniciar`.
+
+**E/S sin caché.** El marco 7 (`E0h`–`FFh`: cola de teclado, búfer del
+LCD) no se cachea: un acceso con `PA ≥ E0h` va directo a la RAM, sin
+buscar ni cargar líneas. Una cola que cambia sola (el teclado escribe en
+ella) nunca puede quedar obsoleta en una caché. `IN` y `OUT` (#27) usan
+además las líneas `IO_R` e `IO_W`, no la interfaz de memoria.
+
+**Lectura (búsqueda de instrucción o `LOAD`):**
+
+```mermaid
+flowchart TD
+    A["Lectura de PA<br/>(ACC_INSTR o ACC_DATO)"] --> B{"PA ≥ E0h?<br/>marco 7 de E/S"}
+    B -- sí --> R["RAM directa<br/>(sin caché)"]
+    B -- no --> C{"¿Acierto en L1?<br/>L1I si es instrucción, L1D si es dato"}
+    C -- sí --> H1["Dato desde L1"]
+    C -- no --> D{"¿Acierto en L2?"}
+    D -- sí --> F1["Copiar la línea L2 → L1<br/>LRU de L2 al día"] --> H2["Dato desde L1"]
+    D -- no --> V["Víctima de L2: una inválida<br/>o la LRU"]
+    V --> BI["Si la víctima está en L1I o L1D,<br/>invalidarla allí (inclusión)"]
+    BI --> F2["Cargar 8 B de la RAM en L2,<br/>después L2 → L1"] --> H3["Dato desde L1"]
+```
+
+**Escritura (`STORE`):**
+
+```mermaid
+flowchart TD
+    A["Escritura de v en PA"] --> B{"PA ≥ E0h?"}
+    B -- sí --> R["RAM directa<br/>(sin caché)"]
+    B -- no --> C["En L1D, L1I y L2: si la línea está,<br/>escribir el byte (L2: LRU al día)"]
+    C --> M["Escribir siempre en la RAM<br/>(write-through)"]
+    M --> N["Si no estaba en ninguna,<br/>no se carga (no-write-allocate)"]
+```
+
+**Contadores** (los muestra #24): aciertos y fallos de L1I, L1D y L2, tasa
+de aciertos de cada una, líneas cargadas desde la RAM y escrituras en la
+RAM.
+
+**Traza a mano para #23.** Empieza en frío, con las tres cachés inválidas.
+`I` = búsqueda de instrucción, `D` = lectura de dato y `W` = escritura.
+Cada línea se nombra por su dirección inicial, y entre paréntesis va su
+etiqueta. El número tras `@` es el paso de su último uso en L2.
+
+| # | Acceso | L1I | L1D | L2 | RAM | Estado de L2 después | L1I / L1D después |
+|---:|---|---|---|---|---|---|---|
+| 1 | `I 00h` | fallo | — | fallo | lee línea `00h` | `00h`@1 | `00h` / — |
+| 2 | `D 80h` | — | fallo | fallo | lee línea `80h` | `00h`@1, `80h`@2 | `00h` / `80h` |
+| 3 | `W 81h` | — | acierto: escribe | acierto: escribe | escribe `81h` | `00h`@1, `80h`@3 | `00h` / `80h` |
+| 4 | `I 01h` | acierto | — | — | — | igual | `00h` / `80h` |
+| 5 | `D 88h` | — | fallo | fallo | lee línea `88h` | `00h`@1, `80h`@3, `88h`@5 | `00h` / `88h` |
+| 6 | `W 90h` | — | fallo | fallo, no se carga | escribe `90h` | igual | `00h` / `88h` |
+| 7 | `D 81h` | — | fallo | acierto: el valor escrito en el paso 3 | — | `00h`@1, `80h`@7, `88h`@5 | `00h` / `80h` |
+| 8 | `D 98h` | — | fallo | fallo | lee línea `98h` | `00h`@1, `80h`@7, `88h`@5, `98h`@8 (llena) | `00h` / `98h` |
+| 9 | `D A0h` | — | fallo | fallo; víctima LRU `00h`, que se invalida también en L1I | lee línea `A0h` | `A0h`@9, `80h`@7, `88h`@5, `98h`@8 | — / `A0h` |
+| 10 | `I 02h` | fallo (invalidada en el paso 9) | — | fallo; víctima LRU `88h` | lee línea `00h` | `A0h`@9, `80h`@7, `00h`@10, `98h`@8 | `00h` / `A0h` |
+
+Etiquetas: `00h` → `00h`, `80h` → `10h`, `88h` → `11h`, `90h` → `12h`,
+`98h` → `13h`, `A0h` → `14h`.
+
+Después del paso 10, la paginación reutiliza el **marco 4** (`80h`–`9Fh`,
+etiquetas `10h`–`13h`) y llama a `AccesoMarcoReemplazado(4)`. Se invalidan
+las líneas `80h` y `98h` de L2, y L2 queda con `A0h` y `00h`. L1I (`00h`,
+marco 0) y L1D (`A0h`, marco 5) siguen válidas.
+
+| Totales de la traza | Aciertos | Fallos |
+|---|:---:|:---:|
+| L1I (3 accesos) | 1 | 2 |
+| L1D (7 accesos: 5 lecturas y 2 escrituras) | 1 | 6 |
+| L2 (9 accesos) | 2 | 7 |
+| RAM | 6 líneas leídas (48 B) y 2 bytes escritos | |
 
 Notas técnicas para quien toque el código:
 

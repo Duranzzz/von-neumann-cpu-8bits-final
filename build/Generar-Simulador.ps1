@@ -390,6 +390,36 @@ try {
     [void]$wb.Names.Add('SWAP_GRID', "='Simulador'!" + $g.Address(), $false)
     [void]$wb.Names.Add('SWAP_RES', "='Simulador'!" + $res.Address(), $false)
 
+    # --- tabla de marcos (T18), en la zona de la MMU: una fila por página ---
+    #   columnas: 0 VPN | 1-2 VA | 3 P | 4 PFN | 5 D | 6 R | 7-8 FIFO | 9-11 LRU
+    #   (TABLA_FILAS, 16 filas × 12 columnas; los valores los pinta ModVirtual)
+    $p = $pc['CELDAS_TABLA']; $c0 = $p.col; $f0 = $p.fila
+    $r = RangoMapa $c0 $f0 ($c0 + 11) $f0; $r.Merge(); $r.Value2 = 'Frame table · 16 pages'
+    $r.Font.Size = 10.5; $r.Font.Bold = $true; $r.Font.Color = (Hex2Rgb '1F6377')
+    $bb = $r.Borders.Item(9); $bb.LineStyle = 1; $bb.Weight = -4138; $bb.Color = (Hex2Rgb '1F6377')
+    $colsTabla = @(@(0, 0, 'VPN'), @(1, 2, 'VA'), @(3, 3, 'P'), @(4, 4, 'PFN'), @(5, 5, 'D'), @(6, 6, 'R'), @(7, 8, 'FIFO'), @(9, 11, 'LRU'))
+    foreach ($ct in $colsTabla) {
+        $h = RangoMapa ($c0 + $ct[0]) ($f0 + 1) ($c0 + $ct[1]) ($f0 + 1); if ($ct[1] -gt $ct[0]) { $h.Merge() }; $h.Value2 = $ct[2]
+        for ($q = 0; $q -lt 16; $q++) {
+            $cl = RangoMapa ($c0 + $ct[0]) ($f0 + 2 + $q) ($c0 + $ct[1]) ($f0 + 2 + $q); if ($ct[1] -gt $ct[0]) { $cl.Merge() }
+        }
+    }
+    $cab = RangoMapa $c0 ($f0 + 1) ($c0 + 11) ($f0 + 1)
+    $cab.Font.Bold = $true; $cab.Font.Size = 8.5; $cab.HorizontalAlignment = -4108
+    $cab.Interior.Color = (Hex2Rgb '1F6377'); $cab.Font.Color = (Hex2Rgb 'FFFFFF')
+    $tf = RangoMapa $c0 ($f0 + 2) ($c0 + 11) ($f0 + 17)
+    $tf.Font.Name = 'Consolas'; $tf.Font.Size = 9; $tf.HorizontalAlignment = -4108
+    $tf.Interior.Color = (Hex2Rgb 'FFFFFF'); $tf.Borders.LineStyle = 1; $tf.Borders.Color = (Hex2Rgb 'C9D8DD')
+    for ($q = 0; $q -lt 16; $q++) {
+        (Celda $c0 ($f0 + 2 + $q)).Value2 = [double]$q
+        (Celda ($c0 + 1) ($f0 + 2 + $q)).Value2 = "'" + ('{0:X3}h' -f ($q * 32))
+    }
+    $bb = (RangoMapa $c0 ($f0 + 9) ($c0 + 11) ($f0 + 9)).Borders.Item(9); $bb.LineStyle = 1; $bb.Weight = -4138; $bb.Color = (Hex2Rgb '1F6377')
+    $nt = RangoMapa $c0 ($f0 + 18) ($c0 + 11) ($f0 + 18); $nt.Merge()
+    $nt.Value2 = 'P presente · D modificada · R referenciada · FIFO orden de carga · LRU último uso (ciclo T)'
+    $nt.Font.Size = 7.5; $nt.Font.Italic = $true; $nt.Font.Color = (Hex2Rgb '595959'); $nt.ShrinkToFit = $true
+    [void]$wb.Names.Add('TABLA_FILAS', "='Simulador'!" + $tf.Address(), $false)
+
     # --- log de micro-operaciones, junto a la CPU (fórmulas sobre la hoja
     #     Log: lo más reciente arriba) ---
     $p = $pc['CELDAS_LOG']; $c0 = $p.col; $f0 = $p.fila
@@ -720,6 +750,12 @@ try {
     $swp = $wb.Worksheets.Item('_Swap')
     $swp.Range('A1:A512').Value2 = 0
     $swp.Range('C1:C16').Value2 = -1
+    # tabla de marcos (T18): D, R, orden FIFO y último uso LRU de cada página
+    # (fila VPN + 1); I1 = contador de cargas, I2 = página resaltada (-1)
+    $swp.Range('D1:F16').Value2 = 0
+    $swp.Range('G1:G16').Value2 = -1
+    $swp.Range('I1').Value2 = 0
+    $swp.Range('I2').Value2 = -1
 
     $mic = $wb.Worksheets.Item('_Micro')
     $enc = @('fase', 'codigo', 'texto', 'accion', 'arg1', 'arg2')
