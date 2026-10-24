@@ -598,6 +598,42 @@ try {
     Comprobar 'T18 · RESET vacía la tabla' ("{0} || {1}" -f (FilaTablaT18 3), (FilaTablaT18 5)) '3 | 060h | 0 | - | 0 | 0 | - | - || 5 | 0A0h | 1 | 1 | 0 | 0 | 1 | T 1'
     Comprobar 'T18 · Test_TablaFila = panel' ([string]$xl.Run('Test_TablaFila', 5)) (FilaTablaT18 5)
 
+    Write-Host "`n13. Bus externo del sistema (T12)"
+    # Test_BusPasos da, por micro-operación, su código y el ciclo de bus
+    # ("--" = reposo); Test_BusMapa lee las etiquetas («(on)» = en uso) y los
+    # carriles continuos del mapa
+    $libreT12 = 'VA --- | PA -- | D -- | MEM_R=0  MEM_W=0  IO_R=0  IO_W=0 | en uso:'
+    [void]$xl.Run('Test_Cargar', '2. c = a + b (diapositiva C++ y ASM)')
+    Comprobar 'LOAD: bus externo en reposo' ([string]$xl.Run('Test_BusMapa')) $libreT12
+    Comprobar 'Leyenda del bus externo' ([string]$ws.Shapes.Item('LBL_BUSX_NOTA').TextFrame2.TextRange.Text) 'External bus: dashed = idle, solid = in use*internal bus*'
+    # ADD AX, BX: la búsqueda lee el opcode por el bus; la ejecución en la
+    # ALU es interna y deja libres todas las líneas externas
+    [void]$xl.Run('Test_Programa', 'MOV AX, 5|MOV BX, 3|ADD AX, BX|HLT', 0)
+    [void]$xl.Run('Test_BusPasos', 26)
+    $opT12 = '{0:X2}h' -f [int]$xl.Run('Test_Mem', 4)
+    Comprobar 'ADD AX, BX: búsqueda (F2)' ([string]$xl.Run('Test_BusPasos', 2)) "F1 -- | F2 MEM_R VA 004h PA 04h R $opT12"
+    Comprobar 'ADD AX, BX: etiquetas en F2' ([string]$xl.Run('Test_BusMapa')) "VA 004h (on) | PA 04h (on) | Read $opT12 (on) | MEM_R=1  MEM_W=0  IO_R=0  IO_W=0 (on) | en uso: VA DIR DATR CTL"
+    Comprobar 'ADD AX, BX: F3 a E3 sin ciclo de bus' ([string]$xl.Run('Test_BusPasos', 7)) 'F3 -- | F4 -- | F5 -- | D1 -- | E1 -- | E2 -- | E3 --'
+    Comprobar 'ADD AX, BX: tras la ALU (E3), todo libre' ([string]$xl.Run('Test_BusMapa')) $libreT12
+    Comprobar 'ADD AX, BX: S1 y resultado' ("{0} | {1}" -f $xl.Run('Test_BusPasos', 1), $xl.Run('Test_Regs')) 'S1 -- | AX=8 *'
+    # LOAD AX, [80h]: lee el operando (D3) y luego el dato (E2)
+    [void]$xl.Run('Test_Programa', 'LOAD AX, [80h]|HLT|ORG 80h|DB 7', 0)
+    $opT12 = '{0:X2}h' -f [int]$xl.Run('Test_Mem', 0)
+    $pasosT12 = "F1 -- | F2 MEM_R VA 000h PA 00h R $opT12 | F3 -- | F4 -- | F5 -- | D1 -- | D2 -- | D3 MEM_R VA 001h PA 01h R 80h | D4 -- | D5 -- | D6 -- | E1 -- | E2 MEM_R VA 080h PA 80h R 07h"
+    Comprobar 'LOAD AX, [80h]: ciclos de bus' ([string]$xl.Run('Test_BusPasos', 13)) $pasosT12
+    Comprobar 'LOAD AX, [80h]: etiquetas en E2' ([string]$xl.Run('Test_BusMapa')) 'VA 080h (on) | PA 80h (on) | Read 07h (on) | MEM_R=1  MEM_W=0  IO_R=0  IO_W=0 (on) | en uso: VA DIR DATR CTL'
+    Comprobar 'LOAD AX, [80h]: S1 libera el bus' ("{0} | {1}" -f $xl.Run('Test_BusPasos', 1), $xl.Run('Test_BusMapa')) "S1 -- | $libreT12"
+    # STORE [190h], AX: escritura con MEM_W; la dirección virtual (A8 = 1) y
+    # la física van en carriles distintos
+    [void]$xl.Run('Test_Programa', 'MOV AX, 0Fh|STORE [190h], AX|HLT', 0)
+    [void]$xl.Run('Test_BusPasos', 13)
+    $paT12 = '{0:X2}h' -f [int]$xl.Run('AccesoDireccionFisica', 0x190)
+    $pasosT12 = [string]$xl.Run('Test_BusPasos', 14)
+    Comprobar 'STORE [190h], AX: E1 y E2 internas, S1 escribe' ($pasosT12 -replace '^.* \| (E1 .*)$', '$1') "E1 -- | E2 -- | S1 MEM_W VA 190h PA $paT12 W 0Fh"
+    Comprobar 'STORE [190h], AX: etiquetas en S1' ([string]$xl.Run('Test_BusMapa')) "VA 190h (on) | PA $paT12 (on) | Write 0Fh (on) | MEM_R=0  MEM_W=1  IO_R=0  IO_W=0 (on) | en uso: VA DIR DATW CTL"
+    [void]$xl.Run('Btn_Reset')
+    Comprobar 'RESET: bus externo en reposo' ([string]$xl.Run('Test_BusMapa')) $libreT12
+
     if ($Guardar) {
         [void]$xl.Run('Test_Cargar', '1. Multiplicación por sumas sucesivas')
         $wb.Save()

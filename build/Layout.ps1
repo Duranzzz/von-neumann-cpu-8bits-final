@@ -148,7 +148,15 @@ $Global:BusExterno = @{
         @{ n = 'BUSX_DATW'; x0 = 600;  x1 = 2950; y = 670; color = $PAL.BUS_DAT;  t = '' }
         @{ n = 'BUSX_CTL';  x0 = 640;  x1 = 2950; y = 696; color = $PAL.BUS_CTRL; t = 'Control bus · MEM_R · MEM_W · IO_R · IO_W · CLK'; tx = 1100 }
     )
-    nota = @{ x = 2530; y = 702; w = 420; t = 'External bus · T12 animates it; T14 drives the control lines' }
+    nota = @{ x = 1950; y = 704; w = 770; t = 'External bus: dashed = idle, solid = in use, and each tag shows the value on its bus. The internal bus stays inside the CPU (orange when active).' }
+    # etiqueta con el valor de cada bus, al final de su carril (T12; ModBus
+    # la actualiza en cada micro-operación). La de datos cubre los dos carriles.
+    etiquetas = @(
+        @{ n = 'TAG_BUSX_VA';  x = 1600; y = 607; w = 90;  h = 14; color = $PAL.BUS_VA;   t = 'VA ---' }
+        @{ n = 'TAG_BUSX_DIR'; x = 2855; y = 629; w = 90;  h = 14; color = $PAL.BUS_DIR;  t = 'PA --' }
+        @{ n = 'TAG_BUSX_DAT'; x = 2855; y = 658; w = 90;  h = 14; color = $PAL.BUS_DAT;  t = 'D --' }
+        @{ n = 'TAG_BUSX_CTL'; x = 2735; y = 689; w = 210; h = 14; color = $PAL.BUS_CTRL; t = 'MEM_R=0  MEM_W=0  IO_R=0  IO_W=0' }
+    )
 }
 
 # --- registros y bloques funcionales -------------------------------------

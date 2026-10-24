@@ -43,6 +43,7 @@ $hojas += Rect 'DECOD' $PanelDecod.x $PanelDecod.y $PanelDecod.w $PanelDecod.h
 $hojas += Rect 'LISTA' $ListaMicro.x $ListaTitulo.y $ListaMicro.w (($ListaMicro.y - $ListaTitulo.y) + ($ListaMicro.n - 1) * $ListaMicro.sep + $ListaMicro.h)
 $hojas += Rect 'NARRA' $PanelNarracion.x $PanelNarracion.y $PanelNarracion.w $PanelNarracion.h
 foreach ($e in $Etiquetas) { $hojas += Rect $e.n $e.x $e.y $e.w $e.h }
+foreach ($e in $BusExterno.etiquetas) { $hojas += Rect $e.n $e.x $e.y $e.w $e.h }
 
 # 1. sin solapes
 for ($i = 0; $i -lt $hojas.Count; $i++) {
