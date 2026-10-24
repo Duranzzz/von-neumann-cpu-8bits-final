@@ -1416,6 +1416,35 @@ try {
     $finT29 = FinT29
     Comprobar 'T29 · P2 con 9 teclas (dos tandas)' ("{0} | «{1}» cursor {2}" -f $finT29, $xl.Run('LcdTexto'), $xl.Run('LcdCursor')) 'HALT | AX=73 BX=0 CX=0 DX=0 | infracciones 0 | colisiones 0 | «IBCDEFGH» cursor 1'
 
+    Write-Host "`n30. Programa 3: fallos de página y caché con FIFO y LRU (T30)"
+    # cada medida empieza con LOAD (CatalogoCargar), elige la política y
+    # ejecuta hasta HLT; los contadores se comparan con la traza calculada en
+    # el README (sección 7, programa 3). Se busca el programa por su nombre
+    $p3T30 = 'Programa 3 · Fallos de página y caché (FIFO/LRU)'
+    $esperadoT30 = @{
+        FIFO = 'HALT | F=17 E=10 W=1 | T=57 F=17 | L1I 33/8 L1D 2/14 L2 0/22 RAM 20/2 E/S 0 | AX=119 BX=34 CX=0 | M[080h] = 34 | infracciones 0 | colisiones 0'
+        LRU  = 'HALT | F=15 E=8 W=1 | T=57 F=15 | L1I 35/6 L1D 2/14 L2 0/20 RAM 18/2 E/S 0 | AX=119 BX=34 CX=0 | M[080h] = 34 | infracciones 0 | colisiones 0'
+    }
+    Comprobar 'T30 · en el catálogo' (@(([string]$xl.Run('CatalogoListar')).Split('|')) -contains $p3T30) 'True'
+    foreach ($polT30 in 'FIFO', 'LRU') {
+        $cargaT30 = [string]$xl.Run('CatalogoCargar', $p3T30)
+        [void]$xl.Run('MmuFijarPolitica', $polT30)
+        $finT30 = [string]$xl.Run('Test_Correr', 20000) -replace ' micro=.*$', ''
+        $obtT30 = "{0} | {1} | {2} | {3} | {4} | M[080h] = {5} | infracciones {6} | colisiones {7}" -f $finT30, $xl.Run('MmuPaginacion'), $xl.Run('MmuContadores'), ([string]$xl.Run('CacheContadores')).Trim(), ([string]$xl.Run('Test_Regs') -replace ' DX=.*$', ''), $xl.Run('Test_MemV', 0x80), $xl.Run('ControlInfracciones'), $xl.Run('TriColisiones')
+        # Escape: los corchetes de M[080h] son comodines para -like
+        Comprobar ("T30 · {0} tras LOAD ({1})" -f $polT30, ($cargaT30 -replace ' cargados.*$', '')) $obtT30 ([WildcardPattern]::Escape($esperadoT30[$polT30]))
+    }
+    # FIFO saca la página del código y la vuelve a traer: la búsqueda de
+    # 012h (DEC CX) falla con FIFO y no con LRU
+    [void]$xl.Run('CatalogoCargar', $p3T30)
+    [void]$xl.Run('MmuFijarPolitica', 'FIFO')
+    # MOV CX = 13 micro-operaciones y cada LOAD o STORE 14 (E2 es la 13.ª):
+    # el E2 de LOAD [100h] es la 124 y la F2 de DEC CX, la 127
+    [void]$xl.Run('Test_Correr', 124)
+    Comprobar 'T30 · FIFO: la página 8 echa el código' ([string]$ws.Range('MMU_AVISO').Text) 'Page fault: page 8 -> frame 0, evicts page 0 (FIFO)'
+    [void]$xl.Run('Test_Correr', 3)
+    Comprobar 'T30 · FIFO: y la búsqueda de 012h falla' ("{0} | {1}" -f $ws.Range('MMU_AVISO').Text, $xl.Run('MmuEstado')) 'Page fault: page 0 -> frame 1, evicts page 1 (FIFO) | VA 012h VPN 0 off 18 PFN 1 PA 32h'
+
     if ($Guardar) {
         [void]$xl.Run('Test_Cargar', '1. Multiplicación por sumas sucesivas')
         $wb.Save()
