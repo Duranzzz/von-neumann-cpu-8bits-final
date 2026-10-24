@@ -782,6 +782,40 @@ try {
     [void]$xl.Run('Btn_Reset')
     Comprobar 'T23 · RESET vacía las cachés' ("{0} | {1}" -f $xl.Run('CacheEstado'), $xl.Run('CacheContadores')) $vacioT23
 
+    Write-Host "`n17. LCD 8×1 y su búfer de video (T26)"
+    # LcdEstado da el cursor, el latch, el búfer E8h-EFh y la pantalla;
+    # Test_LcdPanel lee el panel: cada posición («.» = vacía), el cursor («^»
+    # bajo su posición), su dirección y Ld_LCD. BuferRamT26 lee E8h-EFh en la
+    # matriz de memoria
+    $mg = $ws.Range('MEM_GRID')
+    function BuferRamT26 { (9..16 | ForEach-Object { $mg.Cells(15, $_).Text }) -join ' ' }
+    $bloqueT26 = [string][char]0x2592
+    [void]$xl.Run('Test_Cargar', '2. c = a + b (diapositiva C++ y ASM)')
+    Comprobar 'T26 · tras LOAD, pantalla vacía' ("{0} | «{1}» | {2}" -f $xl.Run('LcdCursor'), $xl.Run('LcdTexto'), $xl.Run('Test_LcdPanel')) '0 | «        » | . . . . . . . . | ^ . . . . . . . | E8h | Ld_LCD 0'
+    # 10 caracteres: el cursor da la vuelta tras EFh e I y J pisan A y B
+    Comprobar 'T26 · escribir 10 caracteres' ("{0} | {1}" -f $xl.Run('LcdEscribirTexto', 'ABCDEFGHIJ'), $xl.Run('LcdEstado')) '10 | C=2 Ld=0 | 49 4A 43 44 45 46 47 48 | IJCDEFGH'
+    Comprobar 'T26 · panel tras la vuelta' ("{0} | {1}" -f $xl.Run('Test_LcdPanel'), $ws.Range('LCD_ULTIMO').Text) "I J C D E F G H | . . ^ . . . . . | EAh | Ld_LCD 0 | Wrote 4Ah ('J') at E9h; cursor now at EAh"
+    Comprobar 'T26 · el búfer en la matriz (E8h-EFh)' (BuferRamT26) '49 4A 43 44 45 46 47 48'
+    # no imprimibles: un bloque; 00h, posición vacía
+    foreach ($vT26 in 0x07, 0xFF, 0x00) { [void]$xl.Run('LcdEscribir', $vT26) }
+    Comprobar 'T26 · 07h y FFh como bloque, 00h vacío' ("«{0}» | {1} | {2}" -f $xl.Run('LcdTexto'), $xl.Run('Test_LcdPanel'), $ws.Range('LCD_ULTIMO').Text) ("«IJ{0}{0} FGH» | I J {0} {0} . F G H | . . . . . ^ . . | EDh | Ld_LCD 0 | Wrote 00h (blank) at ECh; cursor now at EDh" -f $bloqueT26)
+    # el teclado y el LCD comparten el marco 7 sin pisarse
+    [void]$xl.Run('TecladoEscribir', 'OK')
+    Comprobar 'T26 · teclado y LCD independientes' ("{0} | «{1}» | C={2}" -f $xl.Run('TecladoEstado'), $xl.Run('LcdTexto'), $xl.Run('LcdCursor')) ("H=0 T=2 N=2 | 4F 4B | «IJ{0}{0} FGH» | C=5" -f $bloqueT26)
+    # la pantalla conserva su contenido mientras el bus trabaja (ejemplo 2 entero)
+    [void]$xl.Run('Test_Correr', 20000)
+    Comprobar 'T26 · la CPU no toca la pantalla' ("«{0}» | C={1} | M[82h] = {2}" -f $xl.Run('LcdTexto'), $xl.Run('LcdCursor'), $xl.Run('Test_Mem', 0x82)) ("«IJ{0}{0} FGH» | C=5 | M?82h? = 8" -f $bloqueT26)
+    # el latch Ld_LCD en el panel
+    [void]$xl.Run('LcdLd', $true)
+    $abiertoT26 = "{0} | {1} | {2}" -f $xl.Run('Test_LcdPanel'), $ws.Range('LCD_LATCH').Text, $ws.Range('LCD_LD').Interior.Color
+    [void]$xl.Run('LcdLd', $false)
+    Comprobar 'T26 · Ld_LCD a 1 y de vuelta a 0' ("{0} || {1}" -f $abiertoT26, $ws.Range('LCD_LATCH').Text) '* | Ld_LCD 1 | Latch open (Ld_LCD = 1): the byte on the data bus goes to the cursor | 3243501 || Latch closed (Ld_LCD = 0): the screen keeps its contents'
+    # escribir el búfer en la matriz cambia la pantalla
+    $mg.Cells(15, 9).Value2 = '5A'
+    Comprobar 'T26 · editar E8h en la matriz' ("«{0}» | C={1}" -f $xl.Run('LcdTexto'), $xl.Run('LcdCursor')) ("«ZJ{0}{0} FGH» | C=5" -f $bloqueT26)
+    [void]$xl.Run('Btn_Reset')
+    Comprobar 'T26 · RESET: búfer a 00h y cursor en E8h' ("{0} | «{1}» | {2} | {3}" -f (BuferRamT26), $xl.Run('LcdTexto'), $xl.Run('Test_LcdPanel'), $xl.Run('TecladoEstado')) '00 00 00 00 00 00 00 00 | «        » | . . . . . . . . | ^ . . . . . . . | E8h | Ld_LCD 0 | H=0 T=0 N=0 |'
+
     if ($Guardar) {
         [void]$xl.Run('Test_Cargar', '1. Multiplicación por sumas sucesivas')
         $wb.Save()

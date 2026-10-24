@@ -10,6 +10,8 @@ Option Explicit
 '   - El panel del swap no se edita: lo escrito se repinta desde _Swap.
 '   - Lo escrito en el teclado (KBD_ENTRADA) entra, caracter a caracter, en
 '     la cola de E0h-E7h (ModES); la celda queda vacia para seguir.
+'   - El bufer de video (E8h-EFh) es la pantalla del LCD: editarlo en la
+'     matriz la repinta.
 ' =====================================================================
 
 Private Sub Worksheet_Change(ByVal Target As Range)
@@ -33,6 +35,7 @@ Private Sub Worksheet_Change(ByVal Target As Range)
                 Estado T("Valor inv~alido '") & s & T("': escribe un byte en hexadecimal (00-FF), #123 en decimal o 8 bits terminados en b."), True
             End If
         Next c
+        If Not Intersect(zona, Me.Range("MEM_GRID").Cells(LCD_BASE \ 16 + 1, LCD_BASE Mod 16 + 1).Resize(1, LCD_TAM)) Is Nothing Then LcdPintar
         MemInspeccionar d
         GoTo fin
     End If

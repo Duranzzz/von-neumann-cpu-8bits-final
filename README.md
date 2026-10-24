@@ -367,6 +367,28 @@ para escribir: al pulsar Enter, cada carácter entra en la cola circular de
 `TecladoCuenta`, `TecladoCabeza`, `TecladoCola`, `TecladoEstado`,
 `TecladoEnKbd` y `TecladoVaciar`.
 
+**LCD 8×1 (#26).** El panel *LCD*, bajo el teclado, es una pantalla de una
+línea y 8 caracteres que muestra el búfer de video `E8h`–`EFh`, como la
+memoria de datos de un HD44780.
+- **Cursor:** cada byte que toma el latch queda en la posición del cursor,
+  y el cursor avanza; tras `EFh` vuelve a `E8h`. Diez caracteres dejan en
+  pantalla los dos últimos sobre los dos primeros: `ABCDEFGHIJ` se ve
+  `IJCDEFGH`. El panel marca el cursor con `▲` bajo su posición.
+- **Latch `Ld_LCD`:** está a 0 salvo cuando `OUT` (#27) carga el dato del
+  bus. Con 0, la pantalla conserva lo que tiene aunque el bus lleve otros
+  datos.
+- **Pantalla:** un byte ASCII imprimible se ve como su carácter; `00h`, como
+  una posición vacía, y cualquier otro, como un bloque `▒`. Escribir el
+  búfer en la matriz de memoria también cambia la pantalla.
+- **Registros:** el cursor y `Ld_LCD` son registros del dispositivo, en la
+  hoja `_ES`, junto a los del teclado.
+- **LOAD y RESET:** ponen `E8h`–`EFh` a `00h` y el cursor en `E8h`.
+
+`ModES` ofrece a `OUT` (#27) y a la consola (#44) `LcdEscribir` (el latch
+toma un byte), `LcdEscribirTexto`, `LcdLd`, `LcdTexto`, `LcdLeer`,
+`LcdCursor`, `LcdEstado` (`C=2 Ld=0 | 49 4A … | IJCDEFGH`), `LcdVaciar` y
+`LcdPintar`.
+
 **Asignación de marcos.** Una página que falla ocupa el marco libre de
 número más bajo. Si no queda ninguno, se elige una víctima con la política
 seleccionada: FIFO (por defecto) o LRU (#20).
@@ -966,7 +988,7 @@ vba/
 ├── ModVista.bas           Vistas del mapa y seguimiento de la acción
 ├── ModInterfaz.bas        Botones y API de pruebas
 ├── ModUtil.bas            Formatos, tiempos y textos
-├── ModES.bas              E/S: teclado con su cola de 8 B (E0h–E7h) y su panel
+├── ModES.bas              E/S: teclado con su cola de 8 B (E0h–E7h), LCD 8×1 (E8h–EFh) y sus paneles
 ├── HojaSimulador.cls.txt  Eventos de la hoja (edición, inspector y teclado)
 └── ThisWorkbook.cls.txt   Eventos del libro (estado inicial al abrir, cerrar sin guardar)
 ```

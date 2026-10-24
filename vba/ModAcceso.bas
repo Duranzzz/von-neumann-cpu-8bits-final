@@ -76,6 +76,7 @@ Public Sub AccesoReiniciar()
     SwapOlvidarResidentes
     MmuReiniciar                       ' panel MMU y sus contadores (ModVirtual)
     TecladoVaciar                      ' cola de teclado vacia (ModES)
+    LcdVaciar                          ' bufer de video y cursor del LCD (ModES)
 End Sub
 
 ' "I=n D=n W=n": lecturas de instruccion, lecturas de dato y escrituras
