@@ -298,15 +298,56 @@ try {
     $pc = @{}
     foreach ($p in $PanelesCeldas) { $pc[$p.n] = $p }
 
-    # --- selector de ejemplo: semilla del catálogo, en el disco ---
+    # --- programa elegido del catálogo (EJEMPLO_SEL), en el disco ---
     $p = $pc['CELDAS_EJEMPLO']
-    $r = RangoMapa $p.col $p.fila ($p.col + 1) $p.fila; $r.Merge(); $r.Value2 = 'Ejemplo:'; $r.Font.Bold = $true
+    $r = RangoMapa $p.col $p.fila ($p.col + 1) $p.fila; $r.Merge(); $r.Value2 = 'Program:'; $r.Font.Bold = $true
     $sel = RangoMapa ($p.col + 2) $p.fila ($p.col + 13) $p.fila; $sel.Merge()
     $sel.Interior.Color = (Hex2Rgb 'FFF2CC'); $sel.Borders.LineStyle = 1; $sel.ShrinkToFit = $true
     [void]$wb.Names.Add('EJEMPLO_SEL', "='Simulador'!" + $sel.Cells(1, 1).Address(), $false)
     $rb = RangoMapa ($p.col + 14) $p.fila ($p.col + $p.cols - 1) $p.fila
-    [void](Nuevo-Boton $ws 'BTN_EJEMPLO' ([double]$rb.Left + 2) ([double]$rb.Top + 1) ([double]$rb.Width - 4) ([double]$rb.Height - 2) 'Cargar' 'Btn_Ejemplo' '1F3864')
+    [void](Nuevo-Boton $ws 'BTN_EJEMPLO' ([double]$rb.Left + 2) ([double]$rb.Top + 1) ([double]$rb.Width - 4) ([double]$rb.Height - 2) 'Load' 'Btn_Ejemplo' '1F3864')
     $ws.Shapes.Item('BTN_EJEMPLO').TextFrame2.TextRange.Font.Size = 8.5
+
+    # --- catálogo de programas (T28), bajo el programa elegido: título,
+    #     cabecera, 7 filas de la lista (# | programa | líneas | origen),
+    #     Open / Verify / Load, Save as con su nombre y el resultado.
+    #     ModCatalogo pinta la lista y resalta el elegido ---
+    $p = $pc['CELDAS_CATALOGO']; $c0 = $p.col; $f0 = $p.fila
+    $r = RangoMapa $c0 $f0 ($c0 + 17) $f0; $r.Merge(); $r.Value2 = 'Program catalog'
+    $r.Font.Bold = $true; $r.Font.Size = 10.5; $r.Font.Color = (Hex2Rgb '1F3864')
+    $bb = $r.Borders.Item(9); $bb.LineStyle = 1; $bb.Weight = 2; $bb.Color = (Hex2Rgb '1F3864')
+    [void]$wb.Names.Add('CATALOGO_TITULO', "='Simulador'!" + $r.Cells(1, 1).Address(), $false)
+    $columnasCat = @(@(0, 0, '#'), @(1, 12, 'Program'), @(13, 14, 'Lines'), @(15, 17, 'Origin'))
+    for ($k = 1; $k -le 8; $k++) {
+        foreach ($cc in $columnasCat) {
+            $m = RangoMapa ($c0 + $cc[0]) ($f0 + $k) ($c0 + $cc[1]) ($f0 + $k)
+            if ($cc[1] -gt $cc[0]) { $m.Merge() }
+            if ($k -eq 1) { $m.Value2 = $cc[2] }
+            if ($cc[2] -ne 'Program') { $m.HorizontalAlignment = -4108 }
+        }
+    }
+    $h = RangoMapa $c0 ($f0 + 1) ($c0 + 17) ($f0 + 1); $h.Font.Bold = $true; $h.Interior.Color = (Hex2Rgb '1F3864'); $h.Font.Color = (Hex2Rgb 'FFFFFF')
+    $lista = RangoMapa $c0 ($f0 + 2) ($c0 + 17) ($f0 + 8)
+    $lista.Font.Size = 8.5; $lista.ShrinkToFit = $true
+    $lista.Borders.Item(12).LineStyle = 1; $lista.Borders.Item(12).Color = (Hex2Rgb 'D9D9D9')
+    [void]$wb.Names.Add('CATALOGO_LISTA', "='Simulador'!" + $lista.Address(), $false)
+    $botonesCat = @(@('BTN_CAT_ABRIR', 'Open', 'Btn_CatAbrir', '44546A', 0, 5), @('BTN_CAT_VERIFICAR', 'Verify', 'Btn_CatVerificar', '2E75B6', 6, 11), @('BTN_CAT_CARGAR', 'Load', 'Btn_CatCargar', '1F3864', 12, 17))
+    foreach ($bc in $botonesCat) {
+        $rb = RangoMapa ($c0 + $bc[4]) ($f0 + 9) ($c0 + $bc[5]) ($f0 + 9)
+        $sh = Nuevo-Boton $ws $bc[0] ([double]$rb.Left + 2) ([double]$rb.Top + 1) ([double]$rb.Width - 4) ([double]$rb.Height - 2) $bc[1] $bc[2] $bc[3]
+        $sh.TextFrame2.TextRange.Font.Size = 8.5
+    }
+    $r = RangoMapa $c0 ($f0 + 10) ($c0 + 2) ($f0 + 10); $r.Merge(); $r.Value2 = 'Save as:'; $r.Font.Bold = $true
+    $r = RangoMapa ($c0 + 3) ($f0 + 10) ($c0 + 13) ($f0 + 10); $r.Merge()
+    $r.Interior.Color = (Hex2Rgb 'FFF2CC'); $r.Borders.LineStyle = 1; $r.ShrinkToFit = $true
+    [void]$wb.Names.Add('CATALOGO_NOMBRE', "='Simulador'!" + $r.Cells(1, 1).Address(), $false)
+    $rb = RangoMapa ($c0 + 14) ($f0 + 10) ($c0 + 17) ($f0 + 10)
+    $sh = Nuevo-Boton $ws 'BTN_CAT_GUARDAR' ([double]$rb.Left + 2) ([double]$rb.Top + 1) ([double]$rb.Width - 4) ([double]$rb.Height - 2) 'Save' 'Btn_CatGuardar' '548235'
+    $sh.TextFrame2.TextRange.Font.Size = 8.5
+    $r = RangoMapa $c0 ($f0 + 11) ($c0 + 17) ($f0 + 11); $r.Merge(); $r.Font.Size = 8; $r.ShrinkToFit = $true
+    $r.Value2 = 'Open copies the program to the editor · Verify assembles it without loading · Load puts it in the virtual pages · Save as keeps your version'
+    $r.Font.Color = (Hex2Rgb '595959')
+    [void]$wb.Names.Add('CATALOGO_AVISO', "='Simulador'!" + $r.Cells(1, 1).Address(), $false)
 
     # --- matriz de memoria 16 x 16, en la zona de la RAM: 8 marcos de 32 B ---
     #   columna c0 = rótulos de fila, c0+1..c0+16 = bytes, c0+17 = marco y
@@ -1008,17 +1049,18 @@ try {
 
     # ejemplos
     $ej = $wb.Worksheets.Item('_Ejemplos')
-    Set-Valor $ej.Range('A1') 'ejemplo'; Set-Valor $ej.Range('B1') 'linea'; Set-Valor $ej.Range('D1') 'lista'
+    Set-Valor $ej.Range('A1') 'ejemplo'; Set-Valor $ej.Range('B1') 'linea'; Set-Valor $ej.Range('D1') 'lista'; Set-Valor $ej.Range('E1') 'origen'
     $fe = 2; $fl2 = 2
     foreach ($nom in $Ejemplos.Keys) {
-        Set-Valor $ej.Cells($fl2, 4) $nom; $fl2++
+        Set-Valor $ej.Cells($fl2, 4) $nom; Set-Valor $ej.Cells($fl2, 5) 'example'; $fl2++
         foreach ($linea in $Ejemplos[$nom]) {
             Set-Valor $ej.Cells($fe, 1) $nom
             Set-Valor $ej.Cells($fe, 2) ("'" + $linea)
             $fe++
         }
     }
-    [void]$wb.Names.Add('EJEMPLOS_LISTA', "='_Ejemplos'!`$D`$2:`$D`$" + ($fl2 - 1), $false)
+    # la lista crece con los programas que guarda el usuario (T28)
+    [void]$wb.Names.Add('EJEMPLOS_LISTA', "=OFFSET('_Ejemplos'!`$D`$2,0,0,COUNTA('_Ejemplos'!`$D:`$D)-1,1)", $false)
     $val = $ws.Range('EJEMPLO_SEL').MergeArea.Validation
     $val.Delete()
     $val.Add(3, 1, 1, '=EJEMPLOS_LISTA')

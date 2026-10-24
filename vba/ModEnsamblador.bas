@@ -38,6 +38,7 @@ Private mArg(1 To N_LINEAS) As String     ' texto del operando que va al 2o byte
 Private mDB(1 To N_LINEAS) As String      ' lista de valores de un DB
 Private mError As String
 Private mErrorFila As Long
+Private mSoloVerificar As Boolean          ' T28: ensamblar sin cargar (EnsamblarVerificar)
 
 ' =====================================================================
 '  PUNTO DE ENTRADA
@@ -60,9 +61,17 @@ Public Function Ensamblar() As String
     Application.EnableEvents = True
 
     If Not PrimeraPasada(cod, etiquetas) Then GoTo fallo
-    MemReset
-    SwapVaciar          ' LOAD vacia el swap (T05) y el programa se carga en el (T21)
+    If Not mSoloVerificar Then
+        MemReset
+        SwapVaciar      ' LOAD vacia el swap (T05) y el programa se carga en el (T21)
+    End If
     If Not SegundaPasada(cod, etiquetas, total, maxDir, minDato) Then GoTo fallo
+    If mSoloVerificar Then
+        EditorColorearTodo
+        Ensamblar = "OK " & total & " bytes"
+        Estado T("Verificaci~on correcta: ") & total & T(" bytes, sin errores. No se ha cargado nada: LOAD lo carga.")
+        Exit Function
+    End If
 
     CpuSet R_PROGOK, 1
     EditorColorearTodo
@@ -72,12 +81,35 @@ Public Function Ensamblar() As String
     Exit Function
 
 fallo:
-    CpuSet R_PROGOK, 0
+    If Not mSoloVerificar Then CpuSet R_PROGOK, 0       ' verificar no cambia el programa cargado
     EditorColorearTodo
     If mErrorFila > 0 Then cod.Cells(mErrorFila, 1).Interior.Color = RGB(255, 199, 206)
     Ensamblar = "ERR linea " & mErrorFila & ": " & mError
     Estado T("Error en la l~inea ") & mErrorFila & ": " & mError, True
 End Function
+
+' Verifica el programa del editor sin cargarlo (T28): las dos pasadas y
+' sus errores, con la linea marcada, sin tocar la RAM, el swap ni el
+' programa cargado. Las columnas Dir y Bytes del editor muestran lo que se
+' cargaria. Devuelve "OK n bytes" o "ERR linea n: ..."
+Public Function EnsamblarVerificar() As String
+    On Error GoTo fallo
+    mSoloVerificar = True
+    EnsamblarVerificar = Ensamblar()
+    mSoloVerificar = False
+    Exit Function
+fallo:
+    mSoloVerificar = False
+    EnsamblarVerificar = "ERR " & Err.Description
+End Function
+
+' Un byte del programa en su direccion virtual del swap, con su origen;
+' al verificar no se escribe nada
+Private Sub Poner(ByVal va As Long, ByVal v As Long, ByVal fila As Long, ByVal tipo As String)
+    If mSoloVerificar Then Exit Sub
+    SwapEscribir va, v
+    SwapMarcarOrigen va, fila, tipo
+End Sub
 
 ' =====================================================================
 '  PRIMERA PASADA
@@ -207,12 +239,10 @@ Private Function SegundaPasada(ByVal cod As Range, ByVal etiquetas As Object, _
                 End If
                 bytesTxt = Hex2(op)
                 If Not Reservar(i, mLoc(i), ocupadas) Then GoTo fin
-                SwapEscribir mLoc(i), op
-                SwapMarcarOrigen mLoc(i), i, "I"
+                Poner mLoc(i), op, i, "I"
                 If mTam(i) = 2 Then
                     If Not Reservar(i, mLoc(i) + 1, ocupadas) Then GoTo fin
-                    SwapEscribir mLoc(i) + 1, v And &HFF
-                    SwapMarcarOrigen mLoc(i) + 1, i, "O"
+                    Poner mLoc(i) + 1, v And &HFF, i, "O"
                     bytesTxt = bytesTxt & " " & Hex2(v)
                 End If
                 If mLoc(i) + mTam(i) - 1 > maxDir Then maxDir = mLoc(i) + mTam(i) - 1
@@ -227,8 +257,7 @@ Private Function SegundaPasada(ByVal cod As Range, ByVal etiquetas As Object, _
                     d = mLoc(i) + k
                     If Not Valor(i, vals(k), etiquetas, v) Then GoTo fin
                     If Not Reservar(i, d, ocupadas) Then GoTo fin
-                    SwapEscribir d, v
-                    SwapMarcarOrigen d, i, "D"
+                    Poner d, v, i, "D"
                     bytesTxt = bytesTxt & IIf(k > 0, " ", "") & Hex2(v)
                 Next k
                 If mLoc(i) < minDato Then minDato = mLoc(i)
