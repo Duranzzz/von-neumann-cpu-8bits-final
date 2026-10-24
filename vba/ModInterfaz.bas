@@ -282,9 +282,10 @@ Public Function Test_Mem(ByVal d As Long) As Long
     Test_Mem = MemRead(d)
 End Function
 
-' Byte de una direccion virtual (000h-1FFh), en la celda que le corresponde
+' Byte de una direccion virtual (000h-1FFh): en su marco o, si la pagina
+' esta fuera de la RAM, en el swap
 Public Function Test_MemV(ByVal va As Long) As Long
-    Test_MemV = MemRead(AccesoDireccionFisica(va))
+    Test_MemV = MmuLeerVirtual(va)
 End Function
 
 ' Ensambla un programa de varias lineas (separadas por "|"), lo carga como
@@ -424,21 +425,30 @@ fallo:
 End Function
 
 ' Ejecuta UNA instruccion con los microprogramas reales. El opcode y su
-' operando van en 00h-01h (HLT detras), M[90h] = dato, y los registros y
-' flags de partida son regs = "AX,BX,CX,DX" y banderas = "ZCSO" ("0101").
-' El resto de la memoria no se borra: la instruccion solo usa esos bytes.
-' Devuelve "AX BX CX DX|ZCSO|PC|M[90h]|HLT o -".
+' operando van en 000h-001h del swap (HLT detras), el dato en 090h y 190h,
+' y los registros y flags de partida son regs = "AX,BX,CX,DX" y
+' banderas = "ZCSO" ("0101"). El resto del swap no se borra: la instruccion
+' solo usa esos bytes. Devuelve "AX BX CX DX|ZCSO|PC|M[dir]|HLT o -", con
+' dir = la direccion de LOAD o STORE (090h o 190h) o 090h. Corre sin
+' repintar la pantalla: cada llamada repinta el swap, la tabla y los marcos,
+' y en la seccion 6 se hacen cientos (Excel no libera esa memoria).
 Public Function Test_Instr(ByVal op As Long, ByVal arg As Long, ByVal regs As String, _
                            ByVal banderas As String, ByVal dato As Long) As String
-    Dim v As Variant, animaba As Variant, n As Long
+    Dim v As Variant, animaba As Variant, n As Long, dirDato As Long, pantalla As Boolean
     On Error GoTo fallo
+    pantalla = Application.ScreenUpdating
+    Application.ScreenUpdating = False
     animaba = CpuGet(R_ANIMAR)
     CpuSet R_ANIMAR, False
     CpuReset
     AccesoReiniciar
     LogLimpiar
-    MemWrite 0, op: MemWrite 1, arg: MemWrite 2, 0
-    MemWrite &H90, dato
+    ' la instruccion y el dato van al swap: el primer acceso a cada pagina
+    ' la trae a un marco con un fallo de pagina (T20). El dato esta en 090h
+    ' y en 190h, las dos direcciones que usan LOAD y STORE con arg = 90h
+    SwapEscribir 0, op: SwapEscribir 1, arg: SwapEscribir 2, 0
+    SwapEscribir &H90, dato: SwapEscribir &H190, dato
+    If IsaInfo(op).Grupo = "MEMR" Or IsaInfo(op).Grupo = "MEMW" Then dirDato = IsaDireccion(op, arg) Else dirDato = &H90
     v = Split(regs, ",")
     CpuSet R_AX, CLng(v(0)): CpuSet R_BX, CLng(v(1)): CpuSet R_CX, CLng(v(2)): CpuSet R_DX, CLng(v(3))
     CpuSet R_ZF, CLng(Mid$(banderas, 1, 1)): CpuSet R_CF, CLng(Mid$(banderas, 2, 1))
@@ -450,12 +460,14 @@ Public Function Test_Instr(ByVal op As Long, ByVal arg As Long, ByVal regs As St
         If EnFrontera() Or n >= 40 Then Exit Do
     Loop
     CpuSet R_ANIMAR, animaba
+    Application.ScreenUpdating = pantalla
     Test_Instr = CpuNum(R_AX) & " " & CpuNum(R_BX) & " " & CpuNum(R_CX) & " " & CpuNum(R_DX) & "|" & _
                  CpuNum(R_ZF) & CpuNum(R_CF) & CpuNum(R_SF) & CpuNum(R_OF) & "|" & HexH(CpuNum(R_PC)) & "|" & _
-                 HexH(MemRead(&H90)) & "|" & IIf(CpuNum(R_HALT) = 1, "HLT", "-")
+                 HexH(MmuLeerVirtual(dirDato)) & "|" & IIf(CpuNum(R_HALT) = 1, "HLT", "-")
     Exit Function
 fallo:
     CpuSet R_ANIMAR, animaba
+    Application.ScreenUpdating = pantalla
     Test_Instr = "ERR " & Err.Description
 End Function
 

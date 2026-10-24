@@ -221,7 +221,8 @@ End Sub
 ' =====================================================================
 '  VENTANA DE MEMORIA DEL DIAGRAMA (8 filas; la 4a es la celda del MAR)
 '  centro = direccion virtual del MAR. Cada fila muestra su direccion
-'  virtual y el byte de la celda fisica que le corresponde.
+'  virtual y su byte: el de su celda fisica o, si la pagina esta fuera de
+'  la RAM, el del swap (MmuLeerVirtual).
 ' =====================================================================
 Public Sub MemVentana(ByVal centro As Long)
     Dim i As Long, d As Long, v As Long
@@ -232,7 +233,7 @@ Public Sub MemVentana(ByVal centro As Long)
             FijarTexto "MEMW_H" & i, ""
             FijarTexto "MEMW_B" & i, ""
         Else
-            v = MemRead(AccesoDireccionFisica(d))
+            v = MmuLeerVirtual(d)
             FijarTexto "MEMW_D" & i, HexV(d)
             FijarTexto "MEMW_H" & i, Hex2(v)
             FijarTexto "MEMW_B" & i, Bin8(v)

@@ -24,11 +24,13 @@ Option Explicit
 '
 '  LOAD y RESET, segun el mapa de memoria (T05):
 '    LOAD   el ensamblador llama a SwapVaciar: todo a 00h y ninguna pagina
-'           residente. Despues el cargador de T21 escribira aqui el
-'           programa; hasta entonces se sigue cargando en la RAM.
+'           residente. COMPATIBILIDAD TEMPORAL hasta T21: el cargador
+'           sigue escribiendo cada byte en la celda de RAM de sus 8 bits
+'           bajos, y al terminar llama a SwapSembrarCarga, que copia esa
+'           imagen al swap. T21 cargara directamente en el swap.
 '    RESET  el swap se conserva. AccesoReiniciar llama a
-'           SwapOlvidarResidentes (ninguna pagina en RAM). Escribir antes
-'           en el swap las paginas con D = 1 es de la paginacion (T20).
+'           SwapOlvidarResidentes, que antes devuelve al swap las paginas
+'           con D = 1 (write-back) y deja todas fuera de la RAM.
 '  Las dos dejan la tabla de marcos vacia: P = 0, D = 0, R = 0.
 '
 '  Tabla de marcos (T18), una entrada por pagina en _Swap (fila VPN + 1):
@@ -63,8 +65,25 @@ Option Explicit
 '    MmuEstado, MmuContadores    "VA 13Ah VPN 9 off 26 PFN 2 PA 5Ah" y
 '                                "T=6 F=2" (traducciones y paginas ausentes)
 '  _Swap I3 cuenta las traducciones e I4 las paginas ausentes (P = 0).
-'  Una pagina ausente se resuelve de forma PROVISIONAL hasta T20 (ver
-'  MmuPaginaAusente): no hay copia del swap ni victima.
+'  MmuConsultar de una pagina ausente da -1 (solo esta en el swap), salvo
+'  mientras se carga un programa: entonces, la celda de sus 8 bits bajos,
+'  donde escribe el cargador (hasta T21). MmuLeerVirtual(va) lee el byte
+'  donde este: en su marco o, si la pagina esta fuera, en el swap.
+'
+'  Fallos de pagina (T20): MmuPaginaAusente, desde MmuTraducir, en la misma
+'  micro-operacion del acceso, que despues sigue con la pagina presente:
+'    1. aviso en rojo y narracion
+'    2. marco: el libre de numero mas bajo (0-6) o, si no hay, el de la
+'       victima que elige la politica: FIFO (orden de carga) o LRU (ultimo
+'       uso). El marco 7, el fijo de E/S, nunca se usa
+'    3. una victima con D = 1 vuelve antes al swap (write-back)
+'    4. los 32 bytes pasan del swap al marco
+'    5. la tabla se actualiza y la cache invalida el marco
+'       (AccesoMarcoReemplazado)
+'  Con "Animar datos" cada paso se ve y se narra por separado.
+'  La politica se elige en el panel (MMU_POLITICA): MmuPolitica y
+'  MmuFijarPolitica. _Swap I5 cuenta las expulsiones e I6 los write-back;
+'  MmuPaginacion da "F=3 E=1 W=1" (fallos, expulsiones y write-back).
 ' =====================================================================
 
 Public Const PAG_TAM As Long = 32       ' bytes por pagina
@@ -86,6 +105,10 @@ Private Const MMU_COL_PA As Long = 10
 
 ' panel MMU: 0 = sin saber (proyecto VBA reiniciado), 1 = en gris, 2 = encendido
 Private mMmuPanel As Long
+
+' True entre SwapVaciar y SwapSembrarCarga: se esta cargando un programa
+' (compatibilidad con el cargador en RAM, hasta T21)
+Private mCargando As Boolean
 
 ' =====================================================================
 '  BYTES
@@ -111,11 +134,34 @@ Public Sub SwapVaciar()
     SwapPintarTodo
     MemPintarMarcos
     TablaPintarTodo
+    mCargando = True
 End Sub
 
-' RESET: ninguna pagina en RAM; el contenido del swap se conserva
+' COMPATIBILIDAD TEMPORAL hasta T21. El cargador todavia deja cada byte en
+' la celda de RAM de sus 8 bits bajos; al terminar LOAD (Ensamblar) esta
+' rutina copia esa imagen al swap, en la direccion virtual de cada byte
+' (la de su linea del editor), para que los fallos de pagina traigan el
+' programa desde el swap. T21 cargara directamente en el swap y quitara
+' esta llamada.
+Public Sub SwapSembrarCarga()
+    Dim pa As Long, fila As Long, ini As Long
+    For pa = 0 To 255
+        fila = MemFilaEditor(pa)
+        If fila > 0 Then
+            ini = CLng(Val("&H" & CStr(Sim().Range("EDITOR_DIR").Cells(fila, 1).Value)))
+            SwapEscribir ini + ((pa - ini) And &HFF), MemRead(pa)
+        End If
+    Next pa
+    mCargando = False
+End Sub
+
+' RESET: las paginas con D = 1 vuelven al swap (write-back) y despues
+' ninguna queda en RAM; el contenido del swap se conserva
 Public Sub SwapOlvidarResidentes()
     Dim vpn As Long
+    For vpn = 0 To PAG_NUM - 1
+        If TablaPresente(vpn) And TablaSucia(vpn) Then SwapMarcoAPagina TablaMarco(vpn), vpn
+    Next vpn
     Hoja(HOJA_SWAP).Range("C1:C16").Value = -1
     TablaLimpiarCampos
     For vpn = 0 To PAG_NUM - 1
@@ -320,58 +366,169 @@ Public Function MmuTraducir(ByVal va As Long, ByVal escritura As Boolean) As Lon
         aviso = MmuPaginaAusente(vpn)
     End If
     pfn = SwapResidente(vpn)
-    If pfn >= 0 Then
-        TablaUsar vpn, escritura
-        pa = pfn * PAG_TAM + desp
-    Else
-        pa = va And &HFF                     ' sin marco (paginas 7 y 15)
-    End If
+    TablaUsar vpn, escritura
+    pa = pfn * PAG_TAM + desp
     MmuPintar va, pfn, pa, escritura, aviso
     MmuTraducir = pa
 End Function
 
 ' La celda fisica que corresponde hoy a va, sin efectos: no cuenta, no
-' toca R, D ni LRU y no pinta el panel. Con P = 0 da la celda que tendra
-' tras MmuPaginaAusente: la de su marco de carga provisional, va And FFh
+' toca R, D ni LRU y no pinta el panel. Una pagina ausente no tiene celda
+' (-1: solo esta en el swap), salvo mientras se carga un programa: el
+' cargador escribe en la celda de sus 8 bits bajos (hasta T21)
 Public Function MmuConsultar(ByVal va As Long) As Long
     Dim pfn As Long
     va = va And &H1FF
     pfn = SwapResidente(va \ PAG_TAM)
-    If pfn >= 0 Then MmuConsultar = pfn * PAG_TAM + va Mod PAG_TAM Else MmuConsultar = va And &HFF
+    If pfn >= 0 Then
+        MmuConsultar = pfn * PAG_TAM + va Mod PAG_TAM
+    ElseIf mCargando Then
+        MmuConsultar = va And &HFF
+    Else
+        MmuConsultar = -1
+    End If
 End Function
 
-' Pagina ausente (P = 0). PROVISIONAL hasta los fallos de pagina de T20.
-' Mientras el cargador deja cada byte en la celda va And FFh (hasta T21),
-' la pagina vpn ya esta en la RAM, en su marco "de carga" vpn Mod 8: se
-' anota alli (TablaCargar) sin copiar nada del swap, y si otra pagina
-' ocupaba ese marco (vpn +- 8) sale de la tabla, tambien sin write-back.
-' Las paginas 7 y 15 caerian en el marco 7, el fijo de E/S: no reciben
-' marco, siguen con P = 0 y su acceso va a la celda va And FFh, como antes
-' de la MMU. T20 sustituye este cuerpo: marco libre o victima FIFO/LRU,
-' write-back si D = 1 y copia swap -> marco. Devuelve el aviso del panel.
-Private Function MmuPaginaAusente(ByVal vpn As Long) As String
-    Dim pfn As Long, otra As Long
-    pfn = vpn Mod 8
-    If pfn = MARCO_ES Then
-        Estado T("MMU: la p~agina ") & vpn & T(" no est~a en RAM y su marco ser~ia el 7, el fijo de E/S. ") & _
-               T("Hasta los fallos de p~agina (#20) el acceso va a la celda de sus 8 bits bajos."), True
-        MmuPaginaAusente = "Page " & vpn & ": P = 0 and frame 7 is for I/O, so no frame (until #20)"
-        Exit Function
-    End If
-    For otra = 0 To PAG_NUM - 1
-        If otra <> vpn And SwapResidente(otra) = pfn Then TablaQuitar otra
-    Next otra
-    TablaCargar vpn, pfn
-    Estado T("MMU: la p~agina ") & vpn & T(" no estaba en RAM (P = 0). Provisional hasta los fallos de p~agina (#20): ") & _
-           T("queda en su marco de carga ") & pfn & T(", sin copiar del swap.")
-    MmuPaginaAusente = "Page fault (P = 0) " & ChrW(183) & " provisional until #20: frame " & pfn & ", no swap copy"
+' El byte de va donde este: en su marco, o en el swap si la pagina esta fuera
+Public Function MmuLeerVirtual(ByVal va As Long) As Long
+    Dim pa As Long
+    pa = MmuConsultar(va)
+    If pa >= 0 Then MmuLeerVirtual = MemRead(pa) Else MmuLeerVirtual = SwapLeer(va)
 End Function
+
+' Politica de reemplazo elegida en el panel: "FIFO" (por defecto) o "LRU"
+Public Function MmuPolitica() As String
+    If UCase$(Trim$(CStr(Sim().Range("MMU_POLITICA").Value))) = "LRU" Then MmuPolitica = "LRU" Else MmuPolitica = "FIFO"
+End Function
+
+Public Sub MmuFijarPolitica(ByVal politica As String)
+    Dim eventos As Boolean
+    eventos = Application.EnableEvents
+    Application.EnableEvents = False
+    If UCase$(politica) = "LRU" Then Sim().Range("MMU_POLITICA").Value = "LRU" Else Sim().Range("MMU_POLITICA").Value = "FIFO"
+    Application.EnableEvents = eventos
+End Sub
+
+' "F=3 E=1 W=1": fallos de pagina, expulsiones y write-back desde LOAD o RESET
+Public Function MmuPaginacion() As String
+    MmuPaginacion = "F=" & CampoSwap("I4") & " E=" & CampoSwap("I5") & " W=" & CampoSwap("I6")
+End Function
+
+' Fallo de pagina (P = 0): la pagina vpn entra en un marco desde el swap.
+' Marco libre de numero mas bajo o victima FIFO/LRU (nunca el marco 7),
+' write-back de una victima con D = 1, copia swap -> marco, tabla y cache.
+' Con "Animar datos" cada paso se narra y se ve; sin animar, la pantalla
+' no se repinta hasta el final (los 32 bytes de cada copia repintan su
+' celda). Devuelve el aviso del panel MMU; la micro-operacion sigue
+' despues con la pagina presente.
+Private Function MmuPaginaAusente(ByVal vpn As Long) As String
+    Dim pfn As Long, victima As Long, sucia As Boolean, aviso As String, pantalla As Boolean
+    pantalla = Application.ScreenUpdating
+    If Not Animando() Then Application.ScreenUpdating = False
+    victima = -1
+    SwapResaltarPagina vpn, True
+    PaginacionPaso T("Fallo de p~agina: la p~agina ") & vpn & T(" (") & HexV(vpn * PAG_TAM) & "-" & _
+                   HexV(vpn * PAG_TAM + PAG_TAM - 1) & T(") no est~a en la RAM (P = 0). La CPU espera en esta micro-operaci~on.")
+    pfn = MarcoLibre()
+    If pfn >= 0 Then
+        PaginacionPaso T("Hay un marco libre: el ") & pfn & T(", el de n~umero m~as bajo.")
+        aviso = "Page fault: page " & vpn & " -> free frame " & pfn
+    Else
+        victima = ElegirVictima()
+        pfn = SwapResidente(victima)
+        sucia = TablaSucia(victima)
+        SumarCampoSwap "I5"
+        MarcoResaltar pfn
+        PaginacionPaso T("No queda marco libre: ") & MmuPolitica() & T(" elige la p~agina ") & victima & _
+                       T(" del marco ") & pfn & IIf(MmuPolitica() = "LRU", T(" (la usada hace m~as tiempo)."), T(" (la que entr~o antes)."))
+        If sucia Then
+            SumarCampoSwap "I6"
+            SwapMarcoAPagina pfn, victima
+            PaginacionPaso T("La p~agina ") & victima & T(" tiene D = 1: sus 32 bytes vuelven antes al swap (write-back).")
+        End If
+        TablaQuitar victima
+        aviso = "Page fault: page " & vpn & " -> frame " & pfn & ", evicts page " & victima & _
+                " (" & MmuPolitica() & IIf(sucia, ", written back)", ")")
+    End If
+    MarcoResaltar pfn
+    SwapPaginaAMarco vpn, pfn
+    PaginacionPaso T("Los 32 bytes de la p~agina ") & vpn & T(" pasan del swap al marco ") & pfn & "."
+    TablaCargar vpn, pfn
+    AccesoMarcoReemplazado pfn                 ' la cache olvida las lineas del marco
+    SwapResaltarPagina vpn, False
+    PaginacionPaso T("La tabla marca la p~agina ") & vpn & T(" en el marco ") & pfn & _
+                   T(" (P = 1) y la cach~e invalida las l~ineas del marco. El acceso sigue.")
+    Estado T("Fallo de p~agina: la p~agina ") & vpn & T(" entra en el marco ") & pfn & _
+           IIf(victima >= 0, T(" en lugar de la p~agina ") & victima & IIf(sucia, T(", que vuelve al swap (D = 1)"), "") & _
+           " (" & MmuPolitica() & ")", "") & "."
+    Application.ScreenUpdating = pantalla
+    MmuPaginaAusente = aviso
+End Function
+
+' El marco libre (sin pagina) de numero mas bajo entre 0 y 6, o -1
+Private Function MarcoLibre() As Long
+    Dim pfn As Long, vpn As Long, usado As Boolean
+    For pfn = 0 To MARCO_ES - 1
+        usado = False
+        For vpn = 0 To PAG_NUM - 1
+            If SwapResidente(vpn) = pfn Then usado = True: Exit For
+        Next vpn
+        If Not usado Then MarcoLibre = pfn: Exit Function
+    Next pfn
+    MarcoLibre = -1
+End Function
+
+' La pagina presente que sale: FIFO, la de menor orden de carga; LRU, la
+' de ultimo uso mas antiguo
+Private Function ElegirVictima() As Long
+    Dim vpn As Long, clave As Long, mejor As Long, lru As Boolean, k As Long
+    lru = (MmuPolitica() = "LRU")
+    mejor = -1
+    For vpn = 0 To PAG_NUM - 1
+        If TablaPresente(vpn) Then
+            If lru Then k = TablaUltimoUso(vpn) Else k = TablaOrdenFifo(vpn)
+            If mejor < 0 Then
+                mejor = vpn: clave = k
+            ElseIf k < clave Then
+                mejor = vpn: clave = k
+            End If
+        End If
+    Next vpn
+    ElegirVictima = mejor
+End Function
+
+' Un paso del fallo: se narra y, con "Animar datos", se deja ver
+Private Sub PaginacionPaso(ByVal texto As String)
+    Narrar texto
+    If Animando() Then Pausa 0.6
+End Sub
+
+' Las dos filas de la pagina en el panel del swap, en salmon mientras dura
+' el fallo (despues, su tinte: azul las 0-7 y verde las 8-15)
+Private Sub SwapResaltarPagina(ByVal vpn As Long, ByVal activa As Boolean)
+    Dim fondo As Long
+    If Not Animando() And activa Then Exit Sub
+    If activa Then
+        fondo = RGB(248, 203, 173)                   ' F8CBAD
+    ElseIf (vpn And 15) < 8 Then
+        fondo = RGB(244, 248, 253)                   ' F4F8FD
+    Else
+        fondo = RGB(243, 249, 240)                   ' F3F9F0
+    End If
+    Sim().Range("SWAP_GRID").Rows((vpn And 15) * 2 + 1).Resize(2).Interior.Color = fondo
+End Sub
+
+' Las dos filas del marco en la matriz, en ambar antes de copiarlo; cada
+' MemWrite repinta despues su celda con el fondo del marco
+Private Sub MarcoResaltar(ByVal pfn As Long)
+    If Not Animando() Then Exit Sub
+    Sim().Range("MEM_GRID").Rows((pfn And 7) * 2 + 1).Resize(2).Interior.Color = RGB(255, 230, 153)
+End Sub
 
 ' Panel MMU: VA, VPN, offset, PFN y PA en hexadecimal y, debajo, en binario
 ' (VA = VPN | offset, PA = PFN | offset). VPN y PFN en ambar, como la
-' entrada en uso de la tabla; los offset en azul: pasan sin traducir.
-' pfn = -1: la pagina se quedo sin marco (paginas 7 y 15). Un aviso de
-' MmuPaginaAusente sale en rojo
+' entrada en uso de la tabla; los offset en azul: pasan sin traducir. Tras
+' un fallo de pagina, VPN y PFN van en salmon y el aviso en rojo
 Private Sub MmuPintar(ByVal va As Long, ByVal pfn As Long, ByVal pa As Long, ByVal escritura As Boolean, ByVal aviso As String)
     Dim c As Range, vpn As Long, desp As Long, pt As String, eventos As Boolean, alerta As Boolean, fondo As Long
     eventos = Application.EnableEvents
@@ -389,18 +546,15 @@ Private Sub MmuPintar(ByVal va As Long, ByVal pfn As Long, ByVal pa As Long, ByV
     c.Cells(2, MMU_COL_OFF).Value = "'" & MmuBin(desp, 5)
     c.Cells(1, MMU_COL_PA).Value = "'" & HexH(pa)
     c.Cells(2, MMU_COL_PA).Value = "'" & MmuBin(pa \ PAG_TAM, 3) & " " & MmuBin(pa Mod PAG_TAM, 5)
-    If pfn >= 0 Then
-        c.Cells(1, MMU_COL_PFN).Value = pfn
-        c.Cells(2, MMU_COL_PFN).Value = "'" & MmuBin(pfn, 3)
-        fondo = RGB(255, 230, 153)                       ' FFE699
-        Sim().Range("MMU_CALC").Value = "PA = PFN " & ChrW(215) & " 32 + offset = " & pfn & " " & ChrW(215) & _
-                                        " 32 + " & desp & " = " & HexH(pa) & pt & IIf(escritura, "write", "read")
-        If Len(aviso) = 0 Then aviso = "Page " & vpn & " in frame " & pfn & pt & "R = 1" & IIf(escritura, ", D = 1 (write)", "")
+    c.Cells(1, MMU_COL_PFN).Value = pfn
+    c.Cells(2, MMU_COL_PFN).Value = "'" & MmuBin(pfn, 3)
+    Sim().Range("MMU_CALC").Value = "PA = PFN " & ChrW(215) & " 32 + offset = " & pfn & " " & ChrW(215) & _
+                                    " 32 + " & desp & " = " & HexH(pa) & pt & IIf(escritura, "write", "read")
+    If alerta Then
+        fondo = RGB(248, 203, 173)                       ' F8CBAD: la pagina acaba de fallar
     Else
-        c.Cells(1, MMU_COL_PFN).Value = "-"
-        c.Cells(2, MMU_COL_PFN).Value = "---"
-        fondo = RGB(248, 203, 173)                       ' F8CBAD
-        Sim().Range("MMU_CALC").Value = "No PFN: the 8 low bits give the cell " & HexH(pa) & pt & IIf(escritura, "write", "read")
+        fondo = RGB(255, 230, 153)                       ' FFE699
+        aviso = "Page " & vpn & " in frame " & pfn & pt & "R = 1" & IIf(escritura, ", D = 1 (write)", "")
     End If
     c.Interior.Color = RGB(255, 255, 255)
     c.Cells(1, MMU_COL_OFF).Resize(2, 2).Interior.Color = RGB(221, 235, 247)   ' DDEBF7
@@ -435,7 +589,7 @@ Public Sub MmuReiniciar()
     Dim c As Range, k As Variant, eventos As Boolean
     eventos = Application.EnableEvents
     Application.EnableEvents = False
-    Hoja(HOJA_SWAP).Range("I3:I4").Value = 0
+    Hoja(HOJA_SWAP).Range("I3:I6").Value = 0
     Set c = Sim().Range("MMU_CAMPOS")
     For Each k In Array(MMU_COL_VA, MMU_COL_VPN, MMU_COL_OFF, MMU_COL_PFN, MMU_COL_PA)
         c.Cells(1, k).Value = "-"
@@ -478,6 +632,7 @@ End Function
 
 Private Sub MmuPintarCuenta()
     Sim().Range("MMU_CUENTA").Value = "Accesses " & CampoSwap("I3") & " " & ChrW(183) & " faults " & CampoSwap("I4")
+    Sim().Range("MMU_REEMPLAZOS").Value = "Evicted " & CampoSwap("I5") & " " & ChrW(183) & " written back " & CampoSwap("I6")
 End Sub
 
 ' Los n bits de v: MmuBin(9, 4) = "1001"
