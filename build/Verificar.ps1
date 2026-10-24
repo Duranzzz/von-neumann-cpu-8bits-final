@@ -1375,6 +1375,76 @@ try {
     Comprobar 'T28 · Delete (limpieza)' ("{0} | {1}" -f $xl.Run('CatalogoBorrar', $nomT28), @(([string]$xl.Run('CatalogoListar')).Split('|')).Count) 'OK Prueba T28 borrado del catálogo | 5'
     Comprobar 'T28 · botones del panel' ((@('BTN_CAT_ABRIR', 'BTN_CAT_VERIFICAR', 'BTN_CAT_CARGAR', 'BTN_CAT_GUARDAR') | ForEach-Object { $ws.Shapes.Item($_).OnAction -replace '^.*!', '' }) -join ' ') 'Btn_CatAbrir Btn_CatVerificar Btn_CatCargar Btn_CatGuardar'
 
+    Write-Host "`n32. Formatos de la matriz (T32)"
+    # los botones del inspector pasan toda la matriz a hexadecimal, binario,
+    # decimal o mnemónico. Ejemplo 1 tras MOV AX, 0 y STORE [PROD], AX
+    # (13 + 14 micro-operaciones): la página 0 en el marco 0 (00h-03h =
+    # 10 00 28 82), la 4 en el marco 1 (20h = NUM1 = 5) y el PC en 04h.
+    # Test_MatrizFormato pulsa el botón y da «formato | 00h-03h | 20h |
+    # líneas y letra | botón oscuro»; Test_MatrizFoto, lo que no depende del
+    # formato (tinte, bordes y letra de las 256 celdas y la columna de marcos)
+    Comprobar 'T32 · botones del inspector' ((@('BTN_FMT_HEX', 'BTN_FMT_BIN', 'BTN_FMT_DEC', 'BTN_FMT_MNEM') | ForEach-Object { "{0}={1}" -f ($ws.Shapes.Item($_).OnAction -replace '^.*!', ''), $ws.Shapes.Item($_).TextFrame2.TextRange.Text }) -join ' ') 'Btn_FormatoHex=Hexadecimal Btn_FormatoBin=Binario Btn_FormatoDec=Decimal Btn_FormatoMnem=Mnemónico'
+    [void]$xl.Run('Test_Cargar', '1. Multiplicación por sumas sucesivas')
+    $corridaT32 = [string]$xl.Run('Test_Correr', 27)
+    Comprobar 'T32 · hexadecimal por defecto' ("{0} | {1}" -f ($corridaT32 -replace '^.*(instr=\d+ PC=\w+).*$', '$1'), $xl.Run('Test_MatrizFormato', '')) 'instr=2 PC=04h | HEX | 10 00 28 82 | 05 | 1 línea letra 9.5 | boton HEX'
+    # la foto de referencia, tras repintar en hexadecimal (sin los resaltes
+    # pasajeros de la MMU y la caché, que cualquier repintado quita)
+    [void]$xl.Run('Test_MatrizFormato', 'Hex')
+    $fotoT32 = [string]$xl.Run('Test_MatrizFoto')
+    Comprobar 'T32 · binario (8 cifras en 2 líneas)' ([string]$xl.Run('Test_MatrizFormato', 'Bin')) 'BIN | 0001/0000 0000/0000 0010/1000 1000/0010 | 0000/0101 | 2 líneas letra 4.5 | boton BIN'
+    $fotosT32 = @([string]$xl.Run('Test_MatrizFoto'))
+    Comprobar 'T32 · decimal' ([string]$xl.Run('Test_MatrizFormato', 'Dec')) 'DEC | 16 0 40 130 | 5 | 1 línea letra 9.5 | boton DEC'
+    $fotosT32 += [string]$xl.Run('Test_MatrizFoto')
+    Comprobar 'T32 · mnemónico' ([string]$xl.Run('Test_MatrizFormato', 'Mnem')) 'MNEM | MOV/AX 00h STORE/AX ?82h? | DB/05h | 2 líneas letra 4.5 | boton MNEM'
+    $fotosT32 += [string]$xl.Run('Test_MatrizFoto')
+    Comprobar 'T32 · marcos, E/S, páginas y PC iguales' ("{0} | PC 04h borde {1} | {2} / {3} / {4}" -f (@($fotosT32 | Where-Object { $_ -ne $fotoT32 }).Count), $ws.Range('MEM_GRID').Cells(1, 5).Borders.Item(8).Weight, ($ws.Range('MEM_MARCOS').Cells(1, 1).Text -replace "`n", ' '), ($ws.Range('MEM_MARCOS').Cells(3, 1).Text -replace "`n", ' '), ($ws.Range('MEM_MARCOS').Cells(15, 1).Text -replace "`n", ' ')) '0 | PC 04h borde 4 | M0 P0 / M1 P4 / M7 E/S'
+    # cabe sin ###: lo que Excel necesita (AutoFit en una celda libre de
+    # _RAM, con la letra que tiene ahora la matriz y su ancho) para
+    # «0010↵1010» y para las celdas más anchas del mnemónico, «[182h]» y
+    # «STORE». AutoFit mide en pasos (el alto de 0,75 pt en 0,75 pt y el
+    # ancho en caracteres de la letra normal): es una cota por arriba
+    $mgT32 = $ws.Range('MEM_GRID').Cells(1, 1)
+    $pruebaT32 = $wb.Worksheets.Item('_RAM').Range('Z1')
+    $pruebaT32.Font.Name = 'Consolas'; $pruebaT32.Font.Size = [double]$mgT32.Font.Size; $pruebaT32.WrapText = $true
+    $pruebaT32.ColumnWidth = [double]$mgT32.ColumnWidth
+    $pruebaT32.Value2 = "0010`n1010"; [void]$pruebaT32.EntireRow.AutoFit()
+    $altoT32 = [double]$pruebaT32.RowHeight
+    $pruebaT32.WrapText = $false
+    $anchoT32 = 0
+    foreach ($txtT32 in "'[182h]", "'STORE") { $pruebaT32.Value2 = $txtT32; [void]$pruebaT32.EntireColumn.AutoFit(); $anchoT32 = [Math]::Max([double]$anchoT32, [double]$pruebaT32.Width) }
+    $pruebaT32.Clear(); $pruebaT32.EntireRow.RowHeight = [double]$wb.Worksheets.Item('_RAM').StandardHeight; $pruebaT32.EntireColumn.ColumnWidth = [double]$wb.Worksheets.Item('_RAM').StandardWidth
+    Comprobar 'T32 · binario y mnemónico caben' ("{0} {1} | letra {2} | alto {3} de {4} pt, ancho {5} de {6} pt | sin # {7}" -f ($altoT32 -le [double]$mgT32.Height), ($anchoT32 -le [double]$mgT32.Width), $mgT32.Font.Size, $altoT32, $mgT32.Height, $anchoT32, $mgT32.Width, (-not ($ws.Range('MEM_GRID').Cells(1, 1).Text).Contains('#'))) 'True True | letra 4.5 | * | sin # True'
+    # editar sigue pasando por el analizador y la invalidación (EDIT en el
+    # Log): 00101010b en binario es 2Ah; sin sufijo manda el formato
+    [void]$xl.Run('Test_MatrizFormato', 'Bin')
+    $celdaT32 = $ws.Range('MEM_GRID').Cells(9, 1)
+    $celdaT32.Value2 = '00101010b'
+    $nLogT32 = [int]$wb.Worksheets.Item('_CPU').Range('B27').Value2
+    Comprobar 'T32 · 00101010b en binario = 2Ah' ("M[80h] = {0:X2}h | «{1}» | {2} {3}" -f [int]$xl.Run('Test_Mem', 0x80), ($celdaT32.Text -replace "`n", '/'), $wb.Worksheets.Item('Log').Cells($nLogT32 + 1, 3).Text, $wb.Worksheets.Item('Log').Cells($nLogT32 + 1, 6).Text) 'M?80h? = 2Ah | «0010/1010» | EDIT RAM?0x80? <- 0x2A'
+    # sin b: Excel guarda 01010101 como el número 1010101 (sin el cero de
+    # la izquierda), que en binario sigue siendo 55h; 102 no es binario ni
+    # cabe como hexadecimal
+    $celdaT32.Value2 = '01010101'
+    $binT32 = [int]$xl.Run('Test_Mem', 0x80)
+    $celdaT32.Value2 = '102'
+    Comprobar 'T32 · binario sin b y error' ("{0:X2}h | {1:X2}h | {2}" -f $binT32, [int]$xl.Run('Test_Mem', 0x80), $ws.Range('ESTADO').Text) "55h | 55h | Valor inválido '102'*(con la matriz en binario, hasta 8 cifras 0/1 sin b)."
+    [void]$xl.Run('Test_MatrizFormato', 'Dec')
+    $celdaT32.Value2 = '42'
+    $decT32 = [int]$xl.Run('Test_Mem', 0x80)
+    [void]$xl.Run('Test_MatrizFormato', 'Hex')
+    $celdaT32.Value2 = '42'
+    Comprobar 'T32 · 42 en decimal y en hexadecimal' ("{0:X2}h | {1:X2}h | «{2}»" -f $decT32, [int]$xl.Run('Test_Mem', 0x80), $celdaT32.Text) '2Ah | 42h | «42»'
+    # LOAD (el botón y el Load del catálogo) y RESET vuelven a hexadecimal
+    [void]$xl.Run('Test_MatrizFormato', 'Bin')
+    [void]$xl.Run('Btn_Reset')
+    $resetT32 = [string]$xl.Run('Test_MatrizFormato', '')
+    [void]$xl.Run('Test_MatrizFormato', 'Mnem')
+    [void]$xl.Run('Btn_Load')
+    $loadT32 = [string]$xl.Run('Test_MatrizFormato', '')
+    [void]$xl.Run('Test_MatrizFormato', 'Dec')
+    [void]$xl.Run('Btn_CatCargar')
+    Comprobar 'T32 · hexadecimal tras RESET y LOAD' ("{0} || {1} || {2}" -f $resetT32, $loadT32, $xl.Run('Test_MatrizFormato', '')) 'HEX | 00 00 00 00 | 00 | 1 línea letra 9.5 | boton HEX || HEX | 00 00 00 00 | 00 | 1 línea letra 9.5 | boton HEX || HEX | 00 00 00 00 | 00 | 1 línea letra 9.5 | boton HEX'
+
     if ($Guardar) {
         [void]$xl.Run('Test_Cargar', '1. Multiplicación por sumas sucesivas')
         $wb.Save()
