@@ -106,8 +106,6 @@ $Global:Paneles = @(
 #   Las de fuera de la CPU están alineadas a la rejilla, así que pueden
 #   llenarse con celdas o con formas.
 $Global:Reservas = @(
-    # disco y memoria virtual
-    @{ n = 'RES_CATALOGO'; x = 60;   y = 80;   w = 540; h = 220; t = 'Program catalog · list, open, verify, load, save as (T28)' }
     # entrada / salida
     @{ n = 'RES_CONSOLA';  x = 2520; y = 780;  w = 420; h = 440; t = 'System console · 18+ lines, input and Send (T44)' }
 )
@@ -161,7 +159,8 @@ $Global:PanelesCeldas = @(
     @{ n = 'CELDAS_L1I';       col = 52; fila = 39; cols = 14; filas = 4 }    # caché L1I (T24): título, cabecera, 1 línea y último acceso
     @{ n = 'CELDAS_L1D';       col = 52; fila = 44; cols = 14; filas = 4 }    # caché L1D (T24): lo mismo
     @{ n = 'CELDAS_L2';        col = 52; fila = 49; cols = 14; filas = 10 }   # caché L2 (T24): título, cabecera, 4 líneas, último acceso, RAM y leyenda
-    @{ n = 'CELDAS_EJEMPLO';   col = 2;  fila = 2;  cols = 18; filas = 1 }    # selector de ejemplo (semilla del catálogo)
+    @{ n = 'CELDAS_EJEMPLO';   col = 2;  fila = 2;  cols = 18; filas = 1 }    # programa elegido del catálogo (EJEMPLO_SEL) y Load
+    @{ n = 'CELDAS_CATALOGO';  col = 2;  fila = 4;  cols = 18; filas = 12 }   # catálogo (T28): título, cabecera, 7 programas, Open/Verify/Load, Save as y resultado
     @{ n = 'CELDAS_SWAP';      col = 2;  fila = 17; cols = 18; filas = 34 }   # swap (T16): título, cabecera y 16 páginas × 2 filas
     @{ n = 'CELDAS_TABLA';     col = 23; fila = 2;  cols = 12; filas = 19 }   # tabla de marcos (T18): título, cabecera, 16 entradas y nota
     @{ n = 'CELDAS_MMU';       col = 23; fila = 22; cols = 12; filas = 6 }    # MMU (T19): título y cuenta, cabecera, VA/VPN/offset/PFN/PA en hex y binario, cálculo y aviso

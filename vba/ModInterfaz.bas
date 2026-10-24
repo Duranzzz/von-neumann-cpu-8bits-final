@@ -109,6 +109,44 @@ fallo:
     ErrorInterno "RESET"
 End Sub
 
+' --- catalogo del disco (T28): los botones del panel; el programa elegido
+'     es EJEMPLO_SEL y el nombre para guardar, CATALOGO_NOMBRE ---
+Public Sub Btn_CatAbrir()
+    On Error GoTo fallo
+    If Ocupado() Then Exit Sub
+    CatalogoAbrir CStr(Sim().Range("EJEMPLO_SEL").Value)
+    Exit Sub
+fallo:
+    ErrorInterno "Open"
+End Sub
+
+Public Sub Btn_CatVerificar()
+    On Error GoTo fallo
+    If Ocupado() Then Exit Sub
+    CatalogoVerificar
+    Exit Sub
+fallo:
+    ErrorInterno "Verify"
+End Sub
+
+Public Sub Btn_CatCargar()
+    On Error GoTo fallo
+    If Ocupado() Then Exit Sub
+    CatalogoCargar CStr(Sim().Range("EJEMPLO_SEL").Value)
+    Exit Sub
+fallo:
+    ErrorInterno "Load"
+End Sub
+
+Public Sub Btn_CatGuardar()
+    On Error GoTo fallo
+    If Ocupado() Then Exit Sub
+    CatalogoGuardar CStr(Sim().Range("CATALOGO_NOMBRE").Value)
+    Exit Sub
+fallo:
+    ErrorInterno "Save as"
+End Sub
+
 Public Sub Btn_Ejemplo()
     On Error GoTo fallo
     If Ocupado() Then Exit Sub
@@ -183,6 +221,7 @@ Public Function Ui_Inicializar() As String
     LogLimpiar
     Ui_Inicializar = Ensamblar()
     VistaInicial
+    CatalogoPintar                     ' el panel del catalogo del disco (T28)
     Exit Function
 fallo:
     Ui_Inicializar = "ERR " & Err.Number & ": " & Err.Description
@@ -201,6 +240,7 @@ Public Sub Ui_EstadoInicial()
     LogLimpiar
     Ensamblar
     VistaInicial
+    CatalogoPintar
     Application.ScreenUpdating = True
     ThisWorkbook.Saved = True          ' abrir no cuenta como un cambio
     Exit Sub

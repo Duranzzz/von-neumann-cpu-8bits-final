@@ -12,6 +12,8 @@ Option Explicit
 '     la cola de E0h-E7h (ModES); la celda queda vacia para seguir.
 '   - El bufer de video (E8h-EFh) es la pantalla del LCD: editarlo en la
 '     matriz la repinta.
+'   - Catalogo del disco (T28): elegir un programa en el desplegable o
+'     hacer clic en su fila de la lista lo marca como el elegido.
 ' =====================================================================
 
 Private Sub Worksheet_Change(ByVal Target As Range)
@@ -59,6 +61,12 @@ Private Sub Worksheet_Change(ByVal Target As Range)
         GoTo fin
     End If
 
+    Set zona = Intersect(Target, Me.Range("EJEMPLO_SEL").MergeArea)
+    If Not zona Is Nothing Then
+        CatalogoPintar
+        GoTo fin
+    End If
+
     Set zona = Intersect(Target, Me.Range("EDITOR_COD"))
     If Not zona Is Nothing Then
         Application.EnableEvents = False
@@ -75,6 +83,10 @@ End Sub
 Private Sub Worksheet_SelectionChange(ByVal Target As Range)
     Dim d As Long
     On Error Resume Next
+    If Not Intersect(Target.Cells(1, 1), Me.Range("CATALOGO_LISTA")) Is Nothing Then
+        CatalogoElegirFila Target.Cells(1, 1).Row - Me.Range("CATALOGO_LISTA").Row + 1
+        Exit Sub
+    End If
     If Target.Cells.Count <> 1 Then Exit Sub
     d = MemDireccionDeCelda(Target)
     If d >= 0 Then MemInspeccionar d

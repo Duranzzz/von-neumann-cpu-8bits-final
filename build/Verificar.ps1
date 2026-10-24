@@ -1260,6 +1260,50 @@ try {
     # seguimiento apagado
     Comprobar 'T31 · vista inicial de T43' ("{0} | fila {1} | seguir {2}" -f $xl.ActiveWindow.Zoom, $xl.ActiveWindow.ScrollRow, $ws.Shapes.Item('CTL_SEGUIR').ControlFormat.Value) '50 | fila 1 | seguir -4146'
 
+    Write-Host "`n28. Catálogo de programas (T28)"
+    # las rutinas públicas del catálogo (ModCatalogo) y su panel del disco;
+    # todas devuelven OK o ERR, sin diálogos. FotoT28 resume la RAM, el swap
+    # y el origen de cada byte para ver que Verify no los toca
+    $ramT28 = $wb.Worksheets.Item('_RAM'); $swpT28 = $wb.Worksheets.Item('_Swap')
+    function FotoT28 { "{0}|{1}|{2}" -f (($ramT28.Range('A1:A256').Value2 | ForEach-Object { [int]$_ }) -join ','), (($swpT28.Range('A1:A512').Value2 | ForEach-Object { [int]$_ }) -join ','), (($swpT28.Range('J1:K512').Value2 | ForEach-Object { [string]$_ }) -join ',') }
+    function EditorT28([string[]]$lineas) { $ws.Range('EDITOR_COD').ClearContents(); for ($k = 0; $k -lt $lineas.Count; $k++) { $ws.Range('EDITOR_COD').Cells($k + 1, 1).Value2 = $lineas[$k] } }
+    $listaT28 = [string]$xl.Run('CatalogoListar')
+    Comprobar 'T28 · al menos tres programas' ("{0} | {1}" -f @($listaT28.Split('|')).Count, $listaT28) '5 | 1. Multiplicación por sumas sucesivas|2. c = a + b (diapositiva C++ y ASM)|3. Mayor de dos números (CMP + JC)|4. Cuenta regresiva (bucle con JNZ)|5. Fibonacci hasta desbordar 8 bits (CF)'
+    Comprobar 'T28 · panel: lista y elegido' ([string]$xl.Run('Test_CatalogoPanel')) '1 1. Multiplicación por sumas sucesivas * example | 2 2. c = a + b (diapositiva C++ y ASM) * example | 3 * example | 4 * example | 5 * example || elegida 1'
+    Comprobar 'T28 · Open: al editor y elegido' ("{0} | {1} | {2}" -f $xl.Run('CatalogoAbrir', '3. Mayor de dos números (CMP + JC)'), $ws.Range('EJEMPLO_SEL').Text, ([string]$xl.Run('Test_CatalogoPanel') -replace '^.*\|\| ', '')) 'OK 3. Mayor de dos números (CMP + JC) abierto en el editor: * líneas* | 3. Mayor de dos números (CMP + JC) | elegida 3'
+    Comprobar 'T28 · Open de un programa que no existe' ([string]$xl.Run('CatalogoAbrir', 'no existe')) 'ERR no existe el programa no existe'
+    # Verify con un error en la línea 5, con el ejemplo 1 cargado y a medias:
+    # ni la RAM, ni el swap, ni el programa cargado cambian
+    [void]$xl.Run('Test_Cargar', '1. Multiplicación por sumas sucesivas')
+    [void]$xl.Run('Test_Correr', 40)
+    EditorT28 @('MOV AX, 1', 'MOV BX, 2', 'ADD AX, BX', 'STORE [90h], AX', 'MULT AX, BX', 'HLT')
+    $antesT28 = FotoT28
+    Comprobar 'T28 · Verify: error en la línea 5' ([string]$xl.Run('CatalogoVerificar')) 'ERR linea 5: *'
+    Comprobar 'T28 · Verify no toca RAM ni swap' ("{0} | línea 5 marcada: {1} | aviso en rojo: {2}" -f ((FotoT28) -eq $antesT28), ($ws.Range('EDITOR_COD').Cells(5, 1).Interior.Color -eq 13551615), ($ws.Range('CATALOGO_AVISO').Font.Color -eq 192)) 'True | línea 5 marcada: True | aviso en rojo: True'
+    $ws.Range('EDITOR_COD').Cells(5, 1).Value2 = 'SUB AX, BX'
+    Comprobar 'T28 · Verify correcto, sin cargar' ("{0} | {1}" -f $xl.Run('CatalogoVerificar'), ((FotoT28) -eq $antesT28)) 'OK verificación correcta: * bytes, sin errores (no se ha cargado nada) | True'
+    Comprobar 'T28 · el programa cargado sigue' ("{0} | M[82h] = {1}" -f ([string]$xl.Run('Test_Correr', 20000) -replace ' micro=.*$', ''), $xl.Run('Test_MemV', 0x82)) 'HALT | M?82h? = 15'
+    # Load: abre el programa y lo carga en las páginas virtuales (T21)
+    Comprobar 'T28 · Load: a las páginas virtuales' ("{0} | RAM {1} | residentes {2}" -f $xl.Run('CatalogoCargar', '2. c = a + b (diapositiva C++ y ASM)'), ($ramT28.Range('A1:A224').Value2 | Measure-Object -Sum).Sum, @(0..15 | Where-Object { [int]$xl.Run('SwapResidente', $_) -ge 0 }).Count) 'OK 11 bytes cargados en las páginas virtuales: STEP o RUN | RAM 0 | residentes 0'
+    Comprobar 'T28 · y se ejecuta' ("{0} | M[82h] = {1}" -f ([string]$xl.Run('Test_Correr', 20000) -replace ' micro=.*$', ''), $xl.Run('Test_MemV', 0x82)) 'HALT | M?82h? = 8'
+    # Save as: un programa editado, con nombre nuevo; los ejemplos no se pisan
+    $nomT28 = 'Prueba T28'
+    EditorT28 @('LOAD AX, [80h]', 'LOAD BX, [80h]', 'ADD AX, BX', 'STORE [81h], AX', 'HLT', 'ORG 80h', 'DB 21')
+    Comprobar 'T28 · Save as: nombre nuevo' ([string]$xl.Run('CatalogoGuardar', $nomT28)) 'OK Prueba T28 guardado en el catálogo: 7 líneas'
+    Comprobar 'T28 · Save as no pisa un ejemplo' ([string]$xl.Run('CatalogoGuardar', '1. Multiplicación por sumas sucesivas')) 'ERR 1. Multiplicación por sumas sucesivas es un ejemplo del libro*'
+    Comprobar 'T28 · Save as sin nombre' ([string]$xl.Run('CatalogoGuardar', '  ')) 'ERR escribe un nombre*'
+    Comprobar 'T28 · el panel lo lista' ([string]$xl.Run('Test_CatalogoPanel')) '*| 6 Prueba T28 7 user || elegida 6'
+    # cerrar sin guardar y reabrir: el programa guardado sigue en el catálogo
+    $wb.Close($false)
+    $wb = $xl.Workbooks.Open($Libro)
+    $ws = $wb.Worksheets.Item('Simulador')
+    $ramT28 = $wb.Worksheets.Item('_RAM'); $swpT28 = $wb.Worksheets.Item('_Swap')
+    Comprobar 'T28 · tras cerrar y reabrir sigue' ("{0} | {1}" -f ([string]$xl.Run('CatalogoListar') -replace '^.*\|', ''), $xl.Run('CatalogoCargar', $nomT28)) 'Prueba T28 | OK * bytes cargados en las páginas virtuales: STEP o RUN'
+    Comprobar 'T28 · el programa guardado se ejecuta' ("{0} | M[81h] = {1}" -f ([string]$xl.Run('Test_Correr', 20000) -replace ' micro=.*$', ''), $xl.Run('Test_MemV', 0x81)) 'HALT | M?81h? = 42'
+    # limpieza: el libro vuelve a su catálogo de ejemplos
+    Comprobar 'T28 · Delete (limpieza)' ("{0} | {1}" -f $xl.Run('CatalogoBorrar', $nomT28), @(([string]$xl.Run('CatalogoListar')).Split('|')).Count) 'OK Prueba T28 borrado del catálogo | 5'
+    Comprobar 'T28 · botones del panel' ((@('BTN_CAT_ABRIR', 'BTN_CAT_VERIFICAR', 'BTN_CAT_CARGAR', 'BTN_CAT_GUARDAR') | ForEach-Object { $ws.Shapes.Item($_).OnAction -replace '^.*!', '' }) -join ' ') 'Btn_CatAbrir Btn_CatVerificar Btn_CatCargar Btn_CatGuardar'
+
     if ($Guardar) {
         [void]$xl.Run('Test_Cargar', '1. Multiplicación por sumas sucesivas')
         $wb.Save()
