@@ -450,14 +450,17 @@ try {
         (Celda ($c0 + 1 + $k) ($f0 + 1)).Value2 = ('{0:X}' -f $k)
         (Celda $c0 ($f0 + 2 + $k)).Value2 = "'" + ('{0:X}0' -f $k)
     }
+    # cabecera, rótulos de fila y bytes centrados en las dos direcciones
+    # (T33); los rótulos «00»-«90» son texto con cifras: sin el triangulito
     $cab = RangoMapa $c0 ($f0 + 1) ($c0 + 16) ($f0 + 1)
-    $cab.Font.Bold = $true; $cab.HorizontalAlignment = -4108
+    $cab.Font.Bold = $true; $cab.HorizontalAlignment = -4108; $cab.VerticalAlignment = -4108
     $cab.Interior.Color = (Hex2Rgb '1F3864'); $cab.Font.Color = (Hex2Rgb 'FFFFFF')
     $rot = RangoMapa $c0 ($f0 + 2) $c0 ($f0 + 17)
-    $rot.Font.Bold = $true; $rot.HorizontalAlignment = -4108
+    $rot.Font.Bold = $true; $rot.HorizontalAlignment = -4108; $rot.VerticalAlignment = -4108
     $rot.Interior.Color = (Hex2Rgb '1F3864'); $rot.Font.Color = (Hex2Rgb 'FFFFFF')
+    Ocultar-AvisoTexto $ws $rot.Address()
     $g = RangoMapa ($c0 + 1) ($f0 + 2) ($c0 + 16) ($f0 + 17)
-    $g.Font.Name = 'Consolas'; $g.Font.Size = 9.5; $g.HorizontalAlignment = -4108; $g.Interior.Color = (Hex2Rgb 'FFFFFF')
+    $g.Font.Name = 'Consolas'; $g.Font.Size = 9.5; $g.HorizontalAlignment = -4108; $g.VerticalAlignment = -4108; $g.Interior.Color = (Hex2Rgb 'FFFFFF')
     Ocultar-AvisoTexto $ws $g.Address()
     [void]$wb.Names.Add('MEM_GRID', "='Simulador'!" + $g.Address(), $false)
     # leyenda (mismos colores que MemPintar)
@@ -784,7 +787,8 @@ try {
     # --- log de micro-operaciones, junto a la CPU (fórmulas sobre la hoja
     #     Log: lo más reciente arriba) ---
     $p = $pc['CELDAS_LOG']; $c0 = $p.col; $f0 = $p.fila
-    $r = RangoMapa $c0 $f0 ($c0 + $p.cols - 1) $f0; $r.Merge(); $r.Value2 = 'Log de micro-operaciones  ·  lo más reciente arriba (historial completo en la hoja Log)'
+    # título corto (T33): el largo se cortaba con el zoom de la demo
+    $r = RangoMapa $c0 $f0 ($c0 + $p.cols - 1) $f0; $r.Merge(); $r.Value2 = 'Log de micro-operaciones · lo último arriba · todo en la hoja Log'
     $r.Font.Bold = $true; $r.Font.Size = 10.5; $r.Font.Color = (Hex2Rgb '1F3864')
     $bb = $r.Borders.Item(9); $bb.LineStyle = 1; $bb.Weight = 2; $bb.Color = (Hex2Rgb '1F3864')
     for ($k = 1; $k -le $p.filas - 1; $k++) {

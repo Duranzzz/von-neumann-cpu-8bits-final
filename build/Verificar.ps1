@@ -1579,6 +1579,34 @@ try {
     [void]$xl.Run('Btn_CatCargar')
     Comprobar 'T32 · hexadecimal tras RESET y LOAD' ("{0} || {1} || {2}" -f $resetT32, $loadT32, $xl.Run('Test_MatrizFormato', '')) 'HEX | 00 00 00 00 | 00 | 1 línea letra 9.5 | boton HEX || HEX | 00 00 00 00 | 00 | 1 línea letra 9.5 | boton HEX || HEX | 00 00 00 00 | 00 | 1 línea letra 9.5 | boton HEX'
 
+    Write-Host "`n33. Pulido de la matriz (T33)"
+    # Test_MatrizRotulos: rótulos de fila (la columna a la izquierda de
+    # MEM_GRID) con el aviso de número como texto ignorado y la alineación
+    # de los bytes (-4108 = centrado); Test_AvisosTexto: celdas con el
+    # triangulito verde (aviso no ignorado). Son medidas por COM, no una
+    # revisión visual
+    Comprobar 'T33 · rótulos de fila sin aviso' ([string]$xl.Run('Test_MatrizRotulos')) '16 de 16 | 00 10 20 30 40 50 60 70 80 90 A0 B0 C0 D0 E0 F0 | -4108 -4108'
+    # control negativo: sin Ignore, el rótulo «00» sí tendría el aviso
+    $rotT33 = $ws.Range('MEM_GRID').Cells(1, 1).Offset(0, -1)
+    $rotT33.Errors.Item(3).Ignore = $false
+    $sinIgnoreT33 = $rotT33.Errors.Item(3).Value
+    $rotT33.Errors.Item(3).Ignore = $true
+    Comprobar 'T33 · control: sin Ignore hay aviso' ("{0} | {1}" -f $sinIgnoreT33, $rotT33.Errors.Item(3).Ignore) 'True | True'
+    Comprobar 'T33 · ningún triangulito en la matriz' ([string]$xl.Run('Test_AvisosTexto', $true)) '0'
+    # informativo: los que quedan en la hoja, fuera de la matriz (los bytes
+    # de los paneles de caché, que ModCache reescribe sin Ignore)
+    Write-Host ("  INFO  triangulitos en toda la hoja: {0}" -f $xl.Run('Test_AvisosTexto', $false))
+    Comprobar 'T33 · cabecera y rótulos centrados' ("{0} {1} | {2} {3}" -f $ws.Range('MEM_GRID').Rows(1).Offset(-1, 0).HorizontalAlignment, $ws.Range('MEM_GRID').Rows(1).Offset(-1, 0).VerticalAlignment, $rotT33.HorizontalAlignment, $rotT33.VerticalAlignment) '-4108 -4108 | -4108 -4108'
+    # título del log: el ancho que Excel necesita para el texto con su letra
+    # (AutoFit en una celda libre de _RAM) frente al de su celda combinada
+    $titT33 = $ws.Cells.Find('Log de micro-operaciones')
+    $pruebaT33 = $wb.Worksheets.Item('_RAM').Range('Z1')
+    $pruebaT33.Font.Name = $titT33.Font.Name; $pruebaT33.Font.Size = [double]$titT33.Font.Size; $pruebaT33.Font.Bold = [bool]$titT33.Font.Bold
+    $pruebaT33.Value2 = [string]$titT33.Value2; [void]$pruebaT33.EntireColumn.AutoFit()
+    $anchoT33 = [double]$pruebaT33.Width
+    $pruebaT33.Clear(); $pruebaT33.EntireColumn.ColumnWidth = [double]$wb.Worksheets.Item('_RAM').StandardWidth
+    Comprobar 'T33 · título del log completo' ("{0} | ancho {1} de {2} pt | {3}" -f ($anchoT33 -le [double]$titT33.MergeArea.Width), $anchoT33, $titT33.MergeArea.Width, $titT33.Value2) 'True | * | Log de micro-operaciones · lo último arriba · todo en la hoja Log'
+
     if ($Guardar) {
         [void]$xl.Run('Test_Cargar', '1. Multiplicación por sumas sucesivas')
         $wb.Save()

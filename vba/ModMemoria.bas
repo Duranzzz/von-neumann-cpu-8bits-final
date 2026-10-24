@@ -518,3 +518,43 @@ Public Function MemDireccionDeCelda(ByVal c As Range) As Long
     k = c.Column - g.Column
     MemDireccionDeCelda = f * 16 + k
 End Function
+
+' Para las pruebas (T33): rotulos de fila de la matriz (la columna a la
+' izquierda de MEM_GRID) con el aviso de numero como texto ignorado, y la
+' alineacion de los bytes: "n de 16 | 00 10 ... F0 | horizontal vertical"
+Public Function Test_MatrizRotulos() As String
+    Dim rot As Range, c As Range, n As Long, s As String
+    On Error GoTo fallo
+    Set rot = Sim().Range("MEM_GRID").Columns(1).Offset(0, -1)
+    For Each c In rot.Cells
+        If c.Errors.Item(xlNumberAsText).Ignore Then n = n + 1
+        s = s & IIf(Len(s) > 0, " ", "") & c.Text
+    Next c
+    With Sim().Range("MEM_GRID")
+        Test_MatrizRotulos = n & " de " & rot.Cells.Count & " | " & s & " | " & .HorizontalAlignment & " " & .VerticalAlignment
+    End With
+    Exit Function
+fallo:
+    Test_MatrizRotulos = "ERR " & Err.Description
+End Function
+
+' Para las pruebas (T33): celdas con el triangulito verde de "numero
+' almacenado como texto" (el aviso existe y no esta ignorado; Value solo
+' dice que existe): "n" y las cinco primeras. soloMatriz = la matriz con
+' su cabecera y sus rotulos de fila; si no, toda la hoja Simulador
+Public Function Test_AvisosTexto(ByVal soloMatriz As Boolean) As String
+    Dim c As Range, n As Long, s As String, aviso As Boolean, zona As Range
+    On Error Resume Next
+    Set zona = Sim().UsedRange
+    If soloMatriz Then Set zona = Sim().Range("MEM_GRID").Offset(-1, -1).Resize(17, 17)
+    For Each c In zona.Cells
+        aviso = False
+        aviso = c.Errors.Item(xlNumberAsText).Value And Not c.Errors.Item(xlNumberAsText).Ignore
+        If aviso Then
+            n = n + 1
+            If n <= 5 Then s = s & " " & c.Address(False, False)
+        End If
+    Next c
+    On Error GoTo 0
+    Test_AvisosTexto = n & IIf(n > 0, ":" & s, "")
+End Function
