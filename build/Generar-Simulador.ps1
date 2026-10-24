@@ -203,7 +203,7 @@ try {
     while ($wb.Worksheets.Count -gt 1) { $wb.Worksheets.Item($wb.Worksheets.Count).Delete() }
     $ws = $wb.Worksheets.Item(1)
     $ws.Name = 'Simulador'
-    foreach ($n in @('Log', 'Teoria', '_CPU', '_RAM', '_Swap', '_Micro', '_Rutas', '_Aristas', '_Ejemplos')) {
+    foreach ($n in @('Log', 'Teoria', '_CPU', '_RAM', '_Swap', '_Micro', '_Rutas', '_Aristas', '_Ejemplos', '_ES')) {
         $nueva = $wb.Worksheets.Add([System.Reflection.Missing]::Value, $wb.Worksheets.Item($wb.Worksheets.Count))
         $nueva.Name = $n
     }
@@ -353,6 +353,53 @@ try {
         $v.Interior.Color = (Hex2Rgb 'FAFAFA'); $v.Borders.LineStyle = 1; $v.Borders.Color = (Hex2Rgb 'D9D9D9')
         [void]$wb.Names.Add($fi[2], "='Simulador'!" + $v.Cells(1, 1).Address(), $false)
     }
+
+    # --- teclado (T25), en la zona de E/S: lo escrito en KBD_ENTRADA entra en
+    #     la cola de E0h-E7h. Columnas c0+2..c0+9 = los 8 bytes (carácter,
+    #     hexadecimal y punteros, KBD_BYTES); c0+10..c0+12 = cuenta y estado.
+    #     ModES pinta los valores ---
+    $p = $pc['CELDAS_KBD']; $c0 = $p.col; $f0 = $p.fila
+    $r = RangoMapa $c0 $f0 ($c0 + 12) $f0; $r.Merge(); $r.Value2 = 'Keyboard · 8-byte queue in RAM (E0h–E7h)'
+    $r.Font.Size = 10.5; $r.Font.Bold = $true; $r.Font.Color = (Hex2Rgb '3F6B2A')
+    $bb = $r.Borders.Item(9); $bb.LineStyle = 1; $bb.Weight = -4138; $bb.Color = (Hex2Rgb '3F6B2A')
+    $r = RangoMapa $c0 ($f0 + 1) ($c0 + 2) ($f0 + 1); $r.Merge(); $r.Value2 = 'Type:'; $r.Font.Bold = $true
+    $ent = RangoMapa ($c0 + 3) ($f0 + 1) ($c0 + 9) ($f0 + 1); $ent.Merge()
+    $ent.NumberFormat = '@'; $ent.Font.Name = 'Consolas'
+    $ent.Interior.Color = (Hex2Rgb 'FFF2CC'); $ent.Borders.LineStyle = 1; $ent.Borders.Color = (Hex2Rgb 'BF8F00')
+    [void]$wb.Names.Add('KBD_ENTRADA', "='Simulador'!" + $ent.Cells(1, 1).Address(), $false)
+    $r = RangoMapa ($c0 + 10) ($f0 + 1) ($c0 + 12) ($f0 + 1); $r.Merge(); $r.Value2 = 'then Enter'
+    $r.Font.Size = 8; $r.Font.Italic = $true; $r.Font.Color = (Hex2Rgb '595959')
+    $r = RangoMapa $c0 ($f0 + 2) ($c0 + 1) ($f0 + 2); $r.Merge(); $r.Value2 = 'Addr'
+    for ($k = 0; $k -lt 8; $k++) { (Celda ($c0 + 2 + $k) ($f0 + 2)).Value2 = ('E{0}h' -f $k) }
+    $r = RangoMapa ($c0 + 10) ($f0 + 2) ($c0 + 12) ($f0 + 2); $r.Merge(); $r.Value2 = 'In queue'
+    $cab = RangoMapa $c0 ($f0 + 2) ($c0 + 12) ($f0 + 2)
+    $cab.Font.Bold = $true; $cab.Font.Size = 8.5; $cab.HorizontalAlignment = -4108
+    $cab.Interior.Color = (Hex2Rgb '3F6B2A'); $cab.Font.Color = (Hex2Rgb 'FFFFFF')
+    foreach ($fi in @(@(3, 'Char'), @(4, 'Hex'), @(5, 'Ptr'))) {
+        $r = RangoMapa $c0 ($f0 + $fi[0]) ($c0 + 1) ($f0 + $fi[0]); $r.Merge(); $r.Value2 = $fi[1]
+        $r.Font.Bold = $true; $r.Font.Size = 8.5
+    }
+    $g = RangoMapa ($c0 + 2) ($f0 + 3) ($c0 + 9) ($f0 + 5)
+    $g.Font.Name = 'Consolas'; $g.Font.Size = 9; $g.HorizontalAlignment = -4108; $g.Interior.Color = (Hex2Rgb 'FFFFFF')
+    $g.Borders.LineStyle = 1; $g.Borders.Color = (Hex2Rgb 'A9D18E')
+    (RangoMapa ($c0 + 2) ($f0 + 5) ($c0 + 9) ($f0 + 5)).Font.Bold = $true
+    Ocultar-AvisoTexto $ws $g.Address()
+    [void]$wb.Names.Add('KBD_BYTES', "='Simulador'!" + $g.Address(), $false)
+    $r = RangoMapa ($c0 + 10) ($f0 + 3) ($c0 + 12) ($f0 + 4); $r.Merge()
+    $r.Font.Size = 13; $r.Font.Bold = $true; $r.Font.Color = (Hex2Rgb '3F6B2A')
+    $r.HorizontalAlignment = -4108; $r.VerticalAlignment = -4108
+    [void]$wb.Names.Add('KBD_N', "='Simulador'!" + $r.Cells(1, 1).Address(), $false)
+    $r = RangoMapa ($c0 + 10) ($f0 + 5) ($c0 + 12) ($f0 + 5); $r.Merge()
+    $r.Font.Size = 8.5; $r.Font.Bold = $true; $r.Font.Color = (Hex2Rgb 'C00000'); $r.HorizontalAlignment = -4108
+    [void]$wb.Names.Add('KBD_ESTADO', "='Simulador'!" + $r.Cells(1, 1).Address(), $false)
+    foreach ($fi in @(@(6, 'KBD_PUNTEROS'), @(7, 'KBD_BUFFER'), @(8, 'KBD_AVISO'))) {
+        $r = RangoMapa $c0 ($f0 + $fi[0]) ($c0 + 12) ($f0 + $fi[0]); $r.Merge(); $r.Font.Size = 8.5
+        [void]$wb.Names.Add($fi[1], "='Simulador'!" + $r.Cells(1, 1).Address(), $false)
+    }
+    (Celda $c0 ($f0 + 8)).Font.Bold = $true
+    $r = RangoMapa $c0 ($f0 + 9) ($c0 + 12) ($f0 + 9); $r.Merge()
+    $r.Value2 = 'Printable ASCII only (20h–7Eh) · full queue rejects the key · LOAD/RESET empty it'
+    $r.Font.Size = 7.5; $r.Font.Italic = $true; $r.Font.Color = (Hex2Rgb '595959')
 
     # --- área de swap, en el disco: 16 páginas × 32 B, dos filas por página ---
     #   columna c0 = dirección virtual de la fila, c0+1..c0+16 = bytes,
@@ -710,6 +757,15 @@ try {
     $ram = $wb.Worksheets.Item('_RAM')
     $ram.Range('A1:A256').Value2 = 0
 
+    # E/S (T25): registros de los dispositivos; del teclado, B1 cabeza,
+    # B2 cola, B3 bytes en la cola y B4 En_KBD
+    $hojaES = $wb.Worksheets.Item('_ES')
+    $regsES = @('KBD_CABEZA', 'KBD_COLA', 'KBD_N', 'EN_KBD')
+    for ($k = 0; $k -lt $regsES.Count; $k++) {
+        Set-Valor $hojaES.Cells(($k + 1), 1) $regsES[$k]
+        Set-Valor $hojaES.Cells(($k + 1), 2) ([double]0)
+    }
+
     # swap: A = byte de cada dirección virtual (fila VA + 1), C = marco de cada
     # página (fila VPN + 1; -1 = no residente)
     $swp = $wb.Worksheets.Item('_Swap')
@@ -855,7 +911,7 @@ try {
     $te.Columns(1).ColumnWidth = [double]12; $te.Columns(2).ColumnWidth = [double]18; $te.Columns(3).ColumnWidth = [double]7
     $te.Columns(4).ColumnWidth = [double]26; $te.Columns(5).ColumnWidth = [double]16; $te.Columns(6).ColumnWidth = [double]18
 
-    foreach ($n in @('_CPU', '_RAM', '_Swap', '_Micro', '_Rutas', '_Aristas', '_Ejemplos')) {
+    foreach ($n in @('_CPU', '_RAM', '_Swap', '_Micro', '_Rutas', '_Aristas', '_Ejemplos', '_ES')) {
         $wb.Worksheets.Item($n).Visible = 2      # xlSheetVeryHidden
     }
     $ws.Tab.Color = (Hex2Rgb '1F3864'); $te.Tab.Color = (Hex2Rgb '2D6A4A')

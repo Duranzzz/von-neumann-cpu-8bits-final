@@ -74,6 +74,7 @@ Public Sub AccesoReiniciar()
     mLecturasDato = 0
     mEscrituras = 0
     SwapOlvidarResidentes
+    TecladoVaciar                      ' cola de teclado vacia (ModES)
 End Sub
 
 ' "I=n D=n W=n": lecturas de instruccion, lecturas de dato y escrituras

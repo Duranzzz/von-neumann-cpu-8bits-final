@@ -565,6 +565,37 @@ try {
     [void]$xl.Run('Test_Correr', 1)
     Comprobar 'Marcador del PC en 00h' ([string]$mg.Cells(1, 1).Borders(7).Weight) '4'
 
+    Write-Host "`n14. Teclado y su cola de 8 B (T25)"
+    # TecladoEstado da los registros (cabeza, cola, cuenta) y los bytes en
+    # espera; Test_TecladoPanel lee el panel: cada byte («+» = en la cola),
+    # los punteros (H cabeza, T cola), la cuenta y el estado
+    $mg = $ws.Range('MEM_GRID')
+    function ColaRamT25 { (1..8 | ForEach-Object { $mg.Cells(15, $_).Text }) -join ' ' }
+    [void]$xl.Run('Test_Cargar', '2. c = a + b (diapositiva C++ y ASM)')
+    Comprobar 'LOAD: cola vacía' ("{0} | {1}" -f $xl.Run('TecladoEstado'), $xl.Run('Test_TecladoPanel')) 'H=0 T=0 N=0 | | . . . . . . . . | HT . . . . . . . | 0 / 8 | EMPTY'
+    Comprobar 'Encolar 8: cola llena' ("{0} | {1}" -f $xl.Run('TecladoEscribir', 'ABCDEFGH'), $xl.Run('Test_TecladoPanel')) '8 | A+ B+ C+ D+ E+ F+ G+ H+ | HT . . . . . . . | 8 / 8 | FULL'
+    Comprobar 'Los 8 bytes en la matriz (E0h-E7h)' (ColaRamT25) '41 42 43 44 45 46 47 48'
+    $novenaT25 = $xl.Run('TecladoEncolar', 'I')
+    Comprobar 'Novena tecla rechazada' ("{0} | {1} | {2} | {3}" -f $novenaT25, $ws.Range('KBD_AVISO').Text, $ws.Range('KBD_AVISO').Font.Color, $xl.Run('TecladoEstado')) "False | Queue full (8 of 8): key 'I' rejected | 192 | H=0 T=0 N=8 | 41 42 43 44 45 46 47 48"
+    Comprobar 'Tras el destello, el panel igual' ([string]$xl.Run('Test_TecladoPanel')) 'A+ B+ C+ D+ E+ F+ G+ H+ | HT . . . . . . . | 8 / 8 | FULL'
+    Comprobar 'Aviso en la barra de estado' ([string]$ws.Range('ESTADO').Text) 'Teclado: la cola está llena (8 de 8)*'
+    $sacadosT25 = (1..3 | ForEach-Object { '{0:X2}' -f [int]$xl.Run('TecladoDesencolar') }) -join ' '
+    Comprobar 'Desencolar 3' ("{0} | {1} | {2}" -f $sacadosT25, $xl.Run('TecladoEstado'), $xl.Run('Test_TecladoPanel')) '41 42 43 | H=3 T=0 N=5 | 44 45 46 47 48 | A B C D+ E+ F+ G+ H+ | T . . H . . . . | 5 / 8 | '
+    Comprobar 'Encolar 3 más: la cola da la vuelta' ("{0} | {1} | {2}" -f $xl.Run('TecladoEscribir', 'XYZ'), $xl.Run('TecladoEstado'), $xl.Run('Test_TecladoPanel')) '3 | H=3 T=3 N=8 | 44 45 46 47 48 58 59 5A | X+ Y+ Z+ D+ E+ F+ G+ H+ | . . . HT . . . . | 8 / 8 | FULL'
+    Comprobar 'Matriz tras la vuelta' (ColaRamT25) '58 59 5A 44 45 46 47 48'
+    $sacadosT25 = (1..9 | ForEach-Object { '{0:X2}' -f [int]$xl.Run('TecladoDesencolar') }) -join ' '
+    Comprobar 'Sale en orden; vacía devuelve 00h' ("{0} | {1}" -f $sacadosT25, $xl.Run('TecladoEstado')) '44 45 46 47 48 58 59 5A 00 | H=3 T=3 N=0 |'
+    # desde el panel: lo escrito en la celda de entrada, con una ñ
+    $ws.Range('KBD_ENTRADA').Value2 = 'Hi ñ'
+    Comprobar 'Panel: «Hi ñ», la ñ rechazada' ("{0} | {1} | entrada «{2}»" -f $xl.Run('TecladoEstado'), $ws.Range('KBD_AVISO').Text, $ws.Range('KBD_ENTRADA').Text) "H=3 T=6 N=3 | 48 69 20 | Key 'ñ' rejected: printable ASCII only (20h-7Eh) | entrada «»"
+    Comprobar 'Panel: H, i y espacio en la cola' ([string]$xl.Run('Test_TecladoPanel')) 'X Y Z H+ i+ ␣+ G H | . . . H . . T . | 3 / 8 | '
+    Comprobar 'Fuera de 20h-7Eh: é y tabulador' ("{0} {1} | {2}" -f $xl.Run('TecladoEncolar', 'é'), $xl.Run('TecladoEncolar', "`t"), $xl.Run('TecladoEstado')) 'False False | H=3 T=6 N=3 | 48 69 20'
+    [void]$xl.Run('TecladoEnKbd', $true); $enUnoT25 = $ws.Range('KBD_BUFFER').Text
+    [void]$xl.Run('TecladoEnKbd', $false)
+    Comprobar 'Buffer tri-estado En_KBD' ("{0} / {1}" -f $enUnoT25, $ws.Range('KBD_BUFFER').Text) 'Tri-state buffer: En_KBD = 1, drives the data bus / Tri-state buffer: En_KBD = 0, Z (off the data bus)'
+    [void]$xl.Run('Btn_Reset')
+    Comprobar 'RESET: cola vacía y E0h-E7h a 00h' ("{0} | {1} | {2} | aviso «{3}»" -f $xl.Run('TecladoEstado'), (ColaRamT25), $xl.Run('Test_TecladoPanel'), $ws.Range('KBD_AVISO').Text) 'H=0 T=0 N=0 | | 00 00 00 00 00 00 00 00 | . . . . . . . . | HT . . . . . . . | 0 / 8 | EMPTY | aviso «»'
+
     if ($Guardar) {
         [void]$xl.Run('Test_Cargar', '1. Multiplicación por sumas sucesivas')
         $wb.Save()
