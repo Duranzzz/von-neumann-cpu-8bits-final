@@ -189,6 +189,55 @@ $Ejemplos = [ordered]@{
         'ULTIMO: DB 0'
         'TMP:    DB 0'
     )
+    # programas 1 y 2 del catálogo (enunciado 3.2, T29); los resultados
+    # esperados van en sus comentarios
+    'Programa 1 · A x B con CX y DX (desborde)' = @(
+        '; PROD = A x B por sumas sucesivas. AX = A, BX = B,'
+        '; CX = vueltas hechas, DX = producto. Si una suma pasa'
+        '; de 255: DESB = 1, PROD = resto mod 256 y CF = 1'
+        '; Entrada 1 (A=12, B=10): PROD = 120, DESB = 0, CF = 0'
+        '; Entrada 2 (A=30, B=10): 9a suma = 270, PROD = 14,'
+        ';   DESB = 1, CF = 1, CX = 8'
+        '        LOAD AX, [A]   ; AX = A'
+        '        LOAD BX, [B]   ; BX = B (vueltas)'
+        '        MOV CX, 0      ; CX = vueltas hechas'
+        '        MOV DX, 0      ; DX = producto'
+        'bucle:  CMP CX, BX     ; ZF=1 si CX = B'
+        '        JZ fin'
+        '        ADD DX, AX     ; CF=1 si pasa de 255'
+        '        JC desborde'
+        '        INC CX         ; INC no toca CF'
+        '        JMP bucle'
+        'desborde: MOV AX, 1    ; MOV no toca los flags'
+        '        STORE [DESB], AX'
+        'fin:    STORE [PROD], DX'
+        '        HLT'
+        ''
+        '        ORG 80h'
+        'A:      DB 12'
+        'B:      DB 10'
+        'PROD:   DB 0'
+        'DESB:   DB 0'
+    )
+    'Programa 2 · Eco del teclado en el LCD' = @(
+        '; Lee CANT teclas de la cola (E0h-E7h, 8 B) y las'
+        '; repite en el LCD 8x1. IN da 00h con la cola vacía'
+        '; y no toca los flags: CMP + JZ siguen esperando.'
+        '; 8 teclas: el LCD las muestra y el cursor vuelve a'
+        '; E8h. Con CANT = 9 la novena se teclea cuando la'
+        '; cola tiene sitio y va a la posición 0 del LCD.'
+        '        LOAD CX, [CANT] ; CX = teclas por leer'
+        'espera: IN AX, [KBD]   ; 00h si la cola está vacía'
+        '        CMP AX, 0'
+        '        JZ espera      ; vacía: seguir esperando'
+        '        OUT [LCD], AX  ; eco en el LCD'
+        '        DEC CX         ; ZF=1 al terminar'
+        '        JNZ espera'
+        '        HLT'
+        ''
+        '        ORG 80h'
+        'CANT:   DB 8'
+    )
     # programa 3 del catálogo (enunciado 3.2, T30): fallos de página y caché
     # con FIFO y LRU; la traza esperada está en el README (sección 7)
     'Programa 3 · Fallos de página y caché (FIFO/LRU)' = @(

@@ -1379,6 +1379,43 @@ try {
     Comprobar 'T28 · Delete (limpieza)' ("{0} | {1}" -f $xl.Run('CatalogoBorrar', $nomT28), @(([string]$xl.Run('CatalogoListar')).Split('|')).Count) ("OK Prueba T28 borrado del catálogo | {0}" -f $nT28)
     Comprobar 'T28 · botones del panel' ((@('BTN_CAT_ABRIR', 'BTN_CAT_VERIFICAR', 'BTN_CAT_CARGAR', 'BTN_CAT_GUARDAR') | ForEach-Object { $ws.Shapes.Item($_).OnAction -replace '^.*!', '' }) -join ' ') 'Btn_CatAbrir Btn_CatVerificar Btn_CatCargar Btn_CatGuardar'
 
+    Write-Host "`n29. Programas 1 y 2 del catálogo (T29)"
+    # se cargan por su nombre (el número de catálogo cambia al integrar) con
+    # LOAD del catálogo; los datos van en 080h-083h. En cada ejecución, las
+    # reglas de los buses de #15: 0 infracciones y 0 colisiones tri-estado
+    $p1T29 = 'Programa 1 · A x B con CX y DX (desborde)'
+    $p2T29 = 'Programa 2 · Eco del teclado en el LCD'
+    function FinT29 { "{0} | {1} | infracciones {2} | colisiones {3}" -f ([string]$xl.Run('Test_Correr', 20000) -replace ' micro=.*$', ''), ([string]$xl.Run('Test_Regs') -replace ' ZF=.*$', ''), $xl.Run('ControlInfracciones'), $xl.Run('TriColisiones') }
+    $catT29 = @(([string]$xl.Run('CatalogoListar')).Split('|'))
+    Comprobar 'T29 · los dos en el catálogo' ("{0} {1}" -f ($catT29 -contains $p1T29), ($catT29 -contains $p2T29)) 'True True'
+    # programa 1, entrada 1: A = 12, B = 10 -> 120 sin desborde
+    Comprobar 'T29 · P1: carga' ([string]$xl.Run('CatalogoCargar', $p1T29)) 'OK * bytes cargados en las páginas virtuales*'
+    $finT29 = FinT29
+    Comprobar 'T29 · P1 entrada 1 (12 x 10)' ("{0} | PROD {1} DESB {2} | CF {3}" -f $finT29, $xl.Run('Test_MemV', 0x82), $xl.Run('Test_MemV', 0x83), [int][bool]$xl.Run('FlagLeer', 'CF')) 'HALT | AX=12 BX=10 CX=10 DX=120 | infracciones 0 | colisiones 0 | PROD 120 DESB 0 | CF 0'
+    # entrada 2 (documentada en el programa): A = 30 en el swap tras LOAD; la
+    # novena suma da 270 -> PROD = 14, DESB = 1 y CF = 1 al terminar
+    [void]$xl.Run('CatalogoCargar', $p1T29)
+    [void]$xl.Run('SwapEscribir', 0x80, 30)
+    $finT29 = FinT29
+    Comprobar 'T29 · P1 entrada 2 (30 x 10, desborde)' ("{0} | PROD {1} DESB {2} | CF {3}" -f $finT29, $xl.Run('Test_MemV', 0x82), $xl.Run('Test_MemV', 0x83), [int][bool]$xl.Run('FlagLeer', 'CF')) 'HALT | AX=1 BX=10 CX=8 DX=14 | infracciones 0 | colisiones 0 | PROD 14 DESB 1 | CF 1'
+    # programa 2 con 8 teclas: caben en la cola de 8 B y el LCD las repite
+    Comprobar 'T29 · P2: carga' ([string]$xl.Run('CatalogoCargar', $p2T29)) 'OK * bytes cargados en las páginas virtuales*'
+    [void]$xl.Run('TecladoEscribir', 'ABCDEFGH')
+    $colaT29 = [string]$xl.Run('TecladoEstado')
+    $finT29 = FinT29
+    Comprobar 'T29 · P2 con 8 teclas' ("{0} || {1} | «{2}» cursor {3} | {4}" -f ($colaT29 -replace ' \|.*$', ''), $finT29, $xl.Run('LcdTexto'), $xl.Run('LcdCursor'), ([string]$xl.Run('TecladoEstado') -replace ' \|.*$', '')) 'H=0 T=0 N=8 || HALT | AX=72 BX=0 CX=0 DX=0 | infracciones 0 | colisiones 0 | «ABCDEFGH» cursor 0 | H=0 T=0 N=0'
+    # con 9 (CANT = 9 en el swap): la cola solo admite 8 y rechaza la novena
+    # a la vista; el programa consume las 8 y espera; la novena se teclea
+    # entonces (segunda tanda) y va a la posición 0 del LCD
+    [void]$xl.Run('CatalogoCargar', $p2T29)
+    [void]$xl.Run('SwapEscribir', 0x80, 9)
+    [void]$xl.Run('TecladoEscribir', 'ABCDEFGHI')
+    Comprobar 'T29 · P2: la novena se rechaza a la vista' ("{0} | {1}" -f ([string]$xl.Run('TecladoEstado') -replace ' \|.*$', ''), $ws.Range('KBD_AVISO').Text) "H=0 T=0 N=8 | Queue full (8 of 8): key 'I' rejected"
+    Comprobar 'T29 · P2: 8 eco y espera la novena' ("{0} | «{1}» | {2}" -f ([string]$xl.Run('Test_Correr', 2000) -replace ' micro=.*$', ''), $xl.Run('LcdTexto'), ([string]$xl.Run('TecladoEstado') -replace ' \|.*$', '')) 'CORRIENDO | «ABCDEFGH» | H=0 T=0 N=0'
+    [void]$xl.Run('TecladoEscribir', 'I')
+    $finT29 = FinT29
+    Comprobar 'T29 · P2 con 9 teclas (dos tandas)' ("{0} | «{1}» cursor {2}" -f $finT29, $xl.Run('LcdTexto'), $xl.Run('LcdCursor')) 'HALT | AX=73 BX=0 CX=0 DX=0 | infracciones 0 | colisiones 0 | «IBCDEFGH» cursor 1'
+
     Write-Host "`n30. Programa 3: fallos de página y caché con FIFO y LRU (T30)"
     # cada medida empieza con LOAD (CatalogoCargar), elige la política y
     # ejecuta hasta HLT; los contadores se comparan con la traza calculada en

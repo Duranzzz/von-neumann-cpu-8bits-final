@@ -173,9 +173,12 @@ End Function
 '  PANEL DEL DISCO
 ' =====================================================================
 ' La lista (CATALOGO_LISTA: # | programa | lineas | origen), el elegido
-' resaltado y la cuenta en el titulo
+' resaltado y la cuenta en el titulo. Si hay mas programas que filas, la
+' lista se desplaza para que el elegido se vea, y la ultima fila dice
+' cuantos quedan fuera (T29)
 Public Sub CatalogoPintar()
     Dim ws As Worksheet, lista As Range, f As Long, k As Long, n As Long, nom As String, sel As String, eventos As Boolean
+    Dim filas As Long, desde As Long, q As Long
     On Error GoTo fin
     eventos = Application.EnableEvents
     Application.EnableEvents = False
@@ -183,18 +186,23 @@ Public Sub CatalogoPintar()
     Set lista = Sim().Range("CATALOGO_LISTA")
     sel = CStr(Sim().Range("EJEMPLO_SEL").Value)
     n = UltimaFila(ws) - 1
-    For k = 1 To lista.Rows.Count
-        f = k + 1
+    filas = lista.Rows.Count
+    If n > filas Then
+        q = FilaPrograma(sel) - 1                  ' posicion del elegido (1..n)
+        If q > filas - 1 Then desde = q - (filas - 1)
+    End If
+    For k = 1 To filas
+        f = desde + k + 1
         With lista.Rows(k)
-            If k = lista.Rows.Count And n > lista.Rows.Count Then
+            If k = filas And n > filas Then
                 .Cells(1, 1).Value = ""
-                .Cells(1, 2).Value = "+" & (n - k + 1) & T(" m~as en el desplegable Program")
+                .Cells(1, 2).Value = "+" & (n - filas + 1) & T(" m~as en el desplegable Program")
                 .Cells(1, 14).Value = ""
                 .Cells(1, 16).Value = ""
                 .Interior.Color = C_CAT_PAR
-            ElseIf k <= n Then
+            ElseIf desde + k <= n Then
                 nom = CStr(ws.Cells(f, COL_PROG).Value)
-                .Cells(1, 1).Value = k
+                .Cells(1, 1).Value = desde + k
                 .Cells(1, 2).Value = "'" & nom
                 .Cells(1, 14).Value = LineasPrograma(nom)
                 .Cells(1, 16).Value = CStr(ws.Cells(f, COL_ORIGEN).Value)
@@ -202,7 +210,7 @@ Public Sub CatalogoPintar()
                     .Interior.Color = C_CAT_SEL
                     .Font.Bold = True
                 Else
-                    .Interior.Color = IIf(k Mod 2 = 0, C_CAT_PAR, RGB(255, 255, 255))
+                    .Interior.Color = IIf((desde + k) Mod 2 = 0, C_CAT_PAR, RGB(255, 255, 255))
                     .Font.Bold = False
                 End If
             Else
@@ -221,13 +229,16 @@ fin:
     Application.EnableEvents = eventos
 End Sub
 
-' Hoja Simulador: un clic en una fila de la lista elige ese programa
+' Hoja Simulador: un clic en una fila de la lista elige ese programa (su
+' numero esta en la columna #; la fila de los que quedan fuera no elige)
 Public Sub CatalogoElegirFila(ByVal k As Long)
-    Dim ws As Worksheet
+    Dim ws As Worksheet, q As Long
     Set ws = Hoja(HOJA_EJEMPLOS)
-    If k < 1 Or k + 1 > UltimaFila(ws) Then Exit Sub
-    Elegir CStr(ws.Cells(k + 1, COL_PROG).Value)
-    Estado T("Programa elegido: ") & CStr(ws.Cells(k + 1, COL_PROG).Value) & T(". Open lo abre en el editor; Load lo carga.")
+    If k < 1 Or k > Sim().Range("CATALOGO_LISTA").Rows.Count Then Exit Sub
+    q = CLng(Val(CStr(Sim().Range("CATALOGO_LISTA").Cells(k, 1).Value)))
+    If q < 1 Or q + 1 > UltimaFila(ws) Then Exit Sub
+    Elegir CStr(ws.Cells(q + 1, COL_PROG).Value)
+    Estado T("Programa elegido: ") & CStr(ws.Cells(q + 1, COL_PROG).Value) & T(". Open lo abre en el editor; Load lo carga.")
 End Sub
 
 ' Para las pruebas: la lista del panel ("1 nombre 26 example | ...") y la
