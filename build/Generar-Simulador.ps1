@@ -594,6 +594,21 @@ try {
         [void]$wb.Names.Add($fi[1], "='Simulador'!" + $r.Cells(1, 1).Address(), $false)
     }
 
+    # --- fallos de página (T20), bajo el panel MMU: la política de reemplazo
+    #     (MMU_POLITICA, FIFO o LRU) y la cuenta de expulsiones y write-back
+    #     (MMU_REEMPLAZOS, la pinta ModVirtual) ---
+    $p = $pc['CELDAS_POLITICA']; $c0 = $p.col; $f0 = $p.fila
+    $r = RangoMapa $c0 $f0 ($c0 + 1) $f0; $r.Merge(); $r.Value2 = 'Policy'; $r.Font.Bold = $true; $r.Font.Size = 8.5
+    $r = RangoMapa ($c0 + 2) $f0 ($c0 + 3) $f0; $r.Merge()
+    $r.Font.Name = 'Consolas'; $r.Font.Bold = $true; $r.HorizontalAlignment = -4108
+    $r.Interior.Color = (Hex2Rgb 'FFF2CC'); $r.Borders.LineStyle = 1; $r.Borders.Color = (Hex2Rgb 'BF8F00')
+    $vp = $r.Validation; $vp.Delete(); $vp.Add(3, 1, 1, 'FIFO,LRU')
+    Set-Valor $r.Cells(1, 1) 'FIFO'
+    [void]$wb.Names.Add('MMU_POLITICA', "='Simulador'!" + $r.Cells(1, 1).Address(), $false)
+    $r = RangoMapa ($c0 + 4) $f0 ($c0 + $p.cols - 1) $f0; $r.Merge()
+    $r.Font.Size = 8; $r.Font.Color = (Hex2Rgb '595959'); $r.ShrinkToFit = $true
+    [void]$wb.Names.Add('MMU_REEMPLAZOS', "='Simulador'!" + $r.Cells(1, 1).Address(), $false)
+
     # --- log de micro-operaciones, junto a la CPU (fórmulas sobre la hoja
     #     Log: lo más reciente arriba) ---
     $p = $pc['CELDAS_LOG']; $c0 = $p.col; $f0 = $p.fila
@@ -680,11 +695,8 @@ try {
         $sh = Nueva-Caja $ws $r.n (PX $r.x) (PY $r.y) (PL $r.w) (PL $r.h) 'FFFFFF' $PAL.RES_LINE 0.75 5
         $sh.Line.DashStyle = 4
         $sh.Fill.Transparency = 0.35
-        if ($r.tri) { Set-Texto $sh $r.t (6.5 * $FS) $true $PAL.RES_TXT 2 $false 3 }
-        else {
-            Set-Texto $sh $r.t (8 * $FS) $false $PAL.RES_TXT 2 $true 3
-            $sh.TextFrame2.TextRange.Font.Italic = -1
-        }
+        Set-Texto $sh $r.t (8 * $FS) $false $PAL.RES_TXT 2 $true 3
+        $sh.TextFrame2.TextRange.Font.Italic = -1
     }
 
     # --- bus externo: carriles con su nombre y la nota de la reserva ---
@@ -702,6 +714,14 @@ try {
         $sh = Nueva-Caja $ws $tg.n (PX $tg.x) (PY $tg.y) (PL $tg.w) (PL $tg.h) 'F2F2F2' $tg.color 0.75 5
         Set-Texto $sh $tg.t (7 * $FS) $true '7F7F7F' 2
     }
+    # buffers tri-estado (T13): todos en «Z»; ModBus los pinta en cada micro-operación
+    foreach ($tb in $Triestado) {
+        $anchoTri = if ($tb.w) { $tb.w } else { $TriGeo.w }
+        $sh = Nueva-Caja $ws $tb.n (PX $tb.x) (PY $tb.y) (PL $anchoTri) (PL $TriGeo.h) 'F2F2F2' '7F7F7F' 0.5 5
+        Set-Texto $sh 'Z' (6.5 * $FS) $true '7F7F7F' 2 $false 3 'Consolas'
+    }
+    $tn = $TriNota
+    [void](Nueva-Etiqueta $ws $tn.n (PX $tn.x) (PY $tn.y) (PL $tn.w) (PL $tn.h) $tn.t (7.5 * $FS) $false '595959' 1 $true 1)
 
     # --- guías: caminos reservados de los flujos que aún no se animan ---
     foreach ($gd in $Guias) {
@@ -954,6 +974,8 @@ try {
     $swp.Range('I2').Value2 = -1
     # MMU (T19): I3 = traducciones, I4 = páginas ausentes (P = 0)
     $swp.Range('I3:I4').Value2 = 0
+    # fallos de página (T20): I5 = expulsiones, I6 = write-back
+    $swp.Range('I5:I6').Value2 = 0
 
     $mic = $wb.Worksheets.Item('_Micro')
     $enc = @('fase', 'codigo', 'texto', 'accion', 'arg1', 'arg2')

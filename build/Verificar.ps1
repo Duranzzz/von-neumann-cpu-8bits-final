@@ -153,7 +153,7 @@ try {
     foreach ($p in $progs) {
         $carga = [string]$xl.Run('Test_Cargar', $p[0])
         $corr = [string]$xl.Run('Test_Correr', 20000)
-        $v = [int]$xl.Run('Test_Mem', $p[1])
+        $v = [int]$xl.Run('Test_MemV', $p[1])
         Write-Host ("  {0}`n        carga: {1}`n        fin:   {2}" -f $p[0], $carga, $corr)
         Comprobar $p[3] ("{0}{1}" -f $v, $(if ($corr -like 'HALT*') { '' } else { ' (sin HLT)' })) ([string]$p[2])
         foreach ($col in 'E', 'F', 'S') { $necesario[$col] = [Math]::Max($necesario[$col], (AnchoNecesario $col)) }
@@ -401,8 +401,9 @@ try {
     [void]$xl.Run('MemVentana', 0x180)
     Comprobar 'Ventana de memoria en 180h' ("{0} {1}" -f $ws.Shapes.Item('MEMW_D4').TextFrame2.TextRange.Text, $ws.Shapes.Item('MEMW_H4').TextFrame2.TextRange.Text) '180h 07'
     Comprobar 'Chip del MAR con 9 bits' ([string]$xl.Run('Test_Reg', 'MAR', 0x1A0)) '416 | 1A0h'
-    [void]$xl.Run('MemInspeccionar', 0x80)
-    Comprobar 'Inspector: direcciones virtuales' ([string]$ws.Range('INSP_DIR').Value2) '*VA 080h y 180h'
+    # la página 12 (180h) entró en el marco libre 1: su celda es la 20h (#20)
+    [void]$xl.Run('MemInspeccionar', 0x20)
+    Comprobar 'Inspector: direcciones virtuales' ([string]$ws.Range('INSP_DIR').Value2) '*VA 180h'
     $dis = @(@(0x20, 0x80), @(0x26, 0xA0), @(0x2F, 0xFF)) | ForEach-Object { [string]$xl.Run('Test_Texto', $_[0], $_[1]) }
     Comprobar 'Desensamblado con A8' ($dis -join ' / ') 'LOAD AX, `[080h`] / LOAD CX, `[1A0h`] / STORE `[1FFh`], DX'
     # errores: fuera del espacio, código fuera de 000h-0FFh y dos datos en una celda
@@ -517,13 +518,17 @@ try {
     # RESET conserva el swap y deja todas las páginas fuera de la RAM (T05)
     [void]$xl.Run('Btn_Reset')
     Comprobar 'RESET conserva el swap' ("{0:X2} {1:X2} | {2} | {3}" -f $xl.Run('SwapLeer', 0x125), $xl.Run('SwapLeer', 0x1FF), $xl.Run('SwapResidente', 9), ($resPag9.Text -replace "`n", ' ')) ('AA {0:X2} | -1 | P9 -' -f ((0x1FF * 7 + 0x35) -band 0xFF))
-    # LOAD vacía el swap (T05; el programa lo escribirá aquí T21)
+    # LOAD vacía el swap y lo llena con el programa (T05). Hasta #21 el
+    # cargador escribe en la RAM y LOAD copia esa imagen al swap (#20): el
+    # swap suma lo mismo que la imagen cargada y lo demás queda a 00h
     [void]$xl.Run('Test_Cargar', '2. c = a + b (diapositiva C++ y ASM)')
     $suma = ($wb.Worksheets.Item('_Swap').Range('A1:A512').Value2 | Measure-Object -Sum).Sum
-    Comprobar 'LOAD vacía el swap' ("suma {0} | página 9 en {1} | celda 1FFh {2}" -f $suma, $xl.Run('SwapResidente', 9), $grid.Cells(32, 16).Text) 'suma 0 | página 9 en -1 | celda 1FFh 00'
+    $sumaImagen = ($wb.Worksheets.Item('_RAM').Range('A1:A224').Value2 | Measure-Object -Sum).Sum
+    Comprobar 'LOAD vacía el swap y carga el programa' ("suma {0} | página 9 en {1} | celda 1FFh {2}" -f $suma, $xl.Run('SwapResidente', 9), $grid.Cells(32, 16).Text) ("suma {0} | página 9 en -1 | celda 1FFh 00" -f $sumaImagen)
     # el panel solo muestra _Swap: lo que se escribe en él se repinta
+    $antesSwap = [int]$xl.Run('SwapLeer', 0)
     $grid.Cells(1, 1).Value2 = 'FF'
-    Comprobar 'El panel del swap no se edita' ("{0} | {1}" -f $grid.Cells(1, 1).Text, $xl.Run('SwapLeer', 0)) '00 | 0'
+    Comprobar 'El panel del swap no se edita' ("{0} | {1}" -f $grid.Cells(1, 1).Text, $xl.Run('SwapLeer', 0)) ('{0:X2} | {0}' -f $antesSwap)
 
     Write-Host "`n11. RAM en 8 marcos de 32 B"
     [void]$xl.Run('Test_Cargar', '2. c = a + b (diapositiva C++ y ASM)')
@@ -619,16 +624,17 @@ try {
     # LOAD AX, [80h]: lee el operando (D3) y luego el dato (E2)
     [void]$xl.Run('Test_Programa', 'LOAD AX, [80h]|HLT|ORG 80h|DB 7', 0)
     $opT12 = '{0:X2}h' -f [int]$xl.Run('Test_Mem', 0)
-    $pasosT12 = "F1 -- | F2 MEM_R VA 000h PA 00h R $opT12 | F3 -- | F4 -- | F5 -- | D1 -- | D2 -- | D3 MEM_R VA 001h PA 01h R 80h | D4 -- | D5 -- | D6 -- | E1 -- | E2 MEM_R VA 080h PA 80h R 07h"
+    $pasosT12 = "F1 -- | F2 MEM_R VA 000h PA 00h R $opT12 | F3 -- | F4 -- | F5 -- | D1 -- | D2 -- | D3 MEM_R VA 001h PA 01h R 80h | D4 -- | D5 -- | D6 -- | E1 -- | E2 MEM_R VA 080h PA 20h R 07h"
     Comprobar 'LOAD AX, [80h]: ciclos de bus' ([string]$xl.Run('Test_BusPasos', 13)) $pasosT12
-    Comprobar 'LOAD AX, [80h]: etiquetas en E2' ([string]$xl.Run('Test_BusMapa')) 'VA 080h (on) | PA 80h (on) | Read 07h (on) | MEM_R=1  MEM_W=0  IO_R=0  IO_W=0 (on) | en uso: VA DIR DATR CTL'
+    Comprobar 'LOAD AX, [80h]: etiquetas en E2' ([string]$xl.Run('Test_BusMapa')) 'VA 080h (on) | PA 20h (on) | Read 07h (on) | MEM_R=1  MEM_W=0  IO_R=0  IO_W=0 (on) | en uso: VA DIR DATR CTL'
     Comprobar 'LOAD AX, [80h]: S1 libera el bus' ("{0} | {1}" -f $xl.Run('Test_BusPasos', 1), $xl.Run('Test_BusMapa')) "S1 -- | $libreT12"
     # STORE [190h], AX: escritura con MEM_W; la dirección virtual (A8 = 1) y
     # la física van en carriles distintos
     [void]$xl.Run('Test_Programa', 'MOV AX, 0Fh|STORE [190h], AX|HLT', 0)
     [void]$xl.Run('Test_BusPasos', 13)
-    $paT12 = '{0:X2}h' -f [int]$xl.Run('AccesoDireccionFisica', 0x190)
     $pasosT12 = [string]$xl.Run('Test_BusPasos', 14)
+    # la página 12 entra al escribir (S1): su celda se pide después (#20)
+    $paT12 = '{0:X2}h' -f [int]$xl.Run('AccesoDireccionFisica', 0x190)
     Comprobar 'STORE [190h], AX: E1 y E2 internas, S1 escribe' ($pasosT12 -replace '^.* \| (E1 .*)$', '$1') "E1 -- | E2 -- | S1 MEM_W VA 190h PA $paT12 W 0Fh"
     Comprobar 'STORE [190h], AX: etiquetas en S1' ([string]$xl.Run('Test_BusMapa')) "VA 190h (on) | PA $paT12 (on) | Write 0Fh (on) | MEM_R=0  MEM_W=1  IO_R=0  IO_W=0 (on) | en uso: VA DIR DATW CTL"
     [void]$xl.Run('Btn_Reset')
@@ -689,16 +695,16 @@ try {
     # la 15 no recibe el marco 7 de E/S y sigue con P = 0
     [void]$xl.Run('Btn_Reset')
     $paT19 = '{0:X2}h' -f [int]$xl.Run('MmuTraducir', 0x13A, $true)
-    Comprobar 'T19 · página 9 ausente' ("{0} | {1} | {2}" -f $paT19, (FilaTablaT19 9), ($ws.Range('MMU_AVISO').Text)) '3Ah | 9 | 1 | 1 | 1 | 1 | 1 | T * | Page fault (P = 0) * provisional until #20: frame 1, no swap copy'
+    Comprobar 'T19 · página 9 ausente' ("{0} | {1} | {2}" -f $paT19, (FilaTablaT19 9), ($ws.Range('MMU_AVISO').Text)) '1Ah | 9 | 1 | 0 | 1 | 1 | 1 | T * | Page fault: page 9 -> free frame 0'
     $paT19 = '{0:X2}h' -f [int]$xl.Run('MmuTraducir', 0x1F0, $true)
-    Comprobar 'T19 · página 15 sin marco' ("{0} | {1} | {2} | {3}" -f $paT19, (FilaTablaT19 15), $xl.Run('MmuContadores'), $xl.Run('Test_MmuPanel')) 'F0h | 15 | 0 | - | 0 | 0 | - | - | T=2 F=2 | VA 1F0h VPN 15 off 16 PFN - PA F0h | 1111 10000 / 1111 / 10000 / --- / 111 10000 | No PFN: the 8 low bits give the cell F0h * write | Page 15: P = 0 and frame 7 is for I/O, so no frame (until #20) | Accesses 2 * faults 2 | on'
+    Comprobar 'T19 · página 15 en un marco libre' ("{0} | {1} | {2} | {3}" -f $paT19, (FilaTablaT19 15), $xl.Run('MmuContadores'), $xl.Run('Test_MmuPanel')) '30h | 15 | 1 | 1 | 1 | 1 | 2 | T * | T=2 F=2 | VA 1F0h VPN 15 off 16 PFN 1 PA 30h | 1111 10000 / 1111 / 10000 / 001 / 001 10000 | PA = PFN * 32 + offset = 1 * 32 + 16 = 30h * write | Page fault: page 15 -> free frame 1 | Accesses 2 * faults 2 | on'
     # ejecución real: lectura y luego escritura en la página 4; D = 1 solo
     # tras la escritura (E2 del LOAD = T 13, S1 del STORE = T 28)
     [void]$xl.Run('Test_Programa', 'LOAD AX, [80h]|STORE [81h], AX|HLT|ORG 80h|DB 7', 13)
-    Comprobar 'T19 · LOAD [80h]: E2 lee la página 4' ("{0} || {1} || {2}" -f (FilaTablaT19 0), (FilaTablaT19 4), $xl.Run('Test_MmuPanel')) '0 | 1 | 0 | 0 | 1 | 1 | T 8 || 4 | 1 | 4 | 0 | 1 | 2 | T 13 || VA 080h VPN 4 off 0 PFN 4 PA 80h | 0100 00000 / 0100 / 00000 / 100 / 100 00000 | PA = PFN * 32 + offset = 4 * 32 + 0 = 80h * read | Page fault (P = 0) * provisional until #20: frame 4, no swap copy | Accesses 3 * faults 2 | on'
+    Comprobar 'T19 · LOAD [80h]: E2 lee la página 4' ("{0} || {1} || {2}" -f (FilaTablaT19 0), (FilaTablaT19 4), $xl.Run('Test_MmuPanel')) '0 | 1 | 0 | 0 | 1 | 1 | T 8 || 4 | 1 | 1 | 0 | 1 | 2 | T 13 || VA 080h VPN 4 off 0 PFN 1 PA 20h | 0100 00000 / 0100 / 00000 / 001 / 001 00000 | PA = PFN * 32 + offset = 1 * 32 + 0 = 20h * read | Page fault: page 4 -> free frame 1 | Accesses 3 * faults 2 | on'
     [void]$xl.Run('Test_Correr', 15)
-    Comprobar 'T19 · STORE [81h]: S1 pone D = 1' ("{0} || {1} || {2}" -f (FilaTablaT19 0), (FilaTablaT19 4), $xl.Run('Test_MmuPanel')) '0 | 1 | 0 | 0 | 1 | 1 | T 22 || 4 | 1 | 4 | 1 | 1 | 2 | T 28 || VA 081h VPN 4 off 1 PFN 4 PA 81h | 0100 00001 / 0100 / 00001 / 100 / 100 00001 | PA = PFN * 32 + offset = 4 * 32 + 1 = 81h * write | Page 4 in frame 4 * R = 1, D = 1 (write) | Accesses 6 * faults 2 | on'
-    Comprobar 'T19 · el bus conserva VA y PA' ("{0} | M[81h] = {1:X2}" -f $xl.Run('BusEstado'), $xl.Run('Test_Mem', 0x81)) 'MEM_W VA 081h PA 81h W 07h | M?81h? = 07'
+    Comprobar 'T19 · STORE [81h]: S1 pone D = 1' ("{0} || {1} || {2}" -f (FilaTablaT19 0), (FilaTablaT19 4), $xl.Run('Test_MmuPanel')) '0 | 1 | 0 | 0 | 1 | 1 | T 22 || 4 | 1 | 1 | 1 | 1 | 2 | T 28 || VA 081h VPN 4 off 1 PFN 1 PA 21h | 0100 00001 / 0100 / 00001 / 001 / 001 00001 | PA = PFN * 32 + offset = 1 * 32 + 1 = 21h * write | Page 4 in frame 1 * R = 1, D = 1 (write) | Accesses 6 * faults 2 | on'
+    Comprobar 'T19 · el bus conserva VA y PA' ("{0} | M[81h] = {1:X2}" -f $xl.Run('BusEstado'), $xl.Run('Test_MemV', 0x81)) 'MEM_W VA 081h PA 21h W 07h | M?81h? = 07'
     [void]$xl.Run('Test_Correr', 1)
     Comprobar 'T19 · sin acceso (F1), panel en gris' ([string]$xl.Run('Test_MmuPanel')) 'VA 081h VPN 4 * | off'
     # la ejecución sigue la tabla: con la página 9 en el marco 5, LOAD [125h] lee A5h
@@ -709,17 +715,17 @@ try {
     Comprobar 'T19 · LOAD [125h] con la página 9 en M5' ("{0} | {1} | {2}" -f $xl.Run('MmuEstado'), $xl.Run('BusEstado'), (FilaTablaT19 9)) 'VA 125h VPN 9 off 5 PFN 5 PA A5h | MEM_R VA 125h PA A5h R 3Ch | 9 | 1 | 5 | 0 | 1 | 1 | T 13'
     [void]$xl.Run('Test_Correr', 1)
     Comprobar 'T19 · AX recibe el byte de A5h' ([string]$xl.Run('Test_Regs')) 'AX=60 *'
-    # dos páginas con el mismo marco de carga (4 y 12): la segunda saca a la
-    # primera de la tabla; la residencia sigue siendo una sola
+    # dos páginas con la misma celda de carga (4 y 12): con los fallos de
+    # página (#20) cada una entra en su propio marco libre
     $resT19 = [string]$xl.Run('Test_Programa', 'LOAD AX, [80h]|LOAD BX, [181h]|HLT|ORG 80h|DB 1|ORG 181h|DB 2', 200)
-    $marco4T19 = $ws.Range('MEM_MARCOS').Cells(9, 1).Text -replace "`n", ' '
-    Comprobar 'T19 · páginas 4 y 12 en el marco 4' ("{0} | {1} || {2} || {3} | {4}" -f ($resT19 -replace ' CX=.*$', ''), (FilaTablaT19 4), (FilaTablaT19 12), $marco4T19, $xl.Run('MmuContadores')) 'OK | AX=1 BX=2 | 4 | 0 | - | 0 | 0 | - | - || 12 | 1 | 4 | 0 | 1 | 3 | T * || M4 P12 | T=7 F=3'
+    $marco2T19 = $ws.Range('MEM_MARCOS').Cells(5, 1).Text -replace "`n", ' '
+    Comprobar 'T19 · páginas 4 y 12 en marcos distintos' ("{0} | {1} || {2} || {3} | {4}" -f ($resT19 -replace ' CX=.*$', ''), (FilaTablaT19 4), (FilaTablaT19 12), $marco2T19, $xl.Run('MmuContadores')) 'OK | AX=1 BX=2 | 4 | 1 | 1 | 0 | 1 | 2 | T * || 12 | 1 | 2 | 0 | 1 | 3 | T * || M2 P12 | T=7 F=3'
     # el inspector y la ventana de memoria consultan sin contar ni marcar
     $antesT19 = "{0} | {1}" -f $xl.Run('MmuContadores'), (FilaTablaT19 12)
-    [void]$xl.Run('MemInspeccionar', 0x81)
+    [void]$xl.Run('MemInspeccionar', 0x41)
     [void]$xl.Run('MemVentana', 0x181)
     Comprobar 'T19 · el inspector no cuenta' ("{0} | {1}" -f $xl.Run('MmuContadores'), (FilaTablaT19 12)) $antesT19
-    Comprobar 'T19 · inspector de la celda 81h' ([string]$ws.Range('INSP_DIR').Value2) '*VA 081h y 181h'
+    Comprobar 'T19 · inspector de la celda 41h' ([string]$ws.Range('INSP_DIR').Value2) '*VA 181h'
     [void]$xl.Run('Btn_Reset')
     Comprobar 'T19 · RESET vacía panel y cuenta' ("{0} | {1} | {2}" -f $xl.Run('MmuEstado'), $xl.Run('MmuContadores'), (FilaTablaT19 12)) '-- | T=0 F=0 | 12 | 0 | - | 0 | 0 | - | -'
 
@@ -774,11 +780,12 @@ try {
     # por la CPU: el ejemplo 2 entero (I = F2 y D3, D = E2, W = S1)
     [void]$xl.Run('Test_Cargar', '2. c = a + b (diapositiva C++ y ASM)')
     [void]$xl.Run('Test_Correr', 20000)
-    Comprobar 'T23 · ejemplo 2 por la CPU' ("{0} | {1} | {2} | M[82h] = {3}" -f $xl.Run('CacheContadores'), $xl.Run('CacheEstado'), $xl.Run('CacheFuente'), $xl.Run('Test_Mem', 0x82)) 'L1I 7/1 L1D 2/1 L2 1/2 RAM 2/1 E/S 0 | L1I 00h | L1D 80h | L2 00h@1 80h@10 -- -- | L1I | M?82h? = 8'
-    Comprobar 'T23 · ejemplo 2: líneas = RAM' ("{0} | {1}" -f $xl.Run('Test_CacheIgualRam'), $xl.Run('CacheLinea', 'L1D', 0)) 'OK 4 lineas | 80h: 05 03 08 00 00 00 00 00'
+    # los datos (página 4) entran en el marco 1: su línea es la 20h (#20)
+    Comprobar 'T23 · ejemplo 2 por la CPU' ("{0} | {1} | {2} | M[82h] = {3}" -f $xl.Run('CacheContadores'), $xl.Run('CacheEstado'), $xl.Run('CacheFuente'), $xl.Run('Test_MemV', 0x82)) 'L1I 7/1 L1D 2/1 L2 1/2 RAM 2/1 E/S 0 | L1I 00h | L1D 20h | L2 00h@1 20h@10 -- -- | L1I | M?82h? = 8'
+    Comprobar 'T23 · ejemplo 2: líneas = RAM' ("{0} | {1}" -f $xl.Run('Test_CacheIgualRam'), $xl.Run('CacheLinea', 'L1D', 0)) 'OK 4 lineas | 20h: 05 03 08 00 00 00 00 00'
     [void]$xl.Run('Test_Cargar', '1. Multiplicación por sumas sucesivas')
     [void]$xl.Run('Test_Correr', 20000)
-    Comprobar 'T23 · ejemplo 1: líneas = RAM' ("{0} | M[82h] = {1}" -f $xl.Run('Test_CacheIgualRam'), $xl.Run('Test_Mem', 0x82)) 'OK * lineas | M?82h? = 15'
+    Comprobar 'T23 · ejemplo 1: líneas = RAM' ("{0} | M[82h] = {1}" -f $xl.Run('Test_CacheIgualRam'), $xl.Run('Test_MemV', 0x82)) 'OK * lineas | M?82h? = 15'
     [void]$xl.Run('Btn_Reset')
     Comprobar 'T23 · RESET vacía las cachés' ("{0} | {1}" -f $xl.Run('CacheEstado'), $xl.Run('CacheContadores')) $vacioT23
 
@@ -804,7 +811,7 @@ try {
     Comprobar 'T26 · teclado y LCD independientes' ("{0} | «{1}» | C={2}" -f $xl.Run('TecladoEstado'), $xl.Run('LcdTexto'), $xl.Run('LcdCursor')) ("H=0 T=2 N=2 | 4F 4B | «IJ{0}{0} FGH» | C=5" -f $bloqueT26)
     # la pantalla conserva su contenido mientras el bus trabaja (ejemplo 2 entero)
     [void]$xl.Run('Test_Correr', 20000)
-    Comprobar 'T26 · la CPU no toca la pantalla' ("«{0}» | C={1} | M[82h] = {2}" -f $xl.Run('LcdTexto'), $xl.Run('LcdCursor'), $xl.Run('Test_Mem', 0x82)) ("«IJ{0}{0} FGH» | C=5 | M?82h? = 8" -f $bloqueT26)
+    Comprobar 'T26 · la CPU no toca la pantalla' ("«{0}» | C={1} | M[82h] = {2}" -f $xl.Run('LcdTexto'), $xl.Run('LcdCursor'), $xl.Run('Test_MemV', 0x82)) ("«IJ{0}{0} FGH» | C=5 | M?82h? = 8" -f $bloqueT26)
     # el latch Ld_LCD en el panel
     [void]$xl.Run('LcdLd', $true)
     $abiertoT26 = "{0} | {1} | {2}" -f $xl.Run('Test_LcdPanel'), $ws.Range('LCD_LATCH').Text, $ws.Range('LCD_LD').Interior.Color
@@ -815,6 +822,158 @@ try {
     Comprobar 'T26 · editar E8h en la matriz' ("«{0}» | C={1}" -f $xl.Run('LcdTexto'), $xl.Run('LcdCursor')) ("«ZJ{0}{0} FGH» | C=5" -f $bloqueT26)
     [void]$xl.Run('Btn_Reset')
     Comprobar 'T26 · RESET: búfer a 00h y cursor en E8h' ("{0} | «{1}» | {2} | {3}" -f (BuferRamT26), $xl.Run('LcdTexto'), $xl.Run('Test_LcdPanel'), $xl.Run('TecladoEstado')) '00 00 00 00 00 00 00 00 | «        » | . . . . . . . . | ^ . . . . . . . | E8h | Ld_LCD 0 | H=0 T=0 N=0 |'
+
+    Write-Host "`n18. Buffers tri-estado (T13)"
+    # Test_TriPasos da, por micro-operación, los buses activos (INT interno de
+    # datos, DIRI camino de direcciones, VA, PA, DAT y CTL externos) con su
+    # emisor, su valor y quién carga; Test_TriMapa lee los indicadores del
+    # mapa: los que no están en Z (En = emite, sin marca = Ld, X = colisión)
+    # y cuántos quedan en Z
+    [void]$xl.Run('Test_Cargar', '2. c = a + b (diapositiva C++ y ASM)')
+    Comprobar 'T13 · tras LOAD, todo en Z' ([string]$xl.Run('Test_TriMapa')) 'ninguno | Z 24'
+    [void]$xl.Run('Test_Programa', 'LOAD AX, [80h]|STORE [81h], AX|LOAD BX, [80h]|HLT|ORG 80h|DB 7', 0)
+    $opT13 = '{0:X2}' -f [int]$xl.Run('Test_Mem', 0)
+    Comprobar 'T13 · F1: el PC emite hacia el MAR' ([string]$xl.Run('Test_TriPasos', 1)) 'F1 DIRI: PCA 000 > MAR'
+    Comprobar 'T13 · F2 en frío: emite la RAM' ([string]$xl.Run('Test_TriPasos', 1)) "F2 VA: MARX 000 > MMU_VA; PA: MMU_PA 00 > CACHE_A+RAM_A; DAT: RAM_D $opT13 > MDRX; CTL: CU MEM_R"
+    Comprobar 'T13 · F2 en el mapa' ([string]$xl.Run('Test_TriMapa')) "MARX=000 En · MDRX=Ld · CU=MEM_R En · MMU_VA=Ld · MMU_PA=00 En · RAM_A=Ld · RAM_D=$opT13 En · CACHE_A=Ld | Z 16"
+    $f3T13 = [string]$xl.Run('Test_TriPasos', 1)
+    $f4T13 = [string]$xl.Run('Test_TriPasos', 1)
+    $mapaF4T13 = [string]$xl.Run('Test_TriMapa')
+    Comprobar 'T13 · F3 a F5' ("{0} | {1} | {2}" -f $f3T13, $f4T13, $xl.Run('Test_TriPasos', 1)) "F3 INT: MDR $opT13 > IR | F4 -- | F5 INT: ALU 01 > PC"
+    Comprobar 'T13 · F4 sin bus: todo en Z' $mapaF4T13 'ninguno | Z 24'
+    # D3 lee el operando de la línea 00h, que ya está en L1I: emite la caché.
+    # La celda física de 080h la da la MMU (con fallos de página, #20, puede
+    # no ser la 80h): se pide después de ejecutar
+    $pasosT13 = [string]$xl.Run('Test_TriPasos', 9)
+    $pa80T13 = '{0:X2}' -f [int]$xl.Run('AccesoDireccionFisica', 0x80)
+    Comprobar 'T13 · D1 a S1 de LOAD AX, [80h]' $pasosT13 "D1 -- | D2 DIRI: PCA 001 > MAR | D3 VA: MARX 001 > MMU_VA; PA: MMU_PA 01 > CACHE_A; DAT: CACHE_D 80 > MDRX; CTL: CU MEM_R | D4 INT: MDR 80 > IR | D5 -- | D6 INT: ALU 02 > PC | E1 DIRI: IRA 080 > MAR | E2 VA: MARX 080 > MMU_VA; PA: MMU_PA $pa80T13 > CACHE_A+RAM_A; DAT: RAM_D 07 > MDRX; CTL: CU MEM_R | S1 INT: MDR 07 > AX"
+    # STORE [81h], AX: E2 pasa AX al MDR y S1 escribe en la RAM y en la caché,
+    # que tiene la línea 80h (write-through)
+    $pasosT13 = [string]$xl.Run('Test_TriPasos', 13)
+    Comprobar 'T13 · E2 de STORE: AX > MDR' ($pasosT13 -replace '^.* \| (E2 .*)$', '$1') 'E2 INT: AX 07 > MDR'
+    $pa81T13 = '{0:X2}' -f ([int]('0x' + $pa80T13) + 1)
+    Comprobar 'T13 · S1 de STORE (escritura)' ([string]$xl.Run('Test_TriPasos', 1)) "S1 VA: MARX 081 > MMU_VA; PA: MMU_PA $pa81T13 > CACHE_A+RAM_A; DAT: MDRX 07 > RAM_D+CACHE_D; CTL: CU MEM_W"
+    Comprobar 'T13 · S1 en el mapa' ([string]$xl.Run('Test_TriMapa')) "MARX=081 En · MDRX=07 En · CU=MEM_W En · MMU_VA=Ld · MMU_PA=$pa81T13 En · RAM_A=Ld · RAM_D=Ld · CACHE_A=Ld · CACHE_D=Ld | Z 15"
+    $pasosT13 = [string]$xl.Run('Test_TriPasos', 13)
+    Comprobar 'T13 · E2 de LOAD BX: acierto en L1D' ($pasosT13 -replace '^.* \| (E2 .*)$', '$1') "E2 VA: MARX 080 > MMU_VA; PA: MMU_PA $pa80T13 > CACHE_A; DAT: CACHE_D 07 > MDRX; CTL: CU MEM_R"
+    # la regla del bus en cada micro-operación del ejemplo 1 entero (bucle,
+    # lecturas, escrituras y saltos)
+    [void]$xl.Run('Test_Cargar', '1. Multiplicación por sumas sucesivas')
+    Comprobar 'T13 · un emisor por bus: ejemplo 1' ("{0} | colisiones {1}" -f $xl.Run('Test_TriRevisar', 20000), $xl.Run('TriColisiones')) 'OK 470 pasos, 339 con algun bus activo | colisiones 0'
+    # ciclos de E/S como los usará IN/OUT (#27): el puerto sale del MAR, el
+    # teclado emite (En_KBD) y el LCD carga (Ld_LCD)
+    [void]$xl.Run('BusReposo')
+    [void]$xl.Run('BusCiclo', 'IO_R', 0)
+    [void]$xl.Run('BusDato', 0x41)
+    $ioT13 = "{0} | {1} | {2}" -f $xl.Run('TriEstado', 'PA'), $xl.Run('TriEstado', 'DAT'), $xl.Run('TriEstado', 'CTL')
+    [void]$xl.Run('BusReposo')
+    [void]$xl.Run('BusCiclo', 'IO_W', 1)
+    [void]$xl.Run('BusDato', 0x48)
+    Comprobar 'T13 · IO_R y IO_W' ("{0} || {1} | {2}" -f $ioT13, $xl.Run('TriEstado', 'DAT'), $xl.Run('TriComp', 'LCD_D')) 'MARX 00 | KBD_D 41 > MDRX | CU IO_R || MDRX 48 > LCD_D | Ld'
+    # dos emisores en un bus: se cuentan y se pintan en rojo (la regla la
+    # aplicará #15); el reposo los vuelve a Z
+    [void]$xl.Run('BusReposo')
+    [void]$xl.Run('TriEmisor', 'INT', 'AX', '05')
+    [void]$xl.Run('TriEmisor', 'INT', 'BX', '03')
+    [void]$xl.Run('TriCarga', 'INT', 'MDR')
+    Comprobar 'T13 · dos emisores: colisión visible' ("{0} | {1} | {2} | {3}" -f $xl.Run('TriEstado', 'INT'), $xl.Run('TriEmisores', 'INT'), $xl.Run('TriColisiones'), $xl.Run('Test_TriMapa')) 'AX 05 + BX 03 > MDR | 2 | 1 | AX=05 X · BX=03 X · MDR=Ld | Z 21'
+    [void]$xl.Run('BusReposo')
+    Comprobar 'T13 · el reposo vuelve a Z' ("{0} | {1}" -f $xl.Run('Test_TriMapa'), $xl.Run('TriColisiones')) 'ninguno | Z 24 | 0'
+    [void]$xl.Run('Test_Programa', 'MOV AX, 1|HLT', 2)
+    [void]$xl.Run('Btn_Reset')
+    Comprobar 'T13 · RESET: todo en Z' ([string]$xl.Run('Test_TriMapa')) 'ninguno | Z 24'
+
+    Write-Host "`n19. Fallos de página con FIFO y LRU (T20)"
+    # El swap se siembra de dos formas: LOAD copia al swap la imagen que el
+    # cargador deja en la RAM (compatibilidad hasta #21, SwapSembrarCarga), o
+    # la prueba escribe con SwapEscribir el primer y el último byte de cada
+    # página antes de provocar los fallos llamando a la MMU. MmuPaginacion =
+    # fallos, expulsiones y write-back. FilaTablaT20 lee del panel de la tabla
+    # VPN | P | PFN | D | R | FIFO | LRU, y MarcosT20 la página de cada marco
+    $cpuHoja = $wb.Worksheets.Item('_CPU')
+    function FilaTablaT20([int]$vpn) {
+        $fila = $ws.Range('TABLA_FILAS').Rows($vpn + 1)
+        return ((1, 4, 5, 6, 7, 8, 10 | ForEach-Object { [string]$fila.Cells(1, $_).Text }) -join ' | ')
+    }
+    function MarcosT20 {
+        $m = @{}
+        for ($q = 0; $q -lt 16; $q++) { $f = [int]$xl.Run('SwapResidente', $q); if ($f -ge 0) { $m[$f] = $q } }
+        return (($m.Keys | Sort-Object | ForEach-Object { 'M{0} P{1}' -f $_, $m[$_] }) -join ' · ')
+    }
+    function SembrarT20 {
+        for ($q = 0; $q -lt 16; $q++) { [void]$xl.Run('SwapEscribir', $q * 32, 0xA0 + $q); [void]$xl.Run('SwapEscribir', $q * 32 + 31, 0xB0 + $q) }
+    }
+    # cada marco con página guarda su primer y último byte del swap
+    function CopiasT20 {
+        $malT20 = @()
+        for ($q = 0; $q -lt 16; $q++) {
+            $f = [int]$xl.Run('SwapResidente', $q)
+            if ($f -lt 0) { continue }
+            if ([int]$xl.Run('Test_Mem', $f * 32) -ne (0xA0 + $q) -or [int]$xl.Run('Test_Mem', $f * 32 + 31) -ne (0xB0 + $q)) { $malT20 += "P$q en M$f" }
+        }
+        if ($malT20) { return 'mal: ' + ($malT20 -join ', ') } else { return 'copias bien' }
+    }
+    # LOAD: el programa también está en el swap y ninguna página en la RAM
+    [void]$xl.Run('Test_Cargar', '2. c = a + b (diapositiva C++ y ASM)')
+    $codT20 = (0..7 | ForEach-Object { '{0:X2}' -f [int]$xl.Run('SwapLeer', $_) }) -join ' '
+    $ramT20 = (0..7 | ForEach-Object { '{0:X2}' -f [int]$xl.Run('Test_Mem', $_) }) -join ' '
+    Comprobar 'T20 · LOAD siembra el swap' ("{0} | {1} | {2} | {3}" -f ($codT20 -eq $ramT20), ((0x80..0x82 | ForEach-Object { '{0:X2}' -f [int]$xl.Run('SwapLeer', $_) }) -join ' '), $xl.Run('MmuPaginacion'), $xl.Run('AccesoDireccionFisica', 0x80)) 'True | 05 03 00 | F=0 E=0 W=0 | -1'
+    # la primera búsqueda falla en la página 0, que entra en el marco libre 0
+    [void]$xl.Run('Test_Correr', 2)
+    Comprobar 'T20 · la primera búsqueda falla' ("{0} | {1} | {2}" -f (FilaTablaT20 0), $ws.Range('MMU_AVISO').Text, $xl.Run('MmuPaginacion')) '0 | 1 | 0 | 0 | 1 | 1 | T 2 | Page fault: page 0 -> free frame 0 | F=1 E=0 W=0'
+    # el ejemplo 2 entero: los datos (página 4) van al marco libre 1
+    [void]$xl.Run('Test_Correr', 20000)
+    Comprobar 'T20 · ejemplo 2 con fallos de página' ("{0} | {1} | M[82h] = {2} | RAM 22h {3} | swap 082h {4}" -f (MarcosT20), $xl.Run('MmuPaginacion'), $xl.Run('Test_MemV', 0x82), $xl.Run('Test_Mem', 0x22), $xl.Run('SwapLeer', 0x82)) 'M0 P0 · M1 P4 | F=2 E=0 W=0 | M?82h? = 8 | RAM 22h 8 | swap 082h 0'
+    # RESET: la página 4 (D = 1) vuelve al swap antes de salir de la RAM
+    [void]$xl.Run('Btn_Reset')
+    Comprobar 'T20 · RESET hace write-back' ("swap 082h {0} | {1} | {2}" -f $xl.Run('SwapLeer', 0x82), (FilaTablaT20 4), $xl.Run('MmuPaginacion')) 'swap 082h 8 | 4 | 0 | - | 0 | 0 | - | - | F=0 E=0 W=0'
+    # la misma cadena de referencias con FIFO y con LRU (7 marcos: 0-6),
+    # contada a mano: 0 1 2 3 4 5 6 llenan los marcos; 0 y 1 aciertan;
+    #   FIFO: 8, 0, 9, 1 y 2 fallan y expulsan a 0, 1, 2, 3 y 4: 12 fallos
+    #   LRU:  8 expulsa a 2, 0 acierta, 9 expulsa a 3, 1 acierta y 2 expulsa
+    #         a 4: 10 fallos
+    # cada acceso ocurre en su propio ciclo T (R_CICLOS, para el LRU)
+    $refsT20 = 0, 1, 2, 3, 4, 5, 6, 0, 1, 8, 0, 9, 1, 2
+    $esperadoT20 = @{
+        FIFO = 'F=12 E=5 W=0 | M0 P8 · M1 P0 · M2 P9 · M3 P1 · M4 P2 · M5 P5 · M6 P6 | copias bien'
+        LRU  = 'F=10 E=3 W=0 | M0 P0 · M1 P1 · M2 P8 · M3 P9 · M4 P2 · M5 P5 · M6 P6 | copias bien'
+    }
+    foreach ($polT20 in 'FIFO', 'LRU') {
+        [void]$xl.Run('Test_Cargar', '2. c = a + b (diapositiva C++ y ASM)')
+        [void]$xl.Run('MmuFijarPolitica', $polT20)
+        SembrarT20
+        $tT20 = 0
+        foreach ($vpnT20 in $refsT20) { $cpuHoja.Range('B18').Value2 = $tT20; $tT20++; [void]$xl.Run('MmuTraducir', $vpnT20 * 32, $false) }
+        Comprobar "T20 · cadena de referencias con $polT20" ("{0} | {1} | {2}" -f $xl.Run('MmuPaginacion'), (MarcosT20), (CopiasT20)) $esperadoT20[$polT20]
+    }
+    Comprobar 'T20 · política en el panel' ("{0} | {1} | {2}" -f $xl.Run('MmuPolitica'), $ws.Range('MMU_POLITICA').Text, $ws.Range('MMU_REEMPLAZOS').Text) 'LRU | LRU | Evicted 3 · written back 0'
+    # víctima con D = 1 (vuelve al swap) y víctima con D = 0 (no)
+    [void]$xl.Run('Test_Cargar', '2. c = a + b (diapositiva C++ y ASM)')
+    [void]$xl.Run('MmuFijarPolitica', 'FIFO')
+    SembrarT20
+    [void]$xl.Run('MmuTraducir', 0x005, $true)
+    [void]$xl.Run('MemWrite', 0x05, 0x77)
+    foreach ($vpnT20 in 1..6) { [void]$xl.Run('MmuTraducir', $vpnT20 * 32, $false) }
+    [void]$xl.Run('MmuTraducir', 8 * 32, $false)
+    $sucioT20 = "{0} | swap 005h {1:X2}" -f $ws.Range('MMU_AVISO').Text, [int]$xl.Run('SwapLeer', 0x005)
+    [void]$xl.Run('MmuTraducir', 9 * 32, $false)
+    Comprobar 'T20 · write-back solo si D = 1' ("{0} || {1} | swap 020h {2:X2} | {3}" -f $sucioT20, $ws.Range('MMU_AVISO').Text, [int]$xl.Run('SwapLeer', 0x020), $xl.Run('MmuPaginacion')) 'Page fault: page 8 -> frame 0, evicts page 0 (FIFO, written back) | swap 005h 77 || Page fault: page 9 -> frame 1, evicts page 1 (FIFO) | swap 020h A1 | F=9 E=2 W=1'
+    # el marco que se reutiliza sale de la caché (gancho de #7)
+    [void]$xl.Run('Test_Cargar', '2. c = a + b (diapositiva C++ y ASM)')
+    [void]$xl.Run('Test_Correr', 20000)
+    $cacheT20 = [string]$xl.Run('CacheEstado')
+    foreach ($vpnT20 in 2, 3, 5, 6, 8, 9) { [void]$xl.Run('MmuTraducir', $vpnT20 * 32, $false) }
+    Comprobar 'T20 · la caché olvida el marco 0' ("{0} || {1} | {2}" -f $cacheT20, $xl.Run('CacheEstado'), $xl.Run('MmuPaginacion')) 'L1I 00h | L1D 20h | L2 00h@1 20h@10 -- -- || L1I -- | L1D 20h | L2 -- 20h@10 -- -- | F=8 E=1 W=0'
+    # por la CPU: fallo al leer el operando (D3) y al escribir un dato (S1);
+    # la instrucción interrumpida termina bien
+    [void]$xl.Run('Test_Programa', 'JMP 1Fh|ORG 1Fh|LOAD AX, [80h]|STORE [1A0h], AX|HLT|ORG 80h|DB 5', 21)
+    Comprobar 'T20 · fallo en D3 (operando)' ("{0} | {1} | {2}" -f $xl.Run('MmuEstado'), $ws.Range('MMU_AVISO').Text, $xl.Run('MmuPaginacion')) 'VA 020h VPN 1 off 0 PFN 1 PA 20h | Page fault: page 1 -> free frame 1 | F=2 E=0 W=0'
+    [void]$xl.Run('Test_Correr', 20)
+    Comprobar 'T20 · fallo en S1 (escritura)' ("{0} | {1} | {2} | {3}" -f $xl.Run('MmuEstado'), $xl.Run('BusEstado'), $ws.Range('MMU_AVISO').Text, $ws.Range('ESTADO').Text) 'VA 1A0h VPN 13 off 0 PFN 3 PA 60h | MEM_W VA 1A0h PA 60h W 05h | Page fault: page 13 -> free frame 3 | Fallo de página: la página 13 entra en el marco 3.'
+    [void]$xl.Run('Test_Correr', 20000)
+    Comprobar 'T20 · el programa termina bien' ("{0} | M[1A0h] = {1} | {2} | {3}" -f ([string]$xl.Run('Test_Regs') -replace ' BX=.*$', ''), $xl.Run('Test_MemV', 0x1A0), (FilaTablaT20 13), (MarcosT20)) 'AX=5 | M?1A0h? = 5 | 13 | 1 | 3 | 1 | 1 | 4 | T 41 | M0 P0 · M1 P1 · M2 P4 · M3 P13'
+    [void]$xl.Run('Btn_Reset')
+    Comprobar 'T20 · RESET guarda la página 13' ("swap 1A0h {0} | {1} | {2}" -f $xl.Run('SwapLeer', 0x1A0), (MarcosT20), $ws.Range('MMU_REEMPLAZOS').Text) 'swap 1A0h 5 |  | Evicted 0 · written back 0'
 
     Write-Host "`n20. Paneles de caché (T24)"
     # Test_CachePanel(nivel) lee el panel: indicador | líneas (V Tag Line

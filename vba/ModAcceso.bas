@@ -95,9 +95,10 @@ End Function
 
 ' Celda fisica que corresponde hoy a va, para la pantalla y el cargador:
 ' consulta la traduccion sin contar un acceso ni tocar los bits R y D.
-' Una pagina con P = 0 da su marco de carga provisional, los 8 bits bajos
-' (hasta T20 y T21): va y va + 100h comparten celda y el ensamblador avisa
-' si un programa las usa las dos.
+' Una pagina con P = 0 no tiene celda (-1, solo esta en el swap), salvo
+' mientras se carga un programa: hasta T21 el cargador escribe en la celda
+' de sus 8 bits bajos, asi que va y va + 100h comparten celda y el
+' ensamblador avisa si un programa las usa las dos.
 Public Function AccesoDireccionFisica(ByVal va As Long) As Long
     AccesoDireccionFisica = MmuConsultar(va)
 End Function

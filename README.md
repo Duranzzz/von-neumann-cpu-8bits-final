@@ -203,6 +203,28 @@ registros, `DECODE`) dejan libre todo el bus externo. `ModBus` ofrece
 `BusCiclo`, `BusDato`, `BusLinea` y `BusEstado` para los buffers tri-estado
 (#13), la micro-palabra (#14) e `IN`/`OUT` (#27).
 
+**Buffers tri-estado (#13).** Cada componente enganchado a un bus tiene un
+indicador pequeño junto a su conexión. Muestra el valor en naranja si su
+buffer está habilitado (*Enable* = 1: pone el dato en el bus), `Ld` en
+verde si carga lo que lleva el bus (*Load* = 1; su salida sigue en alta
+impedancia) y `Z` en gris si está desconectado.
+
+| Bus | Emisores | Receptores |
+|---|---|---|
+| Interno de datos | PC, IR, AX, BX, CX, DX, ALU y MDR | PC, IR, AX, BX, CX, DX, MDR, TMP1 y TMP2 |
+| Camino de direcciones | PC o IR | MAR |
+| Dirección virtual | MAR | MMU |
+| Direcciones | MMU (en `IN`/`OUT`, el MAR con el puerto) | caché y RAM |
+| Datos | en lectura, quien atiende el acceso: la caché (`L1I`, `L1D` o `L2`), la RAM o el teclado; en escritura, el MDR | en lectura, el MDR; en escritura, la RAM, la caché si tiene la línea, o el LCD |
+| Control | Control Unit | — |
+
+Un bus activo tiene exactamente un emisor; uno en reposo, ninguno, y todos
+sus componentes en `Z`. Una búsqueda no siempre lee la RAM: si la línea ya
+está en L1I, el dato lo pone la caché. Si dos componentes emitieran a la vez,
+sus indicadores se verían en rojo (la regla la hará cumplir #15).
+`ModBus` ofrece a #14 y #15 `TriEmisor`, `TriCarga`, `TriEstado`,
+`TriComp`, `TriEmisores` y `TriColisiones`.
+
 ---
 
 ## 3. Ciclo de instrucción
@@ -247,9 +269,9 @@ seguido de `JZ` perdería su resultado al buscar el `JZ`.
 - **Área de swap** (en el disco del mapa): guarda los 512 B del espacio
   virtual como 16 páginas de 32 B, dos filas de 16 bytes por página, y
   marca en qué marco de RAM está cada página. LOAD vacía el swap y RESET lo
-  conserva (tabla de LOAD y RESET, más abajo). Por ahora el programa se
-  sigue cargando en la RAM: llevarlo al swap es de #21, y mover páginas
-  entre swap y RAM en cada fallo de página, de #20.
+  conserva (tabla de LOAD y RESET, más abajo). Cada fallo de página trae
+  una página del swap a un marco (#20). Hasta #21, el cargador sigue
+  escribiendo el programa en la RAM y LOAD copia esa imagen al swap.
 - **Tabla de marcos** (zona de la MMU): una entrada por página, con
   VPN, P, PFN, D (modificada), R (referenciada), el orden de carga para
   FIFO y el último uso para LRU, en ciclos T. Se repinta en cuanto cambia y
@@ -301,15 +323,10 @@ el `S1` de `STORE`) pasa por la MMU, que busca el marco en la tabla:
   página; solo una escritura pone `D = 1`.
 - **Consultas:** la matriz, el inspector, la ventana de memoria y el
   ensamblador piden la celda con `AccesoDireccionFisica`, que traduce igual
-  pero no cuenta, no toca `R` ni `D` y no pinta el panel.
-- **Página ausente (P = 0), provisional hasta #20:** el panel lo marca en
-  rojo. Como el programa sigue en la celda de sus 8 bits bajos, la página se
-  anota en su marco de carga, `VPN mod 8`, sin copiar nada del swap; si otra
-  página ocupaba ese marco (`VPN ± 8`), sale de la tabla. Las páginas 7 y 15
-  caerían en el marco 7, el fijo de E/S: no reciben marco, siguen con P = 0 y
-  su acceso va a la celda de sus 8 bits bajos, como antes de la MMU. Los
-  fallos de página de verdad (marco libre o víctima FIFO/LRU, write-back y
-  copia desde el swap) son de #20.
+  pero no cuenta, no toca `R` ni `D` y no pinta el panel. Una página
+  ausente no tiene celda: la ventana de memoria muestra su byte del swap.
+- **Página ausente (P = 0):** provoca un fallo de página (ver *Fallos de
+  página*, más abajo).
 
 `ModVirtual` ofrece `MmuTraducir` (el acceso real), `MmuConsultar` (la
 consulta), `MmuReposo`, `MmuReiniciar`, `MmuEstado` (`VA 13Ah VPN 9 off 26
@@ -392,6 +409,37 @@ toma un byte), `LcdEscribirTexto`, `LcdLd`, `LcdTexto`, `LcdLeer`,
 **Asignación de marcos.** Una página que falla ocupa el marco libre de
 número más bajo. Si no queda ninguno, se elige una víctima con la política
 seleccionada: FIFO (por defecto) o LRU (#20).
+
+**Fallos de página (#20).** Un acceso a una página con P = 0 detiene la
+micro-operación mientras la MMU la trae del swap; después el acceso sigue
+donde estaba, así que la instrucción termina con normalidad:
+1. El panel MMU marca el fallo en rojo y la narración lo explica.
+2. La página ocupa el marco libre de número más bajo (0–6). Si no queda
+   ninguno, sale la víctima que elige la política del panel (*Policy*):
+   FIFO, la que entró antes, o LRU, la usada hace más tiempo. El marco 7 de
+   E/S nunca se usa.
+3. Si la víctima tiene D = 1, sus 32 bytes vuelven antes al swap
+   (*write-back*); con D = 0 basta con olvidarla.
+4. Los 32 bytes de la página pasan del swap al marco.
+5. La tabla marca la página (P = 1) y la caché invalida las líneas del marco
+   (`AccesoMarcoReemplazado`).
+
+Con *Animar datos* cada paso se ve por separado: la página en el swap, el
+marco en la matriz y la narración. El panel cuenta las expulsiones y los
+write-back, y el de la MMU, los fallos. RESET devuelve al swap las páginas
+con D = 1 antes de vaciar la tabla.
+
+*Compatibilidad hasta #21:* el cargador todavía escribe el programa en la
+celda de RAM de sus 8 bits bajos. Al terminar LOAD, `SwapSembrarCarga`
+copia esa imagen al swap, a la dirección virtual de cada byte. Como
+todas las páginas empiezan con P = 0, la primera búsqueda falla en la
+página 0. Las pruebas que necesitan otro contenido escriben el swap con
+`SwapEscribir` antes de provocar los fallos.
+
+`ModVirtual` ofrece además `MmuPolitica`, `MmuFijarPolitica`,
+`MmuPaginacion` (`F=3 E=1 W=1`: fallos, expulsiones y write-back) y
+`MmuLeerVirtual` (el byte de una dirección virtual, en su marco o en el
+swap).
 
 **LOAD y RESET**
 
@@ -996,11 +1044,11 @@ vba/
 ├── ModCPU.bas             Registros, flags y ALU
 ├── ModMemoria.bas         RAM de 256 B en 8 marcos: matriz e inspector
 ├── ModAcceso.bas          Interfaz de acceso de la CPU: MMU, caché y RAM
-├── ModVirtual.bas         Memoria virtual de 512 B: swap, tabla de marcos, MMU y sus paneles
+├── ModVirtual.bas         Memoria virtual de 512 B: swap, tabla de marcos, MMU, fallos de página y sus paneles
 ├── ModEnsamblador.bas     Ensamblador de dos pasadas y ejemplos
 ├── ModSecuenciador.bas    Control Unit: microprogramas y log
 ├── ModAnimacion.bas       Buses, dato viajero, paneles y velocidad
-├── ModBus.bas             Bus externo: ciclos de bus, carriles y etiquetas
+├── ModBus.bas             Bus externo y buffers tri-estado: ciclos, carriles, etiquetas e indicadores
 ├── ModCache.bas           Cachés L1I, L1D y L2: aciertos, fallos, contadores y sus paneles
 ├── ModVista.bas           Vistas del mapa y seguimiento de la acción
 ├── ModInterfaz.bas        Botones y API de pruebas
