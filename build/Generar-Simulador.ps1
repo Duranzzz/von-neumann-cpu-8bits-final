@@ -475,18 +475,25 @@ try {
     $cab2.Interior.Color = (Hex2Rgb '1F3864'); $cab2.Font.Color = (Hex2Rgb 'FFFFFF')
     [void]$wb.Names.Add('MEM_MARCOS', "='Simulador'!" + (RangoMapa ($c0 + 17) ($f0 + 2) ($c0 + 17) ($f0 + 17)).Address(), $false)
     $nota = Celda $c0 ($f0 + 19)
-    $nota.Value2 = 'Borde azul grueso = celda a la que apunta el PC. Puedes escribir un byte en cualquier celda (hex, #123 decimal).'
+    $nota.Value2 = 'Borde azul grueso = celda a la que apunta el PC. Puedes escribir un byte en cualquier celda (hex, #123 decimal, 00101010b binario). Los botones del inspector cambian el formato de toda la matriz.'
     $nota.Font.Size = 8; $nota.Font.Italic = $true; $nota.Font.Color = (Hex2Rgb '595959')
 
-    # --- inspector, bajo la matriz ---
+    # --- inspector, bajo la matriz. Los rótulos de los cuatro formatos son
+    #     botones (T32) que pasan toda la matriz a ese formato; el elegido,
+    #     en oscuro (MemFormatoBotones). Hexadecimal al empezar ---
     $p = $pc['CELDAS_INSPECTOR']; $c0 = $p.col; $f0 = $p.fila
     $r = RangoMapa $c0 $f0 ($c0 + 16) $f0; $r.Merge(); $r.Value2 = 'Inspector de celda  ·  selecciona una celda de la matriz'
     $r.Font.Bold = $true; $r.Font.Size = 10.5; $r.Font.Color = (Hex2Rgb '1F3864')
     $bb = $r.Borders.Item(9); $bb.LineStyle = 1; $bb.Weight = 2; $bb.Color = (Hex2Rgb '1F3864')
-    $filasInsp = @(@(1, 'Dirección', 'INSP_DIR'), @(2, 'Hexadecimal', 'INSP_HEX'), @(3, 'Binario', 'INSP_BIN'),
-        @(4, 'Decimal', 'INSP_DEC'), @(5, 'Mnemónico', 'INSP_MNEM'))
+    $filasInsp = @(@(1, 'Dirección', 'INSP_DIR', ''), @(2, 'Hexadecimal', 'INSP_HEX', 'Hex'), @(3, 'Binario', 'INSP_BIN', 'Bin'),
+        @(4, 'Decimal', 'INSP_DEC', 'Dec'), @(5, 'Mnemónico', 'INSP_MNEM', 'Mnem'))
     foreach ($fi in $filasInsp) {
-        $e = RangoMapa $c0 ($f0 + $fi[0]) ($c0 + 3) ($f0 + $fi[0]); $e.Merge(); $e.Value2 = $fi[1]; $e.Font.Bold = $true
+        $e = RangoMapa $c0 ($f0 + $fi[0]) ($c0 + 3) ($f0 + $fi[0]); $e.Merge(); $e.Font.Bold = $true
+        if ($fi[3]) {
+            $sh = Nuevo-Boton $ws "BTN_FMT_$($fi[3].ToUpper())" ([double]$e.Left + 2) ([double]$e.Top + 1) ([double]$e.Width - 4) ([double]$e.Height - 2) $fi[1] "Btn_Formato$($fi[3])" $(if ($fi[3] -eq 'Hex') { '1F3864' } else { 'DCE3EF' })
+            $sh.TextFrame2.TextRange.Font.Size = 8
+            if ($fi[3] -ne 'Hex') { $sh.TextFrame2.TextRange.Font.Fill.ForeColor.RGB = (Hex2Rgb '1F3864') }
+        } else { $e.Value2 = $fi[1] }
         $v = RangoMapa ($c0 + 4) ($f0 + $fi[0]) ($c0 + 16) ($f0 + $fi[0]); $v.Merge(); $v.Font.Name = 'Consolas'; $v.Font.Size = 9.5
         $v.Interior.Color = (Hex2Rgb 'FAFAFA'); $v.Borders.LineStyle = 1; $v.Borders.Color = (Hex2Rgb 'D9D9D9')
         [void]$wb.Names.Add($fi[2], "='Simulador'!" + $v.Cells(1, 1).Address(), $false)

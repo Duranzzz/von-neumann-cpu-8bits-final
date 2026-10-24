@@ -6,7 +6,8 @@ Option Explicit
 '     (permite modificar instrucciones o datos en vivo); su linea sale de
 '     las caches, que ya no coinciden con la RAM (ModCache).
 '   - Seleccionar una celda de la matriz la muestra en el inspector
-'     (hexadecimal, binario, decimal y mnemonico).
+'     (hexadecimal, binario, decimal y mnemonico); los botones de esos
+'     rotulos pasan toda la matriz a ese formato (T32, ModMemoria).
 '   - El panel del swap no se edita: lo escrito se repinta desde _Swap.
 '   - Lo escrito en el teclado (KBD_ENTRADA) entra, caracter a caracter, en
 '     la cola de E0h-E7h (ModES); la celda queda vacia para seguir.
@@ -36,7 +37,8 @@ Private Sub Worksheet_Change(ByVal Target As Range)
                        "  (" & v & ", " & Bin8(v) & "b" & IIf(IsaExiste(v), ", como opcode: " & IsaFormato(v), "") & ")"
             Else
                 MemPintar d
-                Estado T("Valor inv~alido '") & s & T("': escribe un byte en hexadecimal (00-FF), #123 en decimal o 8 bits terminados en b."), True
+                Estado T("Valor inv~alido '") & s & T("': escribe un byte en hexadecimal (00-FF), #123 en decimal o 8 bits terminados en b") & _
+                       IIf(MemFormato() = FMT_DEC, T(" (con la matriz en decimal, 0-255 sin #)."), IIf(MemFormato() = FMT_BIN, T(" (con la matriz en binario, hasta 8 cifras 0/1 sin b)."), ".")), True
             End If
         Next c
         If Not Intersect(zona, Me.Range("MEM_GRID").Cells(LCD_BASE \ 16 + 1, LCD_BASE Mod 16 + 1).Resize(1, LCD_TAM)) Is Nothing Then LcdPintar
