@@ -12,6 +12,8 @@ Option Explicit
 '  Sintaxis de una linea:   [etiqueta:] [instruccion | directiva] [; comentario]
 '    ORG n          fija la direccion donde se sigue ensamblando
 '    DB a, b, ...   reserva bytes con esos valores (datos)
+'  E/S: IN reg, [KBD] y OUT [LCD], reg (KBD y LCD son los puertos, nombres
+'  reservados)
 '  Numeros:  decimal 12 | hex 0Ch o 0x0C | binario 1010b | negativo -1
 '  Registros: AX, BX, CX y DX (nombres reservados: no valen como etiqueta)
 '  Alias x86 aceptados:  MOV reg,[dir] = LOAD   MOV [dir],reg = STORE
@@ -94,7 +96,7 @@ Private Function PrimeraPasada(ByVal cod As Range, ByVal etiquetas As Object) As
         If Len(etq) > 0 Then
             If Not EsIdentificador(etq) Then Falla i, T("Etiqueta inv~alida: ") & etq: Exit Function
             If etiquetas.Exists(etq) Then Falla i, "Etiqueta repetida: " & etq: Exit Function
-            If EsRegGeneral(etq) Or IsaEsMnemonica(UCase$(etq)) Then Falla i, T("Nombre reservado como etiqueta: ") & etq: Exit Function
+            If EsRegGeneral(etq) Or IsaEsMnemonica(UCase$(etq)) Or EsPuerto(etq) Then Falla i, T("Nombre reservado como etiqueta: ") & etq: Exit Function
         End If
 
         SepararMnemonica resto, mn, ops
@@ -340,6 +342,8 @@ Private Function TipoOperando(ByVal s As String) As String
     s = UCase$(Trim$(s))
     If EsRegGeneral(s) Then
         TipoOperando = s
+    ElseIf s = "[KBD]" Or s = "[LCD]" Then
+        TipoOperando = Mid$(s, 2, 3)  ' puerto de E/S
     ElseIf Left$(s, 1) = "[" And Right$(s, 1) = "]" Then
         TipoOperando = "MEM"
     ElseIf Len(s) = 0 Then
@@ -347,6 +351,12 @@ Private Function TipoOperando(ByVal s As String) As String
     Else
         TipoOperando = "IMM"          ' numero o etiqueta
     End If
+End Function
+
+' KBD y LCD nombran los puertos de E/S: no valen como etiqueta
+Private Function EsPuerto(ByVal s As String) As Boolean
+    s = UCase$(Trim$(s))
+    EsPuerto = (s = "KBD" Or s = "LCD")
 End Function
 
 Private Function DescribirTipos(ByVal t1 As String, ByVal t2 As String) As String
@@ -362,6 +372,7 @@ Private Function NombreT(ByVal tipo As String) As String
     Select Case tipo
         Case "IMM": NombreT = "inmediato"
         Case "MEM": NombreT = "[memoria]"
+        Case "KBD", "LCD": NombreT = "[" & tipo & "]"
         Case "DIR": NombreT = T("direcci~on")
         Case "": NombreT = "(nada)"
         Case Else: NombreT = tipo

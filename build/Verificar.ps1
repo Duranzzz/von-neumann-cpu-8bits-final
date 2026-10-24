@@ -255,8 +255,8 @@ try {
     # Modelo independiente, escrito desde las reglas de #4 (no lee ModISA):
     # nibble alto = operación y nibble bajo = modo; pares reg, reg con
     # k = nibble - 4, destino = k \ 3 y fuente = k mod 3 (+1 si >= destino).
-    # LOAD/STORE: bit 2 = A8 (dirección de 9 bits). Sin E/S: B0h-B7h quedan
-    # reservados.
+    # LOAD/STORE: bit 2 = A8 (dirección de 9 bits). E/S (#27): B0h-B3h IN
+    # reg, [KBD] y B4h-B7h OUT [LCD], reg, de 1 byte y sin flags.
     $REG = @('AX', 'BX', 'CX', 'DX')
     $DOS = @{ 1 = 'MOV'; 3 = 'ADD'; 4 = 'SUB'; 5 = 'CMP'; 7 = 'AND'; 8 = 'OR'; 9 = 'XOR' }
     $SALTOS = @('JMP', 'JZ', 'JNZ', 'JC', 'JNC', 'JS', 'JNS')
@@ -277,6 +277,8 @@ try {
         if ($hi -eq 2) { return @{ mn = 'STORE'; d = 'MEM'; s = $REG[$lo % 4]; n = 2; a8 = ($lo -band 4) * 64 } }
         if ($hi -eq 6 -and $lo -le 11) { return @{ mn = @('INC', 'DEC', 'NOT')[($lo - $lo % 4) / 4]; d = $REG[$lo % 4]; s = ''; n = 1 } }
         if ($hi -eq 0xA -and $lo -le 6) { return @{ mn = $SALTOS[$lo]; d = 'DIR'; s = ''; n = 2 } }
+        if ($hi -eq 0xB -and $lo -le 3) { return @{ mn = 'IN'; d = $REG[$lo]; s = 'KBD'; n = 1 } }
+        if ($hi -eq 0xB -and $lo -le 7) { return @{ mn = 'OUT'; d = 'LCD'; s = $REG[$lo - 4]; n = 1 } }
         return $null
     }
     function TextoModelo([int]$op, [int]$arg) {
@@ -285,6 +287,8 @@ try {
         if ($m.mn -eq 'HLT' -or $m.mn -eq 'NOP') { return $m.mn }
         if ($m.mn -eq 'LOAD') { return "LOAD $($m.d), [$(HxV ($m.a8 + $arg))]" }
         if ($m.mn -eq 'STORE') { return "STORE [$(HxV ($m.a8 + $arg))], $($m.s)" }
+        if ($m.mn -eq 'IN') { return "IN $($m.d), [KBD]" }
+        if ($m.mn -eq 'OUT') { return "OUT [LCD], $($m.s)" }
         if ($m.d -eq 'DIR') { return "$($m.mn) $(Hx $arg)" }
         if ($m.s -eq 'IMM') { return "$($m.mn) $($m.d), $(Hx $arg)" }
         if ($m.s) { return "$($m.mn) $($m.d), $($m.s)" }
@@ -317,6 +321,9 @@ try {
                 'INC' { $res = ($x + 1) -band 0xFF; $of = [int]($x -eq 0x7F) }
                 'DEC' { $res = ($x + 255) -band 0xFF; $of = [int]($x -eq 0x80) }
                 'NOT' { $r[$m.d] = (-bnot $x) -band 0xFF }
+                # Test_Instr empieza con la cola de teclado vacía: IN da 00h;
+                # OUT solo escribe en el LCD
+                'IN' { $r[$m.d] = 0 }
             }
             if ($null -ne $res) {
                 $zf = [int]($res -eq 0); $sf = [int](($res -band 0x80) -ne 0)
@@ -335,8 +342,8 @@ try {
 
     # desensamblado de los 256 bytes frente al modelo
     $definidos = @(0..255 | Where-Object { ModeloIsa $_ })
-    $reservados = @(0xB0..0xB7)
-    Comprobar 'Opcodes del diseño' ("{0} ejecutables + {1} reservados = {2}; {3} inválidos" -f $definidos.Count, $reservados.Count, ($definidos.Count + $reservados.Count), (256 - $definidos.Count - $reservados.Count)) '149 ejecutables + 8 reservados = 157; 99 inválidos'
+    $reservados = @(0..255 | Where-Object { [string]$xl.Run('IsaReservado', $_) -ne '' })
+    Comprobar 'Opcodes del diseño' ("{0} ejecutables + {1} reservados = {2}; {3} inválidos" -f $definidos.Count, $reservados.Count, ($definidos.Count + $reservados.Count), (256 - $definidos.Count - $reservados.Count)) '157 ejecutables + 0 reservados = 157; 99 inválidos'
     $difs = @(0..255 | Where-Object { [string]$xl.Run('Test_Texto', $_, 0x90) -cne (TextoModelo $_ 0x90) })
     Comprobar 'Desensamblado de los 256 bytes' ("{0} diferencias{1}" -f $difs.Count, $(if ($difs) { ' (primera ' + (Hx $difs[0]) + ': ' + $xl.Run('Test_Texto', $difs[0], 0x90) + ')' })) '0 diferencias'
 
@@ -359,8 +366,9 @@ try {
         $nota = if ($malos) { ' (primero ' + (Hx $malos[0]) + ': ' + $xl.Run('Test_Instr', $malos[0], 0x90, $txtRegs, $e.fl, 0x5A) + ' / modelo ' + (EjecutarModelo $malos[0] 0x90 $e.regs $e.fl 0x5A) + ')' } else { '' }
         Comprobar ("Ejecución ({0}; {1})" -f $txtRegs, $e.fl) ("{0} de {1}{2}" -f ($e.ops.Count - $malos.Count), $e.ops.Count, $nota) ("{0} de {0}" -f $e.ops.Count)
     }
-    $avisan = @($reservados | Where-Object { [void]$xl.Run('Test_Instr', $_, 0x90, '0,0,0,0', '0000', 0); [string]$ws.Range('ESTADO').Value2 -like '*reservado*' })
-    Comprobar 'Reservados: se detienen y avisan' ("{0} de {1}" -f $avisan.Count, $reservados.Count) ('{0} de {0}' -f $reservados.Count)
+    # IN y OUT (#27) ya no se detienen como reservados: los ocho se ejecutan
+    $esT27 = @(0xB0..0xB7 | Where-Object { ([string]$xl.Run('Test_Instr', $_, 0x90, '1,2,3,4', '0000', 0)) -notlike '*HLT' })
+    Comprobar 'IN y OUT se ejecutan' ("{0} de 8" -f $esT27.Count) '8 de 8'
 
     # casos límite de la sección 1 repetidos con CX y DX como operandos
     $casosCxDx = @(
@@ -815,6 +823,55 @@ try {
     Comprobar 'T26 · editar E8h en la matriz' ("«{0}» | C={1}" -f $xl.Run('LcdTexto'), $xl.Run('LcdCursor')) ("«ZJ{0}{0} FGH» | C=5" -f $bloqueT26)
     [void]$xl.Run('Btn_Reset')
     Comprobar 'T26 · RESET: búfer a 00h y cursor en E8h' ("{0} | «{1}» | {2} | {3}" -f (BuferRamT26), $xl.Run('LcdTexto'), $xl.Run('Test_LcdPanel'), $xl.Run('TecladoEstado')) '00 00 00 00 00 00 00 00 | «        » | . . . . . . . . | ^ . . . . . . . | E8h | Ld_LCD 0 | H=0 T=0 N=0 |'
+
+    Write-Host "`n21. Instrucciones IN y OUT (T27)"
+    # IN reg, [KBD] (B0h-B3h) y OUT [LCD], reg (B4h-B7h): 1 byte, ciclo de
+    # bus con IO_R / IO_W y el puerto (KBD = 00h, LCD = 01h) en el bus de
+    # direcciones. No tocan los flags ni la interfaz de memoria
+    $resT27 = [string]$xl.Run('Test_Programa', 'IN AX, [KBD]|IN DX, [KBD]|OUT [LCD], BX|OUT [LCD], CX|HLT', 0)
+    Comprobar 'T27 · ensamblado de IN y OUT' ("{0} | {1} {2} {3} {4} | {5} / {6}" -f ($resT27 -replace ' \|.*$', ''), $xl.Run('Test_Editor', 1), $xl.Run('Test_Editor', 2), $xl.Run('Test_Editor', 3), $xl.Run('Test_Editor', 4), $xl.Run('Test_Texto', 0xB0, 0), $xl.Run('Test_Texto', 0xB7, 0)) 'OK | 000 | B0 001 | B3 002 | B5 003 | B6 | IN AX, `[KBD`] / OUT `[LCD`], DX'
+    $erroresT27 = @(
+        @('IN AX, [LCD]',        'IN AX, [LCD]|HLT',      'ERR*no soportada*'),
+        @('OUT [KBD], AX',       'OUT [KBD], AX|HLT',     'ERR*no soportada*'),
+        @('KBD como etiqueta',   'KBD: DB 1|HLT',         'ERR*reservado*')
+    )
+    foreach ($er in $erroresT27) { Comprobar "T27 · error: $($er[0])" ([string]$xl.Run('Test_Programa', $er[1], 0)) $er[2] }
+    # «HOLA» en la cola y cuatro IN: cada registro recibe un código
+    [void]$xl.Run('Test_Programa', 'IN AX, [KBD]|IN BX, [KBD]|IN CX, [KBD]|IN DX, [KBD]|HLT', 0)
+    [void]$xl.Run('TecladoEscribir', 'HOLA')
+    [void]$xl.Run('Test_Correr', 20000)
+    Comprobar 'T27 · HOLA con cuatro IN' ("{0} | {1} | {2}" -f $xl.Run('Test_Regs'), $xl.Run('TecladoEstado'), $xl.Run('Test_Accesos')) 'AX=72 BX=79 CX=76 DX=65 | H=4 T=4 N=0 | | I=5 D=0 W=0'
+    # cola vacía: IN da 00h y los flags no cambian (con ZF = 0 y con ZF = 1)
+    Comprobar 'T27 · cola vacía, flags 0000' ([string]$xl.Run('Test_Instr', 0xB0, 0, '9,9,9,9', '0000', 0x5A)) '0 9 9 9|0000|01h|5Ah|-'
+    Comprobar 'T27 · cola vacía, flags 1111' ([string]$xl.Run('Test_Instr', 0xB2, 0, '9,9,9,9', '1111', 0x5A)) '9 9 0 9|1111|01h|5Ah|-'
+    Comprobar 'T27 · OUT no toca los flags' ("{0} | «{1}»" -f $xl.Run('Test_Instr', 0xB5, 0, '0,65,0,0', '1010', 0x5A), $xl.Run('LcdTexto')) '0 65 0 0|1010|01h|5Ah|- | «A       »'
+    # IN paso a paso: E1 pone el puerto en el MAR, E2 es el ciclo IO_R con
+    # En_KBD = 1 y S1 lo pasa al registro (En_KBD vuelve a 0)
+    [void]$xl.Run('Test_Programa', 'IN AX, [KBD]|HLT', 0)
+    [void]$xl.Run('TecladoEscribir', 'Z')
+    Comprobar 'T27 · IN: micro-operaciones' ([string]$xl.Run('Test_BusPasos', 8)) 'F1 -- | F2 MEM_R VA 000h PA 00h R B0h | F3 -- | F4 -- | F5 -- | D1 -- | E1 -- | E2 IO_R PA 00h R 5Ah'
+    Comprobar 'T27 · IN: E2 en el mapa' ("{0} | {1} | {2}" -f $xl.Run('Test_BusMapa'), $ws.Range('KBD_BUFFER').Text, $xl.Run('Test_Reg', 'MAR', -1)) 'VA --- | Port 00h (on) | Read 5Ah (on) | MEM_R=0  MEM_W=0  IO_R=1  IO_W=0 (on) | en uso: DIR DATR CTL | Tri-state buffer: En_KBD = 1, drives the data bus | 0 | 000h'
+    Comprobar 'T27 · IN: S1 y En_KBD a 0' ("{0} | {1} | {2}" -f $xl.Run('Test_BusPasos', 1), ([string]$xl.Run('Test_Regs') -replace ' BX=.*$', ''), $ws.Range('KBD_BUFFER').Text) 'S1 -- | AX=90 | Tri-state buffer: En_KBD = 0, Z (off the data bus)'
+    # OUT paso a paso: S1 es el ciclo IO_W con Ld_LCD = 1
+    [void]$xl.Run('Test_Programa', 'MOV AX, 4Bh|OUT [LCD], AX|HLT', 0)
+    [void]$xl.Run('Test_BusPasos', 13)
+    Comprobar 'T27 · OUT: micro-operaciones' ([string]$xl.Run('Test_BusPasos', 9)) 'F1 -- | F2 MEM_R VA 002h PA 02h R B4h | F3 -- | F4 -- | F5 -- | D1 -- | E1 -- | E2 -- | S1 IO_W PA 01h W 4Bh'
+    Comprobar 'T27 · OUT: el LCD guarda el dato' ("{0} | «{1}» | {2}" -f ($ws.Range('LCD_LD').Text -replace "`n", ' '), $xl.Run('LcdTexto'), $xl.Run('LcdCursor')) 'Ld_LCD 1 | «K       » | 1'
+    [void]$xl.Run('Test_BusPasos', 1)
+    Comprobar 'T27 · OUT: Ld_LCD vuelve a 0' ($ws.Range('LCD_LD').Text -replace "`n", ' ') 'Ld_LCD 0'
+    # cuatro OUT escriben «HOLA» en el LCD
+    $resT27 = [string]$xl.Run('Test_Programa', 'MOV AX, 48h|OUT [LCD], AX|MOV AX, 4Fh|OUT [LCD], AX|MOV BX, 4Ch|OUT [LCD], BX|MOV CX, 41h|OUT [LCD], CX|HLT', 20000)
+    Comprobar 'T27 · HOLA con cuatro OUT' ("{0} | «{1}» | {2}" -f ($resT27 -replace ' HLT$', ''), $xl.Run('LcdTexto'), $xl.Run('LcdCursor')) 'OK | AX=79 BX=76 CX=65 DX=0 ZF=0 CF=0 SF=0 OF=0 | «HOLA    » | 4'
+    # sondeo: con la cola vacía el bucle IN / CMP / JZ sigue esperando; al
+    # llegar una tecla sale y la guarda
+    [void]$xl.Run('Test_Programa', 'espera: IN AX, [KBD]|CMP AX, 0|JZ espera|STORE [80h], AX|HLT', 0)
+    $esperaT27 = [string]$xl.Run('Test_Correr', 120)
+    [void]$xl.Run('TecladoEscribir', 'K')
+    $finT27 = [string]$xl.Run('Test_Correr', 20000)
+    Comprobar 'T27 · sondeo con CMP y JZ' ("{0} | {1} | M[80h] = {2}" -f ($esperaT27 -replace ' instr=.*$', ''), ($finT27 -replace ' micro=.*$', ''), $xl.Run('Test_MemV', 0x80)) 'CORRIENDO micro=120 | HALT | M?80h? = 75'
+    # la hoja Teoria ya lista IN y OUT entre las instrucciones
+    $teoriaT27 = $wb.Worksheets.Item('Teoria').UsedRange
+    Comprobar 'T27 · IN y OUT en la hoja Teoria' ("{0} | {1}" -f ($null -ne $teoriaT27.Find('IN AX, [KBD]')), ($null -ne $teoriaT27.Find('OUT [LCD], DX'))) 'True | True'
 
     if ($Guardar) {
         [void]$xl.Run('Test_Cargar', '1. Multiplicación por sumas sucesivas')
