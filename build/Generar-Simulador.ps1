@@ -203,7 +203,7 @@ try {
     while ($wb.Worksheets.Count -gt 1) { $wb.Worksheets.Item($wb.Worksheets.Count).Delete() }
     $ws = $wb.Worksheets.Item(1)
     $ws.Name = 'Simulador'
-    foreach ($n in @('Log', 'Teoria', '_CPU', '_RAM', '_Swap', '_Micro', '_Rutas', '_Aristas', '_Ejemplos', '_ES')) {
+    foreach ($n in @('Log', 'Teoria', '_CPU', '_RAM', '_Swap', '_Micro', '_Rutas', '_Aristas', '_Ejemplos', '_ES', '_Cache')) {
         $nueva = $wb.Worksheets.Add([System.Reflection.Missing]::Value, $wb.Worksheets.Item($wb.Worksheets.Count))
         $nueva.Name = $n
     }
@@ -516,6 +516,37 @@ try {
     $nt.Value2 = 'P presente · D modificada · R referenciada · FIFO orden de carga · LRU último uso (ciclo T)'
     $nt.Font.Size = 7.5; $nt.Font.Italic = $true; $nt.Font.Color = (Hex2Rgb '595959'); $nt.ShrinkToFit = $true
     [void]$wb.Names.Add('TABLA_FILAS', "='Simulador'!" + $tf.Address(), $false)
+
+    # --- MMU (T19), bajo la tabla de marcos: la traducción del último acceso ---
+    #   fila 0 título y cuenta (MMU_CUENTA) | 1 cabecera | 2-3 VA, VPN, offset,
+    #   PFN y PA en hexadecimal y en binario (MMU_CAMPOS, 2 × 12; cada campo
+    #   ocupa las columnas 0-2, 3-4, 5-6, 7-8 y 9-11) | 4 cálculo (MMU_CALC) |
+    #   5 aviso (MMU_AVISO). Los valores y colores los pinta ModVirtual
+    $p = $pc['CELDAS_MMU']; $c0 = $p.col; $f0 = $p.fila
+    $r = RangoMapa $c0 $f0 ($c0 + 6) $f0; $r.Merge(); $r.Value2 = 'MMU · VA → PA'
+    $r.Font.Size = 10.5; $r.Font.Bold = $true; $r.Font.Color = (Hex2Rgb '1F6377')
+    $r = RangoMapa ($c0 + 7) $f0 ($c0 + 11) $f0; $r.Merge(); $r.HorizontalAlignment = -4152
+    $r.Font.Size = 8; $r.Font.Color = (Hex2Rgb '595959'); $r.ShrinkToFit = $true
+    [void]$wb.Names.Add('MMU_CUENTA', "='Simulador'!" + $r.Cells(1, 1).Address(), $false)
+    $bb = (RangoMapa $c0 $f0 ($c0 + 11) $f0).Borders.Item(9); $bb.LineStyle = 1; $bb.Weight = -4138; $bb.Color = (Hex2Rgb '1F6377')
+    foreach ($cm in @(@(0, 2, 'VA'), @(3, 4, 'VPN'), @(5, 6, 'offset'), @(7, 8, 'PFN'), @(9, 11, 'PA'))) {
+        for ($q = 1; $q -le 3; $q++) { [void](RangoMapa ($c0 + $cm[0]) ($f0 + $q) ($c0 + $cm[1]) ($f0 + $q)).Merge() }
+        (Celda ($c0 + $cm[0]) ($f0 + 1)).Value2 = $cm[2]
+    }
+    $cab = RangoMapa $c0 ($f0 + 1) ($c0 + 11) ($f0 + 1)
+    $cab.Font.Bold = $true; $cab.Font.Size = 8.5; $cab.HorizontalAlignment = -4108
+    $cab.Interior.Color = (Hex2Rgb '1F6377'); $cab.Font.Color = (Hex2Rgb 'FFFFFF')
+    $mc = RangoMapa $c0 ($f0 + 2) ($c0 + 11) ($f0 + 3)
+    $mc.Font.Name = 'Consolas'; $mc.HorizontalAlignment = -4108; $mc.Interior.Color = (Hex2Rgb 'FFFFFF')
+    $mc.Borders.LineStyle = 1; $mc.Borders.Color = (Hex2Rgb 'C9D8DD')
+    $r = RangoMapa $c0 ($f0 + 2) ($c0 + 11) ($f0 + 2); $r.Font.Size = 10; $r.Font.Bold = $true
+    (RangoMapa $c0 ($f0 + 3) ($c0 + 11) ($f0 + 3)).Font.Size = 8
+    Ocultar-AvisoTexto $ws $mc.Address()
+    [void]$wb.Names.Add('MMU_CAMPOS', "='Simulador'!" + $mc.Address(), $false)
+    foreach ($fi in @(@(4, 'MMU_CALC'), @(5, 'MMU_AVISO'))) {
+        $r = RangoMapa $c0 ($f0 + $fi[0]) ($c0 + 11) ($f0 + $fi[0]); $r.Merge(); $r.Font.Size = 8; $r.ShrinkToFit = $true
+        [void]$wb.Names.Add($fi[1], "='Simulador'!" + $r.Cells(1, 1).Address(), $false)
+    }
 
     # --- log de micro-operaciones, junto a la CPU (fórmulas sobre la hoja
     #     Log: lo más reciente arriba) ---
@@ -852,6 +883,18 @@ try {
         Set-Valor $hojaES.Cells(($k + 1), 2) ([double]0)
     }
 
+    # caché (T23): filas 1-6 = L1I, L1D y las 4 líneas de L2 (B = V,
+    # C = etiqueta, D = último uso, E:L = 8 bytes); 8-10 = aciertos y fallos
+    # de cada nivel; 11 = RAM; 12 = reloj y accesos de E/S; 13 = último acceso
+    $hojaCache = $wb.Worksheets.Item('_Cache')
+    $filasCache = @('L1I', 'L1D', 'L2_0', 'L2_1', 'L2_2', 'L2_3', '', 'L1I', 'L1D', 'L2', 'RAM', 'RELOJ', 'ULTIMO')
+    for ($k = 0; $k -lt $filasCache.Count; $k++) {
+        if ($filasCache[$k]) { Set-Valor $hojaCache.Cells(($k + 1), 1) $filasCache[$k] }
+    }
+    $hojaCache.Range('B1:L6').Value2 = 0
+    $hojaCache.Range('B8:C12').Value2 = 0
+    $hojaCache.Range('B13:F13').Value2 = '-'
+
     # swap: A = byte de cada dirección virtual (fila VA + 1), C = marco de cada
     # página (fila VPN + 1; -1 = no residente)
     $swp = $wb.Worksheets.Item('_Swap')
@@ -863,6 +906,8 @@ try {
     $swp.Range('G1:G16').Value2 = -1
     $swp.Range('I1').Value2 = 0
     $swp.Range('I2').Value2 = -1
+    # MMU (T19): I3 = traducciones, I4 = páginas ausentes (P = 0)
+    $swp.Range('I3:I4').Value2 = 0
 
     $mic = $wb.Worksheets.Item('_Micro')
     $enc = @('fase', 'codigo', 'texto', 'accion', 'arg1', 'arg2')
@@ -1003,7 +1048,7 @@ try {
     $te.Columns(1).ColumnWidth = [double]12; $te.Columns(2).ColumnWidth = [double]18; $te.Columns(3).ColumnWidth = [double]7
     $te.Columns(4).ColumnWidth = [double]26; $te.Columns(5).ColumnWidth = [double]16; $te.Columns(6).ColumnWidth = [double]18
 
-    foreach ($n in @('_CPU', '_RAM', '_Swap', '_Micro', '_Rutas', '_Aristas', '_Ejemplos', '_ES')) {
+    foreach ($n in @('_CPU', '_RAM', '_Swap', '_Micro', '_Rutas', '_Aristas', '_Ejemplos', '_ES', '_Cache')) {
         $wb.Worksheets.Item($n).Visible = 2      # xlSheetVeryHidden
     }
     $ws.Tab.Color = (Hex2Rgb '1F3864'); $te.Tab.Color = (Hex2Rgb '2D6A4A')

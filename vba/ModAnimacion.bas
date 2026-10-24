@@ -101,6 +101,7 @@ Public Sub ApagarRutas()
         End If
     Next r
     BusReposo                          ' el bus externo tambien queda libre (ModBus)
+    MmuReposo                          ' y el panel MMU, en gris hasta otro acceso (ModVirtual)
 End Sub
 
 ' Enciende la ruta y, si la animacion esta activa, hace viajar el dato

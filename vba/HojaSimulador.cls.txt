@@ -3,7 +3,8 @@ Option Explicit
 ' =====================================================================
 '  Codigo de la hoja Simulador
 '   - Editar una celda de la matriz de memoria escribe ese byte en la RAM
-'     (permite modificar instrucciones o datos en vivo).
+'     (permite modificar instrucciones o datos en vivo); su linea sale de
+'     las caches, que ya no coinciden con la RAM (ModCache).
 '   - Seleccionar una celda de la matriz la muestra en el inspector
 '     (hexadecimal, binario, decimal y mnemonico).
 '   - El panel del swap no se edita: lo escrito se repinta desde _Swap.
@@ -25,6 +26,7 @@ Private Sub Worksheet_Change(ByVal Target As Range)
             s = Trim$(CStr(c.Value))
             If MemLeerEntrada(s, v) Then
                 MemWrite d, v
+                CacheInvalidarDireccion d
                 LogAgregar "EDIT", "--", T("Edici~on manual de memoria"), "RAM[" & Hex0x(d) & "] <- " & Hex0x(v)
                 Estado T("Memoria editada: M[") & HexH(d) & "] = " & HexH(v) & _
                        "  (" & v & ", " & Bin8(v) & "b" & IIf(IsaExiste(v), ", como opcode: " & IsaFormato(v), "") & ")"

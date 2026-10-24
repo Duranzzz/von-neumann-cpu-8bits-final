@@ -49,6 +49,22 @@ Option Explicit
 '    TablaPresente, TablaMarco, TablaSucia, TablaReferida,
 '    TablaOrdenFifo, TablaUltimoUso    consultas de una entrada
 '  Elegir la victima (FIFO o LRU) y el write-back son de T20.
+'
+'  MMU (T19): traduce cada direccion virtual con la tabla de marcos,
+'  PA = PFN * 32 + offset (el offset pasa sin traducir):
+'    MmuTraducir(va, escritura)  el acceso real de la CPU (AccesoTraducir):
+'                                R = 1, D = 1 si escribe, LRU = ahora; lo
+'                                cuenta y lo muestra en el panel MMU
+'    MmuConsultar(va)            la misma traduccion sin efectos, para la
+'                                pantalla, el inspector y el cargador
+'                                (AccesoDireccionFisica)
+'    MmuReposo                   panel en gris entre accesos (ApagarRutas)
+'    MmuReiniciar                LOAD y RESET (AccesoReiniciar)
+'    MmuEstado, MmuContadores    "VA 13Ah VPN 9 off 26 PFN 2 PA 5Ah" y
+'                                "T=6 F=2" (traducciones y paginas ausentes)
+'  _Swap I3 cuenta las traducciones e I4 las paginas ausentes (P = 0).
+'  Una pagina ausente se resuelve de forma PROVISIONAL hasta T20 (ver
+'  MmuPaginaAusente): no hay copia del swap ni victima.
 ' =====================================================================
 
 Public Const PAG_TAM As Long = 32       ' bytes por pagina
@@ -60,6 +76,16 @@ Private Const TAB_D As Long = 4
 Private Const TAB_R As Long = 5
 Private Const TAB_FIFO As Long = 6
 Private Const TAB_LRU As Long = 7
+
+' columnas de MMU_CAMPOS donde empieza cada campo: VA, VPN, offset, PFN, PA
+Private Const MMU_COL_VA As Long = 1
+Private Const MMU_COL_VPN As Long = 4
+Private Const MMU_COL_OFF As Long = 6
+Private Const MMU_COL_PFN As Long = 8
+Private Const MMU_COL_PA As Long = 10
+
+' panel MMU: 0 = sin saber (proyecto VBA reiniciado), 1 = en gris, 2 = encendido
+Private mMmuPanel As Long
 
 ' =====================================================================
 '  BYTES
@@ -276,6 +302,195 @@ End Function
 Private Function CicloActual() As Long
     CicloActual = CpuNum(R_CICLOS) + 1
 End Function
+
+' =====================================================================
+'  MMU (T19)
+' =====================================================================
+' Acceso real de la CPU (lo llama AccesoTraducir): traduce va con la tabla
+' de marcos, marca R (y D si escribe), cuenta el acceso y lo muestra en el
+' panel MMU. Una pagina con P = 0 pasa antes por MmuPaginaAusente
+Public Function MmuTraducir(ByVal va As Long, ByVal escritura As Boolean) As Long
+    Dim vpn As Long, desp As Long, pfn As Long, pa As Long, aviso As String
+    va = va And &H1FF
+    vpn = va \ PAG_TAM
+    desp = va Mod PAG_TAM
+    SumarCampoSwap "I3"
+    If Not TablaPresente(vpn) Then
+        SumarCampoSwap "I4"
+        aviso = MmuPaginaAusente(vpn)
+    End If
+    pfn = SwapResidente(vpn)
+    If pfn >= 0 Then
+        TablaUsar vpn, escritura
+        pa = pfn * PAG_TAM + desp
+    Else
+        pa = va And &HFF                     ' sin marco (paginas 7 y 15)
+    End If
+    MmuPintar va, pfn, pa, escritura, aviso
+    MmuTraducir = pa
+End Function
+
+' La celda fisica que corresponde hoy a va, sin efectos: no cuenta, no
+' toca R, D ni LRU y no pinta el panel. Con P = 0 da la celda que tendra
+' tras MmuPaginaAusente: la de su marco de carga provisional, va And FFh
+Public Function MmuConsultar(ByVal va As Long) As Long
+    Dim pfn As Long
+    va = va And &H1FF
+    pfn = SwapResidente(va \ PAG_TAM)
+    If pfn >= 0 Then MmuConsultar = pfn * PAG_TAM + va Mod PAG_TAM Else MmuConsultar = va And &HFF
+End Function
+
+' Pagina ausente (P = 0). PROVISIONAL hasta los fallos de pagina de T20.
+' Mientras el cargador deja cada byte en la celda va And FFh (hasta T21),
+' la pagina vpn ya esta en la RAM, en su marco "de carga" vpn Mod 8: se
+' anota alli (TablaCargar) sin copiar nada del swap, y si otra pagina
+' ocupaba ese marco (vpn +- 8) sale de la tabla, tambien sin write-back.
+' Las paginas 7 y 15 caerian en el marco 7, el fijo de E/S: no reciben
+' marco, siguen con P = 0 y su acceso va a la celda va And FFh, como antes
+' de la MMU. T20 sustituye este cuerpo: marco libre o victima FIFO/LRU,
+' write-back si D = 1 y copia swap -> marco. Devuelve el aviso del panel.
+Private Function MmuPaginaAusente(ByVal vpn As Long) As String
+    Dim pfn As Long, otra As Long
+    pfn = vpn Mod 8
+    If pfn = MARCO_ES Then
+        Estado T("MMU: la p~agina ") & vpn & T(" no est~a en RAM y su marco ser~ia el 7, el fijo de E/S. ") & _
+               T("Hasta los fallos de p~agina (#20) el acceso va a la celda de sus 8 bits bajos."), True
+        MmuPaginaAusente = "Page " & vpn & ": P = 0 and frame 7 is for I/O, so no frame (until #20)"
+        Exit Function
+    End If
+    For otra = 0 To PAG_NUM - 1
+        If otra <> vpn And SwapResidente(otra) = pfn Then TablaQuitar otra
+    Next otra
+    TablaCargar vpn, pfn
+    Estado T("MMU: la p~agina ") & vpn & T(" no estaba en RAM (P = 0). Provisional hasta los fallos de p~agina (#20): ") & _
+           T("queda en su marco de carga ") & pfn & T(", sin copiar del swap.")
+    MmuPaginaAusente = "Page fault (P = 0) " & ChrW(183) & " provisional until #20: frame " & pfn & ", no swap copy"
+End Function
+
+' Panel MMU: VA, VPN, offset, PFN y PA en hexadecimal y, debajo, en binario
+' (VA = VPN | offset, PA = PFN | offset). VPN y PFN en ambar, como la
+' entrada en uso de la tabla; los offset en azul: pasan sin traducir.
+' pfn = -1: la pagina se quedo sin marco (paginas 7 y 15). Un aviso de
+' MmuPaginaAusente sale en rojo
+Private Sub MmuPintar(ByVal va As Long, ByVal pfn As Long, ByVal pa As Long, ByVal escritura As Boolean, ByVal aviso As String)
+    Dim c As Range, vpn As Long, desp As Long, pt As String, eventos As Boolean, alerta As Boolean, fondo As Long
+    eventos = Application.EnableEvents
+    Application.EnableEvents = False
+    alerta = (Len(aviso) > 0)
+    vpn = va \ PAG_TAM
+    desp = va Mod PAG_TAM
+    pt = " " & ChrW(183) & " "
+    Set c = Sim().Range("MMU_CAMPOS")
+    c.Cells(1, MMU_COL_VA).Value = "'" & HexV(va)
+    c.Cells(2, MMU_COL_VA).Value = "'" & MmuBin(vpn, 4) & " " & MmuBin(desp, 5)
+    c.Cells(1, MMU_COL_VPN).Value = vpn
+    c.Cells(2, MMU_COL_VPN).Value = "'" & MmuBin(vpn, 4)
+    c.Cells(1, MMU_COL_OFF).Value = desp
+    c.Cells(2, MMU_COL_OFF).Value = "'" & MmuBin(desp, 5)
+    c.Cells(1, MMU_COL_PA).Value = "'" & HexH(pa)
+    c.Cells(2, MMU_COL_PA).Value = "'" & MmuBin(pa \ PAG_TAM, 3) & " " & MmuBin(pa Mod PAG_TAM, 5)
+    If pfn >= 0 Then
+        c.Cells(1, MMU_COL_PFN).Value = pfn
+        c.Cells(2, MMU_COL_PFN).Value = "'" & MmuBin(pfn, 3)
+        fondo = RGB(255, 230, 153)                       ' FFE699
+        Sim().Range("MMU_CALC").Value = "PA = PFN " & ChrW(215) & " 32 + offset = " & pfn & " " & ChrW(215) & _
+                                        " 32 + " & desp & " = " & HexH(pa) & pt & IIf(escritura, "write", "read")
+        If Len(aviso) = 0 Then aviso = "Page " & vpn & " in frame " & pfn & pt & "R = 1" & IIf(escritura, ", D = 1 (write)", "")
+    Else
+        c.Cells(1, MMU_COL_PFN).Value = "-"
+        c.Cells(2, MMU_COL_PFN).Value = "---"
+        fondo = RGB(248, 203, 173)                       ' F8CBAD
+        Sim().Range("MMU_CALC").Value = "No PFN: the 8 low bits give the cell " & HexH(pa) & pt & IIf(escritura, "write", "read")
+    End If
+    c.Interior.Color = RGB(255, 255, 255)
+    c.Cells(1, MMU_COL_OFF).Resize(2, 2).Interior.Color = RGB(221, 235, 247)   ' DDEBF7
+    Union(c.Cells(1, MMU_COL_VPN).Resize(2, 2), c.Cells(1, MMU_COL_PFN).Resize(2, 2)).Interior.Color = fondo
+    Union(c, Sim().Range("MMU_CALC")).Font.Color = RGB(0, 0, 0)
+    With Sim().Range("MMU_AVISO")
+        .Value = aviso
+        .Font.Bold = alerta
+        .Font.Color = IIf(alerta, RGB(192, 0, 0), RGB(31, 99, 119))   ' C00000 / 1F6377
+    End With
+    MmuPintarCuenta
+    mMmuPanel = 2
+    Application.EnableEvents = eventos
+End Sub
+
+' Entre accesos (ApagarRutas, al empezar cada micro-operacion) el panel
+' conserva la ultima traduccion, en gris
+Public Sub MmuReposo()
+    Dim eventos As Boolean
+    If mMmuPanel = 1 Then Exit Sub
+    eventos = Application.EnableEvents
+    Application.EnableEvents = False
+    Sim().Range("MMU_CAMPOS").Interior.Color = RGB(255, 255, 255)
+    Union(Sim().Range("MMU_CAMPOS"), Sim().Range("MMU_CALC"), Sim().Range("MMU_AVISO")).Font.Color = RGB(127, 127, 127)
+    Sim().Range("MMU_AVISO").Font.Bold = False
+    Application.EnableEvents = eventos
+    mMmuPanel = 1
+End Sub
+
+' LOAD y RESET (AccesoReiniciar): sin traducciones y contadores a cero
+Public Sub MmuReiniciar()
+    Dim c As Range, k As Variant, eventos As Boolean
+    eventos = Application.EnableEvents
+    Application.EnableEvents = False
+    Hoja(HOJA_SWAP).Range("I3:I4").Value = 0
+    Set c = Sim().Range("MMU_CAMPOS")
+    For Each k In Array(MMU_COL_VA, MMU_COL_VPN, MMU_COL_OFF, MMU_COL_PFN, MMU_COL_PA)
+        c.Cells(1, k).Value = "-"
+        c.Cells(2, k).Value = ""
+    Next k
+    Sim().Range("MMU_CALC").Value = "PA = PFN " & ChrW(215) & " 32 + offset"
+    Sim().Range("MMU_AVISO").Value = "No access yet: every page starts with P = 0"
+    MmuPintarCuenta
+    Application.EnableEvents = eventos
+    mMmuPanel = 0
+    MmuReposo
+End Sub
+
+' Ultima traduccion: "VA 13Ah VPN 9 off 26 PFN 2 PA 5Ah" ("--" tras LOAD o RESET)
+Public Function MmuEstado() As String
+    Dim c As Range
+    Set c = Sim().Range("MMU_CAMPOS")
+    If c.Cells(1, MMU_COL_VA).Text = "-" Then MmuEstado = "--": Exit Function
+    MmuEstado = "VA " & c.Cells(1, MMU_COL_VA).Text & " VPN " & c.Cells(1, MMU_COL_VPN).Text & _
+                " off " & c.Cells(1, MMU_COL_OFF).Text & " PFN " & c.Cells(1, MMU_COL_PFN).Text & _
+                " PA " & c.Cells(1, MMU_COL_PA).Text
+End Function
+
+' "T=6 F=2": traducciones y paginas ausentes desde el ultimo LOAD o RESET
+Public Function MmuContadores() As String
+    MmuContadores = "T=" & CampoSwap("I3") & " F=" & CampoSwap("I4")
+End Function
+
+' Panel para las pruebas: estado | binario | calculo | aviso | cuenta | on/off
+Public Function Test_MmuPanel() As String
+    Dim c As Range, k As Variant, s As String
+    Set c = Sim().Range("MMU_CAMPOS")
+    For Each k In Array(MMU_COL_VA, MMU_COL_VPN, MMU_COL_OFF, MMU_COL_PFN, MMU_COL_PA)
+        s = s & IIf(Len(s) > 0, " / ", "") & c.Cells(2, k).Text
+    Next k
+    Test_MmuPanel = MmuEstado() & " | " & s & " | " & Sim().Range("MMU_CALC").Text & " | " & _
+                    Sim().Range("MMU_AVISO").Text & " | " & Sim().Range("MMU_CUENTA").Text & " | " & _
+                    IIf(c.Cells(1, MMU_COL_VA).Font.Color = 0, "on", "off")
+End Function
+
+Private Sub MmuPintarCuenta()
+    Sim().Range("MMU_CUENTA").Value = "Accesses " & CampoSwap("I3") & " " & ChrW(183) & " faults " & CampoSwap("I4")
+End Sub
+
+' Los n bits de v: MmuBin(9, 4) = "1001"
+Private Function MmuBin(ByVal v As Long, ByVal n As Long) As String
+    Dim k As Long
+    For k = n - 1 To 0 Step -1
+        MmuBin = MmuBin & IIf(((v \ (2 ^ k)) And 1) = 1, "1", "0")
+    Next k
+End Function
+
+Private Sub SumarCampoSwap(ByVal celda As String)
+    Hoja(HOJA_SWAP).Range(celda).Value = CampoSwap(celda) + 1
+End Sub
 
 ' =====================================================================
 '  PANEL DEL MAPA

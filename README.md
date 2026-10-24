@@ -239,9 +239,10 @@ seguido de `JZ` perdería su resultado al buscar el `JZ`.
   dirección de 8 bits da 2⁸ = 256 celdas).
 - **La CPU emite direcciones virtuales de 9 bits** (`000h`–`1FFh`): el MAR es
   de 9 bits, y `LOAD` y `STORE` llevan el bit A8 en su opcode. El código
-  queda en `000h`–`0FFh`, porque el PC es de 8 bits. Hasta que la MMU
-  traduzca (#19), cada dirección virtual usa la celda de sus 8 bits bajos
-  (`AccesoDireccionFisica`): `1A0h` y `0A0h` comparten la celda `A0h`. Si un
+  queda en `000h`–`0FFh`, porque el PC es de 8 bits. La MMU (#19) traduce
+  cada acceso con la tabla de marcos (ver *Traducción*, más abajo). Mientras
+  el programa se cargue en la RAM y no en el swap (#21), cada byte va a la
+  celda de sus 8 bits bajos: `1A0h` y `0A0h` comparten la celda `A0h`. Si un
   programa coloca datos en las dos, el ensamblador lo marca como error.
 - **Área de swap** (en el disco del mapa): guarda los 512 B del espacio
   virtual como 16 páginas de 32 B, dos filas de 16 bytes por página, y
@@ -253,7 +254,7 @@ seguido de `JZ` perdería su resultado al buscar el `JZ`.
   VPN, P, PFN, D (modificada), R (referenciada), el orden de carga para
   FIFO y el último uso para LRU, en ciclos T. Se repinta en cuanto cambia y
   resalta la entrada en uso. P y PFN son la misma marca de residencia que
-  usan el swap y la matriz. La MMU (#19) la actualizará en cada acceso y los
+  usan el swap y la matriz. La MMU (#19) la actualiza en cada acceso y los
   fallos de página (#20) elegirán la víctima con ella.
 - **8 marcos de 32 B** en la matriz, dos filas por marco y una línea entre
   marcos: `marco = PA \ 32` y `desplazamiento = PA mod 32`. Los marcos 0–6
@@ -288,6 +289,32 @@ la memoria que ve el programa (**virtual**, 512 B) de la RAM real
 `VPN = VA \ 32` · `offset = VA mod 32` · `PA = PFN × 32 + offset`. El
 desplazamiento pasa sin traducir: la MMU solo cambia el número de página por
 el de marco (#19).
+
+**Traducción (#19).** Cada acceso de la CPU (`F2`, `D3`, el `E2` de `LOAD` y
+el `S1` de `STORE`) pasa por la MMU, que busca el marco en la tabla:
+- **Panel MMU**, bajo la tabla de marcos: VA, VPN, offset, PFN y PA en
+  hexadecimal y en binario, el cálculo `PA = PFN × 32 + offset` y la cuenta
+  de accesos y de páginas ausentes. VPN y PFN se resaltan en ámbar, como la
+  entrada en uso de la tabla; los dos offset, en azul, porque pasan sin
+  traducir. Entre accesos el panel queda en gris con la última traducción.
+- **Bits de la tabla:** cada acceso pone `R = 1` y el último uso (LRU) de su
+  página; solo una escritura pone `D = 1`.
+- **Consultas:** la matriz, el inspector, la ventana de memoria y el
+  ensamblador piden la celda con `AccesoDireccionFisica`, que traduce igual
+  pero no cuenta, no toca `R` ni `D` y no pinta el panel.
+- **Página ausente (P = 0), provisional hasta #20:** el panel lo marca en
+  rojo. Como el programa sigue en la celda de sus 8 bits bajos, la página se
+  anota en su marco de carga, `VPN mod 8`, sin copiar nada del swap; si otra
+  página ocupaba ese marco (`VPN ± 8`), sale de la tabla. Las páginas 7 y 15
+  caerían en el marco 7, el fijo de E/S: no reciben marco, siguen con P = 0 y
+  su acceso va a la celda de sus 8 bits bajos, como antes de la MMU. Los
+  fallos de página de verdad (marco libre o víctima FIFO/LRU, write-back y
+  copia desde el swap) son de #20.
+
+`ModVirtual` ofrece `MmuTraducir` (el acceso real), `MmuConsultar` (la
+consulta), `MmuReposo`, `MmuReiniciar`, `MmuEstado` (`VA 13Ah VPN 9 off 26
+PFN 2 PA 5Ah`) y `MmuContadores` (`T=6 F=2`: traducciones y páginas
+ausentes).
 
 **Espacio virtual** (16 páginas × 32 B, guardadas en el área de swap, #16):
 
@@ -399,8 +426,8 @@ exactamente, se usa LOAD.
 **Cachés.** Entre la MMU y la RAM hay una L1 de instrucciones, una L1 de
 datos y una L2 común, direccionadas con la dirección física. El diseño
 (tamaños, campos, políticas, diagramas y una traza a mano) está en
-[Jerarquía de caché](#jerarquía-de-caché-diseño-de-22); lo implementan #23
-y #24.
+[Jerarquía de caché](#jerarquía-de-caché-diseño-de-22). `ModCache` lo
+implementa (#23) y #24 mostrará sus líneas y contadores en paneles.
 
 ---
 
@@ -835,7 +862,8 @@ soportada (por ejemplo `MOV CX, CX`), `INC`, `DEC` o `NOT` sin registro,
 nombre reservado como etiqueta, valor que no cabe en 8 bits, etiqueta
 repetida o no definida, solapamiento de bytes, dirección fuera de
 `000h`–`1FFh`, código o salto fuera de `000h`–`0FFh` y dos datos en la misma celda de
-RAM (por ejemplo `0A0h` y `1A0h`, mientras no haya MMU).
+RAM (por ejemplo `0A0h` y `1A0h`, mientras el programa se cargue en la RAM y
+no en el swap, #21).
 
 ---
 
@@ -951,11 +979,12 @@ vba/
 ├── ModCPU.bas             Registros, flags y ALU
 ├── ModMemoria.bas         RAM de 256 B en 8 marcos: matriz e inspector
 ├── ModAcceso.bas          Interfaz de acceso de la CPU: MMU, caché y RAM
-├── ModVirtual.bas         Memoria virtual de 512 B: swap, tabla de marcos y sus paneles
+├── ModVirtual.bas         Memoria virtual de 512 B: swap, tabla de marcos, MMU y sus paneles
 ├── ModEnsamblador.bas     Ensamblador de dos pasadas y ejemplos
 ├── ModSecuenciador.bas    Control Unit: microprogramas y log
 ├── ModAnimacion.bas       Buses, dato viajero, paneles y velocidad
 ├── ModBus.bas             Bus externo: ciclos de bus, carriles y etiquetas
+├── ModCache.bas           Cachés L1I, L1D y L2: aciertos, fallos y contadores
 ├── ModVista.bas           Vistas del mapa y seguimiento de la acción
 ├── ModInterfaz.bas        Botones y API de pruebas
 ├── ModUtil.bas            Formatos, tiempos y textos
@@ -1173,6 +1202,26 @@ marco 0) y L1D (`A0h`, marco 5) siguen válidas.
 | L1D (7 accesos: 5 lecturas y 2 escrituras) | 1 | 6 |
 | L2 (9 accesos) | 2 | 7 |
 | RAM | 6 líneas leídas (48 B) y 2 bytes escritos | |
+
+**Implementación (#23).** `ModCache` es la etapa de caché de la interfaz de
+acceso: `AccesoCacheLeer` y `AccesoCacheEscribir` llaman a `CacheLeer` y
+`CacheEscribir` con la PA, y el gancho `AccesoMarcoReemplazado` a
+`CacheInvalidarMarco`. La traza de arriba se reproduce tal cual en la
+sección 16 de `Verificar.ps1`.
+- **Estado:** en la hoja oculta `_Cache`, una fila por línea (V, etiqueta,
+  último uso y 8 bytes) y los contadores. El último uso de L2 se mide en
+  accesos desde LOAD o RESET, como los pasos de la traza.
+- **El dato sale siempre de L1** tras un acierto o un relleno, y la RAM
+  siempre tiene el valor vigente (write-through).
+- **Edición en vivo:** escribir un byte en la matriz invalida su línea en
+  las tres cachés (`CacheInvalidarDireccion`), porque esa escritura no pasa
+  por la CPU.
+- **Para #24 y #13:** `CacheFuente` dice quién atendió el último acceso
+  (`L1I`, `L1D`, `L2`, `RAM` o `E/S`), `CacheUltimo` lo resume
+  (`D 81h: L1D MISS, L2 HIT → L2`) y hay consultas por nivel y por línea:
+  `CacheAciertos`, `CacheFallos`, `CacheLineasLeidas`, `CacheBytesEscritos`,
+  `CacheContadores`, `CacheValida`, `CacheEtiqueta`, `CacheByte`,
+  `CacheUltimoUso`, `CacheLinea` y `CacheEstado`.
 
 Notas técnicas para quien toque el código:
 
