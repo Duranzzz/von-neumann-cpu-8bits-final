@@ -189,6 +189,46 @@ $Ejemplos = [ordered]@{
         'ULTIMO: DB 0'
         'TMP:    DB 0'
     )
+    # programa 3 del catálogo (enunciado 3.2, T30): fallos de página y caché
+    # con FIFO y LRU; la traza esperada está en el README (sección 7)
+    'Programa 3 · Fallos de página y caché (FIFO/LRU)' = @(
+        '; Dos vueltas por 8 páginas virtuales (código en la 0 y'
+        '; datos en 1-6 y 8) con solo 7 marcos: hay sustituciones.'
+        '; FIFO echa también la página del código; LRU la guarda.'
+        '; Esperado tras LOAD (README, sección 7, programa 3):'
+        '; FIFO: 17 fallos, 10 expulsiones, 1 write-back'
+        ';       L1I 33/8, L1D 2/14, L2 0/22 (aciertos/fallos)'
+        '; LRU:  15 fallos, 8 expulsiones, 1 write-back'
+        ';       L1I 35/6, L1D 2/14, L2 0/20'
+        '        MOV CX, 2      ; dos vueltas'
+        'vuelta: LOAD AX, [P1]  ; página 1'
+        '        LOAD BX, [P1B] ; misma línea: L1D acierta'
+        '        LOAD AX, [P2]  ; página 2'
+        '        LOAD AX, [P3]  ; página 3'
+        '        STORE [P4], BX ; página 4: queda sucia (D = 1)'
+        '        LOAD AX, [P5]  ; página 5'
+        '        LOAD AX, [P6]  ; página 6: los 7 marcos llenos'
+        '        LOAD AX, [P8]  ; página 8: hay que sustituir'
+        '        DEC CX'
+        '        JNZ vuelta'
+        '        HLT'
+        ''
+        '        ORG 020h'
+        'P1:     DB 11h'
+        'P1B:    DB 22h'
+        '        ORG 040h'
+        'P2:     DB 33h'
+        '        ORG 060h'
+        'P3:     DB 44h'
+        '        ORG 080h'
+        'P4:     DB 0'
+        '        ORG 0A0h'
+        'P5:     DB 55h'
+        '        ORG 0C0h'
+        'P6:     DB 66h'
+        '        ORG 100h'
+        'P8:     DB 77h'
+    )
 }
 
 # =====================================================================
