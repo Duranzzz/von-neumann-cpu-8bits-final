@@ -253,6 +253,91 @@ el resultado vuelve al PC. En esa operación el Sequencer **no habilita la
 carga del registro de estado**: si el incremento cambiara ZF, un `CMP`
 seguido de `JZ` perdería su resultado al buscar el `JZ`.
 
+### Micro-palabra (#14)
+
+En cada pulso de reloj el Sequencer emite la **micro-palabra** (*control
+word*): un vector **horizontal** de 32 señales, una por bit, que habilitan
+los caminos de esa micro-operación. `ModControl` la deriva de la acción de
+la micro-operación y la pinta en el panel *Control word*, bajo el Sequencer:
+naranja las `En` (el componente pone su dato), verde las `Ld` (lo carga),
+morado las líneas de memoria y E/S, y azul la ALU. La hoja Log la guarda en
+cada fila: en hex (columna T), en binario (U) y en vertical (V).
+
+| Acción de la micro-operación | Señales activas |
+|---|---|
+| `XFER src dst` | `En_src` + `Ld_dst`; el operando, la dirección (A8, IR.op) y el puerto salen con `En_IR` |
+| `MEMREAD` | `MEM_R` + `Ld_MDR` |
+| `MEMWRITE` | `MEM_W` + `En_MDR` |
+| `IOREAD` (`IN`) | `IO_R` + `En_KBD` + `Ld_MDR` |
+| `IOWRITE` (`OUT`) | `IO_W` + `En_MDR` + `Ld_LCD` |
+| `ALU op` | `Ld_ALU`, `ALU_OP`, `SEL_A`, `SEL_B` y `Ld_FLG`. PC + 1: `SEL_A` = `SEL_B` = 1 e `INC`, sin flags; `NOT`, sin flags; `CMP` = `SUB` |
+| `JMPIF` | `En_IR` + `Ld_PC` si se cumple la condición; ninguna si no |
+| `DECODE`, `CHK`, `HALT`, `NOTA` | Ninguna: las resuelve el propio Sequencer |
+
+**Especificación**, del bit 31 al 0; todas las señales son activas en alto:
+
+| Bit | Señal | Significado | Nivel activo |
+|---:|---|---|---|
+| 31 | `En_PC` | Pone su valor: al MAR por el camino de direcciones o al bus interno | 1 (alto) |
+| 30 | `Ld_PC` | Carga el dato del bus interno | 1 (alto) |
+| 29 | `Ld_MAR` | Carga la dirección (camino de direcciones o bus interno) | 1 (alto) |
+| 28 | `MEM_R` | Línea de lectura de memoria del bus de control | 1 (alto) |
+| 27 | `MEM_W` | Línea de escritura de memoria | 1 (alto) |
+| 26 | `Ld_MDR` | Carga el dato: del bus interno o del bus de datos | 1 (alto) |
+| 25 | `En_MDR` | Pone su dato: en el bus interno o en el bus de datos | 1 (alto) |
+| 24 | `Ld_IR` | Carga el opcode | 1 (alto) |
+| 23 | `Ld_IRop` | Carga el byte de operando | 1 (alto) |
+| 22 | `En_IR` | Pone el operando, la dirección (A8, IR.op) o el puerto | 1 (alto) |
+| 21 | `Ld_TMP1` | Carga el Operand 1 de la ALU | 1 (alto) |
+| 20 | `Ld_TMP2` | Carga el Operand 2 de la ALU | 1 (alto) |
+| 19 | `SEL_A` | Selector del Operand 1: 0 = TMP1, 1 = PC | 1 (alto) |
+| 18 | `SEL_B` | Selector del Operand 2: 0 = TMP2, 1 = constante 1 | 1 (alto) |
+| 17 | `ALU_OP2` | Operación de la ALU, bit 2 (ver la tabla) | 1 (alto) |
+| 16 | `ALU_OP1` | Operación de la ALU, bit 1 | 1 (alto) |
+| 15 | `ALU_OP0` | Operación de la ALU, bit 0 | 1 (alto) |
+| 14 | `Ld_ALU` | La ALU calcula y retiene el resultado | 1 (alto) |
+| 13 | `Ld_FLG` | El registro de estado carga los flags | 1 (alto) |
+| 12 | `En_ALU` | La ALU pone el resultado en el bus interno | 1 (alto) |
+| 11 | `Ld_AX` | AX carga | 1 (alto) |
+| 10 | `En_AX` | AX pone su valor | 1 (alto) |
+| 9 | `Ld_BX` | BX carga | 1 (alto) |
+| 8 | `En_BX` | BX pone su valor | 1 (alto) |
+| 7 | `Ld_CX` | CX carga | 1 (alto) |
+| 6 | `En_CX` | CX pone su valor | 1 (alto) |
+| 5 | `Ld_DX` | DX carga | 1 (alto) |
+| 4 | `En_DX` | DX pone su valor | 1 (alto) |
+| 3 | `IO_R` | Línea de lectura de E/S | 1 (alto) |
+| 2 | `IO_W` | Línea de escritura de E/S | 1 (alto) |
+| 1 | `En_KBD` | El teclado pone la cabeza de su cola en el bus de datos | 1 (alto) |
+| 0 | `Ld_LCD` | El latch del LCD carga el dato del bus de datos | 1 (alto) |
+
+`ALU_OP` (bits 17–15): `000` ADD · `001` SUB · `010` INC · `011` DEC ·
+`100` AND · `101` OR · `110` XOR · `111` NOT.
+
+**Palabra vertical** (lámina 17): los mismos pulsos en 16 bits, con los
+campos `EMISOR` (4), `DESTINO` (4), `ALU` (4) y `MEM_R MEM_W IO_R IO_W`.
+Cada micro-operación tiene como mucho un emisor y un destino, así que
+basta con sus códigos:
+
+| Campo | Códigos |
+|---|---|
+| EMISOR | 0 ninguno · 1 PC · 2 IR · 3 MDR · 4 ALU · 5 AX · 6 BX · 7 CX · 8 DX · 9 KBD |
+| DESTINO | 0 ninguno · 1 MAR · 2 MDR · 3 IR · 4 IR.op · 5 PC · 6 TMP1 · 7 TMP2 · 8 AX · 9 BX · 10 CX · 11 DX · 12 LCD |
+| ALU | 0 ninguna · 1 ADD · 2 SUB · 3 INC · 4 DEC · 5 AND · 6 OR · 7 XOR · 8 NOT · 9 PC + 1 |
+
+Al decodificarla sale exactamente el vector horizontal. La sección 22 de
+`Verificar.ps1` lo comprueba en cada micro-operación del ejemplo 1, y también
+que los buffers tri-estado (#13) muestren los mismos emisores, destinos y
+línea de control. La regla de un solo emisor por bus es de #15.
+
+| Micro | Operación | Horizontal | Vertical | Señales |
+|---|---|---|---|---|
+| F1 | `MAR ← PC` | `0xA0000000` | `0x1100` | `En_PC`, `Ld_MAR` |
+| F2 | `MDR ← M[MAR]` | `0x14000000` | `0x0208` | `MEM_R`, `Ld_MDR` |
+| F3 | `IR ← MDR` | `0x03000000` | `0x3300` | `En_MDR`, `Ld_IR` |
+| F4 | `ALU INC` (PC + 1) | `0x000D4000` | `0x0090` | `SEL_A`, `SEL_B`, `ALU_OP1`, `Ld_ALU` |
+| F5 | `PC ← ALU` | `0x40001000` | `0x4500` | `Ld_PC`, `En_ALU` |
+
 ---
 
 ## 4. Memoria
@@ -262,16 +347,15 @@ seguido de `JZ` perdería su resultado al buscar el `JZ`.
 - **La CPU emite direcciones virtuales de 9 bits** (`000h`–`1FFh`): el MAR es
   de 9 bits, y `LOAD` y `STORE` llevan el bit A8 en su opcode. El código
   queda en `000h`–`0FFh`, porque el PC es de 8 bits. La MMU (#19) traduce
-  cada acceso con la tabla de marcos (ver *Traducción*, más abajo). Mientras
-  el programa se cargue en la RAM y no en el swap (#21), cada byte va a la
-  celda de sus 8 bits bajos: `1A0h` y `0A0h` comparten la celda `A0h`. Si un
-  programa coloca datos en las dos, el ensamblador lo marca como error.
+  cada acceso con la tabla de marcos (ver *Traducción*, más abajo). Cada
+  dirección virtual tiene su propio byte en el swap, así que `0A0h` y `1A0h`
+  son dos datos distintos.
 - **Área de swap** (en el disco del mapa): guarda los 512 B del espacio
   virtual como 16 páginas de 32 B, dos filas de 16 bytes por página, y
   marca en qué marco de RAM está cada página. LOAD vacía el swap y RESET lo
-  conserva (tabla de LOAD y RESET, más abajo). Cada fallo de página trae
-  una página del swap a un marco (#20). Hasta #21, el cargador sigue
-  escribiendo el programa en la RAM y LOAD copia esa imagen al swap.
+  conserva (tabla de LOAD y RESET, más abajo). El cargador escribe el
+  programa directamente en el swap (#21) y cada fallo de página trae una
+  página del swap a un marco (#20).
 - **Tabla de marcos** (zona de la MMU): una entrada por página, con
   VPN, P, PFN, D (modificada), R (referenciada), el orden de carga para
   FIFO y el último uso para LRU, en ciclos T. Se repinta en cuanto cambia y
@@ -452,12 +536,15 @@ marco en la matriz y la narración. El panel cuenta las expulsiones y los
 write-back, y el de la MMU, los fallos. RESET devuelve al swap las páginas
 con D = 1 antes de vaciar la tabla.
 
-*Compatibilidad hasta #21:* el cargador todavía escribe el programa en la
-celda de RAM de sus 8 bits bajos. Al terminar LOAD, `SwapSembrarCarga`
-copia esa imagen al swap, a la dirección virtual de cada byte. Como
-todas las páginas empiezan con P = 0, la primera búsqueda falla en la
-página 0. Las pruebas que necesitan otro contenido escriben el swap con
-`SwapEscribir` antes de provocar los fallos.
+**Cargador virtual (#21).** LOAD escribe cada byte ensamblado en su
+dirección virtual del swap, con su origen: la fila del editor y el tipo
+(inicio de instrucción, operando o dato, `SwapMarcarOrigen`). La RAM queda
+a `00h` y todas las páginas con P = 0, así que la primera búsqueda falla en
+la página 0 y la trae a un marco. La matriz y el inspector toman el tipo de
+cada celda de la página que guarda su marco (`MemTipo`), y el editor
+resalta la línea por la dirección virtual del PC. Las pruebas que necesitan
+otro contenido escriben el swap con `SwapEscribir` antes de provocar los
+fallos.
 
 `ModVirtual` ofrece además `MmuPolitica`, `MmuFijarPolitica`,
 `MmuPaginacion` (`F=3 E=1 W=1`: fallos, expulsiones y write-back) y
@@ -956,9 +1043,7 @@ Errores detectados: instrucción desconocida, combinación de operandos no
 soportada (por ejemplo `MOV CX, CX`), `INC`, `DEC` o `NOT` sin registro,
 nombre reservado como etiqueta, valor que no cabe en 8 bits, etiqueta
 repetida o no definida, solapamiento de bytes, dirección fuera de
-`000h`–`1FFh`, código o salto fuera de `000h`–`0FFh` y dos datos en la misma celda de
-RAM (por ejemplo `0A0h` y `1A0h`, mientras el programa se cargue en la RAM y
-no en el swap, #21).
+`000h`–`1FFh` y código o salto fuera de `000h`–`0FFh`.
 
 ---
 
@@ -1077,6 +1162,7 @@ vba/
 ├── ModVirtual.bas         Memoria virtual de 512 B: swap, tabla de marcos, MMU, fallos de página y sus paneles
 ├── ModEnsamblador.bas     Ensamblador de dos pasadas y ejemplos
 ├── ModSecuenciador.bas    Control Unit: microprogramas y log
+├── ModControl.bas         Micro-palabra: vector horizontal, palabra vertical, panel y Log
 ├── ModAnimacion.bas       Buses, dato viajero, paneles y velocidad
 ├── ModBus.bas             Bus externo y buffers tri-estado: ciclos, carriles, etiquetas e indicadores
 ├── ModCache.bas           Cachés L1I, L1D y L2: aciertos, fallos, contadores y sus paneles

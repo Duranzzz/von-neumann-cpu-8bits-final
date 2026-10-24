@@ -866,10 +866,22 @@ try {
     foreach ($e in $Etiquetas) {
         [void](Nueva-Etiqueta $ws $e.n (PX $e.x) (PY $e.y) (PL $e.w) (PL $e.h) $e.t ($e.size * $FS) $e.bold $e.color 1 $true 1)
     }
-    foreach ($m in $MicroFlechas) {
-        $sh = Nueva-Polilinea $ws ($m.n -replace 'MICRO_', 'MFAN_') $m.pts
-        $sh.Line.ForeColor.RGB = (Hex2Rgb '404040'); $sh.Line.Weight = 1
-        $sh.Line.EndArrowheadStyle = 3; $sh.Line.EndArrowheadLength = 1; $sh.Line.EndArrowheadWidth = 1
+    # --- micro-palabra (T14): panel bajo el Sequencer, todo a 0; ModControl
+    # pinta cada bit en cada micro-operación ---
+    $sh = Nueva-Polilinea $ws $ControlFlecha.n $ControlFlecha.pts
+    $sh.Line.ForeColor.RGB = (Hex2Rgb '404040'); $sh.Line.Weight = 1
+    $sh.Line.EndArrowheadStyle = 3; $sh.Line.EndArrowheadLength = 1; $sh.Line.EndArrowheadWidth = 1
+    $pcw = $PanelControl
+    [void](Nueva-Caja $ws $pcw.n (PX $pcw.x) (PY $pcw.y) (PL $pcw.w) (PL $pcw.h) 'FFFFFF' $PAL.BUS_CTRL 0.75 5)
+    $cwBits = $ControlBits
+    for ($k = 0; $k -lt $ControlNombres.Count; $k++) {
+        $bx = $cwBits.x + ($k % $cwBits.porFila) * ($cwBits.w + $cwBits.sepX)
+        $by = $cwBits.y + [Math]::Floor($k / $cwBits.porFila) * ($cwBits.h + $cwBits.sepY)
+        $sh = Nueva-Caja $ws ('CW_' + $ControlNombres[$k]) (PX $bx) (PY $by) (PL $cwBits.w) (PL $cwBits.h) 'F2F2F2' 'BFBFBF' 0.5 5
+        Set-Texto $sh ($ControlNombres[$k] + "`n0") (6 * $FS) $false '808080' 2 $false 3 'Consolas'
+    }
+    foreach ($e in $ControlTextos) {
+        [void](Nueva-Etiqueta $ws $e.n (PX $e.x) (PY $e.y) (PL $e.w) (PL $e.h) $e.t ($e.size * $FS) $e.bold $e.color 1 $false 3)
     }
 
     # --- ARISTAS DEL CABLEADO (encima de todo lo anterior) ---
@@ -1016,22 +1028,25 @@ try {
     #  HOJA LOG
     # =============================================================
     $lg = $wb.Worksheets.Item('Log')
-    $encLog = @('#', 'Instr', 'Fase', 'Micro', 'Operación', 'Detalle', 'PC', 'IR', 'MAR', 'MDR', 'AX', 'BX', 'CX', 'DX', 'ZF', 'CF', 'SF', 'OF', 'Línea')
+    $encLog = @('#', 'Instr', 'Fase', 'Micro', 'Operación', 'Detalle', 'PC', 'IR', 'MAR', 'MDR', 'AX', 'BX', 'CX', 'DX', 'ZF', 'CF', 'SF', 'OF', 'Línea',
+                'Control (hex)', 'Control (binario)', 'Vertical')
     for ($k = 0; $k -lt $encLog.Count; $k++) { Set-Valor $lg.Cells(1, ($k + 1)) $encLog[$k] }
-    $hl = $lg.Range('A1:S1'); $hl.Font.Bold = $true; $hl.Interior.Color = (Hex2Rgb '1F3864'); $hl.Font.Color = (Hex2Rgb 'FFFFFF')
+    $hl = $lg.Range('A1:V1'); $hl.Font.Bold = $true; $hl.Interior.Color = (Hex2Rgb '1F3864'); $hl.Font.Color = (Hex2Rgb 'FFFFFF')
     $lg.Cells.Font.Name = 'Consolas'; $lg.Cells.Font.Size = 9
     # anchos (caracteres): cada texto cabe en una sola línea, dentro de su banda.
     #   E Operación  52: la más larga, «CMP descarta el resultado: solo quedan los flags» (48)
     #   F Detalle    56: «Op1=PC=0x05 Op2=1 INC -> ALU=0x06 (flags sin cambios)» (53)
     #   I MAR         6: «0x180», direcciones de 9 bits
     #   S Línea     120: «[nnnn] DECODE D5  » + la operación y el detalle de la búsqueda (112; Excel pide 116)
-    $anchoLog = @(6, 6, 9, 6, 52, 56, 5, 7, 6, 5, 5, 5, 5, 5, 4, 4, 4, 4, 120)
+    #   T, U y V: la micro-palabra (T14): «0xA0000000» (10), el binario en
+    #   grupos de 4 (39) y la vertical «0x1100» (6)
+    $anchoLog = @(6, 6, 9, 6, 52, 56, 5, 7, 6, 5, 5, 5, 5, 5, 4, 4, 4, 4, 120, 12, 42, 8)
     for ($k = 0; $k -lt $anchoLog.Count; $k++) { $lg.Columns($k + 1).ColumnWidth = [double]$anchoLog[$k] }
     $lg.Activate(); $xl.ActiveWindow.SplitRow = 1; $xl.ActiveWindow.FreezePanes = $true
     $xl.ActiveWindow.DisplayGridlines = $false
     # banda en las filas pares. StopIfTrue vale True por defecto en las reglas
     # creadas por COM: cortaría los colores de fase (columna C) en esas filas
-    $banda = $lg.Range('A2:S5000').FormatConditions.Add(2, 0, '=AND($A2<>"",MOD(ROW(),2)=0)')
+    $banda = $lg.Range('A2:V5000').FormatConditions.Add(2, 0, '=AND($A2<>"",MOD(ROW(),2)=0)')
     $banda.Interior.Color = (Hex2Rgb 'F3F5F9')
     $banda.StopIfTrue = $false
     foreach ($fz in @(@('FETCH', '2E75B6'), @('DECODE', 'B7791F'), @('EXECUTE', '6B4FA0'), @('STORE', '3F7D32'))) {

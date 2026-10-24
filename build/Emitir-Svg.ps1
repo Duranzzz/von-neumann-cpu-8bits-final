@@ -170,8 +170,19 @@ W ('<text x="{0}" y="{1}" font-size="10" font-weight="bold" fill="#1F3864">Qué 
 foreach ($e in $Etiquetas) {
     W ('<text x="{0}" y="{1}" font-size="{2}" font-weight="{3}" fill="#{4}">{5}</text>' -f $e.x, ($e.y + 11), $e.size, $(if ($e.bold) { 'bold' } else { 'normal' }), $e.color, (Esc $e.t))
 }
-foreach ($m in $MicroFlechas) {
-    W ('<polyline points="{0}" fill="none" stroke="#404040" stroke-width="1.2" marker-end="url(#mneg)"/>' -f (PtsStr $m.pts))
+# micro-palabra (T14): flecha del Sequencer y panel con una caja por bit
+W ('<polyline points="{0}" fill="none" stroke="#404040" stroke-width="1.2" marker-end="url(#mneg)"/>' -f (PtsStr $ControlFlecha.pts))
+$pcw = $PanelControl
+W ('<rect x="{0}" y="{1}" width="{2}" height="{3}" rx="5" fill="#FFFFFF" stroke="#{4}"/>' -f $pcw.x, $pcw.y, $pcw.w, $pcw.h, $PAL.BUS_CTRL)
+$cwBits = $ControlBits
+for ($k = 0; $k -lt $ControlNombres.Count; $k++) {
+    $bx = $cwBits.x + ($k % $cwBits.porFila) * ($cwBits.w + $cwBits.sepX); $by = $cwBits.y + [Math]::Floor($k / $cwBits.porFila) * ($cwBits.h + $cwBits.sepY)
+    W ('<rect x="{0}" y="{1}" width="{2}" height="{3}" rx="2" fill="#F2F2F2" stroke="#BFBFBF"/>' -f $bx, $by, $cwBits.w, $cwBits.h)
+    W ('<text x="{0}" y="{1}" font-size="6" text-anchor="middle" fill="#808080">{2}</text>' -f ($bx + $cwBits.w / 2), ($by + 10), $ControlNombres[$k])
+    W ('<text x="{0}" y="{1}" font-size="8" font-weight="bold" text-anchor="middle" fill="#808080">0</text>' -f ($bx + $cwBits.w / 2), ($by + 20))
+}
+foreach ($e in $ControlTextos) {
+    W ('<text x="{0}" y="{1}" font-size="{2}" font-weight="{3}" fill="#{4}">{5}</text>' -f $e.x, ($e.y + 10), $e.size, $(if ($e.bold) { 'bold' } else { 'normal' }), $e.color, (Esc $e.t))
 }
 
 # aristas en reposo (ENCIMA de las cajas y paneles)

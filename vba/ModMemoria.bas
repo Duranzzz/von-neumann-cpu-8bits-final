@@ -6,14 +6,16 @@ Option Explicit
 '
 '  Almacen: hoja oculta _RAM, fila = direccion + 1
 '     A  valor (0..255)
-'     B  fila del editor de la instruccion/dato que ocupa el byte (0 = libre)
-'     C  tipo de byte: I = inicio de instruccion | O = operando | D = dato
+'  El origen de cada byte (fila del editor y tipo I/O/D) se guarda por
+'  direccion virtual en el swap (SwapMarcarOrigen, T21): MemTipo lo busca
+'  en la pagina que guarda hoy el marco de la celda.
 '
 '  Primitivas del enunciado: Read(address) y Write(address, value).
 '  (En VBA "Write" es una palabra reservada, por eso se llaman
 '  MemRead y MemWrite.)
 '  La CPU no las llama directamente: sus accesos pasan por la interfaz de
-'  ModAcceso (MMU, cache y RAM). La pantalla y el ensamblador si las usan.
+'  ModAcceso (MMU, cache y RAM). La pantalla si las usa; el cargador
+'  escribe en el swap (T21).
 '  Aqui todas las direcciones son fisicas (8 bits); las virtuales de la CPU
 '  (9 bits, MAR) se pasan a celda con AccesoDireccionFisica.
 '
@@ -54,27 +56,24 @@ Public Sub MemWrite(ByVal direccion As Long, ByVal v As Long)
     If Abs(direccion - AccesoDireccionFisica(CpuNum(R_MAR))) <= 4 Then MemVentana CpuNum(R_MAR)
 End Sub
 
-' Metadatos del byte (los fija el ensamblador)
-Public Sub MemMarcarOrigen(ByVal direccion As Long, ByVal filaEditor As Long, ByVal tipo As String)
-    With ThisWorkbook.Worksheets(HOJA_RAM)
-        .Cells(direccion + 1, 2).Value = filaEditor
-        .Cells(direccion + 1, 3).Value = tipo
-    End With
-End Sub
-
-Public Function MemFilaEditor(ByVal direccion As Long) As Long
-    MemFilaEditor = CLng(Val(CStr(ThisWorkbook.Worksheets(HOJA_RAM).Cells((direccion And &HFF) + 1, 2).Value)))
+' Fila del editor del byte de la direccion virtual va (el PC al decodificar)
+Public Function MemFilaEditor(ByVal va As Long) As Long
+    MemFilaEditor = SwapFilaEditor(va)
 End Function
 
+' Tipo del byte de una celda fisica: el de la direccion virtual que guarda
+' hoy (la pagina de su marco); "" si el marco no guarda ninguna
 Public Function MemTipo(ByVal direccion As Long) As String
-    MemTipo = CStr(ThisWorkbook.Worksheets(HOJA_RAM).Cells((direccion And &HFF) + 1, 3).Value)
+    Dim vpn As Long
+    direccion = direccion And &HFF
+    vpn = SwapPaginaEnMarco(direccion \ PAG_TAM)
+    If vpn >= 0 Then MemTipo = SwapTipo(vpn * PAG_TAM + direccion Mod PAG_TAM)
 End Function
 
-' Borra toda la memoria (valores y metadatos)
+' Borra toda la memoria
 Public Sub MemReset()
     With ThisWorkbook.Worksheets(HOJA_RAM)
         .Range("A1:A256").Value = 0
-        .Range("B1:C256").ClearContents
     End With
     CpuSet R_ULTMEM, -1
     CpuSet R_ULTPC, -1
@@ -90,10 +89,11 @@ Public Function MemCelda(ByVal direccion As Long) As Range
 End Function
 
 Public Sub MemPintar(ByVal direccion As Long)
-    Dim c As Range, v As Long
+    Dim c As Range, v As Long, tipo As String
     Application.EnableEvents = False
     Set c = MemCelda(direccion)
     v = MemRead(direccion)
+    tipo = MemTipo(direccion)
     EscribirTexto c, Hex2(v)
 
     ' fondo: el del marco, o resaltado si es la ultima celda accedida
@@ -108,10 +108,10 @@ Public Sub MemPintar(ByVal direccion As Long)
     End If
 
     ' texto: los ceros en gris, lo ocupado en negro
-    If v = 0 And MemTipo(direccion) = "" Then
+    If v = 0 And tipo = "" Then
         c.Font.Color = RGB(128, 128, 128): c.Font.Bold = False
     Else
-        c.Font.Color = RGB(0, 0, 0): c.Font.Bold = (MemTipo(direccion) = "I")
+        c.Font.Color = RGB(0, 0, 0): c.Font.Bold = (tipo = "I")
     End If
 
     ' borde azul grueso en la celda a la que apunta el PC; si no, el fino y,
@@ -293,8 +293,8 @@ Public Sub MemInspeccionar(ByVal direccion As Long)
     Application.EnableEvents = True
 End Sub
 
-' Direcciones virtuales que caen hoy en la celda fisica pa: "VA 082h y 182h"
-' (sin MMU, va y va + 100h comparten celda)
+' Direccion virtual que guarda hoy la celda fisica pa: "VA 082h" (la de la
+' pagina de su marco; nada si el marco no guarda ninguna)
 Private Function TextoVirtuales(ByVal pa As Long) As String
     Dim va As Long, s As String
     For va = 0 To &H1FF
