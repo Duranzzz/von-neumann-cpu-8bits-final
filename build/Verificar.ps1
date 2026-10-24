@@ -1338,8 +1338,11 @@ try {
     $ramT28 = $wb.Worksheets.Item('_RAM'); $swpT28 = $wb.Worksheets.Item('_Swap')
     function FotoT28 { "{0}|{1}|{2}" -f (($ramT28.Range('A1:A256').Value2 | ForEach-Object { [int]$_ }) -join ','), (($swpT28.Range('A1:A512').Value2 | ForEach-Object { [int]$_ }) -join ','), (($swpT28.Range('J1:K512').Value2 | ForEach-Object { [string]$_ }) -join ',') }
     function EditorT28([string[]]$lineas) { $ws.Range('EDITOR_COD').ClearContents(); for ($k = 0; $k -lt $lineas.Count; $k++) { $ws.Range('EDITOR_COD').Cells($k + 1, 1).Value2 = $lineas[$k] } }
+    # el número de programas crece con los del catálogo (#29, #30): se
+    # comprueba que hay al menos tres y que los cinco ejemplos van primero
     $listaT28 = [string]$xl.Run('CatalogoListar')
-    Comprobar 'T28 · al menos tres programas' ("{0} | {1}" -f @($listaT28.Split('|')).Count, $listaT28) '5 | 1. Multiplicación por sumas sucesivas|2. c = a + b (diapositiva C++ y ASM)|3. Mayor de dos números (CMP + JC)|4. Cuenta regresiva (bucle con JNZ)|5. Fibonacci hasta desbordar 8 bits (CF)'
+    $nT28 = @($listaT28.Split('|')).Count
+    Comprobar 'T28 · al menos tres programas' ("{0} | {1}" -f ($nT28 -ge 3), (@($listaT28.Split('|'))[0..4] -join '|')) 'True | 1. Multiplicación por sumas sucesivas|2. c = a + b (diapositiva C++ y ASM)|3. Mayor de dos números (CMP + JC)|4. Cuenta regresiva (bucle con JNZ)|5. Fibonacci hasta desbordar 8 bits (CF)'
     Comprobar 'T28 · panel: lista y elegido' ([string]$xl.Run('Test_CatalogoPanel')) '1 1. Multiplicación por sumas sucesivas * example | 2 2. c = a + b (diapositiva C++ y ASM) * example | 3 * example | 4 * example | 5 * example || elegida 1'
     Comprobar 'T28 · Open: al editor y elegido' ("{0} | {1} | {2}" -f $xl.Run('CatalogoAbrir', '3. Mayor de dos números (CMP + JC)'), $ws.Range('EJEMPLO_SEL').Text, ([string]$xl.Run('Test_CatalogoPanel') -replace '^.*\|\| ', '')) 'OK 3. Mayor de dos números (CMP + JC) abierto en el editor: * líneas* | 3. Mayor de dos números (CMP + JC) | elegida 3'
     Comprobar 'T28 · Open de un programa que no existe' ([string]$xl.Run('CatalogoAbrir', 'no existe')) 'ERR no existe el programa no existe'
@@ -1363,7 +1366,8 @@ try {
     Comprobar 'T28 · Save as: nombre nuevo' ([string]$xl.Run('CatalogoGuardar', $nomT28)) 'OK Prueba T28 guardado en el catálogo: 7 líneas'
     Comprobar 'T28 · Save as no pisa un ejemplo' ([string]$xl.Run('CatalogoGuardar', '1. Multiplicación por sumas sucesivas')) 'ERR 1. Multiplicación por sumas sucesivas es un ejemplo del libro*'
     Comprobar 'T28 · Save as sin nombre' ([string]$xl.Run('CatalogoGuardar', '  ')) 'ERR escribe un nombre*'
-    Comprobar 'T28 · el panel lo lista' ([string]$xl.Run('Test_CatalogoPanel')) '*| 6 Prueba T28 7 user || elegida 6'
+    $panelT28 = [string]$xl.Run('Test_CatalogoPanel')
+    Comprobar 'T28 · el panel lo lista' ("{0} | {1}" -f ($panelT28 -match '\d+ Prueba T28 7 user'), ($panelT28 -notmatch 'elegida 0$')) 'True | True'
     # cerrar sin guardar y reabrir: el programa guardado sigue en el catálogo
     $wb.Close($false)
     $wb = $xl.Workbooks.Open($Libro)
@@ -1372,8 +1376,74 @@ try {
     Comprobar 'T28 · tras cerrar y reabrir sigue' ("{0} | {1}" -f ([string]$xl.Run('CatalogoListar') -replace '^.*\|', ''), $xl.Run('CatalogoCargar', $nomT28)) 'Prueba T28 | OK * bytes cargados en las páginas virtuales: STEP o RUN'
     Comprobar 'T28 · el programa guardado se ejecuta' ("{0} | M[81h] = {1}" -f ([string]$xl.Run('Test_Correr', 20000) -replace ' micro=.*$', ''), $xl.Run('Test_MemV', 0x81)) 'HALT | M?81h? = 42'
     # limpieza: el libro vuelve a su catálogo de ejemplos
-    Comprobar 'T28 · Delete (limpieza)' ("{0} | {1}" -f $xl.Run('CatalogoBorrar', $nomT28), @(([string]$xl.Run('CatalogoListar')).Split('|')).Count) 'OK Prueba T28 borrado del catálogo | 5'
+    Comprobar 'T28 · Delete (limpieza)' ("{0} | {1}" -f $xl.Run('CatalogoBorrar', $nomT28), @(([string]$xl.Run('CatalogoListar')).Split('|')).Count) ("OK Prueba T28 borrado del catálogo | {0}" -f $nT28)
     Comprobar 'T28 · botones del panel' ((@('BTN_CAT_ABRIR', 'BTN_CAT_VERIFICAR', 'BTN_CAT_CARGAR', 'BTN_CAT_GUARDAR') | ForEach-Object { $ws.Shapes.Item($_).OnAction -replace '^.*!', '' }) -join ' ') 'Btn_CatAbrir Btn_CatVerificar Btn_CatCargar Btn_CatGuardar'
+
+    Write-Host "`n29. Programas 1 y 2 del catálogo (T29)"
+    # se cargan por su nombre (el número de catálogo cambia al integrar) con
+    # LOAD del catálogo; los datos van en 080h-083h. En cada ejecución, las
+    # reglas de los buses de #15: 0 infracciones y 0 colisiones tri-estado
+    $p1T29 = 'Programa 1 · A x B con CX y DX (desborde)'
+    $p2T29 = 'Programa 2 · Eco del teclado en el LCD'
+    function FinT29 { "{0} | {1} | infracciones {2} | colisiones {3}" -f ([string]$xl.Run('Test_Correr', 20000) -replace ' micro=.*$', ''), ([string]$xl.Run('Test_Regs') -replace ' ZF=.*$', ''), $xl.Run('ControlInfracciones'), $xl.Run('TriColisiones') }
+    $catT29 = @(([string]$xl.Run('CatalogoListar')).Split('|'))
+    Comprobar 'T29 · los dos en el catálogo' ("{0} {1}" -f ($catT29 -contains $p1T29), ($catT29 -contains $p2T29)) 'True True'
+    # programa 1, entrada 1: A = 12, B = 10 -> 120 sin desborde
+    Comprobar 'T29 · P1: carga' ([string]$xl.Run('CatalogoCargar', $p1T29)) 'OK * bytes cargados en las páginas virtuales*'
+    $finT29 = FinT29
+    Comprobar 'T29 · P1 entrada 1 (12 x 10)' ("{0} | PROD {1} DESB {2} | CF {3}" -f $finT29, $xl.Run('Test_MemV', 0x82), $xl.Run('Test_MemV', 0x83), [int][bool]$xl.Run('FlagLeer', 'CF')) 'HALT | AX=12 BX=10 CX=10 DX=120 | infracciones 0 | colisiones 0 | PROD 120 DESB 0 | CF 0'
+    # entrada 2 (documentada en el programa): A = 30 en el swap tras LOAD; la
+    # novena suma da 270 -> PROD = 14, DESB = 1 y CF = 1 al terminar
+    [void]$xl.Run('CatalogoCargar', $p1T29)
+    [void]$xl.Run('SwapEscribir', 0x80, 30)
+    $finT29 = FinT29
+    Comprobar 'T29 · P1 entrada 2 (30 x 10, desborde)' ("{0} | PROD {1} DESB {2} | CF {3}" -f $finT29, $xl.Run('Test_MemV', 0x82), $xl.Run('Test_MemV', 0x83), [int][bool]$xl.Run('FlagLeer', 'CF')) 'HALT | AX=1 BX=10 CX=8 DX=14 | infracciones 0 | colisiones 0 | PROD 14 DESB 1 | CF 1'
+    # programa 2 con 8 teclas: caben en la cola de 8 B y el LCD las repite
+    Comprobar 'T29 · P2: carga' ([string]$xl.Run('CatalogoCargar', $p2T29)) 'OK * bytes cargados en las páginas virtuales*'
+    [void]$xl.Run('TecladoEscribir', 'ABCDEFGH')
+    $colaT29 = [string]$xl.Run('TecladoEstado')
+    $finT29 = FinT29
+    Comprobar 'T29 · P2 con 8 teclas' ("{0} || {1} | «{2}» cursor {3} | {4}" -f ($colaT29 -replace ' \|.*$', ''), $finT29, $xl.Run('LcdTexto'), $xl.Run('LcdCursor'), ([string]$xl.Run('TecladoEstado') -replace ' \|.*$', '')) 'H=0 T=0 N=8 || HALT | AX=72 BX=0 CX=0 DX=0 | infracciones 0 | colisiones 0 | «ABCDEFGH» cursor 0 | H=0 T=0 N=0'
+    # con 9 (CANT = 9 en el swap): la cola solo admite 8 y rechaza la novena
+    # a la vista; el programa consume las 8 y espera; la novena se teclea
+    # entonces (segunda tanda) y va a la posición 0 del LCD
+    [void]$xl.Run('CatalogoCargar', $p2T29)
+    [void]$xl.Run('SwapEscribir', 0x80, 9)
+    [void]$xl.Run('TecladoEscribir', 'ABCDEFGHI')
+    Comprobar 'T29 · P2: la novena se rechaza a la vista' ("{0} | {1}" -f ([string]$xl.Run('TecladoEstado') -replace ' \|.*$', ''), $ws.Range('KBD_AVISO').Text) "H=0 T=0 N=8 | Queue full (8 of 8): key 'I' rejected"
+    Comprobar 'T29 · P2: 8 eco y espera la novena' ("{0} | «{1}» | {2}" -f ([string]$xl.Run('Test_Correr', 2000) -replace ' micro=.*$', ''), $xl.Run('LcdTexto'), ([string]$xl.Run('TecladoEstado') -replace ' \|.*$', '')) 'CORRIENDO | «ABCDEFGH» | H=0 T=0 N=0'
+    [void]$xl.Run('TecladoEscribir', 'I')
+    $finT29 = FinT29
+    Comprobar 'T29 · P2 con 9 teclas (dos tandas)' ("{0} | «{1}» cursor {2}" -f $finT29, $xl.Run('LcdTexto'), $xl.Run('LcdCursor')) 'HALT | AX=73 BX=0 CX=0 DX=0 | infracciones 0 | colisiones 0 | «IBCDEFGH» cursor 1'
+
+    Write-Host "`n30. Programa 3: fallos de página y caché con FIFO y LRU (T30)"
+    # cada medida empieza con LOAD (CatalogoCargar), elige la política y
+    # ejecuta hasta HLT; los contadores se comparan con la traza calculada en
+    # el README (sección 7, programa 3). Se busca el programa por su nombre
+    $p3T30 = 'Programa 3 · Fallos de página y caché (FIFO/LRU)'
+    $esperadoT30 = @{
+        FIFO = 'HALT | F=17 E=10 W=1 | T=57 F=17 | L1I 33/8 L1D 2/14 L2 0/22 RAM 20/2 E/S 0 | AX=119 BX=34 CX=0 | M[080h] = 34 | infracciones 0 | colisiones 0'
+        LRU  = 'HALT | F=15 E=8 W=1 | T=57 F=15 | L1I 35/6 L1D 2/14 L2 0/20 RAM 18/2 E/S 0 | AX=119 BX=34 CX=0 | M[080h] = 34 | infracciones 0 | colisiones 0'
+    }
+    Comprobar 'T30 · en el catálogo' (@(([string]$xl.Run('CatalogoListar')).Split('|')) -contains $p3T30) 'True'
+    foreach ($polT30 in 'FIFO', 'LRU') {
+        $cargaT30 = [string]$xl.Run('CatalogoCargar', $p3T30)
+        [void]$xl.Run('MmuFijarPolitica', $polT30)
+        $finT30 = [string]$xl.Run('Test_Correr', 20000) -replace ' micro=.*$', ''
+        $obtT30 = "{0} | {1} | {2} | {3} | {4} | M[080h] = {5} | infracciones {6} | colisiones {7}" -f $finT30, $xl.Run('MmuPaginacion'), $xl.Run('MmuContadores'), ([string]$xl.Run('CacheContadores')).Trim(), ([string]$xl.Run('Test_Regs') -replace ' DX=.*$', ''), $xl.Run('Test_MemV', 0x80), $xl.Run('ControlInfracciones'), $xl.Run('TriColisiones')
+        # Escape: los corchetes de M[080h] son comodines para -like
+        Comprobar ("T30 · {0} tras LOAD ({1})" -f $polT30, ($cargaT30 -replace ' cargados.*$', '')) $obtT30 ([WildcardPattern]::Escape($esperadoT30[$polT30]))
+    }
+    # FIFO saca la página del código y la vuelve a traer: la búsqueda de
+    # 012h (DEC CX) falla con FIFO y no con LRU
+    [void]$xl.Run('CatalogoCargar', $p3T30)
+    [void]$xl.Run('MmuFijarPolitica', 'FIFO')
+    # MOV CX = 13 micro-operaciones y cada LOAD o STORE 14 (E2 es la 13.ª):
+    # el E2 de LOAD [100h] es la 124 y la F2 de DEC CX, la 127
+    [void]$xl.Run('Test_Correr', 124)
+    Comprobar 'T30 · FIFO: la página 8 echa el código' ([string]$ws.Range('MMU_AVISO').Text) 'Page fault: page 8 -> frame 0, evicts page 0 (FIFO)'
+    [void]$xl.Run('Test_Correr', 3)
+    Comprobar 'T30 · FIFO: y la búsqueda de 012h falla' ("{0} | {1}" -f $ws.Range('MMU_AVISO').Text, $xl.Run('MmuEstado')) 'Page fault: page 0 -> frame 1, evicts page 1 (FIFO) | VA 012h VPN 0 off 18 PFN 1 PA 32h'
 
     Write-Host "`n31. Consola del sistema (T44)"
     # Test_Consola ejecuta una orden y devuelve sus líneas («OK: …»,
