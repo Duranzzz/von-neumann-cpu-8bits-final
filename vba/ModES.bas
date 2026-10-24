@@ -42,6 +42,8 @@ Option Explicit
 '    LcdTexto, LcdLeer(pos), LcdCursor, LcdEstado    lo que hay en pantalla
 '    LcdVaciar                       LOAD y RESET (desde AccesoReiniciar)
 '    LcdPintar                       repinta el panel (bufer cambiado a mano)
+'  IN y OUT (T27) encienden En_KBD y Ld_LCD durante su ciclo de E/S;
+'  EsReposo, al empezar cada micro-operacion, los vuelve a 0.
 '  En pantalla, 00h es una posicion vacia y lo que no es ASCII imprimible
 '  se ve como un bloque.
 ' =====================================================================
@@ -393,6 +395,13 @@ Private Function LcdCaracter(ByVal v As Long) As String
         LcdCaracter = ChrW(&H2592)
     End If
 End Function
+
+' Al empezar cada micro-operacion (MicroEjecutar): En_KBD y Ld_LCD vuelven
+' a 0, como los demas buffers del bus. Si ya estan asi, no repinta nada
+Public Sub EsReposo()
+    If RegistroLeer(4) = 1 Then TecladoEnKbd False
+    If RegistroLeer(6) = 1 Then LcdLd False
+End Sub
 
 Private Sub FijarAviso(ByVal texto As String, ByVal esError As Boolean)
     Application.EnableEvents = False

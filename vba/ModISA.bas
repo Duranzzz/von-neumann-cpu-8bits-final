@@ -17,7 +17,8 @@ Option Explicit
 '       2  LOAD / STORE  bit 3: 0 LOAD, 1 STORE | bit 2: A8 | bits 1-0: reg
 '       6  INC (60-63), DEC (64-67), NOT (68-6B)
 '       A  saltos: JMP JZ JNZ JC JNC JS JNS (A0-A6)
-'       B  E/S: IN reg, [KBD] (B0-B3) y OUT [LCD], reg (B4-B7)
+'       B  E/S: IN reg, [KBD] (B0-B3) y OUT [LCD], reg (B4-B7), de 1 byte;
+'          el puerto va implicito en el opcode: KBD = 00h, LCD = 01h
 '  Codigos de registro: AX = 0, BX = 1, CX = 2, DX = 3.
 '  Pares reg, reg: k = nibble - 4; destino = k \ 3; fuente = k Mod 3,
 '  mas 1 si es >= destino.
@@ -27,11 +28,11 @@ Option Explicit
 '  opcode) y los 8 bits bajos en el byte de operando. A8 = 0: 000h-0FFh
 '  (20h-23h, 28h-2Bh); A8 = 1: 100h-1FFh (24h-27h, 2Ch-2Fh).
 '
-'  Reservados (la ISA los define, pero aun no se ejecutan; la CPU se
-'  detiene como ante un opcode invalido):
-'    B0h-B7h            IN y OUT
+'  Ya no quedan opcodes reservados: IN y OUT (T27) completan los 157 del
+'  diseno. Ninguno de los dos toca los flags.
 '
 '  Tipos de operando:  AX | BX | CX | DX | IMM (inmediato) | MEM ([dir]) | DIR (destino de salto)
+'                      KBD ([KBD], puerto del teclado) | LCD ([LCD], puerto del LCD)
 ' =====================================================================
 
 Public Type TInstr
@@ -41,9 +42,12 @@ Public Type TInstr
     Op2 As String
     Bytes As Long
     Flags As String      ' letras de los flags que altera: Z C S O
-    Grupo As String      ' CTRL | TRANS | MEMR | MEMW | ALU | CMP | UNARIA | SALTO
+    Grupo As String      ' CTRL | TRANS | MEMR | MEMW | ALU | CMP | UNARIA | SALTO | ES
     Desc As String       ' semantica en notacion RTL (con marcadores de T())
 End Type
+
+Public Const PUERTO_KBD As Long = &H0      ' puerto del teclado (IN)
+Public Const PUERTO_LCD As Long = &H1      ' puerto del LCD (OUT)
 
 Private mTabla(0 To 255) As TInstr
 Private mDefinido(0 To 255) As Boolean
@@ -125,6 +129,13 @@ Public Sub IsaInit()
     Def &HA5, "JS", "DIR", "", 2, "", "SALTO", "si SF=1: PC <- dir"
     Def &HA6, "JNS", "DIR", "", 2, "", "SALTO", "si SF=0: PC <- dir"
 
+    ' E/S (T27): IN lee la cabeza de la cola del teclado y OUT escribe en el
+    ' LCD, por IO_R / IO_W. 1 byte; no tocan los flags
+    For r = 0 To 3
+        Def &HB0 + r, "IN", IsaRegistro(r), "KBD", 1, "", "ES", IsaRegistro(r) & " <- cola de teclado"
+        Def &HB4 + r, "OUT", "LCD", IsaRegistro(r), 1, "", "ES", "LCD <- " & IsaRegistro(r)
+    Next r
+
     mListo = True
 End Sub
 
@@ -137,12 +148,16 @@ Public Function IsaExiste(ByVal op As Long) As Boolean
 End Function
 
 ' Opcode reservado: la ISA lo define pero aun no se ejecuta. Devuelve la
-' instruccion que sera ("IN AX, [KBD]", "OUT [LCD], CX") o "" si no lo es
+' instruccion que sera, o "". Desde T27 no queda ninguno (B0h-B7h son IN y
+' OUT); el Decoder y el Sequencer conservan el aviso por si el diseno
+' reserva otros
 Public Function IsaReservado(ByVal op As Long) As String
-    Select Case op
-        Case &HB0 To &HB3: IsaReservado = "IN " & IsaRegistro(op) & ", [KBD]"
-        Case &HB4 To &HB7: IsaReservado = "OUT [LCD], " & IsaRegistro(op)
-    End Select
+    IsaReservado = ""
+End Function
+
+' Puerto de una instruccion de E/S: KBD (00h) para IN, LCD (01h) para OUT
+Public Function IsaPuerto(ByVal op As Long) As Long
+    If (op And &HFC) = &HB4 Then IsaPuerto = PUERTO_LCD Else IsaPuerto = PUERTO_KBD
 End Function
 
 Public Function IsaInfo(ByVal op As Long) As TInstr
@@ -200,6 +215,7 @@ Private Function TextoOperando(ByVal tipo As String, ByVal op As Long, ByVal arg
         Case "IMM": TextoOperando = HexH(arg)
         Case "MEM": TextoOperando = "[" & HexV(IsaDireccion(op, arg)) & "]"
         Case "DIR": TextoOperando = HexH(arg)
+        Case "KBD", "LCD": TextoOperando = "[" & tipo & "]"
         Case Else: TextoOperando = ""
     End Select
 End Function
@@ -233,6 +249,7 @@ Private Function NombreTipo(ByVal tipo As String, ByVal op As Long) As String
         Case "IMM": NombreTipo = "imm8"
         Case "MEM": NombreTipo = IIf((op And 4) <> 0, "[1xxh]", "[0xxh]")
         Case "DIR": NombreTipo = "dir"
+        Case "KBD", "LCD": NombreTipo = "[" & tipo & "]"
         Case Else: NombreTipo = tipo
     End Select
 End Function
@@ -241,7 +258,9 @@ End Function
 Public Function IsaModo(ByVal op As Long) As String
     If Not IsaExiste(op) Then IsaModo = "?": Exit Function
     With mTabla(op)
-        If .Op1 = "MEM" Or .Op2 = "MEM" Then
+        If .Grupo = "ES" Then
+            IsaModo = "E/S (puerto " & IIf(IsaPuerto(op) = PUERTO_LCD, "LCD", "KBD") & ")"
+        ElseIf .Op1 = "MEM" Or .Op2 = "MEM" Then
             IsaModo = "directo, A8 = " & IIf((op And 4) <> 0, "1", "0")
         ElseIf .Op1 = "DIR" Then
             IsaModo = "salto directo"

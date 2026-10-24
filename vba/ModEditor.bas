@@ -12,6 +12,7 @@ Option Explicit
 '    mnemonica    color segun el grupo de la instruccion
 '    registro     magenta
 '    [direccion]  verde azulado
+'    IN, OUT y los puertos [KBD] y [LCD]   verde de la zona de E/S
 '    numero       ambar
 '    directiva    gris oscuro en negrita (ORG, DB)
 ' =====================================================================
@@ -28,6 +29,7 @@ Private Const COL_CTRL As Long = 192         ' C00000 rojo
 Private Const COL_DIREC As Long = 5921370     ' 5A5A5A gris
 Private Const COL_REG As Long = 5243035     ' 9B0050 magenta
 Private Const COL_NUM As Long = 28351       ' BF6E00 ambar
+Private Const COL_ES As Long = 2779967      ' 3F6B2A verde de la zona de E/S
 
 Private Const N_FILAS As Long = 40
 
@@ -129,6 +131,7 @@ Private Function ColorDeToken(ByVal tok As String, ByVal esPrimera As Boolean) A
     End If
 
     If EsRegGeneral(u) Then ColorDeToken = COL_REG: Exit Function
+    If u = "[KBD]" Or u = "[LCD]" Then ColorDeToken = COL_ES: Exit Function
     If Left$(u, 1) = "[" Then ColorDeToken = COL_MEMORIA: Exit Function
     If LeerNumero(Replace(u, "-", ""), v) Then ColorDeToken = COL_NUM: Exit Function
     ColorDeToken = COL_ETIQ           ' referencia a una etiqueta (destino de salto)
@@ -141,6 +144,7 @@ Private Function ColorDeMnemonica(ByVal mn As String) As Long
 
     Select Case IsaGrupoDeMnemonica(mn)
         Case "TRANS": ColorDeMnemonica = COL_TRANS
+        Case "ES": ColorDeMnemonica = COL_ES
         Case "MEMR", "MEMW": ColorDeMnemonica = COL_MEMORIA
         Case "ALU", "CMP", "UNARIA"
             If mn = "AND" Or mn = "OR" Or mn = "XOR" Or mn = "NOT" Then

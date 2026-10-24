@@ -29,8 +29,15 @@ Option Explicit
 '             (src IRDIR = direccion de 9 bits de LOAD/STORE: A8 del opcode
 '              y el byte de operando)
 '             ALU op (INCPC = PC + 1 sin flags) | CHK cond | JMPIF | HALT | NOTA
+'             IOREAD | IOWRITE   (src IRPORT = puerto del opcode de IN/OUT)
 '  MEMREAD y MEMWRITE pasan por la interfaz de acceso (ModAcceso); tipo =
 '  ACC_INSTR en la busqueda de la instruccion (F2, D3) y ACC_DATO en E2.
+'  IOREAD e IOWRITE (T27) no pasan por ella: el puerto va en el bus de
+'  direcciones y la linea es IO_R o IO_W. Para la micro-palabra (T14):
+'    IOREAD   IO_R + En_KBD + Ld_MDR   el teclado pone la cabeza de su cola
+'                                      en el bus de datos (00h si esta vacia)
+'    IOWRITE  IO_W + En_MDR + Ld_LCD   el latch del LCD toma el dato del MDR
+'  En_KBD y Ld_LCD vuelven a 0 al empezar la micro-operacion siguiente.
 ' =====================================================================
 
 Private Const N_MAX_MICRO As Long = 40
@@ -181,6 +188,19 @@ Private Sub CompletarMicroprograma(ByVal op As Long)
                 AM "EXECUTE", "E2", "Si se cumple: PC <- IR.op", "JMPIF"
             End If
             AM "STORE", "S1", "Sin escritura (el PC ya apunta a la siguiente)", "NOTA"
+
+        ' E/S (T27): E1 pone el puerto (KBD = 00h, LCD = 01h) en el MAR, que
+        ' saldra por el bus de direcciones con IO_R o IO_W
+        Case "ES"
+            If i.Mnem = "IN" Then
+                AM "EXECUTE", "E1", "MAR <- puerto KBD (00h)", "XFER", "IRPORT", "MAR"
+                AM "EXECUTE", "E2", "MDR <- KBD (IO_R, En_KBD)", "IOREAD"
+                AM "STORE", "S1", d & " <- MDR", "XFER", "MDR", d
+            Else
+                AM "EXECUTE", "E1", "MAR <- puerto LCD (01h)", "XFER", "IRPORT", "MAR"
+                AM "EXECUTE", "E2", "MDR <- " & i.Op2, "XFER", i.Op2, "MDR"
+                AM "STORE", "S1", "LCD <- MDR (IO_W, Ld_LCD)", "IOWRITE"
+            End If
     End Select
 End Sub
 
@@ -197,6 +217,7 @@ Private Function Nombre(ByVal reg As String) As String
     Select Case reg
         Case "IRARG": Nombre = "IR.op"
         Case "IRDIR": Nombre = "(A8, IR.op)"
+        Case "IRPORT": Nombre = "puerto"
         Case "IROP": Nombre = "IR"
         Case "UNO": Nombre = "1"
         Case "REN1": Nombre = "TMP1"
@@ -208,7 +229,7 @@ End Function
 ' Componente del bus/diagrama asociado a un registro (para elegir la ruta)
 Private Function Comp(ByVal reg As String) As String
     Select Case reg
-        Case "IROP", "IRARG", "IRDIR": Comp = "IR"
+        Case "IROP", "IRARG", "IRDIR", "IRPORT": Comp = "IR"
         Case Else: Comp = reg
     End Select
 End Function
@@ -221,6 +242,7 @@ Private Sub MicroEjecutar(ByVal k As Long)
     Dim accion As String, a1 As String, a2 As String
     Dim v As Long, d As Long, r As Long, op As Long, b As Long, detalle As String, narr As String
     Dim pa As Long, txt As String
+    Dim enCola As Long
 
     Set ws = Hoja(HOJA_MICRO)
     fase = ws.Cells(k + 1, 1).Value
@@ -234,6 +256,7 @@ Private Sub MicroEjecutar(ByVal k As Long)
     FaseMostrar fase
     MicroListaResaltar k
     ApagarRutas
+    EsReposo                           ' En_KBD y Ld_LCD a 0 (ModES)
     AluSenalesReposo
     MemVentanaResaltar ""
 
@@ -242,6 +265,7 @@ Private Sub MicroEjecutar(ByVal k As Long)
             Select Case a1
                 Case "ALU": v = CpuNum(R_ALU)
                 Case "IRDIR": v = IsaDireccion(CpuNum(R_IROP), CpuNum(R_IRARG))
+                Case "IRPORT": v = IsaPuerto(CpuNum(R_IROP))
                 Case Else: v = RegLeer(a1)
             End Select
             Narrar fase & " | " & texto & ": " & ExplicarXfer(codigo, a1, a2, v)
@@ -401,6 +425,33 @@ Private Sub MicroEjecutar(ByVal k As Long)
         Case "NOTA"
             Narrar fase & " | " & texto & "."
             detalle = "-"
+
+        ' E/S (T27): ciclos del bus con IO_R / IO_W y el puerto del MAR. Los
+        ' flags no cambian y la interfaz de memoria no interviene
+        Case "IOREAD"
+            d = CpuNum(R_MAR)
+            enCola = TecladoCuenta()
+            TecladoEnKbd True
+            v = TecladoDesencolar()                      ' 00h con la cola vacia
+            Narrar fase & " | " & texto & T(": IO_R con el puerto ") & HexH(d) & T(" (KBD). El buffer tri-estado del teclado ") & _
+                   T("(En_KBD = 1) pone en el bus de datos ") & IIf(enCola > 0, T("la cabeza de la cola, ") & HexH(v) & ".", _
+                   T("00h: la cola est~a vac~ia."))
+            BusCiclo "IO_R", d
+            BusDato v
+            RegEscribir "MDR", v
+            Destello "VAL_MDR"
+            detalle = "IO_R port=" & Hex0x(d) & " En_KBD=1 -> MDR=" & Hex0x(v) & IIf(enCola = 0, T(" (cola vac~ia)"), "")
+
+        Case "IOWRITE"
+            d = CpuNum(R_MAR)
+            v = CpuNum(R_MDR)
+            LcdLd True
+            BusCiclo "IO_W", d
+            BusDato v
+            LcdEscribir v
+            Narrar fase & " | " & texto & T(": IO_W con el puerto ") & HexH(d) & T(" (LCD). El MDR pone ") & HexH(v) & _
+                   T(" en el bus de datos y el latch del LCD (Ld_LCD = 1) lo guarda en la posici~on del cursor.")
+            detalle = "IO_W port=" & Hex0x(d) & " Ld_LCD=1 <- MDR=" & Hex0x(v)
     End Select
 
     LogAgregar fase, codigo, texto, detalle
@@ -422,6 +473,9 @@ Private Function ExplicarXfer(ByVal cod As String, ByVal src As String, ByVal ds
             ExplicarXfer = T("el operando (") & HexH(v) & T(") se guarda en la segunda mitad del IR.")
         Case src = "ALU" And dst = "PC"
             ExplicarXfer = T("el resultado de la ALU (") & HexH(v) & T(") vuelve al PC, que ya apunta a la siguiente direcci~on.")
+        Case src = "IRPORT"
+            ExplicarXfer = T("el n~umero de puerto del IR (") & HexH(v) & IIf(v = PUERTO_LCD, " = LCD", " = KBD") & _
+                           T(") pasa al MAR: saldr~a por el bus de direcciones con IO_R o IO_W.")
         Case src = "IRDIR"
             ExplicarXfer = T("el bit A8 del opcode (") & (v \ 256) & T(") y el operando (") & HexH(v And &HFF) & _
                            T(") forman la direcci~on virtual de 9 bits ") & HexV(v) & T(", que pasa al MAR.")

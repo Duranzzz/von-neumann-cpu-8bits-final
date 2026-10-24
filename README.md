@@ -178,7 +178,7 @@ flowchart LR
 | `OF` desbordamiento | el resultado con signo sale de −128..127 | `100 + 30 = 130` → se lee como −126 |
 
 `INC` y `DEC` no tocan `CF`; `AND`, `OR` y `XOR` ponen `CF = OF = 0`; `NOT`,
-`MOV`, `LOAD` y `STORE` no alteran ningún flag.
+`MOV`, `LOAD`, `STORE`, `IN` y `OUT` no alteran ningún flag.
 
 **Bus interno y bus externo (#12).** El bus interno une la ALU con AX, BX,
 CX, DX, PC, IR, MAR y MDR dentro de la CPU, y sus rutas se encienden en
@@ -361,6 +361,29 @@ número de puerto (`KBD` = `00h`, `LCD` = `01h`) y el bus de control activa
 bytes viven en RAM (marco 7), así que se ven en la matriz de memoria. El
 marco 7 no pasa por la caché.
 
+**`IN` y `OUT` (#27).** Ocupan 1 byte, porque el puerto va implícito en el
+opcode, y siguen a `F1`–`F5` y `D1` con tres micro-operaciones:
+
+| Instrucción | `E1` | `E2` | `S1` |
+|---|---|---|---|
+| `IN reg, [KBD]` | `MAR ← puerto KBD (00h)` | `MDR ← KBD`: ciclo `IO_R`; el teclado pone la cabeza de su cola en el bus de datos (`En_KBD` = 1) | `reg ← MDR` |
+| `OUT [LCD], reg` | `MAR ← puerto LCD (01h)` | `MDR ← reg` | `LCD ← MDR`: ciclo `IO_W`; el latch del LCD toma el dato (`Ld_LCD` = 1) |
+
+- **Señales:** `En_KBD` y `Ld_LCD` vuelven a 0 al empezar la micro-operación
+  siguiente. Para la micro-palabra (#14), `IOREAD` = `IO_R` + `En_KBD` +
+  `Ld_MDR` e `IOWRITE` = `IO_W` + `En_MDR` + `Ld_LCD`.
+- **Flags:** ninguna de las dos los toca.
+- **Interfaz de memoria:** no la usan; los contadores de accesos solo ven su
+  búsqueda.
+- **Cola vacía:** `IN` devuelve `00h`, así que un programa espera una tecla
+  con un bucle de sondeo:
+
+```asm
+espera: IN AX, [KBD]
+        CMP AX, 0
+        JZ espera       ; cola vacía: vuelve a leer
+```
+
 **Teclado (#25).** El panel *Keyboard* de la zona de E/S tiene una celda
 para escribir: al pulsar Enter, cada carácter entra en la cola circular de
 `E0h`–`E7h` como su código ASCII, como en el búfer de teclado de la BIOS.
@@ -528,10 +551,8 @@ es `k mod 3`, sumándole 1 si ese valor es mayor o igual que el destino.
 a `100h`–`1FFh`. En `EXECUTE`, `E1 MAR ← (A8, IR.op)` junta el bit A8 del
 opcode con el byte de operando.
 
-**Reservados.** El diseño tiene 157 opcodes. La CPU ya ejecuta 149; los 8
-restantes son la E/S (`B0h`–`B7h`) y llegan con #27. Hasta entonces, la CPU
-se detiene ante ellos como ante un opcode inválido, y el Decoder avisa de qué
-instrucción será.
+**Opcodes del diseño.** Son 157 y la CPU los ejecuta todos. Los 8 últimos
+son la E/S (`B0h`–`B7h`, #27).
 
 Tabla de las 149 instrucciones que ya ejecuta la CPU, generada desde el
 código (`ModISA`):
@@ -688,13 +709,20 @@ código (`ModISA`):
 | `A4h` | `JNC dir` | 2 | si CF=0: PC ← dir | - | salto directo |
 | `A5h` | `JS dir` | 2 | si SF=1: PC ← dir | - | salto directo |
 | `A6h` | `JNS dir` | 2 | si SF=0: PC ← dir | - | salto directo |
+| `B0h` | `IN AX, [KBD]` | 1 | AX ← cola de teclado | - | E/S (puerto KBD) |
+| `B1h` | `IN BX, [KBD]` | 1 | BX ← cola de teclado | - | E/S (puerto KBD) |
+| `B2h` | `IN CX, [KBD]` | 1 | CX ← cola de teclado | - | E/S (puerto KBD) |
+| `B3h` | `IN DX, [KBD]` | 1 | DX ← cola de teclado | - | E/S (puerto KBD) |
+| `B4h` | `OUT [LCD], AX` | 1 | LCD ← AX | - | E/S (puerto LCD) |
+| `B5h` | `OUT [LCD], BX` | 1 | LCD ← BX | - | E/S (puerto LCD) |
+| `B6h` | `OUT [LCD], CX` | 1 | LCD ← CX | - | E/S (puerto LCD) |
+| `B7h` | `OUT [LCD], DX` | 1 | LCD ← DX | - | E/S (puerto LCD) |
 <!-- ISA:FIN -->
 
 ### Diseño completo de la ISA (#4)
 
-Lo que sigue es el diseño entero, incluidos los 16 opcodes reservados.
-Los ejemplos con `IN` y `OUT` se ensamblan cuando llegue #27; los demás ya
-se ensamblan y ejecutan.
+Lo que sigue es el diseño entero. Todos los ejemplos se ensamblan y
+ejecutan.
 
 **Direcciones de datos de 9 bits.** `LOAD` y `STORE` siguen ocupando 2 bytes:
 el byte de operando lleva los 8 bits bajos de la dirección y el bit A8 viaja
@@ -921,6 +949,8 @@ la segunda resuelve operandos y escribe los bytes).
   (bytes de datos).
 - Alias x86: `MOV reg, [dir]` = `LOAD`, `MOV [dir], reg` = `STORE`,
   `JE` = `JZ`, `JNE` = `JNZ`.
+- E/S: `IN reg, [KBD]` y `OUT [LCD], reg`. `KBD` y `LCD` son los puertos y,
+  como los registros, nombres reservados.
 
 Errores detectados: instrucción desconocida, combinación de operandos no
 soportada (por ejemplo `MOV CX, CX`), `INC`, `DEC` o `NOT` sin registro,
