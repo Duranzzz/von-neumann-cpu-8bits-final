@@ -1375,6 +1375,29 @@ try {
     Comprobar 'T28 · Delete (limpieza)' ("{0} | {1}" -f $xl.Run('CatalogoBorrar', $nomT28), @(([string]$xl.Run('CatalogoListar')).Split('|')).Count) 'OK Prueba T28 borrado del catálogo | 5'
     Comprobar 'T28 · botones del panel' ((@('BTN_CAT_ABRIR', 'BTN_CAT_VERIFICAR', 'BTN_CAT_CARGAR', 'BTN_CAT_GUARDAR') | ForEach-Object { $ws.Shapes.Item($_).OnAction -replace '^.*!', '' }) -join ' ') 'Btn_CatAbrir Btn_CatVerificar Btn_CatCargar Btn_CatGuardar'
 
+    Write-Host "`n34. Hoja Teoria (T35)"
+    # la tabla de la ISA sigue saliendo de ModISA: Test_TeoriaIsa la compara
+    # fila a fila con Doc_IsaMarkdown, la que exporta el README
+    $te = $wb.Worksheets.Item('Teoria')
+    $isaT35 = [string]$xl.Run('Test_TeoriaIsa')
+    Comprobar 'T35 · tabla ISA = Doc_IsaMarkdown' ("{0} | {1} opcodes" -f $isaT35, @($xl.Run('IsaListaOpcodes')).Count) ("OK {0} filas | {0} opcodes" -f @($xl.Run('IsaListaOpcodes')).Count)
+    # el texto (columna A hasta la tabla): un apartado por módulo, en orden,
+    # y la tabla al final
+    $filaIsaT35 = $te.Range('ISA_INICIO').Row
+    $textoT35 = @($te.Range("A1:A$($filaIsaT35 - 1)").Value2 | ForEach-Object { [string]$_ })
+    $apartadosT35 = @($textoT35 | Where-Object { $_ -match '^\d+\. ' } | ForEach-Object { ($_ -split ' ')[0] + ' ' + ($_ -split ' ')[1] })
+    Comprobar 'T35 · apartados en orden' ($apartadosT35 -join ' | ') '1. Componentes | 2. Ciclo | 3. Flags | 4. Buses | 5. Micro-palabra | 6. Memoria | 7. Fallos | 8. Jerarquía | 9. Entrada | 10. LOAD | 11. Sintaxis | 12. Codificación | 13. Nomenclatura | 14. Tabla'
+    Comprobar 'T35 · la tabla, lo último' ("{0} | {1}" -f ($textoT35[-2] -like '14. Tabla completa de la ISA*'), $te.Cells($filaIsaT35, 1).Text) 'True | Opcode'
+    # lo nuevo, con su nomenclatura
+    $claveT35 = @('Buffer tri-estado', 'Enable = 1', 'alta impedancia (Z', 'como mucho un emisor', 'Horizontal (32 bits', 'Vertical (16 bits', 'ALU_OP: 000 ADD', 'VPN = bits 8–5', 'PA = PFN × 32 + offset',
+        'Tabla de marcos: por página, P (presente)', 'marco libre de número más bajo', 'write-back', 'FIFO (por defecto)', 'LRU: sale la usada hace más tiempo', 'L1I (1 línea', 'L2 común (4 líneas',
+        'write-through sin write-allocate', 'Inclusiva', 'IO_R o IO_W', 'IN reg, [KBD]: E1', 'OUT [LCD], reg: E1', 'cola circular de 8 B en E0h–E7h', 'LCD 8×1', 'LOAD: registros y PC a 0', 'RESET: registros y PC a 0', 'D = 1 vuelven antes al swap')
+    $faltanT35 = @($claveT35 | Where-Object { $c = $_; -not ($textoT35 | Where-Object { $_.Contains($c) }) })
+    Comprobar 'T35 · buses, micro-palabra, MMU, caché, E/S, LOAD/RESET' ("faltan «{0}»" -f ($faltanT35 -join ', ')) 'faltan «»'
+    # lo que la arquitectura ya no hace: 1A0h y 0A0h no comparten celda
+    $viejoT35 = @($textoT35 | Where-Object { $_.Contains('Hasta la MMU') -or $_.Contains('el ensamblador avisa') -or $_.Contains('comparten A0h') })
+    Comprobar 'T35 · sin el mapa del Primer Parcial' ("{0} líneas viejas" -f $viejoT35.Count) '0 líneas viejas'
+
     if ($Guardar) {
         [void]$xl.Run('Test_Cargar', '1. Multiplicación por sumas sucesivas')
         $wb.Save()
