@@ -24,7 +24,7 @@ Option Explicit
 '  Gancho de reemplazo de marco:
 '    AccesoMarcoReemplazado(pfn)  lo llama la MMU (T20) cuando reutiliza un
 '    marco; lo implementa la cache (T23) invalidando las lineas de ese
-'    marco. Asi T20 y T23 no dependen entre si. Con los stubs no hace nada.
+'    marco. Asi T20 y T23 no dependen entre si.
 '
 '  Arranque en frio: LOAD y RESET llaman a AccesoReiniciar, que pone a cero
 '  los contadores y deja todas las paginas fuera de la RAM (el swap se
@@ -64,7 +64,7 @@ End Sub
 
 ' La MMU avisa de que el marco pfn pasa a guardar otra pagina
 Public Sub AccesoMarcoReemplazado(ByVal pfn As Long)
-    ' stub: sin cache todavia no hay lineas que invalidar
+    CacheInvalidarMarco pfn
 End Sub
 
 ' Arranque en frio (LOAD y RESET)
@@ -72,6 +72,7 @@ Public Sub AccesoReiniciar()
     mLecturasInstr = 0
     mLecturasDato = 0
     mEscrituras = 0
+    CacheReiniciar                     ' L1I, L1D y L2 invalidas y sus contadores (ModCache)
     SwapOlvidarResidentes
     MmuReiniciar                       ' panel MMU y sus contadores (ModVirtual)
     TecladoVaciar                      ' cola de teclado vacia (ModES)
@@ -100,12 +101,13 @@ Public Function AccesoDireccionFisica(ByVal va As Long) As Long
     AccesoDireccionFisica = MmuConsultar(va)
 End Function
 
-' Cache: stub sin cache, la lectura va directa a la RAM
+' Cache (T23): L1I para las instrucciones y L1D para los datos, luego L2 y
+' la RAM; el marco 7 de E/S va directo a la RAM (ModCache)
 Private Function AccesoCacheLeer(ByVal pa As Long, ByVal tipo As String) As Long
-    AccesoCacheLeer = MemRead(pa)
+    AccesoCacheLeer = CacheLeer(pa, tipo)
 End Function
 
-' Cache: stub sin cache, la escritura va directa a la RAM
+' Cache (T23): write-through sin write-allocate, siempre llega a la RAM
 Private Sub AccesoCacheEscribir(ByVal pa As Long, ByVal valor As Long)
-    MemWrite pa, valor
+    CacheEscribir pa, valor
 End Sub

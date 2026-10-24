@@ -404,8 +404,8 @@ exactamente, se usa LOAD.
 **Cachés.** Entre la MMU y la RAM hay una L1 de instrucciones, una L1 de
 datos y una L2 común, direccionadas con la dirección física. El diseño
 (tamaños, campos, políticas, diagramas y una traza a mano) está en
-[Jerarquía de caché](#jerarquía-de-caché-diseño-de-22); lo implementan #23
-y #24.
+[Jerarquía de caché](#jerarquía-de-caché-diseño-de-22). `ModCache` lo
+implementa (#23) y #24 mostrará sus líneas y contadores en paneles.
 
 ---
 
@@ -962,6 +962,7 @@ vba/
 ├── ModSecuenciador.bas    Control Unit: microprogramas y log
 ├── ModAnimacion.bas       Buses, dato viajero, paneles y velocidad
 ├── ModBus.bas             Bus externo: ciclos de bus, carriles y etiquetas
+├── ModCache.bas           Cachés L1I, L1D y L2: aciertos, fallos y contadores
 ├── ModVista.bas           Vistas del mapa y seguimiento de la acción
 ├── ModInterfaz.bas        Botones y API de pruebas
 ├── ModUtil.bas            Formatos, tiempos y textos
@@ -1179,6 +1180,26 @@ marco 0) y L1D (`A0h`, marco 5) siguen válidas.
 | L1D (7 accesos: 5 lecturas y 2 escrituras) | 1 | 6 |
 | L2 (9 accesos) | 2 | 7 |
 | RAM | 6 líneas leídas (48 B) y 2 bytes escritos | |
+
+**Implementación (#23).** `ModCache` es la etapa de caché de la interfaz de
+acceso: `AccesoCacheLeer` y `AccesoCacheEscribir` llaman a `CacheLeer` y
+`CacheEscribir` con la PA, y el gancho `AccesoMarcoReemplazado` a
+`CacheInvalidarMarco`. La traza de arriba se reproduce tal cual en la
+sección 16 de `Verificar.ps1`.
+- **Estado:** en la hoja oculta `_Cache`, una fila por línea (V, etiqueta,
+  último uso y 8 bytes) y los contadores. El último uso de L2 se mide en
+  accesos desde LOAD o RESET, como los pasos de la traza.
+- **El dato sale siempre de L1** tras un acierto o un relleno, y la RAM
+  siempre tiene el valor vigente (write-through).
+- **Edición en vivo:** escribir un byte en la matriz invalida su línea en
+  las tres cachés (`CacheInvalidarDireccion`), porque esa escritura no pasa
+  por la CPU.
+- **Para #24 y #13:** `CacheFuente` dice quién atendió el último acceso
+  (`L1I`, `L1D`, `L2`, `RAM` o `E/S`), `CacheUltimo` lo resume
+  (`D 81h: L1D MISS, L2 HIT → L2`) y hay consultas por nivel y por línea:
+  `CacheAciertos`, `CacheFallos`, `CacheLineasLeidas`, `CacheBytesEscritos`,
+  `CacheContadores`, `CacheValida`, `CacheEtiqueta`, `CacheByte`,
+  `CacheUltimoUso`, `CacheLinea` y `CacheEstado`.
 
 Notas técnicas para quien toque el código:
 

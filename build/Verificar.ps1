@@ -723,6 +723,65 @@ try {
     [void]$xl.Run('Btn_Reset')
     Comprobar 'T19 · RESET vacía panel y cuenta' ("{0} | {1} | {2}" -f $xl.Run('MmuEstado'), $xl.Run('MmuContadores'), (FilaTablaT19 12)) '-- | T=0 F=0 | 12 | 0 | - | 0 | 0 | - | -'
 
+    Write-Host "`n16. Cachés L1I, L1D y L2 (T23)"
+    # CacheUltimo da el resultado de un acceso en L1 y en L2 y quién lo
+    # atendió; CacheEstado, la dirección inicial de cada línea válida (en L2,
+    # con su último uso: @n = n.º de acceso desde LOAD o RESET); y
+    # CacheContadores, aciertos/fallos de cada nivel, líneas leídas / bytes
+    # escritos en la RAM y accesos al marco de E/S
+    [void]$xl.Run('Test_Cargar', '2. c = a + b (diapositiva C++ y ASM)')
+    $vacioT23 = 'L1I -- | L1D -- | L2 -- -- -- -- | L1I 0/0 L1D 0/0 L2 0/0 RAM 0/0 E/S 0'
+    Comprobar 'T23 · tras LOAD, todo inválido' ("{0} | {1} | {2}" -f $xl.Run('CacheEstado'), $xl.Run('CacheContadores'), $xl.Run('CacheFuente')) "$vacioT23 | -"
+    # la traza a mano de #22, llamando a la caché con direcciones físicas;
+    # W escribe 5Ah y cada lectura se compara con la RAM
+    $trazaT23 = @(
+        @('I', 0x00, 'I 00h: L1I MISS, L2 MISS * RAM', 'L1I 00h | L1D -- | L2 00h@1 -- -- --'),
+        @('D', 0x80, 'D 80h: L1D MISS, L2 MISS * RAM', 'L1I 00h | L1D 80h | L2 00h@1 80h@2 -- --'),
+        @('W', 0x81, 'W 81h: L1D HIT, L2 HIT * RAM', 'L1I 00h | L1D 80h | L2 00h@1 80h@3 -- --'),
+        @('I', 0x01, 'I 01h: L1I HIT, L2 - * L1I', 'L1I 00h | L1D 80h | L2 00h@1 80h@3 -- --'),
+        @('D', 0x88, 'D 88h: L1D MISS, L2 MISS * RAM', 'L1I 00h | L1D 88h | L2 00h@1 80h@3 88h@5 --'),
+        @('W', 0x90, 'W 90h: L1D MISS, L2 MISS * RAM', 'L1I 00h | L1D 88h | L2 00h@1 80h@3 88h@5 --'),
+        @('D', 0x81, 'D 81h: L1D MISS, L2 HIT * L2', 'L1I 00h | L1D 80h | L2 00h@1 80h@7 88h@5 --'),
+        @('D', 0x98, 'D 98h: L1D MISS, L2 MISS * RAM', 'L1I 00h | L1D 98h | L2 00h@1 80h@7 88h@5 98h@8'),
+        @('D', 0xA0, 'D A0h: L1D MISS, L2 MISS * RAM', 'L1I -- | L1D A0h | L2 A0h@9 80h@7 88h@5 98h@8'),
+        @('I', 0x02, 'I 02h: L1I MISS, L2 MISS * RAM', 'L1I 00h | L1D A0h | L2 A0h@9 80h@7 00h@10 98h@8')
+    )
+    $pasoT23 = 0; $lecturasT23 = @{}
+    foreach ($pT23 in $trazaT23) {
+        $pasoT23++
+        if ($pT23[0] -eq 'W') { [void]$xl.Run('CacheEscribir', $pT23[1], 0x5A); $datoT23 = 'RAM {0:X2}' -f [int]$xl.Run('Test_Mem', $pT23[1]) }
+        else {
+            $leidoT23 = [int]$xl.Run('CacheLeer', $pT23[1], $pT23[0]); $lecturasT23[$pasoT23] = $leidoT23
+            $datoT23 = if ($leidoT23 -eq [int]$xl.Run('Test_Mem', $pT23[1])) { 'igual a la RAM' } else { 'DISTINTO de la RAM: {0:X2}' -f $leidoT23 }
+        }
+        $esperadoT23 = if ($pT23[0] -eq 'W') { 'RAM 5A' } else { 'igual a la RAM' }
+        Comprobar ("T23 · traza {0}: {1} {2:X2}h" -f $pasoT23, $pT23[0], $pT23[1]) ("{0} | {1} | {2}" -f $xl.Run('CacheUltimo'), $xl.Run('CacheEstado'), $datoT23) ("{0} | {1} | {2}" -f $pT23[2], $pT23[3], $esperadoT23)
+    }
+    Comprobar 'T23 · el paso 7 lee lo escrito en el 3' ('{0:X2}h' -f $lecturasT23[7]) '5Ah'
+    Comprobar 'T23 · tamaños: líneas de 8 B' ("{0} | {1}" -f $xl.Run('CacheLinea', 'L1I', 0), $xl.Run('CacheLinea', 'L2', 2)) (("00h: {0} | 00h: {0}") -f ((0..7 | ForEach-Object { '{0:X2}' -f [int]$xl.Run('Test_Mem', $_) }) -join ' '))
+    Comprobar 'T23 · totales de la traza' ([string]$xl.Run('CacheContadores')) 'L1I 1/2 L1D 1/6 L2 2/7 RAM 6/2 E/S 0'
+    # gancho de reemplazo (#7): el marco 4 (80h-9Fh) sale de las tres cachés
+    Comprobar 'T23 · gancho: se invalida el marco 4' ("{0} | {1} | {2}" -f $xl.Run('Test_Gancho', 4), $xl.Run('CacheEstado'), $xl.Run('Test_CacheIgualRam')) 'OK I=0 D=0 W=0 | L1I 00h | L1D A0h | L2 A0h@9 -- 00h@10 -- | OK 4 lineas'
+    # el marco 7 de E/S no se cachea: nunca acierta ni carga líneas
+    [void]$xl.Run('CacheLeer', 0xE3, 'D'); [void]$xl.Run('CacheLeer', 0xE3, 'D')
+    [void]$xl.Run('CacheEscribir', 0xE8, 0x41)
+    Comprobar 'T23 · el marco 7 va directo a la RAM' ("{0} | {1} | {2} | RAM E8h {3:X2}" -f $xl.Run('CacheUltimo'), $xl.Run('CacheContadores'), $xl.Run('CacheEstado'), [int]$xl.Run('Test_Mem', 0xE8)) 'W E8h: L1D -, L2 - * E/S | L1I 1/2 L1D 1/6 L2 2/7 RAM 6/2 E/S 3 | L1I 00h | L1D A0h | L2 A0h@9 -- 00h@10 -- | RAM E8h 41'
+    # la edición en vivo de la matriz escribe la RAM: la línea de 02h sale de
+    # L1I y de L2, y la siguiente lectura trae el byte nuevo
+    $ws.Range('MEM_GRID').Cells(1, 3).Value2 = '77'
+    $estadoT23 = [string]$xl.Run('CacheEstado')
+    Comprobar 'T23 · editar 02h invalida su línea' ("{0} | {1:X2}h | {2}" -f $estadoT23, [int]$xl.Run('CacheLeer', 0x02, 'I'), $xl.Run('CacheUltimo')) 'L1I -- | L1D A0h | L2 A0h@9 -- -- -- | 77h | I 02h: L1I MISS, L2 MISS * RAM'
+    # por la CPU: el ejemplo 2 entero (I = F2 y D3, D = E2, W = S1)
+    [void]$xl.Run('Test_Cargar', '2. c = a + b (diapositiva C++ y ASM)')
+    [void]$xl.Run('Test_Correr', 20000)
+    Comprobar 'T23 · ejemplo 2 por la CPU' ("{0} | {1} | {2} | M[82h] = {3}" -f $xl.Run('CacheContadores'), $xl.Run('CacheEstado'), $xl.Run('CacheFuente'), $xl.Run('Test_Mem', 0x82)) 'L1I 7/1 L1D 2/1 L2 1/2 RAM 2/1 E/S 0 | L1I 00h | L1D 80h | L2 00h@1 80h@10 -- -- | L1I | M?82h? = 8'
+    Comprobar 'T23 · ejemplo 2: líneas = RAM' ("{0} | {1}" -f $xl.Run('Test_CacheIgualRam'), $xl.Run('CacheLinea', 'L1D', 0)) 'OK 4 lineas | 80h: 05 03 08 00 00 00 00 00'
+    [void]$xl.Run('Test_Cargar', '1. Multiplicación por sumas sucesivas')
+    [void]$xl.Run('Test_Correr', 20000)
+    Comprobar 'T23 · ejemplo 1: líneas = RAM' ("{0} | M[82h] = {1}" -f $xl.Run('Test_CacheIgualRam'), $xl.Run('Test_Mem', 0x82)) 'OK * lineas | M?82h? = 15'
+    [void]$xl.Run('Btn_Reset')
+    Comprobar 'T23 · RESET vacía las cachés' ("{0} | {1}" -f $xl.Run('CacheEstado'), $xl.Run('CacheContadores')) $vacioT23
+
     if ($Guardar) {
         [void]$xl.Run('Test_Cargar', '1. Multiplicación por sumas sucesivas')
         $wb.Save()
