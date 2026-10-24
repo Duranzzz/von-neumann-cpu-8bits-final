@@ -21,6 +21,8 @@
 #                          page-out, residencia, RESET y LOAD (T05)
 #   11. RAM en marcos      inspector en el límite de cada marco, rótulos y
 #                          página residente, bordes y tintes, edición y PC
+#   12. Tabla de marcos    16 entradas VPN/P/PFN/D/R/FIFO/LRU leídas del panel
+#       (T18)              tras cada cambio; RESET la vacía
 #  -RecargarVba   reemplaza antes el código VBA con el de ..\vba\
 #  -Guardar       al final deja el ejemplo 1 cargado y guarda el libro
 #  -Exhaustiva    en la sección 6 ejecuta los 256 bytes en los dos estados
@@ -564,6 +566,37 @@ try {
     [void]$xl.Run('Test_Cargar', '2. c = a + b (diapositiva C++ y ASM)')
     [void]$xl.Run('Test_Correr', 1)
     Comprobar 'Marcador del PC en 00h' ([string]$mg.Cells(1, 1).Borders(7).Weight) '4'
+
+    Write-Host "`n12. Tabla de marcos (T18)"
+    # estados conocidos con las rutinas públicas; cada fila se lee del panel
+    # por COM (VPN | VA | P | PFN | D | R | FIFO | LRU), sin pasar por el VBA
+    [void]$xl.Run('Test_Cargar', '2. c = a + b (diapositiva C++ y ASM)')
+    $cpuHoja = $wb.Worksheets.Item('_CPU')
+    function FilaTablaT18([int]$vpn) {
+        $fila = $ws.Range('TABLA_FILAS').Rows($vpn + 1)
+        return ((1, 2, 4, 5, 6, 7, 8, 10 | ForEach-Object { [string]$fila.Cells(1, $_).Text }) -join ' | ')
+    }
+    function MarcosT18([int]$pfn) { return ($ws.Range('MEM_MARCOS').Cells($pfn * 2 + 1, 1).Text -replace "`n", ' ') }
+    Comprobar 'T18 · tras LOAD, página 9 fuera' (FilaTablaT18 9) '9 | 120h | 0 | - | 0 | 0 | - | -'
+    $cpuHoja.Range('B18').Value2 = 40          # R_CICLOS: el pulso en curso es el T 41
+    [void]$xl.Run('TablaCargar', 9, 2)
+    Comprobar 'T18 · página 9 cargada en el marco 2' ("{0} || {1} || {2}" -f (FilaTablaT18 9), (MarcosT18 2), ($ws.Range('SWAP_RES').Cells(19, 1).Text -replace "`n", ' ')) '9 | 120h | 1 | 2 | 0 | 0 | 1 | T 41 || M2 P9 || P9 M2'
+    $cpuHoja.Range('B18').Value2 = 43
+    [void]$xl.Run('TablaCargar', 3, 0)
+    $cpuHoja.Range('B18').Value2 = 49
+    [void]$xl.Run('TablaUsar', 9, $false)
+    Comprobar 'T18 · lectura en la página 9' ("{0} | fondo {1}" -f (FilaTablaT18 9), $ws.Range('TABLA_FILAS').Rows(10).Cells(1, 1).Interior.Color) '9 | 120h | 1 | 2 | 0 | 1 | 1 | T 50 | fondo 10086143'
+    $cpuHoja.Range('B18').Value2 = 59
+    [void]$xl.Run('TablaUsar', 3, $true)
+    Comprobar 'T18 · escritura en la página 3' ("{0} || 9 sigue resaltada: {1}" -f (FilaTablaT18 3), ($ws.Range('TABLA_FILAS').Rows(10).Cells(1, 1).Interior.Color -eq 10086143)) '3 | 060h | 1 | 0 | 1 | 1 | 2 | T 60 || 9 sigue resaltada: False'
+    Comprobar 'T18 · consultas de la página 3' ("{0} {1} {2} {3} {4} {5}" -f $xl.Run('TablaPresente', 3), $xl.Run('TablaMarco', 3), $xl.Run('TablaSucia', 3), $xl.Run('TablaReferida', 3), $xl.Run('TablaOrdenFifo', 3), $xl.Run('TablaUltimoUso', 3)) 'True 0 True True 2 60'
+    [void]$xl.Run('TablaQuitar', 9)
+    Comprobar 'T18 · la página 9 sale de la RAM' ("{0} || {1}" -f (FilaTablaT18 9), (MarcosT18 2)) '9 | 120h | 0 | - | 0 | 0 | - | - || M2 -'
+    # RESET (T05): todas las páginas con P = 0, D = 0, R = 0; el orden FIFO vuelve a 1
+    [void]$xl.Run('Btn_Reset')
+    [void]$xl.Run('TablaCargar', 5, 1)
+    Comprobar 'T18 · RESET vacía la tabla' ("{0} || {1}" -f (FilaTablaT18 3), (FilaTablaT18 5)) '3 | 060h | 0 | - | 0 | 0 | - | - || 5 | 0A0h | 1 | 1 | 0 | 0 | 1 | T 1'
+    Comprobar 'T18 · Test_TablaFila = panel' ([string]$xl.Run('Test_TablaFila', 5)) (FilaTablaT18 5)
 
     if ($Guardar) {
         [void]$xl.Run('Test_Cargar', '1. Multiplicación por sumas sucesivas')

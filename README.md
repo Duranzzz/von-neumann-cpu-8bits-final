@@ -226,6 +226,12 @@ seguido de `JZ` perdería su resultado al buscar el `JZ`.
   conserva (tabla de LOAD y RESET, más abajo). Por ahora el programa se
   sigue cargando en la RAM: llevarlo al swap es de #21, y mover páginas
   entre swap y RAM en cada fallo de página, de #20.
+- **Tabla de marcos** (zona de la MMU): una entrada por página, con
+  VPN, P, PFN, D (modificada), R (referenciada), el orden de carga para
+  FIFO y el último uso para LRU, en ciclos T. Se repinta en cuanto cambia y
+  resalta la entrada en uso. P y PFN son la misma marca de residencia que
+  usan el swap y la matriz. La MMU (#19) la actualizará en cada acceso y los
+  fallos de página (#20) elegirán la víctima con ella.
 - **8 marcos de 32 B** en la matriz, dos filas por marco y una línea entre
   marcos: `marco = PA \ 32` y `desplazamiento = PA mod 32`. Los marcos 0–6
   (`00h`–`DFh`) guardan páginas; al lado de cada uno se ve su página
@@ -871,7 +877,7 @@ vba/
 ├── ModCPU.bas             Registros, flags y ALU
 ├── ModMemoria.bas         RAM de 256 B en 8 marcos: matriz e inspector
 ├── ModAcceso.bas          Interfaz de acceso de la CPU: MMU, caché y RAM
-├── ModVirtual.bas         Memoria virtual de 512 B: área de swap y su panel
+├── ModVirtual.bas         Memoria virtual de 512 B: swap, tabla de marcos y sus paneles
 ├── ModEnsamblador.bas     Ensamblador de dos pasadas y ejemplos
 ├── ModSecuenciador.bas    Control Unit: microprogramas y log
 ├── ModAnimacion.bas       Buses, dato viajero, paneles y velocidad
