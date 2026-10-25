@@ -13,7 +13,10 @@ Option Explicit
 ' =====================================================================
 
 Private Const ZOOM_MIN As Double = 25
-Private Const ZOOM_MAX As Double = 100
+' el de Excel: la vista Memoria (solo la matriz, T49) se acerca todo lo que
+' quepa en la ventana; las demas vistas son mayores que ella y quedan por
+' debajo del 100 %
+Private Const ZOOM_MAX As Double = 400
 Private Const HOLGURA As Double = 0.97      ' margen para barras y bordes
 
 Public Sub Btn_VistaTodo()
