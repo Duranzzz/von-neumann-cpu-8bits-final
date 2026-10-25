@@ -1630,6 +1630,40 @@ try {
     $viejoT35 = @($textoT35 | Where-Object { $_.Contains('Hasta la MMU') -or $_.Contains('el ensamblador avisa') -or $_.Contains('comparten A0h') })
     Comprobar 'T35 · sin el mapa del Primer Parcial' ("{0} líneas viejas" -f $viejoT35.Count) '0 líneas viejas'
 
+    Write-Host "`n35. Avisos de texto en los paneles de caché (T48)"
+    # Test_CacheAvisosTexto cuenta, en las 72 celdas de las líneas de L1I,
+    # L1D y L2, los avisos de número como texto que existen Y no están
+    # ignorados (Value solo dice que existen). PanelLineas reescribe las
+    # líneas en cada fallo o escritura y ahora vuelve a ignorar el aviso
+    Comprobar 'T48 · tras generar y abrir' ([string]$xl.Run('Test_CacheAvisosTexto')) '0 de 72'
+    # control negativo: sin Ignore, un byte «00» sí tiene el aviso; un
+    # repintado del panel lo vuelve a ignorar
+    $byteT48 = $ws.Range('CACHE_L1I_LIN').Cells(1, 4)
+    $byteT48.Errors.Item(3).Ignore = $false
+    $negT48 = [string]$xl.Run('Test_CacheAvisosTexto')
+    [void]$xl.Run('CachePanelPintar')
+    Comprobar 'T48 · control negativo y repintado' ("{0} | {1} | «{2}»" -f $negT48, $xl.Run('Test_CacheAvisosTexto'), $byteT48.Text) '1 de 72 | 0 de 72 | «00»'
+    # fallo y llenado: la búsqueda de 00h trae la línea 00h (ejemplo 1) a L2
+    # y a L1I; los bytes conservan sus ceros
+    [void]$xl.Run('Test_Cargar', '1. Multiplicación por sumas sucesivas')
+    [void]$xl.Run('Test_Correr', 3)
+    Comprobar 'T48 · llenado de L1I' ("{0} | {1}" -f $xl.Run('Test_CacheAvisosTexto'), ([string]$xl.Run('Test_CachePanel', 'L1I') -replace ' \| H .*$', '' -replace '^[^|]*\| ', '')) '0 de 72 | 1 00 00 10 00 28 82 21 81 51 00 -'
+    # repintar tres veces no cambia líneas ni contadores
+    $estadoT48 = "{0} | {1}" -f $xl.Run('CacheEstado'), $xl.Run('CacheContadores')
+    $lineasT48 = @('L1I', 'L1D', 'L2' | ForEach-Object { [string]$xl.Run('Test_CachePanel', $_) -replace '^[^|]*\| ', '' }) -join ' || '
+    1..3 | ForEach-Object { [void]$xl.Run('CachePanelPintar') }
+    Comprobar 'T48 · repintados sin cambios' ("{0} | {1} | {2}" -f ($estadoT48 -eq ("{0} | {1}" -f $xl.Run('CacheEstado'), $xl.Run('CacheContadores'))), ($lineasT48 -eq (@('L1I', 'L1D', 'L2' | ForEach-Object { [string]$xl.Run('Test_CachePanel', $_) -replace '^[^|]*\| ', '' }) -join ' || ')), $xl.Run('Test_CacheAvisosTexto')) 'True | True | 0 de 72'
+    # hasta HLT: muchos fallos, llenados y escrituras (write-through)
+    $finT48 = [string]$xl.Run('Test_Correr', 20000) -replace ' micro=.*$', ''
+    Comprobar 'T48 · tras ejecutar hasta HLT' ("{0} | {1} | {2}" -f $finT48, ([string]$xl.Run('CacheContadores')).Trim(), $xl.Run('Test_CacheAvisosTexto')) 'HALT | L1I * | 0 de 72'
+    [void]$xl.Run('Btn_Load')
+    $loadT48 = [string]$xl.Run('Test_CacheAvisosTexto')
+    [void]$xl.Run('Test_Correr', 40)
+    [void]$xl.Run('Btn_Reset')
+    Comprobar 'T48 · tras LOAD y tras RESET' ("{0} | {1} | {2}" -f $loadT48, $xl.Run('Test_CacheAvisosTexto'), ([string]$xl.Run('CacheContadores')).Trim()) '0 de 72 | 0 de 72 | L1I 0/0 L1D 0/0 L2 0/0 RAM 0/0 E/S 0'
+    # informativo: los avisos activos que quedan en toda la hoja Simulador
+    Write-Host ("  INFO  triangulitos en toda la hoja: {0}" -f $xl.Run('Test_AvisosTexto', $false))
+
     if ($Guardar) {
         [void]$xl.Run('Test_Cargar', '1. Multiplicación por sumas sucesivas')
         $wb.Save()

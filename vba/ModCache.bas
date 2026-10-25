@@ -416,12 +416,41 @@ Private Sub PanelLineas()
             d(1, 12) = orden
         End If
         r.Value = d
+        IgnorarAvisoTexto r.Cells(1, 2).Resize(1, 2 + LIN_TAM)
         r.Font.Color = IIf(Valida(f), vbBlack, C_GRIS)
         If f >= F_L2 Then
             r.Cells(1, 13).Value = IIf(Valida(f), "@" & Campo(f, 4), "")
         End If
     Next f
 End Sub
+
+' Etiqueta, direccion y bytes son texto con cifras ("00", "08"): escribir
+' la fila con r.Value = d les quita el Ignore del aviso de numero como
+' texto que puso el generador, y el triangulito verde vuelve. Se pone otra
+' vez en esas celdas, sin tocar la comprobacion de errores de Excel (T48)
+Private Sub IgnorarAvisoTexto(ByVal celdas As Range)
+    Dim c As Range
+    On Error Resume Next
+    For Each c In celdas.Cells
+        c.Errors.Item(xlNumberAsText).Ignore = True
+    Next c
+End Sub
+
+' Para las pruebas (T48): celdas de las lineas de L1I, L1D y L2 con el
+' triangulito activo (el aviso existe y no esta ignorado): "n de m"
+Public Function Test_CacheAvisosTexto() As String
+    Dim nivel As Variant, c As Range, n As Long, m As Long, aviso As Boolean
+    On Error Resume Next
+    For Each nivel In Array("L1I", "L1D", "L2")
+        For Each c In Sim().Range("CACHE_" & nivel & "_LIN").Cells
+            m = m + 1
+            aviso = False
+            aviso = c.Errors.Item(xlNumberAsText).Value And Not c.Errors.Item(xlNumberAsText).Ignore
+            If aviso Then n = n + 1
+        Next c
+    Next nivel
+    Test_CacheAvisosTexto = n & " de " & m
+End Function
 
 ' El viaje de la linea cargada: de la RAM (si fallo L2) a L2 y de L2 a L1,
 ' por la guia de la cache y la que une L2 con L1I o L1D
