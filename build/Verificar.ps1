@@ -1630,6 +1630,85 @@ try {
     $viejoT35 = @($textoT35 | Where-Object { $_.Contains('Hasta la MMU') -or $_.Contains('el ensamblador avisa') -or $_.Contains('comparten A0h') })
     Comprobar 'T35 · sin el mapa del Primer Parcial' ("{0} líneas viejas" -f $viejoT35.Count) '0 líneas viejas'
 
+    Write-Host "`n35. Avisos de texto en los paneles de caché (T48)"
+    # Test_CacheAvisosTexto cuenta, en las 72 celdas de las líneas de L1I,
+    # L1D y L2, los avisos de número como texto que existen Y no están
+    # ignorados (Value solo dice que existen). PanelLineas reescribe las
+    # líneas en cada fallo o escritura y ahora vuelve a ignorar el aviso
+    Comprobar 'T48 · tras generar y abrir' ([string]$xl.Run('Test_CacheAvisosTexto')) '0 de 72'
+    # control negativo: sin Ignore, un byte «00» sí tiene el aviso; un
+    # repintado del panel lo vuelve a ignorar
+    $byteT48 = $ws.Range('CACHE_L1I_LIN').Cells(1, 4)
+    $byteT48.Errors.Item(3).Ignore = $false
+    $negT48 = [string]$xl.Run('Test_CacheAvisosTexto')
+    [void]$xl.Run('CachePanelPintar')
+    Comprobar 'T48 · control negativo y repintado' ("{0} | {1} | «{2}»" -f $negT48, $xl.Run('Test_CacheAvisosTexto'), $byteT48.Text) '1 de 72 | 0 de 72 | «00»'
+    # fallo y llenado: la búsqueda de 00h trae la línea 00h (ejemplo 1) a L2
+    # y a L1I; los bytes conservan sus ceros
+    [void]$xl.Run('Test_Cargar', '1. Multiplicación por sumas sucesivas')
+    [void]$xl.Run('Test_Correr', 3)
+    Comprobar 'T48 · llenado de L1I' ("{0} | {1}" -f $xl.Run('Test_CacheAvisosTexto'), ([string]$xl.Run('Test_CachePanel', 'L1I') -replace ' \| H .*$', '' -replace '^[^|]*\| ', '')) '0 de 72 | 1 00 00 10 00 28 82 21 81 51 00 -'
+    # repintar tres veces no cambia líneas ni contadores
+    $estadoT48 = "{0} | {1}" -f $xl.Run('CacheEstado'), $xl.Run('CacheContadores')
+    $lineasT48 = @('L1I', 'L1D', 'L2' | ForEach-Object { [string]$xl.Run('Test_CachePanel', $_) -replace '^[^|]*\| ', '' }) -join ' || '
+    1..3 | ForEach-Object { [void]$xl.Run('CachePanelPintar') }
+    Comprobar 'T48 · repintados sin cambios' ("{0} | {1} | {2}" -f ($estadoT48 -eq ("{0} | {1}" -f $xl.Run('CacheEstado'), $xl.Run('CacheContadores'))), ($lineasT48 -eq (@('L1I', 'L1D', 'L2' | ForEach-Object { [string]$xl.Run('Test_CachePanel', $_) -replace '^[^|]*\| ', '' }) -join ' || ')), $xl.Run('Test_CacheAvisosTexto')) 'True | True | 0 de 72'
+    # hasta HLT: muchos fallos, llenados y escrituras (write-through)
+    $finT48 = [string]$xl.Run('Test_Correr', 20000) -replace ' micro=.*$', ''
+    Comprobar 'T48 · tras ejecutar hasta HLT' ("{0} | {1} | {2}" -f $finT48, ([string]$xl.Run('CacheContadores')).Trim(), $xl.Run('Test_CacheAvisosTexto')) 'HALT | L1I * | 0 de 72'
+    [void]$xl.Run('Btn_Load')
+    $loadT48 = [string]$xl.Run('Test_CacheAvisosTexto')
+    [void]$xl.Run('Test_Correr', 40)
+    [void]$xl.Run('Btn_Reset')
+    Comprobar 'T48 · tras LOAD y tras RESET' ("{0} | {1} | {2}" -f $loadT48, $xl.Run('Test_CacheAvisosTexto'), ([string]$xl.Run('CacheContadores')).Trim()) '0 de 72 | 0 de 72 | L1I 0/0 L1D 0/0 L2 0/0 RAM 0/0 E/S 0'
+    # informativo: los avisos activos que quedan en toda la hoja Simulador
+    Write-Host ("  INFO  triangulitos en toda la hoja: {0}" -f $xl.Run('Test_AvisosTexto', $false))
+
+    Write-Host "`n36. Vista Memoria y leyenda del mapa (T49)"
+    # La matriz sigue siendo la de T32: 16 × 16 bytes en celdas de 24 ×
+    # 15,75 pt, sin combinar, con binario y mnemónico en dos líneas. La vista
+    # Memoria encuadra solo la matriz y VistaIr la acerca todo lo que cabe.
+    # El zoom de lectura se calcula con el área útil medida en esta pantalla
+    # (1360×768, Excel maximizado con la cinta: 1004 × 446 pt, 2026-10-24);
+    # VistaIr se comprueba con la ventana de esta instancia. Una matriz de
+    # dos columnas por byte se descartó: con ese layout Excel se cerraba al
+    # dibujar (#93)
+    $mgT49 = $ws.Range('MEM_GRID')
+    Comprobar 'T49 · la matriz de T32, sin combinar' ("{0}x{1} | combinadas {2} | byte {3} x {4} pt" -f $mgT49.Rows.Count, $mgT49.Columns.Count, $mgT49.MergeCells, $mgT49.Cells(1, 1).Width, $mgT49.Cells(1, 1).Height) '16x16 | combinadas False | byte 24 x 15.75 pt'
+    $vmT49 = $ws.Range('VISTA_MEMORIA')
+    $finColT49 = $vmT49.Column + $vmT49.Columns.Count - 1; $finFilT49 = $vmT49.Row + $vmT49.Rows.Count - 1
+    $matrizT49 = ($vmT49.Column -le $mgT49.Column - 1) -and ($finColT49 -ge $ws.Range('MEM_MARCOS').Column) -and ($vmT49.Row -le $mgT49.Row - 2) -and ($finFilT49 -ge $mgT49.Row + 17)
+    $soloT49 = ($vmT49.Column -eq $mgT49.Column - 1) -and ($finColT49 -eq $ws.Range('MEM_MARCOS').Column) -and ($finFilT49 -eq $mgT49.Row + 17)
+    # la misma cuenta que VistaIr (100 * 0,97 en coma flotante, Int, entre 25
+    # y 400); el 400 en double: con un entero, [Math]::Min redondearía antes
+    function ZoomT49($r, [double]$ancho, [double]$alto) { [Math]::Floor([Math]::Max([double]25, [Math]::Min([double]400, [Math]::Min(100 * 0.97 * $ancho / [double]$r.Width, 100 * 0.97 * $alto / [double]$r.Height)))) }
+    $zoomT49 = ZoomT49 $vmT49 1004 446
+    [void]$xl.Run('Test_MatrizFormato', 'Bin'); $binT49 = [double]$mgT49.Font.Size
+    [void]$xl.Run('Test_MatrizFormato', 'Hex'); $hexT49 = [double]$mgT49.Font.Size
+    Comprobar 'T49 · vista Memoria: solo la matriz' ("contiene {0} | solo {1} | {2:N0} x {3:N0} pt | zoom {4} % | hexadecimal {5:N2} pt | binario y mnemónico {6:N2} pt, 2 líneas" -f $matrizT49, $soloT49, $vmT49.Width, $vmT49.Height, $zoomT49, ($hexT49 * $zoomT49 / 100), ($binT49 * $zoomT49 / 100)) 'contiene True | solo True | 432 x 331 pt | zoom 130 % | hexadecimal 12.35 pt | binario y mnemónico 5.85 pt, 2 líneas'
+    # las demás vistas son mayores que la ventana: siguen por debajo del 100 %
+    $otrasT49 = @('VISTA_TODO', 'VISTA_CPU', 'VISTA_DISCO', 'VISTA_ES' | ForEach-Object { '{0} {1}' -f ($_ -replace 'VISTA_', ''), (ZoomT49 $ws.Range($_) 1004 446) }) -join ' | '
+    Comprobar 'T49 · las demás vistas, sin cambios' $otrasT49 'TODO 35 | CPU 65 | DISCO 51 | ES 74'
+    # el botón Memoria aplica ese cálculo con la ventana de esta instancia
+    $uwT49 = [double]$xl.ActiveWindow.UsableWidth; $uhT49 = [double]$xl.ActiveWindow.UsableHeight
+    [void]$xl.Run('Btn_VistaMemoria')
+    $esperaT49 = ZoomT49 $vmT49 $uwT49 $uhT49
+    Comprobar 'T49 · Btn_VistaMemoria' ("zoom {0} | fila {1} | columna {2}" -f $xl.ActiveWindow.Zoom, $xl.ActiveWindow.ScrollRow, $xl.ActiveWindow.ScrollColumn) ("zoom {0} | fila {1} | columna {2}" -f $esperaT49, $vmT49.Row, $vmT49.Column)
+    $xl.ActiveWindow.Zoom = 50; $xl.ActiveWindow.ScrollRow = 1; $xl.ActiveWindow.ScrollColumn = 1
+    # la leyenda del mapa: 8 pt y su texto cabe (una copia con el alto
+    # ajustado al texto), entre la narración y el borde de la zona de traza
+    $leyT49 = $ws.Shapes.Item('LBL_LEYENDA_DIAG')
+    $copiaT49 = $leyT49.Duplicate(); $copiaT49.TextFrame2.AutoSize = 1
+    $altoLeyT49 = [double]$copiaT49.Height; $copiaT49.Delete()
+    $narT49 = $ws.Shapes.Item('PANEL_NARRA'); $trT49 = $ws.Shapes.Item('ZONA_TRAZA')
+    Comprobar 'T49 · leyenda del mapa a 8 pt' ("{0:N1} pt | cabe {1} | {2} | {3}" -f $leyT49.TextFrame2.TextRange.Font.Size, ($altoLeyT49 -le [double]$leyT49.Height), ([double]$narT49.Top + [double]$narT49.Height -le [double]$leyT49.Top), ([double]$leyT49.Top + [double]$leyT49.Height -le [double]$trT49.Top + [double]$trT49.Height)) '8.0 pt | cabe True | True | True'
+    # control de la caída al dibujar que tenía la matriz ancha: 40
+    # repintados seguidos de la matriz entera, sin excepción
+    $repT49 = 0
+    try { for ($k = 1; $k -le 10; $k++) { foreach ($f in 'Bin', 'Hex', 'Mnem', 'Dec') { [void]$xl.Run('Test_MatrizFormato', $f); $repT49++ } } } catch { }
+    [void]$xl.Run('Test_MatrizFormato', 'Hex')
+    Comprobar 'T49 · 40 repintados seguidos' ("{0} repintados" -f $repT49) '40 repintados'
+
     if ($Guardar) {
         [void]$xl.Run('Test_Cargar', '1. Multiplicación por sumas sucesivas')
         $wb.Save()

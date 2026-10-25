@@ -177,7 +177,7 @@ function Global:RectCeldas($p) {
 $Global:Vistas = @(
     @{ n = 'VISTA_TODO';    t = 'Todo';    c0 = 0;  c1 = 98; f0 = 0;  f1 = 64; macro = 'Btn_VistaTodo'; hojaEntera = $true }
     @{ n = 'VISTA_CPU';     t = 'CPU';     c0 = 37; c1 = 98; f0 = 0;  f1 = 35; macro = 'Btn_VistaCPU' }
-    @{ n = 'VISTA_MEMORIA'; t = 'Memoria'; c0 = 22; c1 = 66; f0 = 21; f1 = 64; macro = 'Btn_VistaMemoria' }
+    @{ n = 'VISTA_MEMORIA'; t = 'Memoria'; c0 = 32; c1 = 49; f0 = 37; f1 = 57; macro = 'Btn_VistaMemoria' }   # T49: solo la matriz (CELDAS_MATRIZ y una fila encima)
     @{ n = 'VISTA_DISCO';   t = 'Disco';   c0 = 0;  c1 = 35; f0 = 0;  f1 = 52; macro = 'Btn_VistaDisco' }
     @{ n = 'VISTA_ES';      t = 'E/S';     c0 = 66; c1 = 98; f0 = 28; f1 = 64; macro = 'Btn_VistaES' }
 )
@@ -302,7 +302,7 @@ $Global:ListaTitulo = @{ n = 'LBL_MICROPROG'; x = 1171; y = 146; w = 262; h = 20
 $Global:ListaMicro = @{ x = 1171; y = 168; w = 262; h = 17; sep = 19.2; n = 15 }
 
 # --- narración y leyenda, en la zona de traza bajo el log ----------------
-$Global:PanelNarracion = @{ n = 'PANEL_NARRA'; x = 2445; y = 420; w = 510; h = 120 }
+$Global:PanelNarracion = @{ n = 'PANEL_NARRA'; x = 2445; y = 404; w = 510; h = 118 }   # T49: sube para dar sitio a la leyenda
 
 # --- etiquetas sueltas ----------------------------------------------------
 $Global:Etiquetas = @(
@@ -311,7 +311,7 @@ $Global:Etiquetas = @(
     @{ n = 'LBL_REN2';   x = 2253; y = 310; w = 40;  h = 16; t = 'TMP 2';                size = 9;  bold = $false; color = '000000' }
     @{ n = 'LBL_BUSDAT'; x = 1915; y = 417; w = 170; h = 14; t = 'Internal data bus (8-bit)'; size = 8.5; bold = $true; color = '548235' }
     @{ n = 'LBL_BUSCTL'; x = 1735; y = 47;  w = 120; h = 13; t = 'control: flags → sequencer'; size = 7.5; bold = $false; color = '2F5597' }
-    @{ n = 'LBL_LEYENDA_DIAG'; x = 2445; y = 548; w = 510; h = 28; t = 'Legend · buses: blue address · light blue virtual address · green data · purple control · orange = path in use · dashed = idle or reserved · amber = register just changed · navy = current value · tri-state: value = En, Ld, Z, X = collision'; size = 7.5; bold = $false; color = '6B7280' }
+    @{ n = 'LBL_LEYENDA_DIAG'; x = 2445; y = 528; w = 510; h = 48; t = 'Legend · buses: blue address · light blue virtual address · green data · purple control · orange = path in use · dashed = idle or reserved · amber = register just changed · navy = current value · tri-state: value = En, Ld, Z, X = collision'; size = 8.7; bold = $false; color = '6B7280' }
     @{ n = 'LBL_G_CAT';  x = 6;    y = 174; w = 52;  h = 14; t = 'editor';              size = 7;  bold = $false; color = '595959' }
     @{ n = 'LBL_G_ENS';  x = 6;    y = 404; w = 52;  h = 14; t = 'ensamblador';         size = 7;  bold = $false; color = '595959' }
 )
