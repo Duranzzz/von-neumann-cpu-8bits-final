@@ -1,0 +1,1389 @@
+# 8-bit CPU and Main Memory Simulator
+
+[Español](README.md) · **English**
+
+An interactive, visual simulator of an 8-bit Von Neumann computer built in
+**Excel + VBA**: a CPU with a simplified x86-like instruction set, system
+buses with tri-state buffers and a control word, paged virtual memory, a
+two-level cache, and input/output devices (a keyboard and an 8×1 LCD).
+
+Project for the **Second Partial of Computer Architecture (SIS-131)**,
+Universidad Católica Boliviana "San Pablo". It starts from the First Partial
+simulator (CPU, assembler and 256-byte RAM) and extends it with everything
+described here.
+
+| | |
+|---|---|
+| **Direct download** | [`SimuladorCPU8bits.xlsm`](https://github.com/Duranzzz/von-neumann-simulador-cpu-8bits-excel-vba-parcial-2/raw/main/SimuladorCPU8bits.xlsm) (see [Download and open](#2-download-and-open)) |
+| **User manual** | [`docs/MANUAL.md`](docs/MANUAL.md) (Spanish) |
+| **Kanban board** | [GitHub Projects](https://github.com/users/Duranzzz/projects/7) |
+| **Team** | «En mi compu sí le daba» |
+
+The workbook's interface mixes English component names (from the class
+slide) with Spanish messages, menus and sheet contents. Generated tables
+below (ISA, trace) come from the workbook, so they keep its Spanish wording.
+
+---
+
+## Contents
+
+1. [Team and responsibilities](#1-team-and-responsibilities)
+2. [Download and open](#2-download-and-open)
+3. [Usage](#3-usage)
+4. [Architecture](#4-architecture)
+5. [Instruction cycle and control word](#5-instruction-cycle-and-control-word)
+6. [Virtual memory](#6-virtual-memory)
+7. [Cache hierarchy](#7-cache-hierarchy)
+8. [Input/output](#8-inputoutput)
+9. [Instruction set (ISA)](#9-instruction-set-isa)
+10. [Assembler](#10-assembler)
+11. [Catalog programs and traces](#11-catalog-programs-and-traces)
+12. [System console](#12-system-console)
+13. [Build and test](#13-build-and-test)
+14. [Project management](#14-project-management)
+15. [Design decisions](#15-design-decisions)
+16. [Team identity](#16-team-identity)
+17. [Bibliography](#17-bibliography)
+
+---
+
+## 1. Team and responsibilities
+
+<p align="center"><img src="imgs/logo.jpeg" alt="«En mi compu sí le daba» logo: an 8 × 8 cell chip with a green check mark" width="200"></p>
+
+| Member | GitHub | Responsibilities (tasks assigned on the board) |
+|---|---|---|
+| Leonardo Durán | [@Duranzzz](https://github.com/Duranzzz) | Repository branches and rules, integration and workbook releases; design and re-encoding of the four-register ISA; CX and DX registers; memory access interface and 9-bit addresses; external bus, tri-state buffers, control word and bus rules; test suite, defense and final release |
+| Luna Gallego | [@Luugallego17](https://github.com/Luugallego17) | Palette and identity; virtual address format and memory map; system map on the sheet; swap, frames, frame table, MMU, FIFO/LRU page faults and the virtual loader; RESET with write-back; program 3; matrix format buttons and polish; readability of the views; this README |
+| Belén Mejía | [@belenmejia07](https://github.com/belenmejia07) | Design and implementation of the L1I, L1D and L2 caches and their panels; keyboard, LCD and the IN/OUT instructions; program catalog, programs 1 and 2 and the system console; Log and Teoria sheets; VBA name cleanup and test ordering; user manual and project document |
+
+The split comes from the tasks on the [board](https://github.com/users/Duranzzz/projects/7):
+each task is an issue with an owner, and every Pull Request is reviewed by
+another team member before it is merged
+([Project management](#14-project-management)).
+
+---
+
+## 2. Download and open
+
+1. Download **`SimuladorCPU8bits.xlsm`** from the
+   [direct link](https://github.com/Duranzzz/von-neumann-simulador-cpu-8bits-excel-vba-parcial-2/raw/main/SimuladorCPU8bits.xlsm)
+   (`main` branch).
+2. **Unblock it before opening it.** Windows marks files downloaded from the
+   Internet and Office blocks their macros (red *Security risk* bar).
+   Right-click the file → **Properties** → tick **Unblock** → **OK**.
+3. Open it with **Excel for Windows desktop** (Excel for the web does not run
+   VBA) and click **Enable Content** on the yellow bar. Without macros the
+   map is visible but no button responds.
+4. The workbook always opens in its initial state: registers at zero, empty
+   log and the chosen program already loaded. It does not ask to save on
+   close; to keep a program of your own, use the catalog's **Save as** (it
+   saves the workbook) or **Ctrl+S**.
+
+---
+
+## 3. Usage
+
+The **Simulador** sheet is a flat map of the system. The controls are at the
+top left, with the **assembly editor** below them; the map is on the right:
+the disk (catalog and swap), the MMU, the CPU, the trace, the external bus
+and, at the bottom, the RAM, the caches and the I/O. The **Log** and
+**Teoria** sheets are for reference. The [user manual](docs/MANUAL.md)
+explains every control in more detail.
+
+### Program and execution
+
+1. Choose a program in the disk **catalog** (click its row or use the
+   **Program** drop-down) and press **Load**, or type your own in the
+   editor's *Código* column and press **LOAD**.
+2. The program is assembled and written to the **virtual pages** of the
+   swap. The RAM starts empty: the first fetch causes a page fault that
+   brings page 0 into a frame. If there is an error, the line is marked in
+   red and the message appears under the editor.
+3. Run it:
+
+| Button | What it does |
+|---|---|
+| **STEP** | One micro-operation (one clock cycle). |
+| **STEP INSTR** | Finishes the current instruction. |
+| **RUN ▶** | Runs continuously until `HLT` (or PAUSE). |
+| **PAUSE ‖** | Stops RUN when the current micro-operation ends. |
+| **↺ RESET** | Registers and PC to zero; modified pages go back to the swap and frames 0–6 are cleared to `00h` (see [LOAD and RESET](#load-and-reset)). |
+
+4. **Speed and animation:** the slider goes from 1 (slow) to 10 (fastest).
+   With **Animar datos** the data travels along the buses; without it, RUN
+   only lights up paths and registers and is much faster.
+
+### What you see while it runs
+
+- The **yellow editor line** is the instruction being executed; the **phase
+  indicator** and the **Microprogram** list mark the current
+  micro-operation, and the **Control word** panel shows its control word.
+- Buses have the color of their type (**blue** addresses, **light blue**
+  virtual address, **green** data, **purple** control). The active path
+  lights up in **orange** and each external bus lane shows its value.
+- Next to each component sits its **tri-state buffer**: the value when it
+  drives the bus, `Ld` when it loads from it, and `Z` when it is
+  disconnected.
+- The **MMU** panel shows every translation; the **frame table** and the
+  **swap** show which page is in which frame.
+- The **L1I**, **L1D** and **L2** panels show `HIT` or `MISS`, their lines and
+  the hit rate.
+- The **RAM matrix** (8 frames of 32 bytes): thick blue border = PC,
+  yellow = last cell read, salmon = last cell written.
+- The **log** (next to the CPU, and complete in the `Log` sheet) lists every
+  micro-operation with the registers and the control word in hex, binary and
+  vertical form.
+
+### Matrix, inspector and live editing
+
+- Select a matrix cell to see it in the **inspector**: physical and virtual
+  address, frame and offset, and the byte in hexadecimal, binary, decimal
+  and as an instruction.
+- The inspector labels **Hexadecimal**, **Binario**, **Decimal** and
+  **Mnemónico** are buttons: they switch **the whole matrix** to that
+  format. LOAD and RESET switch it back to hexadecimal.
+- Type a byte into a cell (`3F`, `#63` in decimal, `00111111b` in binary,
+  `0x3F`) to change data or an instruction without reassembling; the cache
+  line of that address is invalidated.
+
+### Navigation and reading
+
+<!-- On-screen reading: align with #93 (T49, matrix readability and reading views) after merging. -->
+
+- The **Todo**, **CPU**, **Memoria**, **Disco** and **E/S** buttons set the
+  zoom and scroll to each area; **Todo** is an overview for orientation.
+- With **Seguir la acción** ticked, the map scrolls by itself to the path
+  that lights up, without changing the zoom.
+- To read the small text of a panel, zoom Excel in on that area; the sheet
+  has no frozen panes.
+
+### Catalog, keyboard, LCD and console
+
+- **Catalog** (disk): **Open** copies the program to the editor, **Verify**
+  assembles it without loading it, **Load** loads it into the virtual pages
+  and **Save as** stores the editor as a user program.
+- **Keyboard:** type into the *Type* cell and press Enter; each character
+  enters the 8-byte queue (`E0h`–`E7h`) that `IN` reads.
+- **8×1 LCD:** shows the `E8h`–`EFh` video buffer written by `OUT`.
+- **System console** (next to the keyboard): Spanish commands with English
+  aliases to load, run and inspect the state
+  ([section 12](#12-system-console)).
+
+---
+
+## 4. Architecture
+
+```mermaid
+flowchart TB
+    subgraph CPU["CPU"]
+        direction LR
+        subgraph UC["Control Unit"]
+            CLK["Clock"] --> SEC["Sequencer"]
+            IR["IR"] --> DEC["Decoder"] --> SEC
+            SEC --> CW["Control word"]
+            PC["PC"]
+        end
+        subgraph UAL["Arithmetic Logic Unit"]
+            TMP["TMP1 · TMP2"] --> ALU{{"ALU"}}
+            ALU --> FLG["Flags ZF CF SF OF"]
+            REG["AX · BX · CX · DX"]
+        end
+        BUSI(("Internal<br/>data bus"))
+        MAR["MAR"]
+        MDR["MDR"]
+        PC <--> BUSI
+        IR <--> BUSI
+        REG <--> BUSI
+        ALU --> BUSI
+        BUSI --> TMP
+        MDR <--> BUSI
+        PC -- "address path" --> MAR
+        IR -- "address path" --> MAR
+    end
+    subgraph BUSX["External bus"]
+        VA["Virtual address · 9 bits"]
+        PA["Address · physical or port"]
+        DAT["Data · read and write"]
+        CTL["Control · MEM_R MEM_W IO_R IO_W CLK"]
+    end
+    MAR --> VA --> MMU["MMU<br/>frame table"]
+    MMU --> PA
+    CW --> CTL
+    MDR <--> DAT
+    PA --> CACHE["Caches L1I · L1D · L2"]
+    CACHE <--> RAM[("RAM 256 B<br/>8 frames of 32 B")]
+    DAT <--> CACHE
+    MMU <-->|"page fault"| SWAP[("Disk: 512 B swap<br/>program catalog")]
+    PA --> ES["I/O: keyboard E0h–E7h<br/>LCD E8h–EFh"]
+    DAT <--> ES
+    CONS["System console"] -. "TECLA" .-> ES
+```
+
+| Class slide | Simulator | Role |
+|---|---|---|
+| C.P. | **PC** | Address of the next instruction (8 bits). |
+| R.I. | **IR** | Opcode + operand of the current instruction. |
+| RDM | **MAR** | Address (virtual, 9 bits) of the cell being read or written. |
+| RIM | **MDR** | Data read from memory or about to be written to it. |
+| Acumulador | **AX** (Accumulator) | General-purpose register (8 bits). |
+| — | **BX**, **CX** (Counter), **DX** (Data) | General-purpose registers; in x86, CX counts loops and DX carries I/O data. |
+| REN1, REN2 | **TMP1, TMP2** | Temporary input registers of the ALU. |
+| C.OP. | **ALU** + **Operation** | The circuit that operates; the Sequencer tells it what to do (`ADD`, `SUB`, `INC`, `DEC`, `AND`, `OR`, `XOR`, `NOT`). |
+| — | **Op 1, Op 2** | Operand selectors: Op 1 picks TMP1 or the PC; Op 2, TMP2 or the constant 1. |
+| R. Estado | **Flags** (Status Register) | `ZF`, `CF`, `SF` and `OF`, updated by the ALU. |
+| Decodificador, Secuenciador | **Decoder, Sequencer** | Together, the Control Unit: they interpret the opcode and issue the control word. |
+
+**Flags** (x86 semantics):
+
+| Flag | Set when | Example |
+|---|---|---|
+| `ZF` zero | the result is 0 | `42 − 42 = 0` |
+| `CF` carry | there is an unsigned carry or borrow | `200 + 60 = 260` → result `04h`, CF = 1 |
+| `SF` sign | bit 7 of the result is 1 (negative in two's complement) | `5 − 7 = FEh` |
+| `OF` overflow | the signed result leaves −128..127 | `100 + 30 = 130` → read as −126 |
+
+`INC` and `DEC` leave `CF` unchanged; `AND`, `OR` and `XOR` set `CF = OF = 0`;
+`NOT`, `MOV`, `LOAD`, `STORE`, `IN` and `OUT` change no flag.
+
+### Internal and external buses
+
+The **internal data bus** connects the ALU with AX, BX, CX, DX, PC, IR, MAR
+and MDR inside the CPU; its paths light up in orange. The **external bus**
+runs along the middle band of the map and connects the CPU with the MMU, the
+caches, the RAM and the I/O:
+
+| Bus | Lane | Direction | Tag |
+|---|---|---|---|
+| Virtual address | `BUSX_VA` | MAR → MMU (9 bits) | `VA 080h` |
+| Address | `BUSX_DIR` | out of the MMU: physical address, or the port in `IN`/`OUT` | `PA 80h`, `Port 00h` |
+| Data | `BUSX_DATR`, `BUSX_DATW` | reads towards the CPU, writes from it | `Read 07h`, `Write 0Fh` |
+| Control | `BUSX_CTL` | `MEM_R`, `MEM_W`, `IO_R`, `IO_W` and `CLK` | `MEM_R=1  MEM_W=0  IO_R=0  IO_W=0` |
+
+Only `MEMREAD` (F2, D3 and the E2 of `LOAD`), `MEMWRITE` (the S1 of `STORE`),
+`IN` and `OUT` open an external bus cycle; every other micro-operation leaves
+it idle (dashed lane and grey tag).
+
+### Tri-state buffers
+
+Every component attached to a bus has an indicator next to its connection:
+the value in orange when its buffer is enabled (*Enable* = 1: it drives the
+bus), `Ld` in green when it loads what the bus carries (*Load* = 1), and `Z`
+in grey when it is disconnected (high impedance).
+
+| Bus | Drivers | Receivers |
+|---|---|---|
+| Internal data | PC, IR, AX, BX, CX, DX, ALU and MDR | PC, IR, AX, BX, CX, DX, MDR, TMP1 and TMP2 |
+| Address path | PC or IR | MAR |
+| Virtual address | MAR | MMU |
+| Address | MMU (in `IN`/`OUT`, the MAR with the port) | cache and RAM |
+| Data | on reads, whoever serves the access: `L1I`, `L1D`, `L2`, the RAM or the keyboard; on writes, the MDR | on reads, the MDR; on writes, the RAM, the cache if it holds the line, or the LCD |
+| Control | Control Unit | — |
+
+**Bus rules** (slide 17). After every control word the simulator checks that
+each bus has **at most one driver** and that **at most one** of `MEM_R`,
+`MEM_W`, `IO_R` and `IO_W` is active; several `Ld` at once are valid. If a
+rule is broken, the CPU halts as it does on an invalid opcode and reports the
+clashing signals (for example `bus INT: En_AX + En_BX`). No microprogram of
+the ISA breaks them; the tests inject invalid pulses to check that the CPU
+halts.
+
+---
+
+## 5. Instruction cycle and control word
+
+```mermaid
+stateDiagram-v2
+    [*] --> FETCH: LOAD or RESET
+    FETCH --> DECODE: F1 MAR ← PC · F2 MDR ← M[MAR] · F3 IR ← MDR · F4–F5 PC + 1 in the ALU
+    DECODE --> EXECUTE: D1 decodes · D2–D6 operand if the instruction takes 2 bytes
+    EXECUTE --> STORE: ALU, memory access, I/O or jump
+    STORE --> FETCH: write-back to the register or to memory
+    EXECUTE --> FETCH: jump or instruction without write-back
+    FETCH --> HALT: HLT, invalid opcode or broken bus rule
+    HALT --> [*]
+```
+
+Every instruction is split into micro-operations, **one per clock cycle**,
+grouped into the four phases required by the assignment. The Control Unit
+writes the **microprogram** of the current instruction and runs it row by
+row.
+
+| Phase | Micro-operations |
+|---|---|
+| **FETCH** | `F1 MAR ← PC` · `F2 MDR ← M[MAR]` · `F3 IR ← MDR` · the PC is incremented **in the ALU**: `F4 ALU INC` with Operand 1 = PC and Operand 2 = 1 (no flags) · `F5 PC ← ALU` |
+| **DECODE** | `D1` the Decoder interprets the opcode and tells the Sequencer. If the instruction takes 2 bytes, it fetches the operand: `D2 MAR ← PC` · `D3 MDR ← M[MAR]` · `D4 IR.op ← MDR` · `D5`–`D6` PC + 1 in the ALU |
+| **EXECUTE** | The ALU operates and updates the flags, memory is accessed (`MAR ← IR.op`, `MDR ← M[MAR]`), the I/O runs or the jump is evaluated. |
+| **STORE** | Write-back: `reg ← ALU`, `reg ← MDR` or `M[MAR] ← MDR`. |
+
+Example, `ADD AX, 05h` (2 bytes): F1–F5, D1–D6, `E1 TMP1 ← AX`,
+`E2 TMP2 ← IR.op`, `E3 ALU ADD` (Op 1 = TMP1, Op 2 = TMP2), `S1 AX ← ALU`:
+15 cycles.
+
+As on the class slide ("the PC increments itself by 1 using the ALU"),
+there is no separate incrementer: the Sequencer sets Operand 1 = PC,
+Operand 2 = 1 and Operation = `INC`, and in the next cycle the result goes
+back to the PC. That operation **does not load the flags**: if the increment
+changed ZF, a `CMP` followed by `JZ` would lose its result.
+
+### Control word
+
+On every clock pulse the Sequencer issues the **control word**
+(*micro-palabra*): a **horizontal** vector of 32 signals, one per bit, that
+enables the paths of that micro-operation. The *Control word* panel under
+the Sequencer draws it (orange for `En`, green for `Ld`, purple for the
+memory and I/O lines, blue for the ALU) and the Log sheet stores it on every
+row: in hex (column T), in binary (U) and in vertical form (V).
+
+| Micro-operation action | Active signals |
+|---|---|
+| `XFER src dst` | `En_src` + `Ld_dst`; the operand, the address (A8, IR.op) and the port leave through `En_IR` |
+| `MEMREAD` | `MEM_R` + `Ld_MDR` |
+| `MEMWRITE` | `MEM_W` + `En_MDR` |
+| `IOREAD` (`IN`) | `IO_R` + `En_KBD` + `Ld_MDR` |
+| `IOWRITE` (`OUT`) | `IO_W` + `En_MDR` + `Ld_LCD` |
+| `ALU op` | `Ld_ALU`, `ALU_OP`, `SEL_A`, `SEL_B` and `Ld_FLG`. PC + 1: `SEL_A` = `SEL_B` = 1 and `INC`, no flags; `NOT`, no flags; `CMP` = `SUB` |
+| `JMPIF` | `En_IR` + `Ld_PC` if the condition holds; none otherwise |
+| `DECODE`, `CHK`, `HALT`, `NOTA` | None: the Sequencer resolves them itself |
+
+**Specification**, from bit 31 to 0; every signal is active high:
+
+| Bit | Signal | Meaning |
+|---:|---|---|
+| 31 | `En_PC` | Drives its value: to the MAR through the address path, or onto the internal bus |
+| 30 | `Ld_PC` | Loads the data on the internal bus |
+| 29 | `Ld_MAR` | Loads the address (address path or internal bus) |
+| 28 | `MEM_R` | Memory read line of the control bus |
+| 27 | `MEM_W` | Memory write line |
+| 26 | `Ld_MDR` | Loads data: from the internal bus or from the data bus |
+| 25 | `En_MDR` | Drives its data: onto the internal bus or the data bus |
+| 24 | `Ld_IR` | Loads the opcode |
+| 23 | `Ld_IRop` | Loads the operand byte |
+| 22 | `En_IR` | Drives the operand, the address (A8, IR.op) or the port |
+| 21 | `Ld_TMP1` | Loads ALU Operand 1 |
+| 20 | `Ld_TMP2` | Loads ALU Operand 2 |
+| 19 | `SEL_A` | Operand 1 selector: 0 = TMP1, 1 = PC |
+| 18 | `SEL_B` | Operand 2 selector: 0 = TMP2, 1 = constant 1 |
+| 17 | `ALU_OP2` | ALU operation, bit 2 |
+| 16 | `ALU_OP1` | ALU operation, bit 1 |
+| 15 | `ALU_OP0` | ALU operation, bit 0 |
+| 14 | `Ld_ALU` | The ALU computes and holds the result |
+| 13 | `Ld_FLG` | The status register loads the flags |
+| 12 | `En_ALU` | The ALU drives its result onto the internal bus |
+| 11 | `Ld_AX` | AX loads |
+| 10 | `En_AX` | AX drives its value |
+| 9 | `Ld_BX` | BX loads |
+| 8 | `En_BX` | BX drives its value |
+| 7 | `Ld_CX` | CX loads |
+| 6 | `En_CX` | CX drives its value |
+| 5 | `Ld_DX` | DX loads |
+| 4 | `En_DX` | DX drives its value |
+| 3 | `IO_R` | I/O read line |
+| 2 | `IO_W` | I/O write line |
+| 1 | `En_KBD` | The keyboard drives the head of its queue onto the data bus |
+| 0 | `Ld_LCD` | The LCD latch loads the data bus |
+
+`ALU_OP` (bits 17–15): `000` ADD · `001` SUB · `010` INC · `011` DEC ·
+`100` AND · `101` OR · `110` XOR · `111` NOT.
+
+**Vertical word** (slide 17): the same pulses in 16 bits, with the fields
+`EMISOR` (driver, 4), `DESTINO` (destination, 4), `ALU` (4) and
+`MEM_R MEM_W IO_R IO_W`. Each micro-operation has at most one driver and one
+destination, so their codes are enough; decoding it gives back exactly the
+horizontal vector.
+
+| Field | Codes |
+|---|---|
+| EMISOR | 0 none · 1 PC · 2 IR · 3 MDR · 4 ALU · 5 AX · 6 BX · 7 CX · 8 DX · 9 KBD |
+| DESTINO | 0 none · 1 MAR · 2 MDR · 3 IR · 4 IR.op · 5 PC · 6 TMP1 · 7 TMP2 · 8 AX · 9 BX · 10 CX · 11 DX · 12 LCD |
+| ALU | 0 none · 1 ADD · 2 SUB · 3 INC · 4 DEC · 5 AND · 6 OR · 7 XOR · 8 NOT · 9 PC + 1 |
+
+| Micro | Operation | Horizontal | Vertical | Signals |
+|---|---|---|---|---|
+| F1 | `MAR ← PC` | `0xA0000000` | `0x1100` | `En_PC`, `Ld_MAR` |
+| F2 | `MDR ← M[MAR]` | `0x14000000` | `0x0208` | `MEM_R`, `Ld_MDR` |
+| F3 | `IR ← MDR` | `0x03000000` | `0x3300` | `En_MDR`, `Ld_IR` |
+| F4 | `ALU INC` (PC + 1) | `0x000D4000` | `0x0090` | `SEL_A`, `SEL_B`, `ALU_OP1`, `Ld_ALU` |
+| F5 | `PC ← ALU` | `0x40001000` | `0x4500` | `Ld_PC`, `En_ALU` |
+
+---
+
+## 6. Virtual memory
+
+The memory a program sees (**virtual**, 512 B) is separate from the real RAM
+(**physical**, 256 B). The MMU translates every access with the frame table
+and brings missing pages in from the swap.
+
+| Address | Bits | Fields |
+|---|:---:|---|
+| Virtual (VA) | 9 | `VPN` (bits 8–5, page 0–15) · `offset` (bits 4–0, 0–31) |
+| Physical (PA) | 8 | `PFN` (bits 7–5, frame 0–7) · `offset` (bits 4–0, 0–31) |
+
+`VPN = VA \ 32` · `offset = VA mod 32` · `PA = PFN × 32 + offset`. The offset
+is not translated: the MMU only replaces the page number with the frame
+number.
+
+**Virtual space** (16 pages × 32 B, stored in the disk's swap area):
+
+| VA | Pages | Use |
+|---|:---:|---|
+| `000h`–`0FFh` | 0–7 | Code and data. The PC is 8 bits wide, so code and jump targets live here. |
+| `100h`–`1FFh` | 8–15 | Data. Reached through the A8 bit that `LOAD` and `STORE` carry in their opcode. |
+
+**Physical RAM** (8 frames × 32 B; the matrix shows two rows per frame):
+
+| PA | Frame | Use |
+|---|:---:|---|
+| `00h`–`DFh` | 0–6 | Pageable: they hold virtual pages on demand. |
+| `E0h`–`E7h` | 7 | Keyboard queue (8 B). |
+| `E8h`–`EFh` | 7 | 8×1 LCD video buffer (8 B). |
+| `F0h`–`FFh` | 7 | Reserved. |
+
+**Frame 7 is pinned** to I/O: no page is ever assigned to it, it is never
+replaced and it is not cached. Paging has 7 frames (224 B) for 16 pages
+(512 B).
+
+**Translation.** Every CPU access (`F2`, `D3`, the `E2` of `LOAD` and the
+`S1` of `STORE`) goes through the MMU. The MMU panel shows VA, VPN, offset,
+PFN and PA in hexadecimal and binary, the computation
+`PA = PFN × 32 + offset` and the count of translations and faults.
+
+**Frame table** (MMU area): per page, `P` (present), `PFN`, `D` (dirty: only
+a write sets it), `R` (referenced), the load order (for FIFO) and the last
+use in T cycles (for LRU).
+
+Examples: `13Ah` → VPN 9, offset 26; `1FFh` → VPN 15, offset 31. With PFN 2
+and offset 5, `PA = 45h`; with PFN 6 and offset 31, `PA = DFh`.
+
+### Page faults
+
+```mermaid
+sequenceDiagram
+    participant CPU
+    participant MMU
+    participant Table as Frame table
+    participant Swap
+    participant RAM
+    participant Cache as Caches
+    CPU->>MMU: access to VA (F2, D3, E2 of LOAD or S1 of STORE)
+    MMU->>Table: looks up page VPN
+    alt P = 1
+        Table-->>MMU: PFN
+    else P = 0: page fault
+        MMU->>Table: lowest free frame (0–6) or FIFO / LRU victim
+        opt the victim has D = 1
+            RAM->>Swap: write-back of its 32 bytes
+        end
+        Swap->>RAM: the 32 bytes of the page enter the frame
+        MMU->>Table: P = 1, PFN, load order
+        MMU->>Cache: invalidates the 4 lines of the frame
+    end
+    MMU-->>CPU: PA = PFN × 32 + offset, the micro-operation resumes
+```
+
+An access to a page with `P = 0` pauses the micro-operation while the MMU
+brings the page in; the access then resumes where it was and the
+instruction finishes normally:
+
+1. The MMU panel marks the fault in red and the narration explains it.
+2. The page takes the **lowest-numbered free frame** (0–6). If none is free,
+   the victim chosen by the panel's policy (*Policy*) leaves: **FIFO**, the
+   one that entered first, or **LRU**, the one used longest ago.
+3. If the victim has `D = 1`, its 32 bytes go back to the swap first
+   (*write-back*); with `D = 0` it is simply dropped.
+4. The 32 bytes of the page are copied from the swap into the frame.
+5. The table marks the page (`P = 1`) and the caches invalidate the frame's
+   lines.
+
+With *Animar datos* each step is shown separately. The *Policy* panel counts
+evictions and write-backs; the MMU panel, translations and faults.
+
+**Virtual loader.** LOAD writes each assembled byte to its virtual address
+in the swap, together with its origin (editor row and kind: instruction
+start, operand or data). The RAM is left at `00h` and every page has
+`P = 0`, so the first fetch faults on page 0.
+
+### LOAD and RESET
+
+| Action | CPU | Swap | Table and frames 0–6 | Caches and counters | Keyboard and LCD |
+|---|---|---|---|---|---|
+| **LOAD** | Registers and PC to 0 | Cleared, then receives the assembled program | Every page with P = 0, D = 0, R = 0; frames at `00h` | Invalid and at 0 | Empty |
+| **RESET** | Registers and PC to 0 | Kept; first it receives the resident pages with D = 1 | Every page with P = 0, D = 0, R = 0; frames at `00h` | Invalid and at 0 | Empty |
+
+After LOAD or RESET execution starts cold. RESET keeps in the swap the data
+changed by the previous run, so it **does not guarantee the same fault and
+hit counts**; to repeat a run exactly, use LOAD.
+
+---
+
+## 7. Cache hierarchy
+
+```mermaid
+flowchart LR
+    CPU["CPU<br/>MAR / MDR"] -- "VA" --> MMU["MMU"]
+    MMU -- "PA" --> SEL{"PA ≥ E0h?<br/>frame 7"}
+    SEL -- "no: fetch F2, D3" --> L1I["L1I<br/>1 line × 8 B"]
+    SEL -- "no: data E2, S1" --> L1D["L1D<br/>1 line × 8 B"]
+    L1I -- "miss" --> L2["Unified L2<br/>4 lines × 8 B, LRU"]
+    L1D -- "miss" --> L2
+    L2 -- "miss: 8 B" --> RAM[("RAM<br/>frames 0–6")]
+    L1D -. "STORE: write-through" .-> RAM
+    SEL -- "yes: I/O, not cached" --> ES[("Frame 7<br/>keyboard and LCD")]
+```
+
+| Cache | Lines | Bytes | Organization | Receives |
+|---|:---:|:---:|---|---|
+| L1I | 1 | 8 | one line | instruction fetches (F2, D3) |
+| L1D | 1 | 8 | one line | data reads (E2 of `LOAD`) and writes (S1 of `STORE`) |
+| L2 | 4 | 32 | fully associative, LRU replacement | L1I and L1D misses |
+
+**Physical addresses.** The caches sit behind the MMU and use the 8-bit PA:
+tag = `PA \ 8` (bits 7–3, 5 bits) and offset within the line = `PA mod 8`
+(bits 2–0). Each line holds **V** (valid), the **tag** and its **8 bytes**;
+L2 lines also keep their last use. A hit needs `V = 1` and a matching tag. A
+32-byte frame is 4 lines.
+
+**Policies:**
+
+- **Fully associative L2 with LRU.** With 4 direct-mapped sets, code at
+  `00h` and data at `80h` would fall into the same set and evict each other
+  on every iteration. LRU is updated on every L2 access; L1 hits do not go
+  through L2.
+- **Writes: write-through without write-allocate.** Every `STORE` writes the
+  RAM. If the line is in L1D, L1I or L2, that copy is updated; if not, it
+  **is not loaded**. No line is ever dirty.
+- **Inclusive:** every L1 line is also in L2; when L2 evicts a line, it
+  invalidates it in L1I and L1D.
+- **Invalidation:** a frame that receives another page invalidates its 4
+  lines in the three caches; editing a byte in the matrix invalidates its
+  line.
+- **No caching for I/O:** an access with `PA ≥ E0h` goes straight to the RAM;
+  a queue that changes by itself can never be stale in a cache.
+- **LOAD and RESET:** all three caches are invalidated and the counters
+  reset to 0.
+
+**Reads** (fetch or `LOAD`): L1 hit → the data comes from L1. L1 miss and L2
+hit → the line goes from L2 to L1. Miss in both → L2 victim (an invalid line
+or the LRU one, which is also invalidated in L1), 8 B from the RAM into L2
+and from L2 into L1.
+
+**Panels.** L1I, L1D and L2 are shown as TAG | DATA tables (V, tag, line
+address, 8 bytes and, in L2, the LRU order and last use). On every access
+they show `HIT`, `MISS` or `-`, hits, misses, hit rate and a note on the last
+access (`D 81h: L1D MISS, L2 HIT → L2`); under L2, the traffic with the RAM.
+
+**Hand trace** (cold start; `I` = fetch, `D` = data read, `W` = write; the
+number after `@` is the step of last use in L2):
+
+| # | Access | L1I | L1D | L2 | RAM | L2 state after | L1I / L1D after |
+|---:|---|---|---|---|---|---|---|
+| 1 | `I 00h` | miss | — | miss | reads line `00h` | `00h`@1 | `00h` / — |
+| 2 | `D 80h` | — | miss | miss | reads line `80h` | `00h`@1, `80h`@2 | `00h` / `80h` |
+| 3 | `W 81h` | — | hit: writes | hit: writes | writes `81h` | `00h`@1, `80h`@3 | `00h` / `80h` |
+| 4 | `I 01h` | hit | — | — | — | same | `00h` / `80h` |
+| 5 | `D 88h` | — | miss | miss | reads line `88h` | `00h`@1, `80h`@3, `88h`@5 | `00h` / `88h` |
+| 6 | `W 90h` | — | miss | miss, not loaded | writes `90h` | same | `00h` / `88h` |
+| 7 | `D 81h` | — | miss | hit: the value written in step 3 | — | `00h`@1, `80h`@7, `88h`@5 | `00h` / `80h` |
+| 8 | `D 98h` | — | miss | miss | reads line `98h` | `00h`@1, `80h`@7, `88h`@5, `98h`@8 (full) | `00h` / `98h` |
+| 9 | `D A0h` | — | miss | miss; LRU victim `00h`, also invalidated in L1I | reads line `A0h` | `A0h`@9, `80h`@7, `88h`@5, `98h`@8 | — / `A0h` |
+| 10 | `I 02h` | miss (invalidated in step 9) | — | miss; LRU victim `88h` | reads line `00h` | `A0h`@9, `80h`@7, `00h`@10, `98h`@8 | `00h` / `A0h` |
+
+| Trace totals | Hits | Misses |
+|---|:---:|:---:|
+| L1I (3 accesses) | 1 | 2 |
+| L1D (7 accesses: 5 reads and 2 writes) | 1 | 6 |
+| L2 (9 accesses) | 2 | 7 |
+| RAM | 6 lines read (48 B) and 2 bytes written | |
+
+The tests reproduce this trace exactly.
+
+---
+
+## 8. Input/output
+
+The CPU reaches the I/O only through `IN` and `OUT`, never with `LOAD` or
+`STORE`. During those cycles the address bus carries the **port number**
+(`KBD` = `00h`, `LCD` = `01h`) and the control bus activates `IO_R` or
+`IO_W` instead of `MEM_R` or `MEM_W`. The buffers live in frame 7, so they
+are visible in the matrix.
+
+| Instruction | `E1` | `E2` | `S1` |
+|---|---|---|---|
+| `IN reg, [KBD]` | `MAR ← port KBD (00h)` | `MDR ← KBD`: `IO_R` cycle; the keyboard drives the head of its queue onto the data bus (`En_KBD` = 1) | `reg ← MDR` |
+| `OUT [LCD], reg` | `MAR ← port LCD (01h)` | `MDR ← reg` | `LCD ← MDR`: `IO_W` cycle; the LCD latch takes the data (`Ld_LCD` = 1) |
+
+Both take 1 byte (the port is implied by the opcode) and change no flag.
+
+**Keyboard.** A circular 8-byte queue at `E0h`–`E7h`: each character typed
+into the panel enters as its ASCII code. The **head** (H) is the next byte
+`IN` will read and the **tail** (T) is where the next key goes. Only
+printable ASCII (`20h`–`7Eh`) is accepted; with the queue full (8 of 8) the
+key is visibly rejected. With an empty queue, `IN` returns `00h`.
+
+**8×1 LCD.** Shows the `E8h`–`EFh` video buffer, like the data memory of an
+HD44780. Each byte the latch takes goes to the cursor position, which
+advances and wraps from `EFh` to `E8h`: ten characters `ABCDEFGHIJ` show as
+`IJCDEFGH`. It is the only output of programs.
+
+**Keyboard polling:**
+
+```asm
+espera: IN AX, [KBD]
+        CMP AX, 0
+        JZ espera       ; empty queue: read again
+```
+
+LOAD and RESET empty the queue and the video buffer (`00h`) and put the
+cursor at `E8h`.
+
+---
+
+## 9. Instruction set (ISA)
+
+Four general-purpose registers (`AX`, `BX`, `CX`, `DX`). The **high nibble of
+the opcode is the operation** and the **low nibble, the mode**:
+
+| High nibble | Operation | Low nibble | Bytes |
+|:---:|---|---|:---:|
+| `0` | `HLT` (`00h`), `NOP` (`01h`) | — | 1 |
+| `1` `3` `4` `5` `7` `8` `9` | `MOV`, `ADD`, `SUB`, `CMP`, `AND`, `OR`, `XOR` | `0`–`3`: `reg, imm` (AX, BX, CX, DX) · `4`–`F`: `reg, reg` (pair table) | 2 · 1 |
+| `2` | `LOAD` / `STORE` | bit 3: 0 = `LOAD`, 1 = `STORE` · bit 2: address bit A8 · bits 1–0: register | 2 |
+| `6` | `INC`, `DEC`, `NOT` | `0`–`3` `INC` · `4`–`7` `DEC` · `8`–`B` `NOT` (AX, BX, CX, DX) | 1 |
+| `A` | jumps | `0` `JMP` · `1` `JZ` · `2` `JNZ` · `3` `JC` · `4` `JNC` · `5` `JS` · `6` `JNS` | 2 |
+| `B` | I/O | `0`–`3` `IN reg, [KBD]` · `4`–`7` `OUT [LCD], reg` | 1 |
+
+Register codes: `AX` = 00, `BX` = 01, `CX` = 10, `DX` = 11.
+
+**`reg, reg` pairs** (destination, source):
+
+| Nibble | `4` | `5` | `6` | `7` | `8` | `9` | `A` | `B` | `C` | `D` | `E` | `F` |
+|---|---|---|---|---|---|---|---|---|---|---|---|---|
+| Destination, source | AX, BX | AX, CX | AX, DX | BX, AX | BX, CX | BX, DX | CX, AX | CX, BX | CX, DX | DX, AX | DX, BX | DX, CX |
+
+With `k = nibble − 4`, the destination is `k \ 3` and the source `k mod 3`,
+plus 1 when that value is greater than or equal to the destination.
+
+**9-bit addresses.** `LOAD` and `STORE` take 2 bytes: the operand carries the
+low 8 bits of the address and the A8 bit travels in the opcode. With A8 = 0
+(`20h`–`23h`, `28h`–`2Bh`) they reach `000h`–`0FFh`, and with A8 = 1
+(`24h`–`27h`, `2Ch`–`2Fh`) `100h`–`1FFh`; in EXECUTE,
+`E1 MAR ← (A8, IR.op)`. Jumps keep 8-bit targets.
+
+| Example | Bytes |
+|---|---|
+| `LOAD AX, [080h]` | `20 80` |
+| `LOAD CX, [1A0h]` | `26 A0` |
+| `STORE [1FFh], DX` | `2F FF` |
+| `MOV DX, CX` | `1F` |
+| `ADD BX, 05h` | `31 05` |
+| `IN AX, [KBD]` | `B0` |
+| `OUT [LCD], AX` | `B4` |
+
+**Opcodes.** 157 are defined and 99 are invalid (`02h`–`0Fh`, `6Ch`–`6Fh`,
+`A7h`–`AFh` and `B8h`–`FFh`), which halt the CPU. `HLT` is `00h`: if a
+program runs out of its code into an empty area, the CPU halts.
+
+Full table, generated from the workbook's code (`ModISA`) by
+`build\Exportar-Doc.ps1`, with the workbook's Spanish wording (*Operación*
+is the RTL operation, *Modo* the addressing mode, *cola de teclado* the
+keyboard queue, *si ZF=1* "if ZF=1"):
+
+<!-- ISA:INICIO -->
+| Opcode | Instrucción | Bytes | Operación | Flags | Modo |
+|:---:|---|:---:|---|:---:|---|
+| `00h` | `HLT` | 1 | Detiene el reloj (fin del programa) | - | implícito |
+| `01h` | `NOP` | 1 | No opera | - | implícito |
+| `10h` | `MOV AX, imm8` | 2 | AX ← imm | - | inmediato |
+| `11h` | `MOV BX, imm8` | 2 | BX ← imm | - | inmediato |
+| `12h` | `MOV CX, imm8` | 2 | CX ← imm | - | inmediato |
+| `13h` | `MOV DX, imm8` | 2 | DX ← imm | - | inmediato |
+| `14h` | `MOV AX, BX` | 1 | AX ← BX | - | registro |
+| `15h` | `MOV AX, CX` | 1 | AX ← CX | - | registro |
+| `16h` | `MOV AX, DX` | 1 | AX ← DX | - | registro |
+| `17h` | `MOV BX, AX` | 1 | BX ← AX | - | registro |
+| `18h` | `MOV BX, CX` | 1 | BX ← CX | - | registro |
+| `19h` | `MOV BX, DX` | 1 | BX ← DX | - | registro |
+| `1Ah` | `MOV CX, AX` | 1 | CX ← AX | - | registro |
+| `1Bh` | `MOV CX, BX` | 1 | CX ← BX | - | registro |
+| `1Ch` | `MOV CX, DX` | 1 | CX ← DX | - | registro |
+| `1Dh` | `MOV DX, AX` | 1 | DX ← AX | - | registro |
+| `1Eh` | `MOV DX, BX` | 1 | DX ← BX | - | registro |
+| `1Fh` | `MOV DX, CX` | 1 | DX ← CX | - | registro |
+| `20h` | `LOAD AX, [0xxh]` | 2 | AX ← M[dir] | - | directo, A8 = 0 |
+| `21h` | `LOAD BX, [0xxh]` | 2 | BX ← M[dir] | - | directo, A8 = 0 |
+| `22h` | `LOAD CX, [0xxh]` | 2 | CX ← M[dir] | - | directo, A8 = 0 |
+| `23h` | `LOAD DX, [0xxh]` | 2 | DX ← M[dir] | - | directo, A8 = 0 |
+| `24h` | `LOAD AX, [1xxh]` | 2 | AX ← M[100h + dir] | - | directo, A8 = 1 |
+| `25h` | `LOAD BX, [1xxh]` | 2 | BX ← M[100h + dir] | - | directo, A8 = 1 |
+| `26h` | `LOAD CX, [1xxh]` | 2 | CX ← M[100h + dir] | - | directo, A8 = 1 |
+| `27h` | `LOAD DX, [1xxh]` | 2 | DX ← M[100h + dir] | - | directo, A8 = 1 |
+| `28h` | `STORE [0xxh], AX` | 2 | M[dir] ← AX | - | directo, A8 = 0 |
+| `29h` | `STORE [0xxh], BX` | 2 | M[dir] ← BX | - | directo, A8 = 0 |
+| `2Ah` | `STORE [0xxh], CX` | 2 | M[dir] ← CX | - | directo, A8 = 0 |
+| `2Bh` | `STORE [0xxh], DX` | 2 | M[dir] ← DX | - | directo, A8 = 0 |
+| `2Ch` | `STORE [1xxh], AX` | 2 | M[100h + dir] ← AX | - | directo, A8 = 1 |
+| `2Dh` | `STORE [1xxh], BX` | 2 | M[100h + dir] ← BX | - | directo, A8 = 1 |
+| `2Eh` | `STORE [1xxh], CX` | 2 | M[100h + dir] ← CX | - | directo, A8 = 1 |
+| `2Fh` | `STORE [1xxh], DX` | 2 | M[100h + dir] ← DX | - | directo, A8 = 1 |
+| `30h` | `ADD AX, imm8` | 2 | AX ← AX + imm | ZF CF SF OF | inmediato |
+| `31h` | `ADD BX, imm8` | 2 | BX ← BX + imm | ZF CF SF OF | inmediato |
+| `32h` | `ADD CX, imm8` | 2 | CX ← CX + imm | ZF CF SF OF | inmediato |
+| `33h` | `ADD DX, imm8` | 2 | DX ← DX + imm | ZF CF SF OF | inmediato |
+| `34h` | `ADD AX, BX` | 1 | AX ← AX + BX | ZF CF SF OF | registro |
+| `35h` | `ADD AX, CX` | 1 | AX ← AX + CX | ZF CF SF OF | registro |
+| `36h` | `ADD AX, DX` | 1 | AX ← AX + DX | ZF CF SF OF | registro |
+| `37h` | `ADD BX, AX` | 1 | BX ← BX + AX | ZF CF SF OF | registro |
+| `38h` | `ADD BX, CX` | 1 | BX ← BX + CX | ZF CF SF OF | registro |
+| `39h` | `ADD BX, DX` | 1 | BX ← BX + DX | ZF CF SF OF | registro |
+| `3Ah` | `ADD CX, AX` | 1 | CX ← CX + AX | ZF CF SF OF | registro |
+| `3Bh` | `ADD CX, BX` | 1 | CX ← CX + BX | ZF CF SF OF | registro |
+| `3Ch` | `ADD CX, DX` | 1 | CX ← CX + DX | ZF CF SF OF | registro |
+| `3Dh` | `ADD DX, AX` | 1 | DX ← DX + AX | ZF CF SF OF | registro |
+| `3Eh` | `ADD DX, BX` | 1 | DX ← DX + BX | ZF CF SF OF | registro |
+| `3Fh` | `ADD DX, CX` | 1 | DX ← DX + CX | ZF CF SF OF | registro |
+| `40h` | `SUB AX, imm8` | 2 | AX ← AX - imm | ZF CF SF OF | inmediato |
+| `41h` | `SUB BX, imm8` | 2 | BX ← BX - imm | ZF CF SF OF | inmediato |
+| `42h` | `SUB CX, imm8` | 2 | CX ← CX - imm | ZF CF SF OF | inmediato |
+| `43h` | `SUB DX, imm8` | 2 | DX ← DX - imm | ZF CF SF OF | inmediato |
+| `44h` | `SUB AX, BX` | 1 | AX ← AX - BX | ZF CF SF OF | registro |
+| `45h` | `SUB AX, CX` | 1 | AX ← AX - CX | ZF CF SF OF | registro |
+| `46h` | `SUB AX, DX` | 1 | AX ← AX - DX | ZF CF SF OF | registro |
+| `47h` | `SUB BX, AX` | 1 | BX ← BX - AX | ZF CF SF OF | registro |
+| `48h` | `SUB BX, CX` | 1 | BX ← BX - CX | ZF CF SF OF | registro |
+| `49h` | `SUB BX, DX` | 1 | BX ← BX - DX | ZF CF SF OF | registro |
+| `4Ah` | `SUB CX, AX` | 1 | CX ← CX - AX | ZF CF SF OF | registro |
+| `4Bh` | `SUB CX, BX` | 1 | CX ← CX - BX | ZF CF SF OF | registro |
+| `4Ch` | `SUB CX, DX` | 1 | CX ← CX - DX | ZF CF SF OF | registro |
+| `4Dh` | `SUB DX, AX` | 1 | DX ← DX - AX | ZF CF SF OF | registro |
+| `4Eh` | `SUB DX, BX` | 1 | DX ← DX - BX | ZF CF SF OF | registro |
+| `4Fh` | `SUB DX, CX` | 1 | DX ← DX - CX | ZF CF SF OF | registro |
+| `50h` | `CMP AX, imm8` | 2 | flags ← AX - imm | ZF CF SF OF | inmediato |
+| `51h` | `CMP BX, imm8` | 2 | flags ← BX - imm | ZF CF SF OF | inmediato |
+| `52h` | `CMP CX, imm8` | 2 | flags ← CX - imm | ZF CF SF OF | inmediato |
+| `53h` | `CMP DX, imm8` | 2 | flags ← DX - imm | ZF CF SF OF | inmediato |
+| `54h` | `CMP AX, BX` | 1 | flags ← AX - BX | ZF CF SF OF | registro |
+| `55h` | `CMP AX, CX` | 1 | flags ← AX - CX | ZF CF SF OF | registro |
+| `56h` | `CMP AX, DX` | 1 | flags ← AX - DX | ZF CF SF OF | registro |
+| `57h` | `CMP BX, AX` | 1 | flags ← BX - AX | ZF CF SF OF | registro |
+| `58h` | `CMP BX, CX` | 1 | flags ← BX - CX | ZF CF SF OF | registro |
+| `59h` | `CMP BX, DX` | 1 | flags ← BX - DX | ZF CF SF OF | registro |
+| `5Ah` | `CMP CX, AX` | 1 | flags ← CX - AX | ZF CF SF OF | registro |
+| `5Bh` | `CMP CX, BX` | 1 | flags ← CX - BX | ZF CF SF OF | registro |
+| `5Ch` | `CMP CX, DX` | 1 | flags ← CX - DX | ZF CF SF OF | registro |
+| `5Dh` | `CMP DX, AX` | 1 | flags ← DX - AX | ZF CF SF OF | registro |
+| `5Eh` | `CMP DX, BX` | 1 | flags ← DX - BX | ZF CF SF OF | registro |
+| `5Fh` | `CMP DX, CX` | 1 | flags ← DX - CX | ZF CF SF OF | registro |
+| `60h` | `INC AX` | 1 | AX ← AX + 1 | ZF SF OF | registro |
+| `61h` | `INC BX` | 1 | BX ← BX + 1 | ZF SF OF | registro |
+| `62h` | `INC CX` | 1 | CX ← CX + 1 | ZF SF OF | registro |
+| `63h` | `INC DX` | 1 | DX ← DX + 1 | ZF SF OF | registro |
+| `64h` | `DEC AX` | 1 | AX ← AX - 1 | ZF SF OF | registro |
+| `65h` | `DEC BX` | 1 | BX ← BX - 1 | ZF SF OF | registro |
+| `66h` | `DEC CX` | 1 | CX ← CX - 1 | ZF SF OF | registro |
+| `67h` | `DEC DX` | 1 | DX ← DX - 1 | ZF SF OF | registro |
+| `68h` | `NOT AX` | 1 | AX ← NOT AX | - | registro |
+| `69h` | `NOT BX` | 1 | BX ← NOT BX | - | registro |
+| `6Ah` | `NOT CX` | 1 | CX ← NOT CX | - | registro |
+| `6Bh` | `NOT DX` | 1 | DX ← NOT DX | - | registro |
+| `70h` | `AND AX, imm8` | 2 | AX ← AX AND imm | ZF CF SF OF | inmediato |
+| `71h` | `AND BX, imm8` | 2 | BX ← BX AND imm | ZF CF SF OF | inmediato |
+| `72h` | `AND CX, imm8` | 2 | CX ← CX AND imm | ZF CF SF OF | inmediato |
+| `73h` | `AND DX, imm8` | 2 | DX ← DX AND imm | ZF CF SF OF | inmediato |
+| `74h` | `AND AX, BX` | 1 | AX ← AX AND BX | ZF CF SF OF | registro |
+| `75h` | `AND AX, CX` | 1 | AX ← AX AND CX | ZF CF SF OF | registro |
+| `76h` | `AND AX, DX` | 1 | AX ← AX AND DX | ZF CF SF OF | registro |
+| `77h` | `AND BX, AX` | 1 | BX ← BX AND AX | ZF CF SF OF | registro |
+| `78h` | `AND BX, CX` | 1 | BX ← BX AND CX | ZF CF SF OF | registro |
+| `79h` | `AND BX, DX` | 1 | BX ← BX AND DX | ZF CF SF OF | registro |
+| `7Ah` | `AND CX, AX` | 1 | CX ← CX AND AX | ZF CF SF OF | registro |
+| `7Bh` | `AND CX, BX` | 1 | CX ← CX AND BX | ZF CF SF OF | registro |
+| `7Ch` | `AND CX, DX` | 1 | CX ← CX AND DX | ZF CF SF OF | registro |
+| `7Dh` | `AND DX, AX` | 1 | DX ← DX AND AX | ZF CF SF OF | registro |
+| `7Eh` | `AND DX, BX` | 1 | DX ← DX AND BX | ZF CF SF OF | registro |
+| `7Fh` | `AND DX, CX` | 1 | DX ← DX AND CX | ZF CF SF OF | registro |
+| `80h` | `OR AX, imm8` | 2 | AX ← AX OR imm | ZF CF SF OF | inmediato |
+| `81h` | `OR BX, imm8` | 2 | BX ← BX OR imm | ZF CF SF OF | inmediato |
+| `82h` | `OR CX, imm8` | 2 | CX ← CX OR imm | ZF CF SF OF | inmediato |
+| `83h` | `OR DX, imm8` | 2 | DX ← DX OR imm | ZF CF SF OF | inmediato |
+| `84h` | `OR AX, BX` | 1 | AX ← AX OR BX | ZF CF SF OF | registro |
+| `85h` | `OR AX, CX` | 1 | AX ← AX OR CX | ZF CF SF OF | registro |
+| `86h` | `OR AX, DX` | 1 | AX ← AX OR DX | ZF CF SF OF | registro |
+| `87h` | `OR BX, AX` | 1 | BX ← BX OR AX | ZF CF SF OF | registro |
+| `88h` | `OR BX, CX` | 1 | BX ← BX OR CX | ZF CF SF OF | registro |
+| `89h` | `OR BX, DX` | 1 | BX ← BX OR DX | ZF CF SF OF | registro |
+| `8Ah` | `OR CX, AX` | 1 | CX ← CX OR AX | ZF CF SF OF | registro |
+| `8Bh` | `OR CX, BX` | 1 | CX ← CX OR BX | ZF CF SF OF | registro |
+| `8Ch` | `OR CX, DX` | 1 | CX ← CX OR DX | ZF CF SF OF | registro |
+| `8Dh` | `OR DX, AX` | 1 | DX ← DX OR AX | ZF CF SF OF | registro |
+| `8Eh` | `OR DX, BX` | 1 | DX ← DX OR BX | ZF CF SF OF | registro |
+| `8Fh` | `OR DX, CX` | 1 | DX ← DX OR CX | ZF CF SF OF | registro |
+| `90h` | `XOR AX, imm8` | 2 | AX ← AX XOR imm | ZF CF SF OF | inmediato |
+| `91h` | `XOR BX, imm8` | 2 | BX ← BX XOR imm | ZF CF SF OF | inmediato |
+| `92h` | `XOR CX, imm8` | 2 | CX ← CX XOR imm | ZF CF SF OF | inmediato |
+| `93h` | `XOR DX, imm8` | 2 | DX ← DX XOR imm | ZF CF SF OF | inmediato |
+| `94h` | `XOR AX, BX` | 1 | AX ← AX XOR BX | ZF CF SF OF | registro |
+| `95h` | `XOR AX, CX` | 1 | AX ← AX XOR CX | ZF CF SF OF | registro |
+| `96h` | `XOR AX, DX` | 1 | AX ← AX XOR DX | ZF CF SF OF | registro |
+| `97h` | `XOR BX, AX` | 1 | BX ← BX XOR AX | ZF CF SF OF | registro |
+| `98h` | `XOR BX, CX` | 1 | BX ← BX XOR CX | ZF CF SF OF | registro |
+| `99h` | `XOR BX, DX` | 1 | BX ← BX XOR DX | ZF CF SF OF | registro |
+| `9Ah` | `XOR CX, AX` | 1 | CX ← CX XOR AX | ZF CF SF OF | registro |
+| `9Bh` | `XOR CX, BX` | 1 | CX ← CX XOR BX | ZF CF SF OF | registro |
+| `9Ch` | `XOR CX, DX` | 1 | CX ← CX XOR DX | ZF CF SF OF | registro |
+| `9Dh` | `XOR DX, AX` | 1 | DX ← DX XOR AX | ZF CF SF OF | registro |
+| `9Eh` | `XOR DX, BX` | 1 | DX ← DX XOR BX | ZF CF SF OF | registro |
+| `9Fh` | `XOR DX, CX` | 1 | DX ← DX XOR CX | ZF CF SF OF | registro |
+| `A0h` | `JMP dir` | 2 | PC ← dir | - | salto directo |
+| `A1h` | `JZ dir` | 2 | si ZF=1: PC ← dir | - | salto directo |
+| `A2h` | `JNZ dir` | 2 | si ZF=0: PC ← dir | - | salto directo |
+| `A3h` | `JC dir` | 2 | si CF=1: PC ← dir | - | salto directo |
+| `A4h` | `JNC dir` | 2 | si CF=0: PC ← dir | - | salto directo |
+| `A5h` | `JS dir` | 2 | si SF=1: PC ← dir | - | salto directo |
+| `A6h` | `JNS dir` | 2 | si SF=0: PC ← dir | - | salto directo |
+| `B0h` | `IN AX, [KBD]` | 1 | AX ← cola de teclado | - | E/S (puerto KBD) |
+| `B1h` | `IN BX, [KBD]` | 1 | BX ← cola de teclado | - | E/S (puerto KBD) |
+| `B2h` | `IN CX, [KBD]` | 1 | CX ← cola de teclado | - | E/S (puerto KBD) |
+| `B3h` | `IN DX, [KBD]` | 1 | DX ← cola de teclado | - | E/S (puerto KBD) |
+| `B4h` | `OUT [LCD], AX` | 1 | LCD ← AX | - | E/S (puerto LCD) |
+| `B5h` | `OUT [LCD], BX` | 1 | LCD ← BX | - | E/S (puerto LCD) |
+| `B6h` | `OUT [LCD], CX` | 1 | LCD ← CX | - | E/S (puerto LCD) |
+| `B7h` | `OUT [LCD], DX` | 1 | LCD ← DX | - | E/S (puerto LCD) |
+<!-- ISA:FIN -->
+
+---
+
+## 10. Assembler
+
+A **two-pass** assembler (the first pass computes addresses and labels, the
+second resolves operands and writes the bytes).
+
+```
+[label:] instruction [operand[, operand]] [; comment]
+```
+
+- Registers: `AX`, `BX`, `CX` and `DX`, reserved names.
+- Numbers: `12` (decimal), `0Ch` or `0x0C` (hexadecimal), `1010b` (binary),
+  `-1` (two's complement).
+- Memory: `[80h]`, `[1A0h]` or `[label]`, anywhere in the `000h`–`1FFh`
+  virtual space; from `100h` on, the assembler sets the A8 bit in the
+  opcode.
+- Jump targets and instructions: `000h`–`0FFh` (the PC is 8 bits wide).
+- Directives: `ORG n` (continue at address `n`, up to `1FFh`) and
+  `DB a, b, …` (data bytes).
+- x86 aliases: `MOV reg, [addr]` = `LOAD`, `MOV [addr], reg` = `STORE`,
+  `JE` = `JZ`, `JNE` = `JNZ`.
+- I/O: `IN reg, [KBD]` and `OUT [LCD], reg`; `KBD` and `LCD` are reserved
+  names.
+
+Detected errors: unknown instruction, unsupported operand combination (for
+example `MOV CX, CX`), `INC`, `DEC` or `NOT` without a register, reserved name
+used as a label, value that does not fit in 8 bits, repeated or undefined
+label (labels are case-insensitive), overlapping bytes, address outside
+`000h`–`1FFh`, and code or jump outside `000h`–`0FFh`.
+
+---
+
+## 11. Catalog programs and traces
+
+The disk **catalog** stores the workbook's programs and the user's own
+(`Save as`). The built-in ones:
+
+| Program | What it shows |
+|---|---|
+| 1. Multiplicación por sumas sucesivas | Loop with `CMP` + `JZ` (trace below) |
+| 2. c = a + b | The example from the *Conexión con C++ y ASM* slide |
+| 3. Mayor de dos números | `CMP` + `JC` |
+| 4. Cuenta regresiva | Loop with `JNZ` |
+| 5. Fibonacci hasta desbordar 8 bits | `JC`; ends at 233 |
+| Programa 1 · A x B con CX y DX (desborde) | The four registers, a loop and overflow (`CF`) |
+| Programa 2 · Eco del teclado en el LCD | Polling with `IN`, echo with `OUT` and the 8-byte queue |
+| Programa 3 · Fallos de página y caché (FIFO/LRU) | More pages than frames: replacement, write-back and caches |
+
+The last three are the programs required by the assignment. The automated
+tests load them by name and check their results and that the bus rules hold
+on every run.
+
+### Repeated-addition multiplication (example 1)
+
+`PROD = NUM1 × NUM2` with `NUM1 = 5` and `NUM2 = 3`: a loop that subtracts 1
+from `NUM2` and adds `NUM1` to the product until `NUM2` reaches zero.
+
+```asm
+        MOV AX, 0          ; 00: 10 00   partial product = 0
+        STORE [PROD], AX   ; 02: 28 82
+bucle:  LOAD BX, [NUM2]    ; 04: 21 81   BX = turns left
+        CMP BX, 0          ; 06: 51 00   ZF = 1 when it reaches 0
+        JZ fin             ; 08: A1 16
+        DEC BX             ; 0A: 65
+        STORE [NUM2], BX   ; 0B: 29 81
+        LOAD AX, [PROD]    ; 0D: 20 82
+        LOAD BX, [NUM1]    ; 0F: 21 80
+        ADD AX, BX         ; 11: 34      PROD = PROD + NUM1
+        STORE [PROD], AX   ; 12: 28 82
+        JMP bucle          ; 14: A0 04
+fin:    HLT                ; 16: 00
+
+        ORG 80h            ; data
+NUM1:   DB 5               ; 80: 05
+NUM2:   DB 3               ; 81: 03
+PROD:   DB 0               ; 82: 00  -> ends at 0Fh (15)
+```
+
+Register trace at the end of each instruction, generated by running the
+program in the workbook (`build\Exportar-Doc.ps1`; *Ciclos* = clock cycles,
+*Efecto* = effect, *salta a* = jumps to, *solo flags* = flags only):
+
+<!-- TRAZA:INICIO -->
+| # | Dir | Instrucción | Ciclos | PC | AX | BX | ZF | CF | SF | OF | Efecto |
+|---:|:---:|---|:---:|:---:|:---:|:---:|:---:|:---:|:---:|:---:|---|
+| 1 | `00h` | `MOV AX, 00h` | 13 | 02h | 0 | 0 | 0 | 0 | 0 | 0 | - |
+| 2 | `02h` | `STORE [082h], AX` | 14 | 04h | 0 | 0 | 0 | 0 | 0 | 0 | M[082h] = 00h |
+| 3 | `04h` | `LOAD BX, [081h]` | 14 | 06h | 0 | 3 | 0 | 0 | 0 | 0 | BX = M[081h] |
+| 4 | `06h` | `CMP BX, 00h` | 15 | 08h | 0 | 3 | 0 | 0 | 0 | 0 | solo flags |
+| 5 | `08h` | `JZ 16h` | 14 | 0Ah | 0 | 3 | 0 | 0 | 0 | 0 | no salta |
+| 6 | `0Ah` | `DEC BX` | 9 | 0Bh | 0 | 2 | 0 | 0 | 0 | 0 | - |
+| 7 | `0Bh` | `STORE [081h], BX` | 14 | 0Dh | 0 | 2 | 0 | 0 | 0 | 0 | M[081h] = 02h |
+| 8 | `0Dh` | `LOAD AX, [082h]` | 14 | 0Fh | 0 | 2 | 0 | 0 | 0 | 0 | AX = M[082h] |
+| 9 | `0Fh` | `LOAD BX, [080h]` | 14 | 11h | 0 | 5 | 0 | 0 | 0 | 0 | BX = M[080h] |
+| 10 | `11h` | `ADD AX, BX` | 10 | 12h | 5 | 5 | 0 | 0 | 0 | 0 | - |
+| 11 | `12h` | `STORE [082h], AX` | 14 | 14h | 5 | 5 | 0 | 0 | 0 | 0 | M[082h] = 05h |
+| 12 | `14h` | `JMP 04h` | 13 | 04h | 5 | 5 | 0 | 0 | 0 | 0 | salta a 04h |
+| 13 | `04h` | `LOAD BX, [081h]` | 14 | 06h | 5 | 2 | 0 | 0 | 0 | 0 | BX = M[081h] |
+| 14 | `06h` | `CMP BX, 00h` | 15 | 08h | 5 | 2 | 0 | 0 | 0 | 0 | solo flags |
+| 15 | `08h` | `JZ 16h` | 14 | 0Ah | 5 | 2 | 0 | 0 | 0 | 0 | no salta |
+| 16 | `0Ah` | `DEC BX` | 9 | 0Bh | 5 | 1 | 0 | 0 | 0 | 0 | - |
+| 17 | `0Bh` | `STORE [081h], BX` | 14 | 0Dh | 5 | 1 | 0 | 0 | 0 | 0 | M[081h] = 01h |
+| 18 | `0Dh` | `LOAD AX, [082h]` | 14 | 0Fh | 5 | 1 | 0 | 0 | 0 | 0 | AX = M[082h] |
+| 19 | `0Fh` | `LOAD BX, [080h]` | 14 | 11h | 5 | 5 | 0 | 0 | 0 | 0 | BX = M[080h] |
+| 20 | `11h` | `ADD AX, BX` | 10 | 12h | 10 | 5 | 0 | 0 | 0 | 0 | - |
+| 21 | `12h` | `STORE [082h], AX` | 14 | 14h | 10 | 5 | 0 | 0 | 0 | 0 | M[082h] = 0Ah |
+| 22 | `14h` | `JMP 04h` | 13 | 04h | 10 | 5 | 0 | 0 | 0 | 0 | salta a 04h |
+| 23 | `04h` | `LOAD BX, [081h]` | 14 | 06h | 10 | 1 | 0 | 0 | 0 | 0 | BX = M[081h] |
+| 24 | `06h` | `CMP BX, 00h` | 15 | 08h | 10 | 1 | 0 | 0 | 0 | 0 | solo flags |
+| 25 | `08h` | `JZ 16h` | 14 | 0Ah | 10 | 1 | 0 | 0 | 0 | 0 | no salta |
+| 26 | `0Ah` | `DEC BX` | 9 | 0Bh | 10 | 0 | 1 | 0 | 0 | 0 | - |
+| 27 | `0Bh` | `STORE [081h], BX` | 14 | 0Dh | 10 | 0 | 1 | 0 | 0 | 0 | M[081h] = 00h |
+| 28 | `0Dh` | `LOAD AX, [082h]` | 14 | 0Fh | 10 | 0 | 1 | 0 | 0 | 0 | AX = M[082h] |
+| 29 | `0Fh` | `LOAD BX, [080h]` | 14 | 11h | 10 | 5 | 1 | 0 | 0 | 0 | BX = M[080h] |
+| 30 | `11h` | `ADD AX, BX` | 10 | 12h | 15 | 5 | 0 | 0 | 0 | 0 | - |
+| 31 | `12h` | `STORE [082h], AX` | 14 | 14h | 15 | 5 | 0 | 0 | 0 | 0 | M[082h] = 0Fh |
+| 32 | `14h` | `JMP 04h` | 13 | 04h | 15 | 5 | 0 | 0 | 0 | 0 | salta a 04h |
+| 33 | `04h` | `LOAD BX, [081h]` | 14 | 06h | 15 | 0 | 0 | 0 | 0 | 0 | BX = M[081h] |
+| 34 | `06h` | `CMP BX, 00h` | 15 | 08h | 15 | 0 | 1 | 0 | 0 | 0 | solo flags |
+| 35 | `08h` | `JZ 16h` | 14 | 16h | 15 | 0 | 1 | 0 | 0 | 0 | ZF=1: salta a 16h |
+| 36 | `16h` | `HLT` | 7 | 17h | 15 | 0 | 1 | 0 | 0 | 0 | fin |
+
+Total: 36 instrucciones, 470 ciclos de reloj.
+<!-- TRAZA:FIN -->
+
+### Program 1 · A x B with CX and DX (overflow)
+
+`PROD = A × B` by repeated addition: `AX = A`, `BX = B`, `CX` = turns done
+and `DX` = product. If an addition goes past 255 it jumps out with `JC`:
+`PROD` keeps the sum modulo 256, `DESB = 1` and `CF = 1`.
+
+```asm
+        LOAD AX, [A]       ; AX = A
+        LOAD BX, [B]       ; BX = B (turns)
+        MOV CX, 0          ; CX = turns done
+        MOV DX, 0          ; DX = product
+bucle:  CMP CX, BX         ; ZF = 1 if CX = B
+        JZ fin
+        ADD DX, AX         ; CF = 1 if it goes past 255
+        JC desborde
+        INC CX             ; INC leaves CF unchanged
+        JMP bucle
+desborde: MOV AX, 1        ; MOV changes no flag
+        STORE [DESB], AX
+fin:    STORE [PROD], DX
+        HLT
+
+        ORG 80h
+A:      DB 12
+B:      DB 10
+PROD:   DB 0
+DESB:   DB 0
+```
+
+| Input | Result at `HLT` |
+|---|---|
+| `A = 12`, `B = 10` | `AX = 12`, `BX = 10`, `CX = 10`, `DX = 120`; `PROD = 120`, `DESB = 0`, `CF = 0` |
+| `A = 30`, `B = 10` (30 written to `080h` after LOAD) | the ninth addition gives 270: `AX = 1`, `CX = 8`, `DX = 14`; `PROD = 14`, `DESB = 1`, `CF = 1` |
+
+### Program 2 · Keyboard echo on the LCD
+
+Reads `CANT` keys from the keyboard queue and echoes them on the LCD. `IN`
+returns `00h` on an empty queue and sets no flag, so `CMP` + `JZ` keep
+waiting.
+
+```asm
+        LOAD CX, [CANT]    ; CX = keys to read
+espera: IN AX, [KBD]       ; 00h if the queue is empty
+        CMP AX, 0
+        JZ espera          ; empty: keep waiting
+        OUT [LCD], AX      ; echo on the LCD
+        DEC CX             ; ZF = 1 when done
+        JNZ espera
+        HLT
+
+        ORG 80h
+CANT:   DB 8
+```
+
+- **8 keys** (`ABCDEFGH` in the queue): the LCD shows `ABCDEFGH`, the cursor
+  wraps back to `E8h` and the queue ends empty.
+- **9 keys** (`CANT = 9`): typing `ABCDEFGHI` into the empty queue lets 8 in
+  and visibly rejects the ninth (`Queue full (8 of 8)`). The program echoes
+  the 8 and keeps waiting; the ninth is typed again once there is room and
+  appears at LCD position 0 (`IBCDEFGH`).
+
+### Program 3 · Page faults and cache misses (#30)
+
+From the catalog: *Programa 3 · Fallos de página y caché (FIFO/LRU)*. It
+walks twice over 8 virtual pages (code in page 0 and data in pages 1–6 and
+8) with only 7 pageable frames, so frames must be replaced. Page 4 is
+written (`STORE`), so one victim goes back to the swap. With FIFO the code
+page, which entered first, is evicted as well and has to be brought back.
+LRU keeps it because every fetch uses it.
+
+```asm
+        MOV CX, 2          ; 00   two turns
+vuelta: LOAD AX, [020h]    ; 02   page 1
+        LOAD BX, [021h]    ; 04   same line: L1D hits
+        LOAD AX, [040h]    ; 06   page 2
+        LOAD AX, [060h]    ; 08   page 3
+        STORE [080h], BX   ; 0A   page 4 (D = 1)
+        LOAD AX, [0A0h]    ; 0C   page 5
+        LOAD AX, [0C0h]    ; 0E   page 6: the 7 frames are full
+        LOAD AX, [100h]    ; 10   page 8: a page must be replaced
+        DEC CX             ; 12
+        JNZ vuelta         ; 13
+        HLT                ; 15
+```
+
+Data: `020h` = 11h, `021h` = 22h, `040h` = 33h, `060h` = 44h,
+`0A0h` = 55h, `0C0h` = 66h and `100h` = 77h. At the end, AX = 77h,
+BX = 22h, CX = 0 and `M[080h]` = 22h.
+
+**Accesses.** Each `LOAD` or `STORE` makes 3 (opcode, operand and data),
+`DEC` 1 and `JNZ` 2, so one turn adds up to 27 accesses. With `MOV CX, 2`
+(2) and `HLT` (1) there are 57 accesses and 57 translations: 41 instruction
+fetches, 14 data reads and 2 writes.
+
+**Page faults** (lowest-numbered free frame; if none is free, the policy's
+victim):
+
+| Turn | FIFO | LRU |
+|---|---|---|
+| 1 | P0–P6 enter M0–M6 (7 faults, no eviction). P8 → M0, evicts P0 (the oldest). The fetch of `DEC` (`012h`) faults: P0 → M1, evicts P1 | P0–P6 enter M0–M6. P8 → M1, evicts P1 (P0 was just used by the fetch) |
+| 2 | P1 → M2 (P2 leaves), P2 → M3 (P3 leaves), P3 → M4 (P4 leaves, dirty: write-back), P4 → M5 (P5 leaves), P5 → M6 (P6 leaves), P6 → M0 (P8 leaves), P8 → M1 (P0 leaves) and once more P0 → M2 at `012h` (P1 leaves) | P1 → M2 (P2 leaves), P2 → M3 (P3 leaves), P3 → M4 (P4 leaves, dirty: write-back), P4 → M5 (P5 leaves), P5 → M6 (P6 leaves), P6 → M1 (P8 leaves), P8 → M2 (P1 leaves) |
+| **Total** | **17 faults, 10 evictions, 1 write-back** | **15 faults, 8 evictions, 1 write-back** |
+
+**Caches** (hits/misses; rules of the [cache hierarchy](#7-cache-hierarchy)).
+Every page entering a frame invalidates that frame's lines, so no data is
+ever found again in L2:
+- **L1I:** the code takes lines `00h`, `08h` and `10h`, and each turn enters
+  all three: 3 misses per turn. With FIFO, in addition, P8 enters the code's
+  frame, line `10h` is invalidated and the fetch of `012h` misses again: one
+  more miss per turn. FIFO gives **33/8** and LRU **35/6** over 41 fetches.
+- **L1D:** 16 accesses (14 reads and 2 writes). Only `021h` hits, right after
+  `020h` in the same line, once per turn: **2/14** with both policies.
+- **L2:** receives every L1 read miss and every write. With FIFO,
+  8 + 12 + 2 = 22; with LRU, 6 + 12 + 2 = 20. No access hits: data lines are
+  invalidated when their frame changes, and the code's line `00h` has
+  already left L2 by LRU when the loop comes back. **0/22** and **0/20**.
+- **RAM:** one line read per L2 read miss (20 with FIFO and 18 with LRU) and
+  2 bytes written (write-through).
+
+| After LOAD | Faults | Evictions | Write-back | L1I | L1D | L2 | RAM (lines / bytes) |
+|---|:---:|:---:|:---:|:---:|:---:|:---:|:---:|
+| FIFO | 17 | 10 | 1 | 33/8 | 2/14 | 0/22 | 20 / 2 |
+| LRU | 15 | 8 | 1 | 35/6 | 2/14 | 0/20 | 18 / 2 |
+
+Every measurement starts with LOAD: RESET keeps in the swap what the
+previous turn wrote and does not repeat the same starting data. Section 30
+of `Verificar.ps1` loads the program, runs it with each policy and compares
+these counters, and also checks the bus rules of #15 (0 violations).
+
+---
+
+## 12. System console
+
+Next to the keyboard and the LCD there is a black console with 19 visible
+lines and a 400-line history. The command is typed after the `>` and runs
+with **Enter** or **Send**. Colors: **green** for the command and success,
+**cyan** for information, **amber** for warnings and **red** for errors.
+
+Every command calls the same routine as its button or panel (STEP, RUN,
+RESET, the catalog, the keyboard queue) and says what it did and where to
+look. The LCD remains the output of programs.
+
+| Command | Alias | Arguments | What it does |
+|---|---|---|---|
+| `AYUDA` | `HELP` | | lists the commands |
+| `LIMPIAR` | `CLEAR` | | clears the console |
+| `ESTADO` | `STATUS` | | CPU and program state |
+| `CATALOGO` | `CATALOG` | | disk programs: `[n]` and the chosen one with `*` |
+| `ABRIR` | `OPEN` | `n` | opens program `n` (or by name) in the editor |
+| `VERIFICAR` | `VERIFY` | | assembles the editor without loading it |
+| `CARGAR` | `LOAD` | | loads the chosen program into the virtual pages |
+| `PASO` | `STEP` | `[n]` | `n` micro-operations (STEP) |
+| `INSTR` | `INSTR` | | one whole instruction (STEP INSTR) |
+| `EJECUTAR` | `RUN` | | the program until `HLT` or PAUSE (RUN) |
+| `PAUSA` | `PAUSE` | | stops a running RUN |
+| `RESET` | `RESET` | | registers and PC to zero (RESET) |
+| `REG` | `REGS` | | registers and flags |
+| `MEM` | `MEM` | `addr [n]` | `n` bytes from virtual address `addr` |
+| `PAGINAS` | `PAGES` | | pages in RAM, frames and MMU counters |
+| `CACHE` | `CACHE` | | lines and counters of L1I, L1D and L2 |
+| `TECLA` | `KEY` | `text` | types the text into the keyboard queue (8 B) |
+
+`TECLA abc` leaves `61 62 63` at `E0h`–`E2h`; anything that does not fit in
+the queue, or is not printable ASCII, is shown in red with the reason.
+
+---
+
+## 13. Build and test
+
+Requirements: Excel for Windows with *Trust access to the VBA project object
+model* enabled (Options → Trust Center → Macro Settings). Close the `.xlsm`
+before regenerating it.
+
+```powershell
+powershell -ExecutionPolicy Bypass -File build\Generar-Simulador.ps1
+powershell -ExecutionPolicy Bypass -File build\Verificar.ps1
+powershell -ExecutionPolicy Bypass -File build\Exportar-Doc.ps1
+```
+
+- `Generar-Simulador.ps1` builds the workbook from `vba/` and `build/`.
+- `Verificar.ps1` groups the tests into numbered sections: ALU and flags,
+  assembler, examples, virtual memory, MMU, page faults, caches, buses,
+  control word, I/O, catalog, programs 1–3, console, matrix formats and the
+  Teoria sheet, among others. If any test fails, it exits with code 1.
+- `Exportar-Doc.ps1` regenerates, from the workbook, the ISA table and the
+  example 1 trace in `README.md` and `README_EN.md`.
+- `Comprobar-Layout.ps1` checks the map geometry without opening Excel.
+
+### Workbook integration rule
+
+`SimuladorCPU8bits.xlsm` is a **generated binary** file: it is built from
+`vba/` and `build/`, and Git cannot merge two different versions of it.
+
+1. **`feature/` and `bugfix/` branches carry text sources only** (`vba/`,
+   `build/`, `docs/`, `imgs/` and the READMEs), never the `.xlsm`.
+2. **To view or test a branch, generate a preview outside the repository**,
+   which is not versioned:
+
+   ```powershell
+   powershell -ExecutionPolicy Bypass -File build\Generar-Simulador.ps1 -Salida "$env:TEMP\SimuladorCPU8bits-preview.xlsm"
+   powershell -ExecutionPolicy Bypass -File build\Verificar.ps1 -Libro "$env:TEMP\SimuladorCPU8bits-preview.xlsm"
+   ```
+
+3. **Only the integrator regenerates the repository's workbook**, Leonardo
+   ([@Duranzzz](https://github.com/Duranzzz)), when preparing each release:
+   he opens `release/<version>` from `develop`, generates the workbook and
+   verifies it. The workbook is committed only if `Verificar.ps1` finishes
+   without failures, and the `release` branch is merged into `main` and back
+   into `develop` through PRs.
+4. **A conflict on the `.xlsm` is never solved by picking one copy**: the
+   workbook is regenerated from the merged sources.
+
+### Repository layout
+
+```
+SimuladorCPU8bits.xlsm     The simulator (generated workbook; see the integration rule)
+README.md · README_EN.md   This documentation, in Spanish and English
+docs/MANUAL.md             User manual
+imgs/                      Team logo
+build/
+├── Layout.ps1             System map: zones, panels, views and wiring
+├── Generar-Simulador.ps1  Builds the whole workbook
+├── Verificar.ps1          Tests, by section
+├── Exportar-Doc.ps1       Regenerates the ISA table and trace in the READMEs
+├── Comprobar-Layout.ps1   Map geometry, without Excel
+├── Comprobar-Paleta.ps1   Palette against the logo, and contrast
+├── Captura.ps1            PNG image of a sheet or range
+├── Emitir-Svg.ps1         SVG preview of the map
+├── Probar-Vba.ps1         Reloads only the VBA into a generated workbook
+├── Diagnosticar-Vba.ps1   Finds the module that breaks compilation
+├── Pdf-A-Png.ps1          Rasterizes a PDF (used by Captura.ps1)
+└── Comun.ps1              Dedicated Excel instance and utilities
+vba/
+├── ModISA.bas             Instruction table (decoding ROM)
+├── ModCPU.bas             Registers, flags and ALU
+├── ModSecuenciador.bas    Control Unit: microprograms and log
+├── ModControl.bas         Control word and bus rules
+├── ModBus.bas             External bus and tri-state buffers
+├── ModAcceso.bas          Access interface: MMU, cache and RAM
+├── ModVirtual.bas         Swap, frame table, MMU and page faults
+├── ModCache.bas           L1I, L1D and L2 caches and their panels
+├── ModMemoria.bas         RAM in 8 frames: matrix, formats and inspector
+├── ModES.bas              Keyboard and LCD
+├── ModEnsamblador.bas     Two-pass assembler
+├── ModCatalogo.bas        Disk program catalog
+├── ModConsola.bas         System console
+├── ModEditor.bas          Editor colors
+├── ModAnimacion.bas       Buses, travelling data and speed
+├── ModVista.bas           Map views and follow-the-action
+├── ModInterfaz.bas        Buttons, Teoria sheet and test API
+├── ModUtil.bas            Formats and text
+├── HojaSimulador.cls.txt  Sheet events
+└── ThisWorkbook.cls.txt   Workbook events
+```
+
+---
+
+## 14. Project management
+
+**Kanban.** Tasks live on the [board](https://github.com/users/Duranzzz/projects/7)
+in GitHub Projects, with the columns *Backlog*, *To Do*, *In Progress*,
+*In Review / Testing* and *Done*. Each task is an issue with a description,
+objective, acceptance criteria, tests, owner, priority, estimate and
+milestone.
+
+**Gitflow.**
+
+```mermaid
+gitGraph
+    commit id: "First Partial"
+    branch develop
+    checkout develop
+    branch feature/user/topic
+    checkout feature/user/topic
+    commit id: "task"
+    checkout develop
+    merge feature/user/topic id: "reviewed PR"
+    branch release/version
+    checkout release/version
+    commit id: "generated and verified workbook"
+    checkout main
+    merge release/version id: "delivery"
+    checkout develop
+    merge release/version id: "merge-back"
+```
+
+- `main` holds the deliveries and `develop` integrates the work.
+- Each task is developed on its own branch, `feature/<user>/<topic>` or, for
+  fixes, `bugfix/<user>/<topic>`, and returns to `develop` through a **Pull
+  Request reviewed by another team member**.
+- Each release is prepared on `release/<version>`, the only branch where the
+  workbook is regenerated.
+- Commits follow the `type(scope): description` format (`feat`, `fix`,
+  `docs`, `test`, `chore`…) and reference their issue.
+
+---
+
+## 15. Design decisions
+
+- **The class slide as the base, English names.** The diagram follows the
+  layout of the class slide, but components use their English technical
+  names (`MAR`, `MDR`, `Decoder`, `Sequencer`…); the table in
+  [section 4](#4-architecture) and the Teoria sheet give the equivalence. On
+  the slide RDM is the **address** register and RIM the **data** register;
+  the video's audio swaps them at one point, and here the slide is
+  followed, consistent with `RDM ← C.P.` and `RIM ← M(RDM)`.
+- **Internal data bus.** With four general-purpose registers, the ALU and
+  the MDR, point-to-point buses became a tangle; a shared bus is also the
+  model of the 8085/8086 diagrams in the slides.
+- **The PC is incremented in the ALU**, as on the slide, in two cycles and
+  without touching the flags. Example 1 takes 470 cycles (408 with a
+  dedicated incrementer).
+- **The operand is fetched in DECODE** ("prepare the operands"), like the
+  8085's operand read cycles.
+- **`HLT = 00h`**: an empty area halts the CPU.
+- **x86 flag semantics**, because the assignment asks for an "8-bit x86".
+- **Caches behind the MMU** (physical addresses): two virtual pages never
+  share a line by mistake.
+- **State in hidden sheets**, not in VBA variables: it survives a reset of
+  the VBA project.
+- **A large, flat map.** The sheet is a big map explored with views and
+  zoom, without frozen panes; text that must be read is read in the detail
+  views or by zooming in.
+
+---
+
+## 16. Team identity
+
+**«En mi compu sí le daba»** ("It worked on my machine"): Leonardo
+(`Duranzzz`), Luna (`Luugallego17`) and Belén (`belenmejia07`).
+
+- **Name:** always written exactly like this, with the accent on «sí»;
+  inside a sentence it goes between Spanish quotation marks (« »).
+- **Logo:** [`imgs/logo.jpeg`](imgs/logo.jpeg), a chip with an 8 × 8 bit
+  matrix, a green check mark and the memory cursor in amber. It is used
+  whole and on its own dark background, without cropping, distorting or
+  recoloring it, with clear space of at least 10 % of its width, and at
+  2.5 cm (about 100 px) wide or more.
+
+### Palette
+
+Colors taken from the logo. `build/Comprobar-Paleta.ps1` compares them with
+its pixels and measures their contrast.
+
+| Color | Hex | In the logo | Role |
+|---|---|---|---|
+| Background | `#0E1B14` | Background | Header band, covers and dark title areas; text on light backgrounds |
+| Green | `#2DA865` | Check mark and «SÍ LE DABA» | Accent: keywords, correct state, buttons |
+| Amber | `#E1A744` | Memory cursor | Spot highlight: what is selected or has just changed |
+| Cream | `#EDEBDE` | «EN MI COMPU» | Main text on dark; alternative light background |
+| Grey | `#BCBEB1` | Chip pins | Secondary text on dark |
+| Grid | `#233029` | — | Lines, separators and panels on dark; never text |
+
+### Where it applies
+
+| Piece | How |
+|---|---|
+| *Simulador* sheet | Header band on the background color, with the logo and the name in cream. The map, matrix, editor and log stay light |
+| README | This section: name, logo and palette |
+| Document | Dark cover with the logo; light body, with green accents at 18 pt or larger |
+| Slides | Light theme; cover and section dividers with the dark band |
+
+### Usage rules
+
+1. **Projector readability:** the simulation area stays light; the dark
+   palette is limited to the header band and title areas.
+2. **On a dark background**, text is cream, secondary text grey, and green
+   and amber are used for emphasis.
+3. **On a light background**, text is `#0E1B14`; green only for large text
+   (18 pt, or 14 pt bold) on white; amber and grey never as text on light.
+4. **On a green, amber or grey fill**, text is `#0E1B14`.
+5. **Green and amber have little contrast with each other** (1.42:1) and are
+   confused by some kinds of color blindness: a state is never told apart by
+   that pair of colors alone.
+6. **The palette does not replace the simulator's functional colors**
+   (buses, active path, changing register), which follow the map legend.
+
+### Measured contrast (WCAG 2.x)
+
+Minimums: 4.5:1 for normal text and 3:1 for large text.
+
+| Text | Background | Contrast | Level | Allowed use |
+|---|---|:---:|:---:|---|
+| Cream | Background | 14.79:1 | AAA | Normal text |
+| Grey | Background | 9.40:1 | AAA | Normal text |
+| Green | Background | 5.82:1 | AA | Normal text |
+| Amber | Background | 8.28:1 | AAA | Normal text |
+| Cream | Grid | 11.49:1 | AAA | Normal text |
+| Grey | Grid | 7.30:1 | AAA | Normal text |
+| Green | Grid | 4.52:1 | AA | Normal text |
+| Amber | Grid | 6.43:1 | AA | Normal text |
+| Background | White | 17.71:1 | AAA | Normal text |
+| Background | Cream | 14.79:1 | AAA | Normal text |
+| Background | Green | 5.82:1 | AA | Normal text |
+| Background | Amber | 8.28:1 | AAA | Normal text |
+| Background | Grey | 9.40:1 | AAA | Normal text |
+| Green | White | 3.04:1 | AA large | Large text only |
+
+Not used as text: green on cream (2.54:1), amber on white (2.14:1), amber on
+cream (1.79:1), grey on white (1.89:1), grey on cream (1.57:1), cream on
+green (2.54:1), white on green (3.04:1), cream on amber (1.79:1) and grid on
+background (1.29:1).
+
+---
+
+## 17. Bibliography
+
+- Alcalde Lancharro, E., & García López, M. *Informática básica*. McGraw-Hill.
+- Filippi, J. (2020, June 15). *2 Estructura de un computador Ciclo de
+  Instrucción Ej1* [Video]. YouTube. https://www.youtube.com/watch?v=q4MAxVeNny4
+- Course slides: *Ciclos del CPU*, *Hitos y Registros* and *Componentes*.
