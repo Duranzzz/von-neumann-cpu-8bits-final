@@ -239,12 +239,12 @@ $Ejemplos = [ordered]@{
         'CANT:   DB 8'
     )
     # programa 3 del catálogo (enunciado 3.2, T30): fallos de página y caché
-    # con FIFO y LRU; la traza esperada está en el README (sección 7)
+    # con FIFO y LRU; la traza esperada está en el README (programa 3)
     'Programa 3 · Fallos de página y caché (FIFO/LRU)' = @(
         '; Dos vueltas por 8 páginas virtuales (código en la 0 y'
         '; datos en 1-6 y 8) con solo 7 marcos: hay sustituciones.'
         '; FIFO echa también la página del código; LRU la guarda.'
-        '; Esperado tras LOAD (README, sección 7, programa 3):'
+        '; Esperado tras LOAD (README, programa 3):'
         '; FIFO: 17 fallos, 10 expulsiones, 1 write-back'
         ';       L1I 33/8, L1D 2/14, L2 0/22 (aciertos/fallos)'
         '; LRU:  15 fallos, 8 expulsiones, 1 write-back'
