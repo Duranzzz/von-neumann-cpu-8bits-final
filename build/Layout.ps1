@@ -152,7 +152,7 @@ $Global:TriNota = @{ n = 'LBL_TRI_NOTA'; x = 1161; y = 540; w = 320; h = 32
 #   col/fila = esquina en la rejilla del mapa; cols/filas = tamaño
 $Global:PanelesCeldas = @(
     @{ n = 'CELDAS_LOG';       col = 81; fila = 1;  cols = 17; filas = 19 }   # título + 18 líneas
-    @{ n = 'CELDAS_MATRIZ';    col = 32; fila = 38; cols = 18; filas = 20 }   # título, cabecera, 16 filas, leyenda, nota
+    @{ n = 'CELDAS_MATRIZ';    col = 32; fila = 38; cols = 18; filas = 21 }   # título, cabecera, 16 filas, leyenda y nota (2 filas)
     @{ n = 'CELDAS_INSPECTOR'; col = 32; fila = 59; cols = 17; filas = 6 }    # título + 5 filas
     @{ n = 'CELDAS_KBD';       col = 70; fila = 39; cols = 13; filas = 10 }   # teclado (T25): entrada, cola E0h–E7h, punteros, En_KBD y aviso
     @{ n = 'CELDAS_CONSOLA';   col = 84; fila = 39; cols = 14; filas = 22 }   # consola (T44): título, 19 líneas, entrada con Send y pista
@@ -173,22 +173,28 @@ function Global:RectCeldas($p) {
 }
 
 # --- teclado en pantalla (T51), en CELDAS_TECLADO -------------------------
-#   Cada tecla es una forma KEY_<tecla> (KEY_A, KEY_0, KEY_SPACE) con la
-#   macro Btn_Tecla de ModES, que encola su byte ASCII como una tecla física.
-#   Distribución de un teclado de PC: cada fila empieza «offset» teclas a la
-#   derecha de la de los números y Espacio va de la C a la M. u = paso de
-#   tecla, ancho y alto de cada una y paso de fila, en puntos de la hoja; las
-#   teclas se centran en el panel, bajo su título
+#   Cada tecla es una forma KEY_<nombre> con la macro Btn_Tecla de ModES.
+#   KEY_A-KEY_Z, KEY_0-KEY_9, KEY_COMMA, KEY_PERIOD, KEY_MINUS y KEY_SPACE
+#   encolan su carácter como una tecla física; KEY_BACK borra la última
+#   tecla de la cola, y KEY_CAPS (mayúsculas o minúsculas) y KEY_SHIFT
+#   (segundo carácter de la tecla siguiente) no encolan nada. Distribución de un teclado latinoamericano sin las teclas
+#   que no son ASCII: cada fila empieza en x0 (en teclas, u) y una tecla es
+#   su carácter o @{ n; t; w } (nombre, rótulo y ancho en u). Espacio, de
+#   «espacio» u, va centrado bajo el teclado, y el teclado, en el panel,
+#   bajo su título. u = paso de tecla, ancho y alto de una tecla normal y
+#   paso de fila, en puntos de la hoja
 $Global:TecladoPantalla = @{
     filas = @(
-        @{ teclas = '1234567890'; offset = 0 }
-        @{ teclas = 'QWERTYUIOP'; offset = 0.5 }
-        @{ teclas = 'ASDFGHJKL';  offset = 0.75 }
-        @{ teclas = 'ZXCVBNM';    offset = 1.25 }
+        @{ x0 = 1;   teclas = @('1', '2', '3', '4', '5', '6', '7', '8', '9', '0', @{ n = 'BACK'; t = 'Backspace'; w = 2 }) }
+        @{ x0 = 1.5; teclas = @('Q', 'W', 'E', 'R', 'T', 'Y', 'U', 'I', 'O', 'P') }
+        @{ x0 = 0;   teclas = @(@{ n = 'CAPS'; t = 'Caps'; w = 1.75 }, 'A', 'S', 'D', 'F', 'G', 'H', 'J', 'K', 'L') }
+        @{ x0 = 0;   teclas = @(@{ n = 'SHIFT'; t = 'Shift'; w = 2.25 }, 'Z', 'X', 'C', 'V', 'B', 'N', 'M',
+                                @{ n = 'COMMA'; t = ',' }, @{ n = 'PERIOD'; t = '.' }, @{ n = 'MINUS'; t = '-' }) }
     )
-    espacio = @{ desde = 3.25; hasta = 8.25 }
+    espacio = 6
     u = 40; ancho = 36; alto = 22; paso = 25.2
-    titulo = 'On-screen keyboard · each click puts one ASCII byte in the queue (Space = 20h)'
+    titulo = 'On-screen keyboard · each click puts one ASCII byte in the queue'
+    pista = 'Caps: upper or lower case · Shift: second character of the next key'
 }
 
 # --- vistas de navegación (botones de la cabecera) ------------------------
@@ -399,9 +405,11 @@ $Global:Guias = @(
     @{ n = 'G_CACHE_C';   tipo = 'ctrl';  punta = 'fin';   pts = @(@(1780, $Y_CTL), @(1780, 742)) }
     @{ n = 'G_L2_L1I';    tipo = 'dat';   punta = 'fin';   pts = @(@(1980, 1080), @(1995, 1080), @(1995, 820), @(1982, 820)) }
     @{ n = 'G_L2_L1D';    tipo = 'dat';   punta = 'fin';   pts = @(@(1995, 920), @(1982, 920)) }
-    @{ n = 'G_KBD_A';     tipo = 'dir';   punta = 'fin';   pts = @(@(2280, $Y_DIR), @(2280, 778)) }
-    @{ n = 'G_KBD_D';     tipo = 'dat';   punta = 'ambas'; pts = @(@(2320, $Y_DATR), @(2320, 778)) }
-    @{ n = 'G_KBD_C';     tipo = 'ctrl';  punta = 'fin';   pts = @(@(2360, $Y_CTL), @(2360, 778)) }
+    # 766: el borde de la fila 39 en la hoja (filas de 15,75 pt); las puntas
+    # quedan encima del título del teclado, sin taparlo
+    @{ n = 'G_KBD_A';     tipo = 'dir';   punta = 'fin';   pts = @(@(2280, $Y_DIR), @(2280, 766)) }
+    @{ n = 'G_KBD_D';     tipo = 'dat';   punta = 'ambas'; pts = @(@(2320, $Y_DATR), @(2320, 766)) }
+    @{ n = 'G_KBD_C';     tipo = 'ctrl';  punta = 'fin';   pts = @(@(2360, $Y_CTL), @(2360, 766)) }
     @{ n = 'G_LCD_A';     tipo = 'dir';   punta = 'fin';   pts = @(@(2060, $Y_DIR), @(2060, 1140), @(2098, 1140)) }
     @{ n = 'G_LCD_D';     tipo = 'dat';   punta = 'fin';   pts = @(@(2072, $Y_DATW), @(2072, 1100), @(2098, 1100)) }
     @{ n = 'G_LCD_C';     tipo = 'ctrl';  punta = 'fin';   pts = @(@(2084, $Y_CTL), @(2084, 1060), @(2098, 1060)) }

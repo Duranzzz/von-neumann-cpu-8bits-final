@@ -170,9 +170,9 @@ explains every control in more detail.
   assembles it without loading it, **Load** loads it into the virtual pages
   and **Save as** stores the editor as a user program.
 - **Keyboard:** type into the *Type* cell and press Enter, or click the
-  **on-screen keyboard** (below the LCD and the console: `A`–`Z`, `0`–`9`
-  and **Space**); each character enters the 8-byte queue (`E0h`–`E7h`) that
-  `IN` reads.
+  **on-screen keyboard** (below the LCD and the console: letters, digits,
+  `,` `.` `-` and **Space**, with **Caps**, **Shift** and **Backspace**);
+  each character enters the 8-byte queue (`E0h`–`E7h`) that `IN` reads.
 - **8×1 LCD:** shows the `E8h`–`EFh` video buffer written by `OUT`.
 - **System console** (next to the keyboard): Spanish commands with English
   aliases to load, run and inspect the state
@@ -630,13 +630,25 @@ into the panel enters as its ASCII code. The **head** (H) is the next byte
 printable ASCII (`20h`–`7Eh`) is accepted; with the queue full (8 of 8) the
 key is visibly rejected. With an empty queue, `IN` returns `00h`.
 
-**On-screen keyboard.** Below the LCD and the console, 37 keys laid out like
-a PC keyboard: `1`–`0`, `Q`–`P`, `A`–`L`, `Z`–`M` and **Space**. Each click
-puts one byte into the queue, its key's: letters in upper case
-(`A` = `41h`), digits (`0` = `30h`) and space (`20h`). It goes through the
-same routine as the *Type* cell and the `TECLA` command (`TecladoEncolar`),
-so with the queue full the key is rejected the same way. There is no Shift
-and no symbols: for lower case or other characters, use the *Type* cell.
+**On-screen keyboard.** Below the LCD and the console, 43 keys laid out like
+a Latin American keyboard, without the keys that are not ASCII: `1`–`0` and
+**Backspace**, `Q`–`P`, **Caps** and `A`–`L`, **Shift**, `Z`–`M` and `,` `.`
+`-`, and a centred **Space**. Each click puts one byte into the queue, its key's
+(`A` = `41h`, `a` = `61h`, `0` = `30h`, space = `20h`).
+
+- **Caps** switches between upper case, as the workbook comes, and lower
+  case.
+- **Shift** applies to the next key and then releases itself: it gives
+  `! " # $ % & / ( ) =` on `1`–`0`, `; : _` on `, . -` and the letter in the
+  other case.
+- **Backspace** deletes the last key still in the queue, the one `IN` has
+  not read yet: the queue steps back and that byte returns to `00h`. With an
+  empty queue it warns and deletes nothing.
+- The labels show what each key will give, and Caps and Shift turn green
+  while active. LOAD and RESET do not change them.
+
+It goes through the same routine as the *Type* cell and the `TECLA` command
+(`TecladoEncolar`), so with the queue full the key is rejected the same way.
 
 **8×1 LCD.** Shows the `E8h`–`EFh` video buffer, like the data memory of an
 HD44780. Each byte the latch takes goes to the cursor position, which

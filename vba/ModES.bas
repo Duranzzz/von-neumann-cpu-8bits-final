@@ -21,18 +21,29 @@ Option Explicit
 '    TecladoEncolar(ch) As Boolean   una tecla; False si la rechaza
 '    TecladoEscribir(texto) As Long  varias teclas; devuelve cuantas entraron
 '    TecladoDesencolar() As Long     el byte de la cabeza (00h si esta vacia)
+'    TecladoBorrarUltima() As Boolean   borra la ultima tecla sin leer (T51)
 '    TecladoCuenta, TecladoCabeza, TecladoCola, TecladoEstado
 '    TecladoEnKbd(activo)            enciende o apaga el buffer tri-estado
 '    TecladoVaciar                   LOAD y RESET (desde AccesoReiniciar)
 '  Una tecla rechazada (cola llena, o fuera del ASCII imprimible) da un
 '  destello en la cola, un pitido y el motivo en el panel (KBD_AVISO).
 '
-'  Teclado en pantalla (T51): 37 formas KEY_A-KEY_Z, KEY_0-KEY_9 y
-'  KEY_SPACE bajo el LCD, todas con la macro Btn_Tecla. Cada clic encola el
-'  byte ASCII de su tecla con TecladoEncolar, como la celda Type y TECLA:
-'    Btn_Tecla                       la macro de las teclas (Application.Caller)
-'    TeclaCaracter(nombreForma)      "A"-"Z", "0"-"9", " " o "" si no es tecla
-'    TeclaPulsar(nombreForma)        encola la tecla; False si la rechaza
+'  Teclado en pantalla (T51): 43 formas KEY_<nombre> bajo el LCD, todas con
+'  la macro Btn_Tecla. KEY_A-KEY_Z, KEY_0-KEY_9, KEY_COMMA, KEY_PERIOD,
+'  KEY_MINUS y KEY_SPACE encolan su caracter con TecladoEncolar, como la
+'  celda Type y TECLA; KEY_BACK borra la ultima tecla que sigue en la cola
+'  (TecladoBorrarUltima). KEY_CAPS cambia entre mayusculas (al empezar) y
+'  minusculas; KEY_SHIFT da el segundo caracter de la tecla siguiente, como
+'  un teclado latinoamericano (! " # $ % & / ( ) = sobre 1-0, ; : _ sobre
+'  , . -, y la letra en el otro caso) y se suelta solo. Los rotulos dicen lo
+'  que dara cada tecla. Registros en _ES: B7 Caps (1 = mayusculas), B8 Shift.
+'  LOAD y RESET no los cambian: son del teclado, no de la CPU.
+'    Btn_Tecla                        la macro de las teclas (Application.Caller)
+'    TeclaPulsar(nombreForma)         pulsa la tecla; False si no hizo nada
+'    TeclaCaracter(nombreForma)       lo que daria ahora ("" si no encola)
+'    TeclaCaracterCon(nombreForma, mayus, conShift)   lo mismo con ese estado
+'    TecladoMayus, TecladoShift       el estado de Caps y de Shift
+'    TecladoRotular                   repinta los rotulos y Caps y Shift
 '
 '  LCD 8x1 (T26): una linea de 8 caracteres que muestra el bufer de video,
 '  E8h-EFh en el marco fijo de E/S. Como un HD44780, cada byte que toma el
@@ -68,6 +79,12 @@ Private Const C_AVISO As Long = 192          ' C00000
 Private Const C_BIEN As Long = 2779967       ' 3F6B2A verde de la zona de E/S
 Private Const C_LD_ON As Long = 3243501      ' ED7D31 naranja, como un bus activo
 Private Const C_LD_OFF As Long = 15921906    ' F2F2F2
+Private Const C_TECLA_TXT As Long = 1191198  ' 1E2D12: rotulo de una tecla
+' teclado en pantalla (T51): las teclas que se rotulan y el segundo
+' caracter (Shift) de las que no son letras
+Private Const TECLAS_ROTULO As String = "ABCDEFGHIJKLMNOPQRSTUVWXYZ1234567890"
+Private Const TECLAS_SHIFT_DE As String = "1234567890,.-"
+Private Const TECLAS_SHIFT_A As String = "!""#$%&/()=;:_"
 
 ' False al reiniciarse el proyecto VBA: TecladoVaciar repinta el panel
 Private mPintado As Boolean
@@ -122,6 +139,27 @@ Public Function TecladoDesencolar() As Long
     RegistroFijar 3, n - 1
     FijarAviso "", False
     TecladoPintar
+End Function
+
+' Borra la ultima tecla que sigue en la cola, sin leer (Backspace del
+' teclado en pantalla, T51): la cola retrocede una posicion y ese byte
+' vuelve a 00h. Con la cola vacia no hay nada que borrar: avisa como una
+' tecla rechazada y devuelve False
+Public Function TecladoBorrarUltima() As Boolean
+    Dim n As Long, cola As Long, v As Long
+    n = TecladoCuenta()
+    If n = 0 Then
+        TecladoRechazar "", "VACIA", 0
+        Exit Function
+    End If
+    cola = (TecladoCola() + KBD_TAM - 1) Mod KBD_TAM
+    v = MemRead(KBD_BASE + cola)
+    MemWrite KBD_BASE + cola, 0
+    RegistroFijar 2, cola
+    RegistroFijar 3, n - 1
+    FijarAviso "Deleted '" & Chr$(v) & "' (" & HexH(v) & ") from " & HexH(KBD_BASE + cola), False
+    TecladoPintar
+    TecladoBorrarUltima = True
 End Function
 
 Public Function TecladoCabeza() As Long
@@ -200,6 +238,9 @@ Private Sub TecladoRechazar(ByVal ch As String, ByVal motivo As String, ByVal ot
     If motivo = "LLENA" Then
         aviso = "Queue full (8 of 8): key '" & ch & "' rejected"
         txt = T("Teclado: la cola est~a llena (8 de 8) y la tecla '") & ch & "' no entra"
+    ElseIf motivo = "VACIA" Then
+        aviso = "Nothing to delete: the queue is empty"
+        txt = T("Teclado: la cola est~a vac~ia; no hay tecla que borrar")
     Else
         aviso = "Key '" & ch & "' rejected: printable ASCII only (20h-7Eh)"
         txt = "Teclado: '" & ch & "' no es ASCII imprimible (20h-7Eh); tecla rechazada"
@@ -272,7 +313,7 @@ End Sub
 ' =====================================================================
 '  TECLADO EN PANTALLA (T51)
 ' =====================================================================
-' La macro de las 37 teclas: Application.Caller es el nombre de la forma
+' La macro de las 43 teclas: Application.Caller es el nombre de la forma
 ' pulsada. Una prueba puede fijarlo antes con Test_TeclaCaller
 Public Sub Btn_Tecla()
     Dim nombreForma As String
@@ -287,26 +328,107 @@ Public Sub Btn_Tecla()
     TeclaPulsar nombreForma
 End Sub
 
-' El caracter de la tecla KEY_<tecla>: "A"-"Z", "0"-"9" o " " (KEY_SPACE);
-' "" si la forma no es una tecla
+' Pulsa la tecla de la forma. Caps y Shift cambian su estado y los rotulos;
+' Backspace borra la ultima tecla de la cola y no toca Shift; cualquier
+' otra encola su caracter por TecladoEncolar, que con la cola llena lo
+' rechaza a la vista, y suelta Shift. False si no hizo nada (una forma que
+' no es tecla, un caracter rechazado o nada que borrar)
+Public Function TeclaPulsar(ByVal nombreForma As String) As Boolean
+    Dim ch As String
+    Select Case nombreForma
+        Case "KEY_BACK"
+            TeclaPulsar = TecladoBorrarUltima()
+        Case "KEY_CAPS"
+            RegistroFijar 7, IIf(TecladoMayus(), 0, 1)
+            TecladoRotular
+            TeclaPulsar = True
+        Case "KEY_SHIFT"
+            RegistroFijar 8, IIf(TecladoShift(), 0, 1)
+            TecladoRotular
+            TeclaPulsar = True
+        Case Else
+            ch = TeclaCaracter(nombreForma)
+            If Len(ch) = 0 Then Exit Function
+            If TecladoShift() Then RegistroFijar 8, 0: TecladoRotular
+            TeclaPulsar = TecladoEncolar(ch)
+    End Select
+End Function
+
+' Lo que encolaria ahora la tecla de la forma, con el Caps y el Shift
+' actuales; "" si la forma no es una tecla que encole
 Public Function TeclaCaracter(ByVal nombreForma As String) As String
-    Dim k As String
-    If Left$(nombreForma, 4) <> "KEY_" Then Exit Function
-    k = Mid$(nombreForma, 5)
-    If k = "SPACE" Then
-        TeclaCaracter = " "
-    ElseIf k Like "[A-Z]" Or k Like "[0-9]" Then
-        TeclaCaracter = k
+    TeclaCaracter = TeclaCaracterCon(nombreForma, TecladoMayus(), TecladoShift())
+End Function
+
+' Lo mismo con un estado dado: una letra va en mayuscula con Caps o con
+' Shift, no con los dos; con Shift, cifras y , . - dan su segundo caracter
+Public Function TeclaCaracterCon(ByVal nombreForma As String, ByVal mayus As Boolean, ByVal conShift As Boolean) As String
+    Dim b As String, p As Long
+    b = TeclaBase(nombreForma)
+    If Len(b) = 0 Then Exit Function
+    If b Like "[A-Z]" Then
+        If mayus Xor conShift Then TeclaCaracterCon = b Else TeclaCaracterCon = LCase$(b)
+    ElseIf conShift Then
+        p = InStr(TECLAS_SHIFT_DE, b)
+        If p > 0 Then TeclaCaracterCon = Mid$(TECLAS_SHIFT_A, p, 1) Else TeclaCaracterCon = b
+    Else
+        TeclaCaracterCon = b
     End If
 End Function
 
-' Pulsa la tecla de la forma: su byte entra en la cola por TecladoEncolar,
-' que con la cola llena la rechaza a la vista. False si no entra
-Public Function TeclaPulsar(ByVal nombreForma As String) As Boolean
-    Dim ch As String
-    ch = TeclaCaracter(nombreForma)
-    If Len(ch) > 0 Then TeclaPulsar = TecladoEncolar(ch)
+Public Function TecladoMayus() As Boolean
+    TecladoMayus = (RegistroLeer(7) = 1)
 End Function
+
+Public Function TecladoShift() As Boolean
+    TecladoShift = (RegistroLeer(8) = 1)
+End Function
+
+' Los rotulos de las teclas, con lo que dara cada una, y Caps y Shift en
+' verde mientras estan activas. Solo escribe lo que cambia
+Public Sub TecladoRotular()
+    Dim k As Long, v As Variant, mayus As Boolean, conShift As Boolean
+    mayus = TecladoMayus(): conShift = TecladoShift()
+    On Error Resume Next                ' un libro sin teclado en pantalla
+    For k = 1 To Len(TECLAS_ROTULO)
+        RotularTecla "KEY_" & Mid$(TECLAS_ROTULO, k, 1), mayus, conShift
+    Next k
+    For Each v In Array("KEY_COMMA", "KEY_PERIOD", "KEY_MINUS")
+        RotularTecla CStr(v), mayus, conShift
+    Next v
+    PintarModificador "KEY_CAPS", mayus
+    PintarModificador "KEY_SHIFT", conShift
+End Sub
+
+' La tecla de la forma KEY_<nombre> sin Caps ni Shift: "A"-"Z", "0"-"9",
+' ",", ".", "-" o " "; "" si no es una tecla que encole
+Private Function TeclaBase(ByVal nombreForma As String) As String
+    Dim k As String
+    If Left$(nombreForma, 4) <> "KEY_" Then Exit Function
+    k = Mid$(nombreForma, 5)
+    Select Case k
+        Case "SPACE": TeclaBase = " "
+        Case "COMMA": TeclaBase = ","
+        Case "PERIOD": TeclaBase = "."
+        Case "MINUS": TeclaBase = "-"
+        Case Else
+            If k Like "[A-Z]" Or k Like "[0-9]" Then TeclaBase = k
+    End Select
+End Function
+
+Private Sub RotularTecla(ByVal nombreForma As String, ByVal mayus As Boolean, ByVal conShift As Boolean)
+    Dim tr As Object, ch As String
+    ch = TeclaCaracterCon(nombreForma, mayus, conShift)
+    Set tr = Sim().Shapes(nombreForma).TextFrame2.TextRange
+    If tr.Text <> ch Then tr.Text = ch
+End Sub
+
+Private Sub PintarModificador(ByVal nombreForma As String, ByVal activa As Boolean)
+    With Sim().Shapes(nombreForma)
+        .Fill.ForeColor.RGB = IIf(activa, C_BIEN, vbWhite)
+        .TextFrame2.TextRange.Font.Fill.ForeColor.RGB = IIf(activa, vbWhite, C_TECLA_TXT)
+    End With
+End Sub
 
 ' =====================================================================
 '  LCD 8x1 (T26)
