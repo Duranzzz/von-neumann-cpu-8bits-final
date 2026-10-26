@@ -626,6 +626,34 @@ try {
     $hc = $wb.Worksheets.Item('_Consola')
     Set-Valor $hc.Range('A1') 'texto'; Set-Valor $hc.Range('B1') 'tipo'; $hc.Range('D1').Value2 = 0
 
+    # --- teclado en pantalla (T51), bajo el LCD y la consola: título y las
+    #     37 teclas de Layout (TecladoPantalla), centradas en las filas de
+    #     debajo (TECLADO_PANEL = el panel entero). Cada tecla es la forma
+    #     KEY_<tecla> con la macro Btn_Tecla (ModES); se colocan sobre las
+    #     celdas, como los botones del catálogo ---
+    $p = $pc['CELDAS_TECLADO']; $c0 = $p.col; $f0 = $p.fila; $c1 = $c0 + $p.cols - 1; $tp = $TecladoPantalla
+    $r = RangoMapa $c0 $f0 $c1 $f0; $r.Merge(); $r.Value2 = $tp.titulo
+    $r.Font.Size = 10.5; $r.Font.Bold = $true; $r.Font.Color = (Hex2Rgb '3F6B2A')
+    $bb = $r.Borders.Item(9); $bb.LineStyle = 1; $bb.Weight = -4138; $bb.Color = (Hex2Rgb '3F6B2A')
+    [void]$wb.Names.Add('TECLADO_PANEL', "='Simulador'!" + (RangoMapa $c0 $f0 $c1 ($f0 + $p.filas - 1)).Address(), $false)
+    $zt = RangoMapa $c0 ($f0 + 1) $c1 ($f0 + $p.filas - 1)
+    $u = [double]$tp.u; $hueco = $u - $tp.ancho
+    $extension = ($tp.filas | ForEach-Object { $_.offset + $_.teclas.Length } | Measure-Object -Maximum).Maximum
+    $x0 = [double]$zt.Left + ([double]$zt.Width - ($extension * $u - $hueco)) / 2
+    $y0 = [double]$zt.Top + ([double]$zt.Height - (($tp.filas.Count) * $tp.paso + $tp.alto)) / 2
+    function Nueva-Tecla([string]$n, [double]$x, [double]$y, [double]$w, [string]$t) {
+        $sh = Nueva-Caja $ws $n $x $y $w $tp.alto 'FFFFFF' '7F9F6A' 0.75 5
+        Set-Texto $sh $t 11 $true '1E2D12' 2
+        $sh.OnAction = 'Btn_Tecla'
+    }
+    for ($i = 0; $i -lt $tp.filas.Count; $i++) {
+        $fila = $tp.filas[$i]
+        for ($k = 0; $k -lt $fila.teclas.Length; $k++) {
+            Nueva-Tecla ('KEY_' + $fila.teclas[$k]) ($x0 + ($fila.offset + $k) * $u) ($y0 + $i * $tp.paso) $tp.ancho ([string]$fila.teclas[$k])
+        }
+    }
+    Nueva-Tecla 'KEY_SPACE' ($x0 + $tp.espacio.desde * $u) ($y0 + $tp.filas.Count * $tp.paso) (($tp.espacio.hasta - $tp.espacio.desde) * $u - $hueco) 'Space'
+
     # --- cachés (T24), en su zona: L1I, L1D y L2 como tablas TAG | DATA.
     #     Fila 0: nombre, indicador HIT/MISS (CACHE_<nivel>_IND) y contadores
     #     (CACHE_<nivel>_CTA); fila 1: cabecera; después las líneas

@@ -45,6 +45,8 @@
 #   36. Vista Memoria        encuadre, zoom, leyenda y 40 repintados (T49)
 #   37. Rendimiento          RUN sin animación de cada programa del catálogo,
 #                            cronometrado (T36)
+#   38. Teclado en pantalla  las 37 teclas y su macro, cola llena, vuelta y
+#                            eco del programa 2 (T51)
 #  -RecargarVba   reemplaza antes el código VBA con el de ..\vba\
 #  -Guardar       al final deja el ejemplo 1 cargado y guarda el libro
 #  -Exhaustiva    en la sección 6 ejecuta los 256 bytes en los dos estados
@@ -1761,9 +1763,10 @@ try {
     [void]$xl.Run('Test_MatrizFormato', 'Bin'); $binT49 = [double]$mgT49.Font.Size
     [void]$xl.Run('Test_MatrizFormato', 'Hex'); $hexT49 = [double]$mgT49.Font.Size
     Comprobar 'T49 · vista Memoria: solo la matriz' ("contiene {0} | solo {1} | {2:N0} x {3:N0} pt | zoom {4} % | hexadecimal {5:N2} pt | binario y mnemónico {6:N2} pt, 2 líneas" -f $matrizT49, $soloT49, $vmT49.Width, $vmT49.Height, $zoomT49, ($hexT49 * $zoomT49 / 100), ($binT49 * $zoomT49 / 100)) 'contiene True | solo True | 432 x 331 pt | zoom 130 % | hexadecimal 12.35 pt | binario y mnemónico 5.85 pt, 2 líneas'
-    # las demás vistas son mayores que la ventana: siguen por debajo del 100 %
+    # las demás vistas son mayores que la ventana: siguen por debajo del 100 %.
+    # E/S baja del 74 al 65 % desde que llega al teclado en pantalla (T51)
     $otrasT49 = @('VISTA_TODO', 'VISTA_CPU', 'VISTA_DISCO', 'VISTA_ES' | ForEach-Object { '{0} {1}' -f ($_ -replace 'VISTA_', ''), (ZoomT49 $ws.Range($_) 1004 446) }) -join ' | '
-    Comprobar 'T49 · las demás vistas, sin cambios' $otrasT49 'TODO 35 | CPU 65 | DISCO 51 | ES 74'
+    Comprobar 'T49 · las demás vistas, bajo el 100 %' $otrasT49 'TODO 35 | CPU 65 | DISCO 51 | ES 65'
     # el botón Memoria aplica ese cálculo con la ventana de esta instancia
     $uwT49 = [double]$xl.ActiveWindow.UsableWidth; $uhT49 = [double]$xl.ActiveWindow.UsableHeight
     [void]$xl.Run('Btn_VistaMemoria')
@@ -1813,6 +1816,94 @@ try {
     Write-Host ("  INFO  RUN de los {0} programas del catálogo: {1:N0} s" -f $programasT36.Count, $totalT36)
     Set-Valor $cpuT36.Range('B23') $velocidadT36
     $cpuT36.Range('B24').Value2 = [bool]$animabaT36
+
+    Seccion "38. Teclado en pantalla (T51)"
+    # 37 formas KEY_<tecla> en TECLADO_PANEL, bajo el LCD y la consola, todas
+    # con la macro Btn_Tecla. Cada clic se hace ejecutando la macro que la
+    # tecla tiene asignada (su OnAction), con el nombre que daría
+    # Application.Caller puesto antes por Test_TeclaCaller. El byte entra por
+    # TecladoEncolar (T25), con las reglas de la celda Type y de TECLA
+    $p2T51 = 'Programa 2 · Eco del teclado en el LCD'
+    $ordenT51 = '0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZ '
+    function FormaT51([string]$c) { $ws.Shapes.Item('KEY_' + $(if ($c -eq ' ') { 'SPACE' } else { $c })) }
+    function ClicT51([string]$texto) { foreach ($c in $texto.ToCharArray()) { $sh = FormaT51 ([string]$c); [void]$xl.Run('Test_TeclaCaller', $sh.Name); [void]$xl.Run($sh.OnAction) } }
+    function ColaT51 { [string]$xl.Run('TecladoEstado') }
+    $teclasT51 = @($ws.Shapes | Where-Object { $_.Name -like 'KEY_*' })
+    $macrosT51 = @($teclasT51 | ForEach-Object { $_.OnAction -replace '^.*!', '' } | Sort-Object -Unique) -join ' '
+    $rotulosT51 = @($ordenT51.ToCharArray() | Where-Object { [string](FormaT51 ([string]$_)).TextFrame2.TextRange.Text -cne $(if ($_ -eq ' ') { 'Space' } else { [string]$_ }) }).Count
+    Comprobar 'T51 · 37 teclas con su macro y rótulo' ("{0} teclas | {1} | rótulos distintos {2}" -f $teclasT51.Count, $macrosT51, $rotulosT51) '37 teclas | Btn_Tecla | rótulos distintos 0'
+    # filas de arriba abajo y, en cada una, de izquierda a derecha
+    $geoT51 = @($teclasT51 | ForEach-Object { [pscustomobject]@{ x = [double]$_.Left; y = [double]$_.Top; w = [double]$_.Width; h = [double]$_.Height; tr = $_.TextFrame2.TextRange } })
+    $filasT51 = @($geoT51 | Group-Object { [Math]::Round($_.y) } | Sort-Object { [double]$_.Name } | ForEach-Object { ($_.Group | Sort-Object x | ForEach-Object { $_.tr.Text }) -join '' })
+    Comprobar 'T51 · distribución de un teclado de PC' ($filasT51 -join ' | ') '1234567890 | QWERTYUIOP | ASDFGHJKL | ZXCVBNM | Space'
+    # dentro del panel y bajo su título, sin solaparse, y cada rótulo cabe en
+    # su tecla (2 pt de margen a cada lado)
+    $pT51 = $ws.Range('TECLADO_PANEL')
+    $x0T51 = [double]$pT51.Left; $x1T51 = $x0T51 + [double]$pT51.Width
+    $y0T51 = [double]$pT51.Top + [double]$pT51.Rows(1).Height; $y1T51 = [double]$pT51.Top + [double]$pT51.Height
+    $fueraT51 = @($geoT51 | Where-Object { $_.x -lt $x0T51 -or $_.y -lt $y0T51 -or $_.x + $_.w -gt $x1T51 -or $_.y + $_.h -gt $y1T51 }).Count
+    $solapesT51 = 0
+    for ($i = 0; $i -lt $geoT51.Count; $i++) {
+        for ($j = $i + 1; $j -lt $geoT51.Count; $j++) {
+            $a = $geoT51[$i]; $b = $geoT51[$j]
+            if ($a.x -lt $b.x + $b.w -and $b.x -lt $a.x + $a.w -and $a.y -lt $b.y + $b.h -and $b.y -lt $a.y + $a.h) { $solapesT51++ }
+        }
+    }
+    $cortadasT51 = @($geoT51 | Where-Object { [double]$_.tr.BoundWidth -gt $_.w - 4 -or [double]$_.tr.BoundHeight -gt $_.h }).Count
+    $tamT51 = @($geoT51 | ForEach-Object { '{0:N0}x{1:N0}' -f $_.w, $_.h } | Sort-Object -Unique) -join ' '
+    $letraT51 = @($geoT51 | ForEach-Object { [double]$_.tr.Font.Size } | Sort-Object -Unique) -join ' '
+    Comprobar 'T51 · en el panel, sin solapes, legibles' ("fuera {0} | solapes {1} | cortadas {2} | {3} pt | letra {4} pt" -f $fueraT51, $solapesT51, $cortadasT51, $tamT51, $letraT51) 'fuera 0 | solapes 0 | cortadas 0 | 196x22 36x22 pt | letra 11 pt'
+    # la vista E/S llega hasta el teclado, y la flecha sube del borde del
+    # panel al aviso de la cola, como la de la consola
+    $vT51 = $ws.Range('VISTA_ES')
+    $enVistaT51 = ($pT51.Row -ge $vT51.Row) -and ($pT51.Row + $pT51.Rows.Count -le $vT51.Row + $vT51.Rows.Count) -and ($pT51.Column -ge $vT51.Column) -and ($pT51.Column + $pT51.Columns.Count -le $vT51.Column + $vT51.Columns.Count)
+    $flT51 = $ws.Shapes.Item('G_TECLADO_KBD'); $avT51 = $ws.Range('KBD_AVISO').MergeArea
+    $saleT51 = [Math]::Abs([double]$flT51.Top + [double]$flT51.Height - [double]$pT51.Top) -le 2
+    $llegaT51 = ([double]$flT51.Top -ge [double]$avT51.Top) -and ([double]$flT51.Top -le [double]$avT51.Top + [double]$avT51.Height) -and ([Math]::Abs([double]$flT51.Left - [double]$avT51.Left - [double]$avT51.Width) -le 3)
+    Comprobar 'T51 · en la vista E/S, con flecha a la cola' ("vista E/S {0} | flecha: sale del panel {1}, llega al aviso de la cola {2}" -f $enVistaT51, $saleT51, $llegaT51) 'vista E/S True | flecha: sale del panel True, llega al aviso de la cola True'
+    # solo las formas KEY_<tecla> son teclas; Btn_Tecla sin un clic (desde
+    # aquí Application.Caller no es una forma) no encola nada
+    [void]$xl.Run('CatalogoCargar', $p2T51)
+    [void]$xl.Run('Btn_Tecla')
+    Comprobar 'T51 · TeclaCaracter; sin clic, nada' ("«{0}» «{1}» «{2}» «{3}» «{4}» | {5}" -f $xl.Run('TeclaCaracter', 'KEY_Q'), $xl.Run('TeclaCaracter', 'KEY_SPACE'), $xl.Run('TeclaCaracter', 'KEY_q'), $xl.Run('TeclaCaracter', 'KEY_10'), $xl.Run('TeclaCaracter', 'BTN_RUN'), (ColaT51)) '«Q» « » «» «» «» | H=0 T=0 N=0 |'
+    # cada tecla por su macro: un clic, un byte, su ASCII (Espacio 20h). Tras
+    # cada clic se saca el byte: cabeza y cola dan varias vueltas a la cola
+    $bytesT51 = @(); $nMalT51 = 0
+    foreach ($c in $ordenT51.ToCharArray()) {
+        ClicT51 ([string]$c)
+        if ([int]$xl.Run('TecladoCuenta') -ne 1) { $nMalT51++ }
+        $bytesT51 += '{0:X2}' -f [int]$xl.Run('TecladoDesencolar')
+    }
+    Comprobar 'T51 · cada tecla, un byte: su ASCII' ("{0} | clics que no dejan 1 byte: {1} | {2}" -f ($bytesT51 -join ' '), $nMalT51, ((ColaT51) -replace ' \|.*$', '')) '30 31 32 33 34 35 36 37 38 39 41 42 43 44 45 46 47 48 49 4A 4B 4C 4D 4E 4F 50 51 52 53 54 55 56 57 58 59 5A 20 | clics que no dejan 1 byte: 0 | H=5 T=5 N=0'
+    # ocho clics llenan la cola en orden, sin mover la vista ni la selección;
+    # el noveno se rechaza a la vista y no pisa nada
+    [void]$xl.Run('CatalogoCargar', $p2T51)
+    $vistaAntesT51 = '{0} {1} {2} {3}' -f $xl.ActiveWindow.ScrollRow, $xl.ActiveWindow.ScrollColumn, $xl.ActiveWindow.Zoom, $xl.ActiveCell.Address()
+    ClicT51 'HOLA 202'
+    $vistaT51 = '{0} {1} {2} {3}' -f $xl.ActiveWindow.ScrollRow, $xl.ActiveWindow.ScrollColumn, $xl.ActiveWindow.Zoom, $xl.ActiveCell.Address()
+    Comprobar 'T51 · 8 clics: cola llena, en orden' ("{0} | {1} | vista igual {2}" -f (ColaT51), $xl.Run('Test_TecladoPanel'), ($vistaT51 -eq $vistaAntesT51)) 'H=0 T=0 N=8 | 48 4F 4C 41 20 32 30 32 | H+ O+ L+ A+ ␣+ 2+ 0+ 2+ | HT . . . . . . . | 8 / 8 | FULL | vista igual True'
+    ClicT51 '6'
+    Comprobar 'T51 · el noveno clic se rechaza' ("{0} | {1} | {2}" -f $ws.Range('KBD_AVISO').Text, $ws.Range('KBD_AVISO').Font.Color, (ColaT51)) "Queue full (8 of 8): key '6' rejected | 192 | H=0 T=0 N=8 | 48 4F 4C 41 20 32 30 32"
+    # IN libera un hueco (TecladoDesencolar es lo que hace IN) y el clic
+    # siguiente entra en E0h: la cola da la vuelta
+    $inT51 = '{0:X2}' -f [int]$xl.Run('TecladoDesencolar')
+    ClicT51 '6'
+    Comprobar 'T51 · tras IN, otro clic entra (vuelta)' ("IN {0} | {1} | E0h {2:X2} | aviso «{3}»" -f $inT51, (ColaT51), [int]$xl.Run('Test_Mem', 0xE0), $ws.Range('KBD_AVISO').Text) 'IN 48 | H=1 T=1 N=8 | 4F 4C 41 20 32 30 32 36 | E0h 36 | aviso «»'
+    # el programa 2 recibe por IN lo pulsado, espacio incluido, y lo repite
+    # en el LCD; sin infracciones de bus ni colisiones tri-estado
+    [void]$xl.Run('CatalogoCargar', $p2T51)
+    ClicT51 'ECO 2026'
+    $finT51 = "{0} | {1} | infracciones {2} | colisiones {3}" -f ([string]$xl.Run('Test_Correr', 20000) -replace ' micro=.*$', ''), ([string]$xl.Run('Test_Regs') -replace ' ZF=.*$', ''), $xl.Run('ControlInfracciones'), $xl.Run('TriColisiones')
+    Comprobar 'T51 · programa 2: eco de lo pulsado' ("{0} | «{1}» cursor {2} | {3}" -f $finT51, $xl.Run('LcdTexto'), $xl.Run('LcdCursor'), ((ColaT51) -replace ' \|.*$', '')) 'HALT | AX=54 BX=0 CX=0 DX=0 | infracciones 0 | colisiones 0 | «ECO 2026» cursor 0 | H=0 T=0 N=0'
+    # la celda Type, el teclado en pantalla y TECLA llenan la misma cola; RESET
+    # la vacía como siempre
+    [void]$xl.Run('CatalogoCargar', $p2T51)
+    $ws.Range('KBD_ENTRADA').Value2 = 'AB'
+    ClicT51 'C'
+    [void]$xl.Run('Test_Consola', 'TECLA D')
+    $mixT51 = ColaT51
+    [void]$xl.Run('Btn_Reset')
+    Comprobar 'T51 · Type, clic y TECLA; RESET' ("{0} || {1} | {2}" -f $mixT51, (ColaT51), $xl.Run('Test_TecladoPanel')) 'H=0 T=4 N=4 | 41 42 43 44 || H=0 T=0 N=0 | | . . . . . . . . | HT . . . . . . . | 0 / 8 | EMPTY'
 
     if ($Guardar) {
         [void]$xl.Run('Test_Cargar', '1. Multiplicación por sumas sucesivas')

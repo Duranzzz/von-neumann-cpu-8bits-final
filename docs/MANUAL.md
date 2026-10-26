@@ -64,7 +64,7 @@ La hoja **Simulador** es un mapa plano y grande, sin paneles inmovilizados.
 | **Bus externo** | Franja central | Carriles de dirección virtual, direcciones, datos y control, con el valor de cada uno. |
 | **RAM** | Abajo, a la izquierda | La **matriz** de 256 bytes (8 marcos de 32 B) y el **inspector** de celda. |
 | **Cachés** | Abajo, al centro | Paneles **L1I**, **L1D** y **L2** y el tráfico con la RAM. |
-| **Entrada / salida** | Abajo, a la derecha | **Teclado** (cola de 8 B), **LCD 8×1** y **consola del sistema**. |
+| **Entrada / salida** | Abajo, a la derecha | **Teclado** (cola de 8 B), **LCD 8×1**, **consola del sistema** y, debajo, el **teclado en pantalla**. |
 
 Los rótulos del mapa están en inglés (`MAR`, `Sequencer`, `Cache
 hierarchy`…); los mensajes y la narración, en español.
@@ -83,7 +83,7 @@ con el tamaño de la ventana de Excel, así que cambia de un equipo a otro.
 | **CPU** | La CPU y la traza (log, narración y leyenda) | 65 % |
 | **Memoria** | **Solo la matriz de la RAM**, para leer sus bytes | 130 % |
 | **Disco** | Catálogo, swap, tabla de marcos y MMU | 51 % |
-| **E/S** | Teclado, LCD y consola | 74 % |
+| **E/S** | Teclado, LCD, consola y teclado en pantalla | 65 % |
 
 \* En un monitor de 1360×768 con Excel maximizado y la cinta visible. En
 otras pantallas el zoom será otro: la vista Memoria acerca la matriz todo lo
@@ -287,8 +287,9 @@ editor `A: DB 12` por `A: DB 30` y pulsa **LOAD**. La novena suma pasa de
 255: `AX = 1`, `CX = 8`, `DX = 14`; `PROD = 14`, `DESB = 1`, `CF = 1`.
 
 **Programa 2:** carga el programa, escribe `ABCDEFGH` en la celda *Type* del
-teclado (Enter) y pulsa RUN: el LCD muestra `ABCDEFGH` y el programa llega
-a `HLT`. Con 9 teclas (cambia `CANT: DB 8` por `CANT: DB 9` y pulsa LOAD):
+teclado (Enter) o pulsa esas teclas en el teclado en pantalla, y pulsa RUN:
+el LCD muestra `ABCDEFGH` y el programa llega a `HLT`. Con 9 teclas (cambia
+`CANT: DB 8` por `CANT: DB 9` y pulsa LOAD):
 
 1. Teclea `ABCDEFGHI`: entran 8 y la novena se **rechaza a la vista**
    (`Queue full (8 of 8): key 'I' rejected`), porque la cola solo tiene
@@ -434,6 +435,16 @@ marco de E/S (`E0h`–`FFh`) no pasa por ellas. LOAD y RESET las vacían.
    imprimibles.
 4. Durante `IN` se enciende **En_KBD**: el teclado pone la cabeza de la cola
    en el bus de datos. Con la cola vacía, `IN` da `00h`.
+
+**Teclado en pantalla** (*On-screen keyboard*, bajo el LCD y la consola):
+
+- Un clic en una tecla mete su byte en la cola, igual que escribirla en
+  *Type*: las letras en mayúsculas (`A` = `41h`), las cifras (`0` = `30h`) y
+  **Space** (`20h`). La flecha del panel sube hasta la cola.
+- Con la cola llena, la tecla se rechaza igual: el mismo aviso, el destello y
+  el pitido.
+- No tiene Shift, acentos ni signos: para minúsculas u otros caracteres, usa
+  la celda *Type* o la orden `TECLA` de la consola.
 
 **LCD 8×1** (*LCD 8×1 · video buffer in RAM (E8h–EFh)*):
 
@@ -588,8 +599,9 @@ marco 0.
    política y pulsa RUN. Compara FIFO y LRU con la tabla del apartado 6.
 4. **Cachés:** durante el programa 3, la vista con los paneles L1I, L1D y L2
    (HIT/MISS, tasas y viaje de las líneas).
-5. **E/S:** carga el programa 2, teclea en *Type* y pulsa RUN; enseña la cola
-   en `E0h`–`E7h` y el LCD. Prueba la novena tecla rechazada.
+5. **E/S:** carga el programa 2, teclea en *Type* (o pulsa las teclas del
+   teclado en pantalla) y pulsa RUN; enseña la cola en `E0h`–`E7h` y el LCD.
+   Prueba la novena tecla rechazada.
 6. **Matriz:** vista **Memoria** y los cuatro formatos; edita un byte y
    ejecútalo.
 7. **Consola:** `AYUDA`, `PAGINAS`, `CACHE` y `TECLA` como resumen.
