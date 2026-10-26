@@ -152,7 +152,7 @@ $Global:TriNota = @{ n = 'LBL_TRI_NOTA'; x = 1161; y = 540; w = 320; h = 32
 #   col/fila = esquina en la rejilla del mapa; cols/filas = tamaño
 $Global:PanelesCeldas = @(
     @{ n = 'CELDAS_LOG';       col = 81; fila = 1;  cols = 17; filas = 19 }   # título + 18 líneas
-    @{ n = 'CELDAS_MATRIZ';    col = 32; fila = 38; cols = 18; filas = 20 }   # título, cabecera, 16 filas, leyenda, nota
+    @{ n = 'CELDAS_MATRIZ';    col = 32; fila = 38; cols = 18; filas = 21 }   # título, cabecera, 16 filas, leyenda y nota (2 filas)
     @{ n = 'CELDAS_INSPECTOR'; col = 32; fila = 59; cols = 17; filas = 6 }    # título + 5 filas
     @{ n = 'CELDAS_KBD';       col = 70; fila = 39; cols = 13; filas = 10 }   # teclado (T25): entrada, cola E0h–E7h, punteros, En_KBD y aviso
     @{ n = 'CELDAS_CONSOLA';   col = 84; fila = 39; cols = 14; filas = 22 }   # consola (T44): título, 19 líneas, entrada con Send y pista
@@ -405,9 +405,11 @@ $Global:Guias = @(
     @{ n = 'G_CACHE_C';   tipo = 'ctrl';  punta = 'fin';   pts = @(@(1780, $Y_CTL), @(1780, 742)) }
     @{ n = 'G_L2_L1I';    tipo = 'dat';   punta = 'fin';   pts = @(@(1980, 1080), @(1995, 1080), @(1995, 820), @(1982, 820)) }
     @{ n = 'G_L2_L1D';    tipo = 'dat';   punta = 'fin';   pts = @(@(1995, 920), @(1982, 920)) }
-    @{ n = 'G_KBD_A';     tipo = 'dir';   punta = 'fin';   pts = @(@(2280, $Y_DIR), @(2280, 778)) }
-    @{ n = 'G_KBD_D';     tipo = 'dat';   punta = 'ambas'; pts = @(@(2320, $Y_DATR), @(2320, 778)) }
-    @{ n = 'G_KBD_C';     tipo = 'ctrl';  punta = 'fin';   pts = @(@(2360, $Y_CTL), @(2360, 778)) }
+    # 766: el borde de la fila 39 en la hoja (filas de 15,75 pt); las puntas
+    # quedan encima del título del teclado, sin taparlo
+    @{ n = 'G_KBD_A';     tipo = 'dir';   punta = 'fin';   pts = @(@(2280, $Y_DIR), @(2280, 766)) }
+    @{ n = 'G_KBD_D';     tipo = 'dat';   punta = 'ambas'; pts = @(@(2320, $Y_DATR), @(2320, 766)) }
+    @{ n = 'G_KBD_C';     tipo = 'ctrl';  punta = 'fin';   pts = @(@(2360, $Y_CTL), @(2360, 766)) }
     @{ n = 'G_LCD_A';     tipo = 'dir';   punta = 'fin';   pts = @(@(2060, $Y_DIR), @(2060, 1140), @(2098, 1140)) }
     @{ n = 'G_LCD_D';     tipo = 'dat';   punta = 'fin';   pts = @(@(2072, $Y_DATW), @(2072, 1100), @(2098, 1100)) }
     @{ n = 'G_LCD_C';     tipo = 'ctrl';  punta = 'fin';   pts = @(@(2084, $Y_CTL), @(2084, 1060), @(2098, 1060)) }

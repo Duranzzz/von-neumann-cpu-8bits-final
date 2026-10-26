@@ -477,7 +477,9 @@ try {
     $cab2 = Celda ($c0 + 17) ($f0 + 1); $cab2.Font.Bold = $true; $cab2.HorizontalAlignment = -4108
     $cab2.Interior.Color = (Hex2Rgb '1F3864'); $cab2.Font.Color = (Hex2Rgb 'FFFFFF')
     [void]$wb.Names.Add('MEM_MARCOS', "='Simulador'!" + (RangoMapa ($c0 + 17) ($f0 + 2) ($c0 + 17) ($f0 + 17)).Address(), $false)
-    $nota = Celda $c0 ($f0 + 19)
+    # la nota, en las dos filas bajo la leyenda y a lo ancho de la matriz: en
+    # una sola celda se salía hasta la zona de las cachés
+    $nota = RangoMapa $c0 ($f0 + 19) ($c0 + 17) ($f0 + 20); $nota.Merge(); $nota.WrapText = $true; $nota.VerticalAlignment = -4160
     $nota.Value2 = 'Borde azul grueso = celda a la que apunta el PC. Puedes escribir un byte en cualquier celda (hex, #123 decimal, 00101010b binario). Los botones del inspector cambian el formato de toda la matriz.'
     $nota.Font.Size = 8; $nota.Font.Italic = $true; $nota.Font.Color = (Hex2Rgb '595959')
 
@@ -1077,7 +1079,10 @@ try {
     $sh.Line.ForeColor.RGB = (Hex2Rgb '404040'); $sh.Line.Weight = 1
     $sh.Line.EndArrowheadStyle = 3; $sh.Line.EndArrowheadLength = 1; $sh.Line.EndArrowheadWidth = 1
     $pcw = $PanelControl
-    [void](Nueva-Caja $ws $pcw.n (PX $pcw.x) (PY $pcw.y) (PL $pcw.w) (PL $pcw.h) 'FFFFFF' $PAL.BUS_CTRL 0.75 5)
+    $sh = Nueva-Caja $ws $pcw.n (PX $pcw.x) (PY $pcw.y) (PL $pcw.w) (PL $pcw.h) 'FFFFFF' $PAL.BUS_CTRL 0.75 5
+    # esquinas casi rectas (radio de unos 4 pt): con el redondeo por defecto,
+    # de unos 23 pt, el título y la leyenda pisaban el borde
+    $sh.Adjustments.Item(1) = 0.03
     $cwBits = $ControlBits
     for ($k = 0; $k -lt $ControlNombres.Count; $k++) {
         $bx = $cwBits.x + ($k % $cwBits.porFila) * ($cwBits.w + $cwBits.sepX)
