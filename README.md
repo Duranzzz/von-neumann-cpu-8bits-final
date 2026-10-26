@@ -154,8 +154,9 @@ detalle.
   1360×768 con Excel maximizado y la cinta visible abrió al 130 %: el
   hexadecimal y el decimal se leen a unos 12 pt, y el binario y el
   mnemónico, en dos líneas por casilla, a unos 6 pt, pequeños pero
-  legibles. Las demás vistas no cambian (en ese monitor, Todo 35 %, CPU 65 %,
-  Disco 51 % y E/S 74 %); en otras pantallas los zooms serán otros.
+  legibles. Las demás vistas quedan por debajo del 100 % (en ese monitor,
+  Todo 35 %, CPU 65 %, Disco 51 % y E/S 65 %, que llega hasta el teclado en
+  pantalla); en otras pantallas los zooms serán otros.
 - Con **Seguir la acción** marcado, el mapa se desplaza solo a la ruta que se
   ilumina, sin cambiar el zoom.
 - Para leer los textos pequeños de un panel, acerca el zoom de Excel en esa
@@ -166,8 +167,10 @@ detalle.
 - **Catálogo** (disco): **Open** copia el programa al editor, **Verify** lo
   ensambla sin cargarlo, **Load** lo carga en las páginas virtuales y
   **Save as** guarda el editor como programa del usuario.
-- **Teclado:** escribe en la celda *Type* y pulsa Enter; cada carácter entra
-  en la cola de 8 bytes (`E0h`–`E7h`) que lee `IN`.
+- **Teclado:** escribe en la celda *Type* y pulsa Enter, o haz clic en el
+  **teclado en pantalla** (bajo el LCD y la consola: `A`–`Z`, `0`–`9` y
+  **Space**); cada carácter entra en la cola de 8 bytes (`E0h`–`E7h`) que
+  lee `IN`.
 - **LCD 8×1:** muestra el búfer de video `E8h`–`EFh` que escribe `OUT`.
 - **Consola del sistema** (junto al teclado): órdenes en español con alias en
   inglés para cargar, ejecutar y consultar el estado
@@ -624,6 +627,14 @@ en el panel entra como su código ASCII. La **cabeza** (H) es el próximo byte
 que leerá `IN` y la **cola** (T), dónde entra la próxima tecla. Solo entran
 caracteres ASCII imprimibles (`20h`–`7Eh`); con la cola llena (8 de 8) la
 tecla se rechaza a la vista. Con la cola vacía, `IN` devuelve `00h`.
+
+**Teclado en pantalla.** Bajo el LCD y la consola, 37 teclas con la
+distribución de un teclado de PC: `1`–`0`, `Q`–`P`, `A`–`L`, `Z`–`M` y
+**Space**. Cada clic mete en la cola un byte, el de su tecla: las letras en
+mayúsculas (`A` = `41h`), las cifras (`0` = `30h`) y el espacio (`20h`).
+Entra por la misma rutina que la celda *Type* y la orden `TECLA`
+(`TecladoEncolar`), así que con la cola llena la tecla se rechaza igual. No
+tiene Shift ni signos: para minúsculas u otros caracteres, la celda *Type*.
 
 **LCD 8×1.** Muestra el búfer de video `E8h`–`EFh`, como la memoria de datos
 de un HD44780. Cada byte que toma el latch va a la posición del cursor, que

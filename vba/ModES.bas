@@ -27,6 +27,13 @@ Option Explicit
 '  Una tecla rechazada (cola llena, o fuera del ASCII imprimible) da un
 '  destello en la cola, un pitido y el motivo en el panel (KBD_AVISO).
 '
+'  Teclado en pantalla (T51): 37 formas KEY_A-KEY_Z, KEY_0-KEY_9 y
+'  KEY_SPACE bajo el LCD, todas con la macro Btn_Tecla. Cada clic encola el
+'  byte ASCII de su tecla con TecladoEncolar, como la celda Type y TECLA:
+'    Btn_Tecla                       la macro de las teclas (Application.Caller)
+'    TeclaCaracter(nombreForma)      "A"-"Z", "0"-"9", " " o "" si no es tecla
+'    TeclaPulsar(nombreForma)        encola la tecla; False si la rechaza
+'
 '  LCD 8x1 (T26): una linea de 8 caracteres que muestra el bufer de video,
 '  E8h-EFh en el marco fijo de E/S. Como un HD44780, cada byte que toma el
 '  latch queda en la posicion del cursor, y el cursor avanza y vuelve a
@@ -65,6 +72,8 @@ Private Const C_LD_OFF As Long = 15921906    ' F2F2F2
 ' False al reiniciarse el proyecto VBA: TecladoVaciar repinta el panel
 Private mPintado As Boolean
 Private mLcdPintado As Boolean                ' lo mismo para el LCD (LcdVaciar)
+' la forma que Btn_Tecla tomara por Application.Caller en una prueba (T51)
+Private mCallerPrueba As String
 
 ' =====================================================================
 '  COLA DEL TECLADO
@@ -261,6 +270,45 @@ Public Sub TecladoPintar()
 End Sub
 
 ' =====================================================================
+'  TECLADO EN PANTALLA (T51)
+' =====================================================================
+' La macro de las 37 teclas: Application.Caller es el nombre de la forma
+' pulsada. Una prueba puede fijarlo antes con Test_TeclaCaller
+Public Sub Btn_Tecla()
+    Dim nombreForma As String
+    If Len(mCallerPrueba) > 0 Then
+        nombreForma = mCallerPrueba
+        mCallerPrueba = ""
+    Else
+        On Error Resume Next
+        nombreForma = CStr(Application.Caller)
+        On Error GoTo 0
+    End If
+    TeclaPulsar nombreForma
+End Sub
+
+' El caracter de la tecla KEY_<tecla>: "A"-"Z", "0"-"9" o " " (KEY_SPACE);
+' "" si la forma no es una tecla
+Public Function TeclaCaracter(ByVal nombreForma As String) As String
+    Dim k As String
+    If Left$(nombreForma, 4) <> "KEY_" Then Exit Function
+    k = Mid$(nombreForma, 5)
+    If k = "SPACE" Then
+        TeclaCaracter = " "
+    ElseIf k Like "[A-Z]" Or k Like "[0-9]" Then
+        TeclaCaracter = k
+    End If
+End Function
+
+' Pulsa la tecla de la forma: su byte entra en la cola por TecladoEncolar,
+' que con la cola llena la rechaza a la vista. False si no entra
+Public Function TeclaPulsar(ByVal nombreForma As String) As Boolean
+    Dim ch As String
+    ch = TeclaCaracter(nombreForma)
+    If Len(ch) > 0 Then TeclaPulsar = TecladoEncolar(ch)
+End Function
+
+' =====================================================================
 '  LCD 8x1 (T26)
 ' =====================================================================
 ' El latch toma el byte v: queda en el bufer, en la posicion del cursor,
@@ -426,6 +474,12 @@ End Sub
 ' =====================================================================
 '  API DE PRUEBAS
 ' =====================================================================
+' La forma que el proximo Btn_Tecla tomara como Application.Caller: asi una
+' prueba ejecuta la macro asignada a una tecla sin el raton (T51)
+Public Sub Test_TeclaCaller(ByVal nombreForma As String)
+    mCallerPrueba = nombreForma
+End Sub
+
 ' Lo que muestra el panel: cada byte con "+" si esta en la cola, los
 ' punteros (H cabeza, T cola, "." ninguno), la cuenta y el estado:
 '   "A+ B+ C+ . . . . . | H . . T . . . . | 3 / 8 |"
