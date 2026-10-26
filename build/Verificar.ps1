@@ -1,28 +1,50 @@
 ﻿# =====================================================================
 #  Verificar.ps1 - batería de pruebas del simulador (sin interfaz).
-#    1. ALU y flags        casos límite de ZF, CF, SF y OF
-#    2. Ensamblador        codificación correcta y errores esperados
-#    3. Programas          los 5 ejemplos corren hasta HLT con el
-#                          resultado correcto en memoria
-#    4. Acceso a memoria   la CPU pasa por ModAcceso: contadores exactos,
-#                          la pantalla no cuenta y el gancho no falla
-#    5. Registros CX y DX  escritura y lectura con su chip, RESET, rutas
-#                          del bus interno, transferencias y columnas del Log
-#    6. ISA (#4)           los 256 bytes frente a un modelo independiente:
-#                          desensamblado, ida y vuelta y ejecución real; casos
-#                          límite de la ALU con CX y DX
-#    7. Direcciones de 9 bits  STORE/LOAD en 000h, 0FFh, 100h y 1FFh, etiqueta
-#                          en 180h, MAR, ventana, Log e inspector, y errores
-#    8. Hoja Log           E, F y S sin recortes con los textos de los cinco
-#                          ejemplos; color de fase en todas las filas
-#    9. Código VBA         el del libro es igual a vba/, mayúsculas incluidas:
-#                          T() no se convierte en t() y ningún nombre colisiona
-#   10. Memoria virtual    swap de 16 páginas × 32 B: bytes y panel, page-in y
-#                          page-out, residencia, RESET y LOAD (T05)
-#   11. RAM en marcos      inspector en el límite de cada marco, rótulos y
-#                          página residente, bordes y tintes, edición y PC
-#   12. Tabla de marcos    16 entradas VPN/P/PFN/D/R/FIFO/LRU leídas del panel
-#       (T18)              tras cada cambio; RESET la vacía
+#  Abre el libro en un Excel propio, visible y minimizado, que se renueva
+#  por tramos ($reciclarAntes); ejecuta todas las secciones en orden y
+#  termina con un resumen por sección (correctas, fallidas y segundos) y el
+#  total. Si una sección lanza una excepción, dice en cuál fue y qué
+#  secciones quedaron sin ejecutar: la ejecución queda INCOMPLETA, no es un
+#  pase. Código de salida 1 si algo falla o queda sin ejecutar.
+#    1. ALU y flags          casos límite de ZF, CF, SF y OF
+#    2. Ensamblador          codificación y errores esperados
+#    3. Programas            los 5 ejemplos hasta HLT, con su resultado
+#    4. Acceso a memoria     contadores de ModAcceso; la pantalla no cuenta
+#    5. Registros CX y DX    chips, RESET, rutas del bus y columnas del Log
+#    6. ISA (#4)             los 256 bytes frente a un modelo independiente
+#    7. Direcciones de 9 bits  000h, 0FFh, 100h y 1FFh, etiqueta en 180h
+#    8. Hoja Log             anchos y color de fase (usa las medidas de la 3)
+#    9. Código VBA           el del libro es vba/, mayúsculas incluidas
+#   10. Memoria virtual      swap de 16 páginas, page-in/out, RESET y LOAD
+#   11. RAM en 8 marcos      inspector, rótulos, bordes, tintes y edición
+#   12. Tabla de marcos      VPN/P/PFN/D/R/FIFO/LRU del panel (T18)
+#   13. Bus externo          ciclos de bus y etiquetas (T12)
+#   14. Teclado              cola circular de 8 B en E0h-E7h (T25)
+#   15. MMU                  traducción de cada acceso (T19)
+#   16. Cachés               L1I, L1D y L2 con la traza de #22 (T23)
+#   17. LCD 8x1              búfer de video E8h-EFh y latch (T26)
+#   18. Buffers tri-estado   emisores y cargas en cada paso (T13)
+#   19. Fallos de página     FIFO y LRU, expulsiones y write-back (T20)
+#   20. Paneles de caché     HIT/MISS y tasas; tras la 19 restaura la
+#                            animación con [bool] y lo comprueba (T24, T47)
+#   21. IN y OUT             E/S por puertos (T27)
+#   22. Micro-palabra        horizontal y vertical, contra los buses (T14)
+#   23. Cargador virtual     LOAD en el swap y RAM a cero tras RESET (T21)
+#   24. Identidad            banda, logo, contraste y vista inicial (T31)
+#   25. RESET                write-back antes de vaciar los marcos (T46)
+#       (no hay sección 26)
+#   27. Reglas de los buses  colisiones inyectadas y programas sin ellas (T15)
+#   28. Catálogo             Open, Verify, Load, Save as y Delete (T28)
+#   29. Programas 1 y 2      desborde y cola de 8 y 9 teclas (T29)
+#   30. Programa 3           contadores FIFO/LRU calculados en el README (T30)
+#   31. Consola              órdenes, alias, colores e historial (T44)
+#   32. Formatos de matriz   hexadecimal, binario, decimal y mnemónico (T32)
+#   33. Pulido de la matriz  rótulos sin aviso, con control negativo (T33)
+#   34. Hoja Teoria          tabla ISA = Doc_IsaMarkdown (T35)
+#   35. Avisos de caché      0 avisos tras repintar, con control negativo (T48)
+#   36. Vista Memoria        encuadre, zoom, leyenda y 40 repintados (T49)
+#   37. Rendimiento          RUN sin animación de cada programa del catálogo,
+#                            cronometrado (T36)
 #  -RecargarVba   reemplaza antes el código VBA con el de ..\vba\
 #  -Guardar       al final deja el ejemplo 1 cargado y guarda el libro
 #  -Exhaustiva    en la sección 6 ejecuta los 256 bytes en los dos estados
@@ -41,18 +63,66 @@ $ErrorActionPreference = 'Stop'
 if (-not $Libro) { $Libro = $LibroPorDefecto }
 
 $ok = 0; $mal = 0
+# resumen por sección (T36): correctas, fallidas y segundos de cada una,
+# en el orden en que se ejecutan; $secActual es la que está en marcha
+$porSeccion = [ordered]@{}; $secActual = $null; $relojSeccion = $null
+$relojTotal = [Diagnostics.Stopwatch]::StartNew(); $inicioRun = Get-Date
+$previstas = @([regex]::Matches((Get-Content $PSCommandPath -Raw -Encoding UTF8), '(?m)^    Seccion "(\d+)\. ') | ForEach-Object { $_.Groups[1].Value })
 function Comprobar([string]$nombre, [string]$obtenido, [string]$esperado) {
-    if ($obtenido -like $esperado) { $script:ok++; Write-Host ("  OK    {0,-34} {1}" -f $nombre, $obtenido) }
-    else { $script:mal++; Write-Host ("  FALLA {0,-34} obtenido [{1}]  esperado [{2}]" -f $nombre, $obtenido, $esperado) }
+    if ($obtenido -like $esperado) {
+        $script:ok++; if ($script:secActual) { $script:porSeccion[$script:secActual].ok++ }
+        Write-Host ("  OK    {0,-34} {1}" -f $nombre, $obtenido)
+    } else {
+        $script:mal++; if ($script:secActual) { $script:porSeccion[$script:secActual].mal++ }
+        Write-Host ("  FALLA {0,-34} obtenido [{1}]  esperado [{2}]" -f $nombre, $obtenido, $esperado)
+    }
+}
+# empieza una sección: cierra el reloj de la anterior, escribe el título y,
+# si toca, cambia de Excel antes de poner en marcha el reloj
+function Seccion([string]$titulo) {
+    Cerrar-Seccion
+    $script:secActual = $titulo
+    $script:porSeccion[$titulo] = @{ ok = 0; mal = 0; s = 0.0; excepcion = '' }
+    Write-Host "`n$titulo"
+    if ($script:reciclarAntes -contains [int]($titulo -split '\.')[0]) { Reciclar-Excel }
+    $script:relojSeccion = [Diagnostics.Stopwatch]::StartNew()
+}
+# Excel nuevo antes de estas secciones (T36). Un mismo Excel que repinta el
+# mapa durante muchos minutos acaba cayéndose en este equipo (dos veces en
+# la sección 21 y una en la 14 el 2026-10-25); por tramos, ninguno pasa de
+# unos 9 minutos. Ningún corte separa estado compartido: el Log va de la 3 a
+# la 8, la animación de la 19 a la 20 y el editor y el swap de la 23 a la 25
+$reciclarAntes = 9, 19, 21, 23, 28, 34, 37
+function Reciclar-Excel {
+    try { $script:wb.Close($false) } catch { }
+    Cerrar-ExcelPropio $script:ctx
+    $script:ctx = Nuevo-ExcelPropio -Visible
+    $script:xl = $script:ctx.App
+    $script:xl.WindowState = -4140    # xlMinimized
+    $script:wb = $script:xl.Workbooks.Open($Libro)
+    if ($RecargarVba) { Actualizar-Vba $script:wb "$RaizProyecto\vba" }
+    if ($script:ws) { $script:ws = $script:wb.Worksheets.Item('Simulador') }
+    Write-Host '  (Excel nuevo para este tramo)'
+}
+function Cerrar-Seccion {
+    if ($script:secActual -and $script:relojSeccion) {
+        $script:porSeccion[$script:secActual].s = $script:relojSeccion.Elapsed.TotalSeconds
+        $script:relojSeccion = $null
+    }
 }
 
-$ctx = Nuevo-ExcelPropio
+# Excel visible y minimizado, no oculto (T36): con la ventana oculta el
+# driver gráfico acumula memoria confirmada al repintar el mapa (el
+# ejemplo 1, +1,25 GB oculto frente a +0,11 GB minimizado, 2026-10-25) y
+# la batería completa agotaba la del equipo hacia la sección 21
+$ctx = Nuevo-ExcelPropio -Visible
 $xl = $ctx.App
+$xl.WindowState = -4140    # xlMinimized
 try {
     $wb = $xl.Workbooks.Open($Libro)
     if ($RecargarVba) { Actualizar-Vba $wb "$RaizProyecto\vba"; Write-Host 'VBA recargado desde ..\vba' }
 
-    Write-Host "`n1. ALU y flags"
+    Seccion "1. ALU y flags"
     $casos = @(
         @('ADD 200+60 (acarreo)',      'ADD', 200, 60,  '4 ZF=0 CF=1 SF=0 OF=0'),
         @('ADD 100+30 (desb. signo)',  'ADD', 100, 30,  '130 ZF=0 CF=0 SF=1 OF=1'),
@@ -71,7 +141,7 @@ try {
     )
     foreach ($c in $casos) { Comprobar $c[0] ([string]$xl.Run('Test_Alu', $c[1], $c[2], $c[3])) $c[4] }
 
-    Write-Host "`n2. Ensamblador"
+    Seccion "2. Ensamblador"
     $lineas = @(
         @('MOV AX, 5',          'OK 2 bytes | bytes: 10 05'),
         @('MOV BX, 0FFh',       'OK 2 bytes | bytes: 11 FF'),
@@ -128,7 +198,7 @@ try {
     )
     foreach ($l in $lineas) { Comprobar $l[0] ([string]$xl.Run('Test_Linea', $l[0])) $l[1] }
 
-    Write-Host "`n3. Programas de ejemplo (corren hasta HLT)"
+    Seccion "3. Programas de ejemplo (corren hasta HLT)"
     $progs = @(
         @('1. Multiplicación por sumas sucesivas', 0x82, 15, 'M[82h] = PROD = 5 x 3'),
         @('2. c = a + b (diapositiva C++ y ASM)', 0x82, 8, 'M[82h] = C = 5 + 3'),
@@ -159,7 +229,7 @@ try {
         foreach ($col in 'E', 'F', 'S') { $necesario[$col] = [Math]::Max($necesario[$col], (AnchoNecesario $col)) }
     }
 
-    Write-Host "`n4. Interfaz de acceso a memoria"
+    Seccion "4. Interfaz de acceso a memoria"
     # Ejemplo 2, contado a mano en sus microprogramas: lecturas de
     # instrucción = F2 de las 5 instrucciones + D3 de las 3 de 2 bytes = 8;
     # lecturas de dato = E2 de los 2 LOAD; escrituras = S1 del STORE
@@ -178,7 +248,7 @@ try {
     Comprobar 'Lecturas de pantalla no cuentan' ([string]$xl.Run('Test_Accesos')) $tras
     Comprobar 'Gancho de reemplazo (stub)' ([string]$xl.Run('Test_Gancho', 3)) "OK $tras"
 
-    Write-Host "`n5. Registros CX y DX"
+    Seccion "5. Registros CX y DX"
     # escritura y lectura en los límites de 8 bits; el chip muestra el valor
     [void]$xl.Run('Test_Cargar', '2. c = a + b (diapositiva C++ y ASM)')
     foreach ($r in @('CX', 'DX')) {
@@ -251,7 +321,7 @@ try {
     $tit = $ws.Cells.Find('Log de micro-operaciones')
     Comprobar 'Panel del log = última línea' ([string]$ws.Cells($tit.Row + 1, $tit.Column).Value2) ([WildcardPattern]::Escape($linea))
 
-    Write-Host "`n6. ISA de cuatro registros (diseño de #4)"
+    Seccion "6. ISA de cuatro registros (diseño de #4)"
     # Modelo independiente, escrito desde las reglas de #4 (no lee ModISA):
     # nibble alto = operación y nibble bajo = modo; pares reg, reg con
     # k = nibble - 4, destino = k \ 3 y fuente = k mod 3 (+1 si >= destino).
@@ -389,7 +459,7 @@ try {
     )
     foreach ($c in $casosCxDx) { Comprobar $c[0] ([string]$xl.Run('Test_Instr', $c[1], $c[2], $c[3], $c[4], 0x5A)) $c[5] }
 
-    Write-Host "`n7. Direcciones de datos de 9 bits"
+    Seccion "7. Direcciones de datos de 9 bits"
     # STORE y LOAD de ida y vuelta en los extremos de cada mitad del espacio
     # virtual; el bit A8 aparece en los opcodes (28h/2Ch, 21h/25h)
     foreach ($va in 0x000, 0x0FF, 0x100, 0x1FF) {
@@ -422,7 +492,7 @@ try {
     )
     foreach ($er in $errores) { Comprobar $er[0] ([string]$xl.Run('Test_Programa', $er[1], 200)) $er[2] }
 
-    Write-Host "`n8. Hoja Log (anchos y colores de fase)"
+    Seccion "8. Hoja Log (anchos y colores de fase)"
     # E, F y S caben en una línea con los textos más largos de los cinco
     # ejemplos (medidos en la sección 3); S queda dentro de su banda, que
     # sigue hasta la micro-palabra (A:V, T14)
@@ -445,7 +515,7 @@ try {
     }
     Comprobar 'Log: color de fase en cada fila' ("{0} de 60 ({1} de 30 pares)" -f $bien, $pares) '60 de 60 (30 de 30 pares)'
 
-    Write-Host "`n9. Código VBA del libro frente a vba/ (mayúsculas incluidas)"
+    Seccion "9. Código VBA del libro frente a vba/ (mayúsculas incluidas)"
     # El editor de VBA da a cada nombre las mismas mayúsculas en todo el
     # proyecto: un parámetro llamado t hacía que la función T() se guardara
     # como t(). Se compara cada módulo del libro con su fuente, línea a línea
@@ -500,7 +570,7 @@ try {
     $resumenColisiones = ($colisiones.Keys | Sort-Object | ForEach-Object { '{0} ({1})' -f $_, $colisiones[$_] }) -join ', '
     Comprobar 'Mismas mayúsculas en cada nombre' ("{0} líneas{1}" -f $lineasColision.Count, $(if ($lineasColision) { ": $resumenColisiones | " + (($lineasColision | Select-Object -First 3) -join ' ') })) '0 líneas'
 
-    Write-Host "`n10. Memoria virtual y swap (512 B en 16 páginas)"
+    Seccion "10. Memoria virtual y swap (512 B en 16 páginas)"
     [void]$xl.Run('Test_Cargar', '2. c = a + b (diapositiva C++ y ASM)')
     $grid = $ws.Range('SWAP_GRID')
     # primer y último byte de las páginas 0, 7, 8 y 15: el byte del swap, su
@@ -545,7 +615,7 @@ try {
     $grid.Cells(1, 1).Value2 = 'FF'
     Comprobar 'El panel del swap no se edita' ("{0} | {1}" -f $grid.Cells(1, 1).Text, $xl.Run('SwapLeer', 0)) ('{0:X2} | {0}' -f $antesSwap)
 
-    Write-Host "`n11. RAM en 8 marcos de 32 B"
+    Seccion "11. RAM en 8 marcos de 32 B"
     [void]$xl.Run('Test_Cargar', '2. c = a + b (diapositiva C++ y ASM)')
     $mg = $ws.Range('MEM_GRID'); $marcos = $ws.Range('MEM_MARCOS')
     # inspector: primer y último byte de cada marco dan su dirección física,
@@ -587,7 +657,7 @@ try {
     [void]$xl.Run('Test_Correr', 1)
     Comprobar 'Marcador del PC en 00h' ([string]$mg.Cells(1, 1).Borders(7).Weight) '4'
 
-    Write-Host "`n12. Tabla de marcos (T18)"
+    Seccion "12. Tabla de marcos (T18)"
     # estados conocidos con las rutinas públicas; cada fila se lee del panel
     # por COM (VPN | VA | P | PFN | D | R | FIFO | LRU), sin pasar por el VBA
     [void]$xl.Run('Test_Cargar', '2. c = a + b (diapositiva C++ y ASM)')
@@ -618,7 +688,7 @@ try {
     Comprobar 'T18 · RESET vacía la tabla' ("{0} || {1}" -f (FilaTablaT18 3), (FilaTablaT18 5)) '3 | 060h | 0 | - | 0 | 0 | - | - || 5 | 0A0h | 1 | 1 | 0 | 0 | 1 | T 1'
     Comprobar 'T18 · Test_TablaFila = panel' ([string]$xl.Run('Test_TablaFila', 5)) (FilaTablaT18 5)
 
-    Write-Host "`n13. Bus externo del sistema (T12)"
+    Seccion "13. Bus externo del sistema (T12)"
     # Test_BusPasos da, por micro-operación, su código y el ciclo de bus
     # ("--" = reposo); Test_BusMapa lee las etiquetas («(on)» = en uso) y los
     # carriles continuos del mapa
@@ -655,7 +725,7 @@ try {
     [void]$xl.Run('Btn_Reset')
     Comprobar 'RESET: bus externo en reposo' ([string]$xl.Run('Test_BusMapa')) $libreT12
 
-    Write-Host "`n14. Teclado y su cola de 8 B (T25)"
+    Seccion "14. Teclado y su cola de 8 B (T25)"
     # TecladoEstado da los registros (cabeza, cola, cuenta) y los bytes en
     # espera; Test_TecladoPanel lee el panel: cada byte («+» = en la cola),
     # los punteros (H cabeza, T cola), la cuenta y el estado
@@ -686,7 +756,7 @@ try {
     [void]$xl.Run('Btn_Reset')
     Comprobar 'RESET: cola vacía y E0h-E7h a 00h' ("{0} | {1} | {2} | aviso «{3}»" -f $xl.Run('TecladoEstado'), (ColaRamT25), $xl.Run('Test_TecladoPanel'), $ws.Range('KBD_AVISO').Text) 'H=0 T=0 N=0 | | 00 00 00 00 00 00 00 00 | . . . . . . . . | HT . . . . . . . | 0 / 8 | EMPTY | aviso «»'
 
-    Write-Host "`n15. MMU: traducción de cada acceso (T19)"
+    Seccion "15. MMU: traducción de cada acceso (T19)"
     # MmuEstado da la última traducción; Test_MmuPanel, el panel entero:
     # estado | binario (VA = VPN offset / VPN / offset / PFN / PA = PFN offset)
     # | cálculo | aviso | cuenta | on u off. FilaTablaT19 lee del panel de la
@@ -744,7 +814,7 @@ try {
     [void]$xl.Run('Btn_Reset')
     Comprobar 'T19 · RESET vacía panel y cuenta' ("{0} | {1} | {2}" -f $xl.Run('MmuEstado'), $xl.Run('MmuContadores'), (FilaTablaT19 12)) '-- | T=0 F=0 | 12 | 0 | - | 0 | 0 | - | -'
 
-    Write-Host "`n16. Cachés L1I, L1D y L2 (T23)"
+    Seccion "16. Cachés L1I, L1D y L2 (T23)"
     # CacheUltimo da el resultado de un acceso en L1 y en L2 y quién lo
     # atendió; CacheEstado, la dirección inicial de cada línea válida (en L2,
     # con su último uso: @n = n.º de acceso desde LOAD o RESET); y
@@ -804,7 +874,7 @@ try {
     [void]$xl.Run('Btn_Reset')
     Comprobar 'T23 · RESET vacía las cachés' ("{0} | {1}" -f $xl.Run('CacheEstado'), $xl.Run('CacheContadores')) $vacioT23
 
-    Write-Host "`n17. LCD 8×1 y su búfer de video (T26)"
+    Seccion "17. LCD 8×1 y su búfer de video (T26)"
     # LcdEstado da el cursor, el latch, el búfer E8h-EFh y la pantalla;
     # Test_LcdPanel lee el panel: cada posición («.» = vacía), el cursor («^»
     # bajo su posición), su dirección y Ld_LCD. BuferRamT26 lee E8h-EFh en la
@@ -838,7 +908,7 @@ try {
     [void]$xl.Run('Btn_Reset')
     Comprobar 'T26 · RESET: búfer a 00h y cursor en E8h' ("{0} | «{1}» | {2} | {3}" -f (BuferRamT26), $xl.Run('LcdTexto'), $xl.Run('Test_LcdPanel'), $xl.Run('TecladoEstado')) '00 00 00 00 00 00 00 00 | «        » | . . . . . . . . | ^ . . . . . . . | E8h | Ld_LCD 0 | H=0 T=0 N=0 |'
 
-    Write-Host "`n18. Buffers tri-estado (T13)"
+    Seccion "18. Buffers tri-estado (T13)"
     # Test_TriPasos da, por micro-operación, los buses activos (INT interno de
     # datos, DIRI camino de direcciones, VA, PA, DAT y CTL externos) con su
     # emisor, su valor y quién carga; Test_TriMapa lee los indicadores del
@@ -898,7 +968,7 @@ try {
     [void]$xl.Run('Btn_Reset')
     Comprobar 'T13 · RESET: todo en Z' ([string]$xl.Run('Test_TriMapa')) 'ninguno | Z 24'
 
-    Write-Host "`n19. Fallos de página con FIFO y LRU (T20)"
+    Seccion "19. Fallos de página con FIFO y LRU (T20)"
     # El swap se siembra de dos formas: LOAD carga en él el programa (#21), o
     # la prueba escribe con SwapEscribir el primer y el último byte de cada
     # página antes de provocar los fallos llamando a la MMU. MmuPaginacion =
@@ -991,7 +1061,7 @@ try {
     [void]$xl.Run('Btn_Reset')
     Comprobar 'T20 · RESET guarda la página 13' ("swap 1A0h {0} | {1} | {2}" -f $xl.Run('SwapLeer', 0x1A0), (MarcosT20), $ws.Range('MMU_REEMPLAZOS').Text) 'swap 1A0h 5 |  | Evicted 0 · written back 0'
 
-    Write-Host "`n20. Paneles de caché (T24)"
+    Seccion "20. Paneles de caché (T24)"
     # Test_CachePanel(nivel) lee el panel: indicador | líneas (V Tag Line
     # +0..+7 LRU; en L2 separadas por « / ») | contadores (H aciertos, M
     # fallos y tasa). LineaPanelT24 compara cada línea del panel con el estado
@@ -1062,7 +1132,7 @@ try {
     Comprobar 'T24 · RESET vacía los paneles' ("{0} || {1}" -f $xl.Run('Test_CachePanel', 'L1D'), $ws.Range('CACHE_RAM').Text) "- | $ceroT24 | H 0 . M 0 . - % || RAM: 0 lines read (0 B) · 0 bytes written · I/O frame 0 (no cache)"
     Comprobar 'T24 · ajuste de animación restaurado' ("{0} = {1}" -f $cpuHoja.Range('B24').Value2, $animabaT24) ("{0} = {0}" -f $animabaT24)
 
-    Write-Host "`n21. Instrucciones IN y OUT (T27)"
+    Seccion "21. Instrucciones IN y OUT (T27)"
     # IN reg, [KBD] (B0h-B3h) y OUT [LCD], reg (B4h-B7h): 1 byte, ciclo de
     # bus con IO_R / IO_W y el puerto (KBD = 00h, LCD = 01h) en el bus de
     # direcciones. No tocan los flags ni la interfaz de memoria
@@ -1111,7 +1181,7 @@ try {
     $teoriaT27 = $wb.Worksheets.Item('Teoria').UsedRange
     Comprobar 'T27 · IN y OUT en la hoja Teoria' ("{0} | {1}" -f ($null -ne $teoriaT27.Find('IN AX, [KBD]')), ($null -ne $teoriaT27.Find('OUT [LCD], DX'))) 'True | True'
 
-    Write-Host "`n22. Micro-palabra (T14)"
+    Seccion "22. Micro-palabra (T14)"
     # Test_ControlAccion da la palabra horizontal de 32 bits de una acción y
     # su vertical, en hex ("A0000000 1100"): la especificación del README
     $accionesT14 = @(
@@ -1171,7 +1241,7 @@ try {
     $readmeT14 = (Get-Content "$RaizProyecto\README.md" -Raw -Encoding UTF8) -replace "`r`n", "`n"
     Comprobar 'T14 · especificación en el README' ($readmeT14.Contains([string]$xl.Run('Doc_ControlMarkdown'))) 'True'
 
-    Write-Host "`n23. Cargador en las páginas virtuales (T21)"
+    Seccion "23. Cargador en las páginas virtuales (T21)"
     # LOAD escribe cada byte en su dirección virtual del swap con su origen
     # (fila del editor y tipo I/O/D); la RAM queda vacía y todas las páginas
     # con P = 0. OrigenT21 compara el swap con las columnas Dir y Hex del
@@ -1227,7 +1297,7 @@ try {
     Comprobar 'T21 · RESET conserva swap y origen' ("{0} | 082h={1} | tipo de 000h {2} fila {3} | RAM 00h-DFh {6} | celda 00h sin tipo «{4}» | residentes «{5}»" -f ((OrigenT21 -SoloCodigo) -replace ', resto.*$', ''), $xl.Run('SwapLeer', 0x82), $xl.Run('SwapTipo', 0), ([int]$xl.Run('SwapFilaEditor', 0) -eq $fila0T21), $xl.Run('MemTipo', 0), (ResidentesT21), ($ramT21.Range('A1:A224').Value2 | Measure-Object -Sum).Sum) '* bytes, 0 distintos | 082h=15 | tipo de 000h I fila True | RAM 00h-DFh 0 | celda 00h sin tipo «» | residentes «»'
     Comprobar 'T21 · tras RESET vuelve a ejecutarse' ("{0} | {1}" -f ([string]$xl.Run('Test_Correr', 20000) -replace ' micro=.*$', ''), $xl.Run('MmuPaginacion')) 'HALT | F=2 E=0 W=0'
 
-    Write-Host "`n24. Identidad del equipo en el libro (T31)"
+    Seccion "24. Identidad del equipo en el libro (T31)"
     # la banda de cabecera (fila 1) en el fondo del logo, el logo entero con
     # su margen, los textos con la paleta de T02 y su contraste (WCAG), y la
     # leyenda única del mapa. Colores en BGR, como los da Excel
@@ -1262,10 +1332,13 @@ try {
     $leyMemT31 = $ws.Range('MEM_GRID').Rows(16).Offset(1, 0)
     Comprobar 'T31 · leyenda de la matriz' ((2, 7, 12, 15 | ForEach-Object { [string]$leyMemT31.Cells(1, $_).Value2 }) -join ' | ') 'Frames 0–6: pages | Frame 7: I/O, fixed | read | written'
     # la política de T43: al abrir, la vista general al 50 % desde A1 y el
-    # seguimiento apagado
-    Comprobar 'T31 · vista inicial de T43' ("{0} | fila {1} | seguir {2}" -f $xl.ActiveWindow.Zoom, $xl.ActiveWindow.ScrollRow, $ws.Shapes.Item('CTL_SEGUIR').ControlFormat.Value) '50 | fila 1 | seguir -4146'
+    # seguimiento apagado. Con la aplicación minimizada Excel no da el valor
+    # de los controles de formulario: se restaura un momento para leerlo (T36)
+    $zoomT31 = $xl.ActiveWindow.Zoom; $filaT31 = $xl.ActiveWindow.ScrollRow
+    $xl.WindowState = -4143; $seguirT31 = $ws.Shapes.Item('CTL_SEGUIR').ControlFormat.Value; $xl.WindowState = -4140
+    Comprobar 'T31 · vista inicial de T43' ("{0} | fila {1} | seguir {2}" -f $zoomT31, $filaT31, $seguirT31) '50 | fila 1 | seguir -4146'
 
-    Write-Host "`n25. RESET: write-back y marcos vacíos (T46)"
+    Seccion "25. RESET: write-back y marcos vacíos (T46)"
     # el ejemplo 2 deja la página 4 sucia en la RAM (C = 8 en 082h, aún 00h
     # en el swap). RESET la devuelve al swap ANTES de poner a 00h los marcos
     # 0-6; el marco 7 lo reinician sus dispositivos (cola y búfer del LCD a
@@ -1303,7 +1376,7 @@ try {
     [void]$xl.Run('Test_Correr', 2)
     Comprobar 'T46 · LOAD y primer fallo' ("{0} | {1}" -f $ws.Range('MMU_AVISO').Text, $xl.Run('MmuPaginacion')) 'Page fault: page 0 -> free frame 0 | F=1 E=0 W=0'
 
-    Write-Host "`n27. Reglas de los buses (T15)"
+    Seccion "27. Reglas de los buses (T15)"
     # Test_ControlInyectar aplica las reglas a un pulso inyectado (cada En
     # pone su componente en su bus, cada Ld lo carga, MEM/IO van en la
     # palabra); una infracción detiene la CPU y dice qué señales chocan
@@ -1331,7 +1404,7 @@ try {
     [void]$xl.Run('TecladoEscribir', 'OK')
     Comprobar 'T15 · E/S sin infracciones' ("{0} | {1} | «{2}» | colisiones T13 {3}" -f ([string]$xl.Run('Test_Correr', 20000) -replace ' micro=.*$', ''), $xl.Run('ControlInfracciones'), $xl.Run('LcdTexto'), $xl.Run('TriColisiones')) 'HALT | 0 | «OK      » | colisiones T13 0'
 
-    Write-Host "`n28. Catálogo de programas (T28)"
+    Seccion "28. Catálogo de programas (T28)"
     # las rutinas públicas del catálogo (ModCatalogo) y su panel del disco;
     # todas devuelven OK o ERR, sin diálogos. FotoT28 resume la RAM, el swap
     # y el origen de cada byte para ver que Verify no los toca
@@ -1343,7 +1416,9 @@ try {
     $listaT28 = [string]$xl.Run('CatalogoListar')
     $nT28 = @($listaT28.Split('|')).Count
     Comprobar 'T28 · al menos tres programas' ("{0} | {1}" -f ($nT28 -ge 3), (@($listaT28.Split('|'))[0..4] -join '|')) 'True | 1. Multiplicación por sumas sucesivas|2. c = a + b (diapositiva C++ y ASM)|3. Mayor de dos números (CMP + JC)|4. Cuenta regresiva (bucle con JNZ)|5. Fibonacci hasta desbordar 8 bits (CF)'
-    Comprobar 'T28 · panel: lista y elegido' ([string]$xl.Run('Test_CatalogoPanel')) '1 1. Multiplicación por sumas sucesivas * example | 2 2. c = a + b (diapositiva C++ y ASM) * example | 3 * example | 4 * example | 5 * example || elegida 1'
+    # con más programas que filas, la última fila del panel dice cuántos
+    # quedan en el desplegable (T29); desde #29 y #30 son ocho (T36)
+    Comprobar 'T28 · panel: lista y elegido' ([string]$xl.Run('Test_CatalogoPanel')) '1 1. Multiplicación por sumas sucesivas * example | 2 2. c = a + b (diapositiva C++ y ASM) * example | 3 * example | 4 * example | 5 * example | 6 Programa 1 * example | +* más en el desplegable Program || elegida 1'
     Comprobar 'T28 · Open: al editor y elegido' ("{0} | {1} | {2}" -f $xl.Run('CatalogoAbrir', '3. Mayor de dos números (CMP + JC)'), $ws.Range('EJEMPLO_SEL').Text, ([string]$xl.Run('Test_CatalogoPanel') -replace '^.*\|\| ', '')) 'OK 3. Mayor de dos números (CMP + JC) abierto en el editor: * líneas* | 3. Mayor de dos números (CMP + JC) | elegida 3'
     Comprobar 'T28 · Open de un programa que no existe' ([string]$xl.Run('CatalogoAbrir', 'no existe')) 'ERR no existe el programa no existe'
     # Verify con un error en la línea 5, con el ejemplo 1 cargado y a medias:
@@ -1379,7 +1454,7 @@ try {
     Comprobar 'T28 · Delete (limpieza)' ("{0} | {1}" -f $xl.Run('CatalogoBorrar', $nomT28), @(([string]$xl.Run('CatalogoListar')).Split('|')).Count) ("OK Prueba T28 borrado del catálogo | {0}" -f $nT28)
     Comprobar 'T28 · botones del panel' ((@('BTN_CAT_ABRIR', 'BTN_CAT_VERIFICAR', 'BTN_CAT_CARGAR', 'BTN_CAT_GUARDAR') | ForEach-Object { $ws.Shapes.Item($_).OnAction -replace '^.*!', '' }) -join ' ') 'Btn_CatAbrir Btn_CatVerificar Btn_CatCargar Btn_CatGuardar'
 
-    Write-Host "`n29. Programas 1 y 2 del catálogo (T29)"
+    Seccion "29. Programas 1 y 2 del catálogo (T29)"
     # se cargan por su nombre (el número de catálogo cambia al integrar) con
     # LOAD del catálogo; los datos van en 080h-083h. En cada ejecución, las
     # reglas de los buses de #15: 0 infracciones y 0 colisiones tri-estado
@@ -1416,7 +1491,7 @@ try {
     $finT29 = FinT29
     Comprobar 'T29 · P2 con 9 teclas (dos tandas)' ("{0} | «{1}» cursor {2}" -f $finT29, $xl.Run('LcdTexto'), $xl.Run('LcdCursor')) 'HALT | AX=73 BX=0 CX=0 DX=0 | infracciones 0 | colisiones 0 | «IBCDEFGH» cursor 1'
 
-    Write-Host "`n30. Programa 3: fallos de página y caché con FIFO y LRU (T30)"
+    Seccion "30. Programa 3: fallos de página y caché con FIFO y LRU (T30)"
     # cada medida empieza con LOAD (CatalogoCargar), elige la política y
     # ejecuta hasta HLT; los contadores se comparan con la traza calculada en
     # el README (sección 7, programa 3). Se busca el programa por su nombre
@@ -1445,7 +1520,7 @@ try {
     [void]$xl.Run('Test_Correr', 3)
     Comprobar 'T30 · FIFO: y la búsqueda de 012h falla' ("{0} | {1}" -f $ws.Range('MMU_AVISO').Text, $xl.Run('MmuEstado')) 'Page fault: page 0 -> frame 1, evicts page 1 (FIFO) | VA 012h VPN 0 off 18 PFN 1 PA 32h'
 
-    Write-Host "`n31. Consola del sistema (T44)"
+    Seccion "31. Consola del sistema (T44)"
     # Test_Consola ejecuta una orden y devuelve sus líneas («OK: …»,
     # «INFO: …», «AVISO: …» o «ERR: …», sin la de la orden); cada orden llama
     # a la rutina de su botón o panel. Test_ConsolaPantalla(0) da «líneas
@@ -1509,7 +1584,7 @@ try {
     Comprobar 'T44 · referencia para el manual (T38)' ("{0} filas | {1}" -f (@($docT44.Split("`n") | Where-Object { $_.StartsWith('| `') }).Count), ($docT44.Split("`n")[0])) '17 filas | | Orden | Alias | Argumentos | Qué hace |'
     $cpuT44.Range('B24').Value2 = [bool]$animabaT44
 
-    Write-Host "`n32. Formatos de la matriz (T32)"
+    Seccion "32. Formatos de la matriz (T32)"
     # los botones del inspector pasan toda la matriz a hexadecimal, binario,
     # decimal o mnemónico. Ejemplo 1 tras MOV AX, 0 y STORE [PROD], AX
     # (13 + 14 micro-operaciones): la página 0 en el marco 0 (00h-03h =
@@ -1579,7 +1654,7 @@ try {
     [void]$xl.Run('Btn_CatCargar')
     Comprobar 'T32 · hexadecimal tras RESET y LOAD' ("{0} || {1} || {2}" -f $resetT32, $loadT32, $xl.Run('Test_MatrizFormato', '')) 'HEX | 00 00 00 00 | 00 | 1 línea letra 9.5 | boton HEX || HEX | 00 00 00 00 | 00 | 1 línea letra 9.5 | boton HEX || HEX | 00 00 00 00 | 00 | 1 línea letra 9.5 | boton HEX'
 
-    Write-Host "`n33. Pulido de la matriz (T33)"
+    Seccion "33. Pulido de la matriz (T33)"
     # Test_MatrizRotulos: rótulos de fila (la columna a la izquierda de
     # MEM_GRID) con el aviso de número como texto ignorado y la alineación
     # de los bytes (-4108 = centrado); Test_AvisosTexto: celdas con el
@@ -1607,7 +1682,7 @@ try {
     $pruebaT33.Clear(); $pruebaT33.EntireColumn.ColumnWidth = [double]$wb.Worksheets.Item('_RAM').StandardWidth
     Comprobar 'T33 · título del log completo' ("{0} | ancho {1} de {2} pt | {3}" -f ($anchoT33 -le [double]$titT33.MergeArea.Width), $anchoT33, $titT33.MergeArea.Width, $titT33.Value2) 'True | * | Log de micro-operaciones · lo último arriba · todo en la hoja Log'
 
-    Write-Host "`n34. Hoja Teoria (T35)"
+    Seccion "34. Hoja Teoria (T35)"
     # la tabla de la ISA sigue saliendo de ModISA: Test_TeoriaIsa la compara
     # fila a fila con Doc_IsaMarkdown, la que exporta el README
     $te = $wb.Worksheets.Item('Teoria')
@@ -1630,7 +1705,7 @@ try {
     $viejoT35 = @($textoT35 | Where-Object { $_.Contains('Hasta la MMU') -or $_.Contains('el ensamblador avisa') -or $_.Contains('comparten A0h') })
     Comprobar 'T35 · sin el mapa del Primer Parcial' ("{0} líneas viejas" -f $viejoT35.Count) '0 líneas viejas'
 
-    Write-Host "`n35. Avisos de texto en los paneles de caché (T48)"
+    Seccion "35. Avisos de texto en los paneles de caché (T48)"
     # Test_CacheAvisosTexto cuenta, en las 72 celdas de las líneas de L1I,
     # L1D y L2, los avisos de número como texto que existen Y no están
     # ignorados (Value solo dice que existen). PanelLineas reescribe las
@@ -1664,7 +1739,7 @@ try {
     # informativo: los avisos activos que quedan en toda la hoja Simulador
     Write-Host ("  INFO  triangulitos en toda la hoja: {0}" -f $xl.Run('Test_AvisosTexto', $false))
 
-    Write-Host "`n36. Vista Memoria y leyenda del mapa (T49)"
+    Seccion "36. Vista Memoria y leyenda del mapa (T49)"
     # La matriz sigue siendo la de T32: 16 × 16 bytes en celdas de 24 ×
     # 15,75 pt, sin combinar, con binario y mnemónico en dos líneas. La vista
     # Memoria encuadra solo la matriz y VistaIr la acerca todo lo que cabe.
@@ -1709,6 +1784,36 @@ try {
     [void]$xl.Run('Test_MatrizFormato', 'Hex')
     Comprobar 'T49 · 40 repintados seguidos' ("{0} repintados" -f $repT49) '40 repintados'
 
+
+    Seccion "37. Rendimiento: RUN de cada programa del catálogo (T36)"
+    # cada programa con el Load del catálogo, sin animación y a velocidad 10,
+    # pulsando RUN (Btn_Run) hasta HLT; el programa 2 con sus 8 teclas ya en
+    # la cola. Sin animación RUN espera 40 ms entre micro-operaciones; el
+    # resto es el repintado de los paneles. El 2026-10-25 se midieron de 74
+    # a 78 ms por micro-operación con este Excel minimizado, que apenas
+    # dibuja, y de 212 a 272 ms con uno oculto, más cerca de una ventana
+    # visible. La cota, 400 ms, es una alarma de regresión, no un objetivo
+    $cpuT36 = $wb.Worksheets.Item('_CPU')
+    $animabaT36 = $cpuT36.Range('B24').Value2; $velocidadT36 = $cpuT36.Range('B23').Value2
+    $programasT36 = @(([string]$xl.Run('CatalogoListar')).Split('|'))
+    $totalT36 = 0.0
+    foreach ($pT36 in $programasT36) {
+        [void]$xl.Run('CatalogoCargar', $pT36)
+        Set-Valor $cpuT36.Range('B24') $false
+        Set-Valor $cpuT36.Range('B23') 10
+        if ($pT36 -like 'Programa 2*') { [void]$xl.Run('TecladoEscribir', 'ABCDEFGH') }
+        $relojT36 = [Diagnostics.Stopwatch]::StartNew()
+        [void]$xl.Run('Btn_Run')
+        $sT36 = $relojT36.Elapsed.TotalSeconds; $totalT36 += $sT36
+        $microT36 = [int]$cpuT36.Range('B18').Value2
+        $msT36 = 1000 * $sT36 / [Math]::Max(1, $microT36)
+        $finT36 = if ([int]$cpuT36.Range('B20').Value2 -eq 1) { 'HALT' } else { 'sin HLT' }
+        Comprobar ('T36 · RUN ' + ($pT36 -replace ' \(.*$', '')) ("{0} | {1} micro | {2:N1} s | {3:N0} ms/micro | <= 400: {4}" -f $finT36, $microT36, $sT36, $msT36, ($msT36 -le 400)) 'HALT | * micro | * s | * ms/micro | <= 400: True'
+    }
+    Write-Host ("  INFO  RUN de los {0} programas del catálogo: {1:N0} s" -f $programasT36.Count, $totalT36)
+    Set-Valor $cpuT36.Range('B23') $velocidadT36
+    $cpuT36.Range('B24').Value2 = [bool]$animabaT36
+
     if ($Guardar) {
         [void]$xl.Run('Test_Cargar', '1. Multiplicación por sumas sucesivas')
         $wb.Save()
@@ -1716,10 +1821,29 @@ try {
     }
     $wb.Close($false)
 } catch {
-    Write-Host "EXCEPCION: $($_.Exception.Message)"
+    Write-Host ("EXCEPCION{0}: {1}" -f $(if ($secActual) { " en la sección «$secActual»" }), $_.Exception.Message)
+    if ($secActual) { $porSeccion[$secActual].excepcion = $_.Exception.Message }
     $mal++
 } finally {
+    Cerrar-Seccion
     Cerrar-ExcelPropio $ctx
 }
-Write-Host ("`nRESUMEN: {0} correctas, {1} fallidas" -f $ok, $mal)
-if ($mal -gt 0) { exit 1 }
+
+# resumen por sección y total (T36); una sección que no llegó a ejecutarse
+# deja la batería INCOMPLETA aunque no haya fallos
+Write-Host "`nRESUMEN POR SECCIÓN"
+Write-Host ("  {0,-64} {1,9} {2,8} {3,8}" -f 'sección', 'correctas', 'fallidas', 'segundos')
+foreach ($t in $porSeccion.Keys) {
+    $d = $porSeccion[$t]
+    Write-Host ("  {0,-64} {1,9} {2,8} {3,8:N0}{4}" -f $t, $d.ok, $d.mal, $d.s, $(if ($d.excepcion) { '  EXCEPCION' }))
+}
+$hechas = @($porSeccion.Keys | ForEach-Object { ($_ -split '\.')[0] })
+$faltan = @($previstas | Where-Object { $hechas -notcontains $_ })
+if ($faltan) { Write-Host ("  sin ejecutar: {0}" -f ($faltan -join ', ')) }
+# si Excel se cayó, Windows puede relanzarlo vacío: se avisa, sin cerrarlo
+# (podría ser un Excel del usuario)
+foreach ($p in @(Get-CimInstance Win32_Process -Filter "Name='EXCEL.EXE'" -ErrorAction SilentlyContinue | Where-Object { $_.CreationDate -gt $inicioRun -and $_.ProcessId -ne $ctx.Pid })) {
+    Write-Host ("  AVISO: Excel {0} abierto desde las {1:HH:mm:ss}, durante la batería; si Windows lo relanzó tras una caída, ciérralo a mano" -f $p.ProcessId, $p.CreationDate)
+}
+Write-Host ("`nRESUMEN: {0} correctas, {1} fallidas en {2} de {3} secciones ({4:N0} s){5}" -f $ok, $mal, $hechas.Count, $previstas.Count, $relojTotal.Elapsed.TotalSeconds, $(if ($faltan) { ' · INCOMPLETA' }))
+if ($mal -gt 0 -or $faltan) { exit 1 }
