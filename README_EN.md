@@ -149,10 +149,16 @@ explains every control in more detail.
 
 ### Navigation and reading
 
-<!-- On-screen reading: align with #93 (T49, matrix readability and reading views) after merging. -->
-
 - The **Todo**, **CPU**, **Memoria**, **Disco** and **E/S** buttons set the
-  zoom and scroll to each area; **Todo** is an overview for orientation.
+  zoom and scroll to each area; **Todo** is an overview for orientation. The
+  zoom is computed from the size of the Excel window.
+- **Memoria** frames only the RAM matrix (the 16 × 16 byte one) and brings it
+  as close as it fits, up to Excel's 400 %. On a 1360×768 monitor with Excel
+  maximized and the ribbon shown it opened at 130 %: hexadecimal and decimal
+  read at about 12 pt, and binary and mnemonic, in two lines per cell, at
+  about 6 pt, small but readable. The other views are unchanged (on that
+  monitor, Todo 35 %, CPU 65 %, Disco 51 % and E/S 74 %); other screens give
+  other zooms.
 - With **Seguir la acción** ticked, the map scrolls by itself to the path
   that lights up, without changing the zoom.
 - To read the small text of a panel, zoom Excel in on that area; the sheet

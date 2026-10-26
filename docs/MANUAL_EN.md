@@ -1,0 +1,594 @@
+# User manual — 8-bit CPU Simulator
+
+[Español](MANUAL.md) · **English**
+
+A practical guide to the `SimuladorCPU8bits.xlsm` workbook: what is on the
+sheet, where the code goes, what each control does and how to read each
+panel. The architecture (buses, control word, virtual memory, caches, ISA)
+is explained in the [README](../README_EN.md).
+
+On-screen labels are quoted as they appear in the workbook: the map uses
+English names (`MAR`, `Sequencer`, `Cache hierarchy`…), while some controls,
+messages and the narration are in Spanish. Their meaning is given in
+parentheses.
+
+## Contents
+
+1. [Opening the simulator](#1-opening-the-simulator)
+2. [Sheet map](#2-sheet-map)
+3. [Navigating and reading](#3-navigating-and-reading)
+4. [Writing a program](#4-writing-a-program)
+5. [Execution controls](#5-execution-controls)
+6. [Program catalog](#6-program-catalog)
+7. [What you see while it runs](#7-what-you-see-while-it-runs)
+8. [Virtual memory: MMU, frame table and policy](#8-virtual-memory-mmu-frame-table-and-policy)
+9. [Cache panels](#9-cache-panels)
+10. [RAM matrix and inspector](#10-ram-matrix-and-inspector)
+11. [Keyboard, queue and LCD](#11-keyboard-queue-and-lcd)
+12. [System console](#12-system-console)
+13. [Error messages](#13-error-messages)
+14. [Quick recipes](#14-quick-recipes)
+15. [Demonstration script](#15-demonstration-script)
+
+---
+
+## 1. Opening the simulator
+
+1. Download `SimuladorCPU8bits.xlsm` and, **before opening it**, unblock it:
+   right-click the file → **Properties** → tick **Unblock** → **OK**.
+   Windows marks downloaded files and Office blocks their macros (red
+   *Security Risk* bar).
+2. Open it with **Excel for Windows desktop** (Excel for the web does not run
+   VBA). If *Protected View* appears, click **Enable Editing**; then, in the
+   yellow bar, **Enable Content**. Without macros the map is visible, but no
+   button responds.
+3. Work on the **Simulador** sheet. The **Log** sheet (the full
+   micro-operation trace) and the **Teoria** sheet (theory summary and ISA
+   table) are for reference.
+4. When opened, the CPU is in its **initial state**: registers at zero, empty
+   log and the selected program already loaded.
+5. When closing, it **does not ask to save**: what happened during the run
+   is not kept. To keep a program of your own, use the catalog's **Save as**
+   (section 6), which also saves the workbook, or **Ctrl+S**.
+
+---
+
+## 2. Sheet map
+
+The **Simulador** sheet is a large, flat map with no frozen panes.
+
+| Zone | Where | What it contains |
+|---|---|---|
+| **Identity band** | Row 1, full width | Logo, team name, members and project. |
+| **Controls** | Top left | Execution buttons, *Velocidad* (speed), *Animar datos* (animate data), the instruction and cycle counter, the view buttons and *Seguir la acción* (follow the action). |
+| **Editor** | Below the controls | The assembly program and, below it, the status messages. |
+| **Disk** | Left column of the map | *Program:* with its **Load**, the program **catalog** and the **swap area** (16 pages). |
+| **Virtual memory (MMU)** | Right of the disk | The **frame table**, the **MMU · VA → PA** panel and the replacement **policy** (*Policy*). |
+| **CPU** | Top centre | *Microprogram* list, Control Unit (Clock, Decoder, Sequencer, phases and **Control word**), ALU with TMP1/TMP2, Op 1/Op 2 and Flags, registers AX–DX, PC, IR, MAR and MDR, the internal data bus and the tri-state indicators. |
+| **Trace** | Top right | The micro-operation **log**, the **narration** panel and the map **legend**. |
+| **External bus** | Middle band | Virtual address, address, data and control lanes, each with its value. |
+| **RAM** | Bottom left | The 256-byte **matrix** (8 frames of 32 B) and the cell **inspector**. |
+| **Caches** | Bottom centre | The **L1I**, **L1D** and **L2** panels and the traffic with the RAM. |
+| **Input / Output** | Bottom right | **Keyboard** (8-byte queue), **LCD 8×1** and **system console**. |
+
+---
+
+## 3. Navigating and reading
+
+The **Todo** (all), **CPU**, **Memoria** (memory), **Disco** (disk) and
+**E/S** (I/O) buttons, under the controls, set the zoom and scroll to each
+zone. The zoom is computed from the size of the Excel window, so it changes
+from one computer to another.
+
+| View | What it frames | Observed zoom* |
+|---|---|:---:|
+| **Todo** | The whole map, for orientation | 35 % |
+| **CPU** | The CPU and the trace (log, narration and legend) | 65 % |
+| **Memoria** | **Only the RAM matrix**, to read its bytes | 130 % |
+| **Disco** | Catalog, swap, frame table and MMU | 51 % |
+| **E/S** | Keyboard, LCD and console | 74 % |
+
+\* On a 1360×768 monitor with Excel maximized and the ribbon shown. Other
+screens give other zooms: the Memoria view brings the matrix as close as it
+fits (up to Excel's 400 %) and the other views stay below 100 %.
+
+- In the **Memoria** view, at that 130 %, hexadecimal and decimal read at
+  about 12 pt. **Binary** and **mnemonic** use two lines inside each cell and
+  show at about **6 pt**: small but readable. Zoom in a little more with
+  Excel's zoom if needed.
+- The map **legend** (8 pt) is in the trace zone and the log title is
+  10.5 pt; they read well in the **CPU** view or by zooming in.
+- With **Seguir la acción** (follow the action) ticked, the map scrolls by
+  itself to the route that lights up, without changing the zoom. It starts
+  unticked.
+- To read a small panel, Excel's own zoom also works (Ctrl + mouse wheel):
+  the sheet has no frozen panes.
+
+---
+
+## 4. Writing a program
+
+Code goes **only in the editor's `Código` (code) column**: the 40 cells
+**`C13:C52`**, under the *Programa en ensamblador* (assembly program) title
+and the *Dir · Código · Bytes* header.
+
+```
+        B      C                          D
+  11    Programa en ensamblador
+  12    Dir    Código                     Bytes
+  13    000    MOV AX, 5                  10 05     <- write here
+  14    002    HLT                        00        <- and here
+  ...
+  52
+  53    (status messages: errors and confirmations)
+```
+
+- **`Dir`** (address) and **`Bytes`** are not typed by hand: **LOAD** fills
+  them with the virtual address of each line and its machine code.
+- **One instruction per line.** Blank lines are allowed. If a line is very
+  long, Excel shrinks it to fit; it still assembles.
+- The apostrophe shown in the formula bar (`'MOV AX, 0`) is not part of the
+  program: it is Excel's "this is text" mark. You do not need to type it.
+- For a quick start, pick a program from the catalog (section 6).
+
+### Line format
+
+```
+[label:]  instruction  [operand[, operand]]   [; comment]
+```
+
+| Element | Rule | Example |
+|---|---|---|
+| Label | letters, digits and `_`; ends with `:`; case-insensitive | `bucle:` |
+| Register | `AX`, `BX`, `CX` or `DX` | `ADD CX, DX` |
+| Immediate | a one-byte number | `MOV AX, 5` |
+| Memory | in brackets, from `000h` to `1FFh` | `LOAD AX, [80h]` · `STORE [1A0h], BX` · `LOAD CX, [NUM1]` |
+| Jump target | label or address, **without** brackets, in `000h`–`0FFh` | `JNZ bucle` |
+| I/O ports | `[KBD]` and `[LCD]` | `IN AX, [KBD]` · `OUT [LCD], AX` |
+| Comment | from `;` to the end of the line | `; product = 0` |
+
+**Numbers:** `12` decimal · `0Ch` or `0x0C` hexadecimal · `1010b` binary ·
+`-1` negative (stored as `FFh`, two's complement). Immediates and `DB` data
+fit in one byte: 0–255, or −128 to 127 signed.
+
+**Addresses:** they are virtual, 9 bits wide. Data can go in `000h`–`1FFh`;
+instructions and jump targets in `000h`–`0FFh`, because the PC is 8 bits
+wide. Each virtual address has its own byte: `0A0h` and `1A0h` are
+different data.
+
+**Directives:** `ORG n` continues assembling at address `n` (up to `1FFh`);
+`DB a, b, …` reserves bytes with those values (`NUM1: DB 5`).
+
+**x86 aliases:** `MOV reg, [addr]` = `LOAD`, `MOV [addr], reg` = `STORE`,
+`JE` = `JZ`, `JNE` = `JNZ`. There are no 32-bit registers, indexed
+addressing, `MUL`, `DIV`, `PUSH`, `POP`, `CALL` or `RET`: multiplication is
+a loop of additions (catalog program 1).
+
+### Instructions
+
+| Group | Instructions | Notes |
+|---|---|---|
+| Transfer | `MOV AX, 5` · `MOV DX, CX` | No flags changed. |
+| Memory | `LOAD CX, [80h]` · `STORE [1A0h], AX` | Addresses `000h`–`1FFh`; no flags changed. |
+| Arithmetic | `ADD` · `SUB` · `INC CX` · `DEC DX` | Update `ZF CF SF OF`; `INC` and `DEC` leave `CF`. |
+| Logic | `AND` · `OR` · `XOR` · `NOT AX` | Set `CF = OF = 0`; `NOT` leaves the flags. |
+| Compare | `CMP CX, 5` | Subtracts without storing: only the flags remain. |
+| Jumps | `JMP` · `JZ`/`JE` · `JNZ`/`JNE` · `JC` · `JNC` · `JS` · `JNS` | Target: label or address. |
+| I/O | `IN reg, [KBD]` · `OUT [LCD], reg` | 1 byte; no flags changed. `IN` returns `00h` when the queue is empty. |
+| Control | `HLT` · `NOP` | `HLT` stops the clock. |
+
+Two-operand operations take a register and an immediate (`ADD CX, 5`) or two
+different registers (`SUB DX, BX`); a register with itself (`MOV CX, CX`)
+does not exist. `INC`, `DEC` and `NOT` work on one register. The full table,
+with the 157 opcodes, is on the **Teoria** sheet and in the README.
+
+### Editor colours
+
+When loading or typing, each word is coloured according to what the
+assembler understood. If a word turns **red** and is not `HLT` or `NOP`, the
+assembler does not recognize it.
+
+| Colour | What it is |
+|---|---|
+| Light grey italics | Comment |
+| Bold purple | Label or label reference |
+| Blue | `MOV` |
+| Dark blue | `LOAD`, `STORE` and `[addr]` operands |
+| Green | `ADD`, `SUB`, `CMP`, `INC`, `DEC` |
+| Teal | `AND`, `OR`, `XOR`, `NOT` |
+| Orange | Jumps |
+| Red | `HLT`, `NOP` and any unrecognized word |
+| Dark grey | `ORG` and `DB` |
+| Magenta | Registers |
+| Amber | Numbers |
+| Dark green | `IN`, `OUT`, `[KBD]` and `[LCD]` |
+
+### Minimal example
+
+```asm
+        LOAD AX, [NUM1]    ; AX = first number
+        LOAD BX, [NUM2]    ; BX = second number
+        ADD AX, BX         ; AX = AX + BX
+        STORE [RES], AX    ; store the result
+        HLT                ; stop the clock
+
+        ORG 80h            ; data
+NUM1:   DB 5
+NUM2:   DB 3
+RES:    DB 0
+```
+
+Press **LOAD** and then **RUN**: at `HLT`, `RES` (`082h`) holds 8.
+
+---
+
+## 5. Execution controls
+
+| Control | What it does |
+|---|---|
+| **LOAD** | Assembles the editor and loads the program into the swap's **virtual pages**. Registers and PC at 0, RAM at `00h`, every page out of RAM, caches empty and counters at 0, keyboard queue and LCD empty. The first fetch will cause a page fault. |
+| **STEP** | One **micro-operation** (one clock cycle). |
+| **STEP INSTR** | Finishes the current instruction. |
+| **RUN ▶** | Runs until `HLT` (or PAUSE). Past 20,000 cycles it stops and warns of a possible infinite loop. |
+| **PAUSE ‖** | Stops RUN after the current micro-operation. |
+| **↺ RESET** | Registers and PC at 0. Modified pages (`D = 1`) **go back to the swap first**, frames 0–6 are cleared to `00h`, the caches emptied and the queue and LCD emptied. The swap keeps the program and the data the run changed. |
+| **Velocidad** (speed) | Slider from 1 (slow) to 10 (fastest); its label shows the value (*Velocidad 10/10*). |
+| **Animar datos** (animate data) | Ticked, the value travels along the buses and each page-fault step is shown. Unticked, routes only light up and everything is much faster. |
+| **Instrucciones / Ciclos T** | How many instructions and micro-operations the program has run. |
+
+- **LOAD and RESET differ:** RESET keeps in the swap what the previous run
+  wrote (example 1, for instance, leaves `NUM2` at 0), so repeating after
+  RESET does not necessarily give the same results or counters. To repeat
+  exactly, use **LOAD**.
+- **While RUN is going**, pressing another button does not cut it halfway:
+  the simulator requests the pause and asks you to press the button again.
+- **Indicative RUN duration** without animation at speed 10, measured on the
+  test computer: about 0.2 s per micro-operation. Example 1 (470 cycles)
+  takes under 2 minutes; example 5 (1,129 cycles), about 4.5.
+
+---
+
+## 6. Program catalog
+
+It is at the top of the **disk**:
+
+- **Program:** — drop-down with the selected program. Its **Load** button
+  copies that program to the editor and loads it (like LOAD).
+- **Program catalog** — the list (`#`, *Program*, *Lines*, *Origin*:
+  `example` for the workbook's programs, `user` for yours). **One click on a
+  row** selects that program. With more than seven, the list scrolls so the
+  selected one stays visible.
+- **Open** — copies the selected program to the editor, without loading it.
+- **Verify** — assembles the editor **without loading it**: it touches
+  neither the RAM, the swap nor the program already loaded. On an error it
+  marks the line in red and reports it in the result row.
+- **Load** — opens the selected program and loads it into the virtual pages.
+- **Save as:** — type a name in the yellow cell and press **Save**: it saves
+  the editor's program as a user program **and saves the workbook**, so it
+  is still there after reopening. A workbook example's name cannot be used;
+  with the name of another program of yours, it replaces it.
+
+The row below shows the result of the last action, in red if it is an error.
+
+### Workbook programs
+
+| Program | What it shows | Result at `HLT` |
+|---|---|---|
+| 1. Multiplicación por sumas sucesivas (multiplication by repeated addition) | Loop with `CMP` + `JZ` | `PROD` (`082h`) = 15 (5 × 3) |
+| 2. c = a + b | The example from the *C++ and ASM* slide | `c` (`082h`) = 8 (5 + 3) |
+| 3. Mayor de dos números (larger of two numbers) | `CMP` + `JC` | `MAYOR` (`082h`) = 42 (of 23 and 42) |
+| 4. Cuenta regresiva (countdown) | Loop with `JNZ` | `CUENTA` (`080h`) goes from 5 to 0 |
+| 5. Fibonacci hasta desbordar 8 bits (Fibonacci until 8-bit overflow) | `JC`; stops on overflow | `ULTIMO` (`080h`) = 233 |
+| **Programa 1** · A x B con CX y DX (desborde) | Four registers, a loop and overflow (`CF`) | With `A = 12`, `B = 10`: `DX = 120`, `PROD = 120`, `DESB = 0`, `CF = 0` |
+| **Programa 2** · Eco del teclado en el LCD (keyboard echo on the LCD) | Polling with `IN`, echo with `OUT` | The 8 keys appear on the LCD |
+| **Programa 3** · Fallos de página y caché (FIFO/LRU) | 8 pages with 7 frames: replacement, write-back and caches | See the table below |
+
+**Program 1, second input (overflow):** press **Open**, change `A: DB 12`
+to `A: DB 30` in the editor and press **LOAD**. The ninth addition passes
+255: `AX = 1`, `CX = 8`, `DX = 14`; `PROD = 14`, `DESB = 1`, `CF = 1`.
+
+**Program 2:** load the program, type `ABCDEFGH` in the keyboard's *Type*
+cell (Enter) and press RUN: the LCD shows `ABCDEFGH` and the program reaches
+`HLT`. With 9 keys (change `CANT: DB 8` to `CANT: DB 9` and press LOAD):
+
+1. Type `ABCDEFGHI`: 8 go in and the ninth is **visibly rejected**
+   (`Queue full (8 of 8): key 'I' rejected`), because the queue only has
+   8 bytes.
+2. Press RUN: the LCD echoes the eight and the program keeps waiting for the
+   ninth (if nobody types, RUN would stop at 20,000 cycles).
+3. Press **PAUSE**, type `I` (Enter) and press **RUN** again: the `I`
+   appears at LCD position 0 (`IBCDEFGH`) and the program ends.
+
+**Program 3:** choose the policy in *Policy* **after Load and before RUN**.
+Exact results (calculated by hand in the README and checked by the tests):
+
+| After LOAD | Faults | Evictions | Write-backs | L1I | L1D | L2 | RAM (lines / bytes) |
+|---|:---:|:---:|:---:|:---:|:---:|:---:|:---:|
+| FIFO | 17 | 10 | 1 | 33/8 | 2/14 | 0/22 | 20 / 2 |
+| LRU | 15 | 8 | 1 | 35/6 | 2/14 | 0/20 | 18 / 2 |
+
+With FIFO the code page (page 0) is the oldest and leaves; the fetch of
+`DEC CX` (`012h`) faults and it has to come back. LRU keeps it, because every
+fetch uses it.
+
+---
+
+## 7. What you see while it runs
+
+- **Editor:** the yellow line is the instruction being executed.
+- **Phase indicator** (`FETCH`, `DECODE`, `EXECUTE`, `STORE`) and the
+  **Microprogram** list: the current micro-operation in orange; the grey
+  ones are done.
+- **Control word** (under the Sequencer): the 32 signals of the control
+  word, one box per bit: **orange** = `En` (drives its value onto a bus),
+  **green** = `Ld` (loads), **purple** = a `MEM_R`, `MEM_W`, `IO_R` or `IO_W`
+  line, **blue** = the ALU. Below, the word in hexadecimal and binary and the
+  16-bit **vertical** word (source, destination, ALU operation and lines).
+- **Buses:** **blue** addresses, **light blue** virtual address, **green**
+  data, **purple** control. The active route lights up in **orange** and,
+  with *Animar datos*, an amber tag carries the value. Dashed = idle.
+- **Tri-state buffers:** next to each component on a bus, its value when
+  enabled (`En`), `Ld` when it loads, `Z` when disconnected and `X` on a
+  collision.
+- **Bus rules:** if a pulse ever had two drivers on one bus, or two
+  `MEM`/`IO` lines at once, the CPU stops, the status bar names the signals
+  that collide and the control word panel shows `BUS COLLISION`. No ISA
+  program causes it; LOAD or RESET lets you continue.
+- **Registers:** navy chips with their value; they flash amber when they
+  receive a new one. **Flags**: `1` in navy when set.
+- **ALU:** the **Op 1** (TMP1 or the PC) and **Op 2** (TMP2 or the constant
+  1) selectors and the **Operation** chip (`ADD`, `SUB`, `INC`…).
+- **External bus:** each lane's tag (`VA 080h`, `PA 20h`, `Read 07h`,
+  `MEM_R=1 …`).
+- **Micro-operation log** (trace zone): the last 18 micro-operations, the
+  newest on top. The **Log** sheet keeps all of them, with registers, flags
+  and the control word (columns T, U and V).
+- **Narration:** what just happened, in words (in Spanish).
+
+---
+
+## 8. Virtual memory: MMU, frame table and policy
+
+- **Swap area** (disk): 16 pages of 32 B, two rows of 16 bytes per page; on
+  the right, each page and the frame holding it, or `-`. It is read-only:
+  LOAD and paging fill it.
+- **Frame table**: per page, `VPN`, `P` (present), `PFN` (frame), `D`
+  (dirty, set by a `STORE`), `R` (referenced), the load order (FIFO) and the
+  last use (LRU).
+- **MMU · VA → PA**: the translation of each access in hexadecimal and
+  binary, `PA = PFN × 32 + offset` and the count of translations (`T`) and
+  faults (`F`). A fault is marked in red and the notice says it, for example
+  `Page fault: page 8 -> frame 0, evicts page 0 (FIFO)`.
+- **Policy**: **FIFO** or **LRU** drop-down and the count of evictions and
+  write-backs. Change it before RUN; it applies to the next faults.
+
+The first fetch after LOAD faults on page 0. With *Animar datos* each step of
+the fault is shown: choosing a frame (the lowest-numbered free one or the
+victim), write-back if the victim had `D = 1`, bringing the page in and
+invalidating its cache lines.
+
+---
+
+## 9. Cache panels
+
+Three tables, **L1I** (instruction fetches), **L1D** (data) and **L2**
+(unified, 4 lines, LRU):
+
+- Columns: `V` (valid), `Tag`, `Line` (line address), the **8 bytes** and, in
+  L2, the **LRU** order and last use.
+- Above each table, the last access: **`HIT`** in green, **`MISS`** in red or
+  `-` when that level was not involved; hits, misses and hit rate.
+- Below, the note of the last access (`D 81h: L1D MISS, L2 HIT → L2`) and,
+  under L2, the traffic with the RAM (lines read and bytes written).
+- With *Animar datos*, the incoming line travels from the RAM to L2 and from
+  L2 to L1.
+
+The caches are **write-through without write-allocate** and **inclusive**;
+the I/O frame (`E0h`–`FFh`) bypasses them. LOAD and RESET empty them.
+
+---
+
+## 10. RAM matrix and inspector
+
+- **256 physical bytes**: the row is the high hexadecimal digit (`00`…`F0`)
+  and the column the low digit (`0`–`F`); the cell in row `80`, column `2`
+  is `82h`.
+- **8 frames of 32 B**, two rows each, with a thick line between frames. On
+  the right, `M0`…`M7` and the page each frame holds (`P4`) or `-`. **Frame
+  7** (`E0h`–`FFh`, light green) is the I/O frame: keyboard queue, LCD buffer
+  and reserved.
+- **Colours:** thick blue border = cell the PC points to; yellow = last cell
+  read; salmon = last cell written. Bold = first byte of each instruction.
+- **Cell inspector** (*Inspector de celda*, below the matrix): select a cell
+  and it shows its physical address and the virtual address it holds, and
+  the byte in hexadecimal, binary, decimal and as an instruction.
+- **Formats for the whole matrix:** the inspector labels **Hexadecimal**,
+  **Binario** (binary), **Decimal** and **Mnemónico** (mnemonic) are
+  buttons; the selected one turns dark. Binary and mnemonic use **two
+  lines** per cell (for example `0001` over `0000`, or `STORE` over `AX`).
+  LOAD and RESET return to hexadecimal.
+- **Live editing:** type a byte into a cell: `3F` or `0x3F` (hexadecimal),
+  `#63` (decimal) or `00111111b` (binary). With the matrix in **binary**, up
+  to 8 `0`/`1` digits without the `b` are enough; in **decimal**, a number
+  0–255 without `#`. Each edit is logged (`EDIT`) and invalidates the cache
+  line of that address.
+
+> An edit changes the **physical RAM**: it lasts while that page stays in its
+> frame. The page is not marked as modified, so **RESET or an eviction
+> discards it**. To change a value permanently, change it in the editor
+> (`DB`) and press LOAD.
+
+---
+
+## 11. Keyboard, queue and LCD
+
+**Keyboard** (*Keyboard · 8-byte queue in RAM (E0h–E7h)*):
+
+1. Type text in the **Type:** cell and press **Enter**. Each character
+   enters the queue as its ASCII code and the cell is cleared.
+2. The queue row shows the 8 bytes (`E0h`–`E7h`) with the character and its
+   value; **H** marks the head (what `IN` will read next) and **T** the tail
+   (where the next key goes). *In queue* says how many there are.
+3. With the queue full (8 of 8), the next key is **visibly rejected**:
+   `Queue full (8 of 8): key 'I' rejected`. Only printable ASCII characters
+   are accepted.
+4. During `IN`, **En_KBD** lights up: the keyboard drives the queue head onto
+   the data bus. With an empty queue, `IN` returns `00h`.
+
+**LCD 8×1** (*LCD 8×1 · video buffer in RAM (E8h–EFh)*):
+
+- The *Screen* shows the 8 bytes of the `E8h`–`EFh` buffer; the **cursor**
+  marks the next position. After `EFh` it wraps to `E8h`: ten characters
+  `ABCDEFGHIJ` show as `IJCDEFGH`.
+- During `OUT`, the **Ld_LCD** latch opens and the byte on the bus goes to the
+  cursor position; the panel shows the last write.
+- Writing a byte into `E8h`–`EFh` of the matrix changes the screen.
+
+LOAD and RESET empty the queue and the buffer and put the cursor at `E8h`.
+
+---
+
+## 12. System console
+
+Next to the keyboard and the LCD: black background, **19 lines** in view and
+a 400-line history. Type the command after `>` and press **Enter** or
+**Send**; the input clears for the next one. Colours: **green** the command
+and what went well, **cyan** information, **amber** warnings and **red**
+errors (an unknown command answers in red with a hint to `AYUDA`).
+
+Each command calls the same routine as its button or panel and says what it
+did and where to look. Commands are in Spanish with English aliases:
+
+| Command | Alias | Arguments | What it does |
+|---|---|---|---|
+| `AYUDA` | `HELP` | | lists the commands |
+| `LIMPIAR` | `CLEAR` | | clears the console |
+| `ESTADO` | `STATUS` | | CPU and program status |
+| `CATALOGO` | `CATALOG` | | disk programs: `[n]` and the selected one with `*` |
+| `ABRIR` | `OPEN` | `n` | opens program `n` (or by name) in the editor |
+| `VERIFICAR` | `VERIFY` | | assembles the editor without loading it |
+| `CARGAR` | `LOAD` | | loads the selected program into the virtual pages |
+| `PASO` | `STEP` | `[n]` | `n` micro-operations (STEP) |
+| `INSTR` | `INSTR` | | one full instruction (STEP INSTR) |
+| `EJECUTAR` | `RUN` | | the program until `HLT` or PAUSE (RUN) |
+| `PAUSA` | `PAUSE` | | stops a running RUN |
+| `RESET` | `RESET` | | registers and PC to zero (RESET) |
+| `REG` | `REGS` | | registers and flags |
+| `MEM` | `MEM` | `addr [n]` | `n` bytes from virtual address `addr` |
+| `PAGINAS` | `PAGES` | | pages in RAM, frames and MMU counters |
+| `CACHE` | `CACHE` | | L1I, L1D and L2 lines and counters |
+| `TECLA` | `KEY` | `text` | types the text into the keyboard queue (8 B) |
+
+`TECLA abc` leaves `61 62 63` in `E0h`–`E2h`; whatever does not fit in the
+queue, or is not printable ASCII, appears in red with the reason. The LCD is
+still the programs' output: the console does not replace it.
+
+---
+
+## 13. Error messages
+
+**When assembling** (below the editor; the offending line is marked in red;
+messages are in Spanish):
+
+| Message | What happened |
+|---|---|
+| `Instrucción desconocida: XXX` | Unknown mnemonic (section 4). |
+| `Combinación no soportada: MOV …` | That operand pair is not in the ISA (for example `MOV CX, CX`). |
+| `INC necesita un registro (AX, BX, CX o DX): …` | `INC`, `DEC` and `NOT` only work on a register. |
+| `Nombre reservado como etiqueta: DX` | Registers, mnemonics and `KBD`/`LCD` cannot be labels. |
+| `Etiqueta inválida: …` | The label has characters that are not allowed. |
+| `Etiqueta repetida: …` | Two lines use the same name (case-insensitive). |
+| `Etiqueta no definida: …` | A label that does not exist is used. |
+| `No cabe en 8 bits (máximo 255)` · `Negativo fuera de rango (mínimo -128)` | The number does not fit in a byte. |
+| `Valor inválido: …` | The number cannot be read (for example `12x`). |
+| `Una dirección no puede ser negativa: -…` | A negative `[addr]` or `ORG`. |
+| `Dirección fuera del espacio virtual (máxima 1FFh)` | An `[addr]` beyond `1FFh`. |
+| `Dirección de ORG inválida (000h-1FFh)` | The `ORG` is outside the virtual space. |
+| `Se sale del espacio virtual (más allá de 1FFh)` | A `DB` ends after `1FFh`. |
+| `Solapamiento: la dirección XXXh ya está ocupada` | Two `ORG` blocks overlap. |
+| `El código debe ir en 000h-0FFh (páginas 0-7); …` | An instruction after an `ORG 100h` or higher: only data fits there. |
+| `El destino de un salto debe estar en el código (000h-0FFh)` | A jump points beyond `0FFh`. |
+
+**When running** (status bar):
+
+| Message | What happened |
+|---|---|
+| `Opcode inválido XXh en YYh. ¿Se está ejecutando un dato?` | The PC reached an area that is not code; usually a missing `HLT`. |
+| `Colisión de buses en XXh: … La CPU se detiene.` | A bus rule was broken (section 7). |
+| `RUN detenido tras N ciclos: ¿el programa tiene un bucle infinito?` | RUN passed 20,000 cycles without `HLT`. |
+| `Valor inválido '…': escribe un byte en hexadecimal…` | What was typed into the matrix is not a valid byte; the cell returns to its value. |
+
+---
+
+## 14. Quick recipes
+
+**Try a single operation**
+
+```asm
+        MOV AX, 200
+        ADD AX, 60      ; 260 does not fit: CF = 1 and AX becomes 04h
+        HLT
+```
+
+**Repeat something N times**
+
+```asm
+        MOV BX, 5
+bucle:  DEC BX
+        JNZ bucle       ; repeat while BX is not 0
+        HLT
+```
+
+**Choose between two paths**
+
+```asm
+        LOAD AX, [NUM1]
+        CMP AX, 10
+        JC menor        ; CF = 1 if AX < 10
+        MOV BX, 1
+        JMP fin
+menor:  MOV BX, 0
+fin:    HLT
+
+        ORG 80h
+NUM1:   DB 7
+```
+
+**Wait for a key and show it**
+
+```asm
+espera: IN AX, [KBD]
+        CMP AX, 0
+        JZ espera       ; empty queue: read again
+        OUT [LCD], AX
+        HLT
+```
+
+**Compare FIFO and LRU:** load program 3, choose **FIFO** in *Policy*, RUN
+and note the counters; press **Load** again (not RESET), choose **LRU** and
+repeat. Compare with the table in section 6.
+
+**Watch a page fault step by step:** LOAD, tick *Animar datos* and press
+**STEP** twice: the `F2` fetch faults on page 0, which enters frame 0.
+
+---
+
+## 15. Demonstration script
+
+1. **Before:** unblock the file, open it, enable content and maximize Excel.
+   Press **Todo** to orient the audience.
+2. **Instruction cycle:** load example 2 and advance a couple of
+   instructions with **STEP** in the **CPU** view: phases, control word,
+   buses and tri-state buffers.
+3. **Virtual memory:** load program 3 with *Animar datos* and show the first
+   fault with STEP; then untick *Animar datos*, choose the policy and press
+   RUN. Compare FIFO and LRU with the table in section 6.
+4. **Caches:** during program 3, the view with the L1I, L1D and L2 panels
+   (HIT/MISS, rates and lines travelling).
+5. **I/O:** load program 2, type in *Type* and press RUN; show the queue in
+   `E0h`–`E7h` and the LCD. Try the rejected ninth key.
+6. **Matrix:** **Memoria** view and the four formats; edit a byte and run it.
+7. **Console:** `AYUDA`, `PAGINAS`, `CACHE` and `TECLA` as a summary.
+
+RUN without animation is the fastest; the timings in section 5 help avoid
+waiting in front of the audience.
