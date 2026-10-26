@@ -146,11 +146,16 @@ detalle.
 
 ### Navegación y lectura
 
-<!-- Lectura en pantalla: alinear con #93 (T49, legibilidad de la matriz y vistas de lectura) al integrar. -->
-
 - Los botones **Todo**, **CPU**, **Memoria**, **Disco** y **E/S** ajustan
   el zoom y el desplazamiento a cada zona; **Todo** es una vista general para
-  orientarse.
+  orientarse. El zoom se calcula con el tamaño de la ventana de Excel.
+- **Memoria** encuadra solo la matriz de la RAM (la de 16 × 16 bytes) y la
+  acerca todo lo que quepa, hasta el 400 % de Excel. En un monitor de
+  1360×768 con Excel maximizado y la cinta visible abrió al 130 %: el
+  hexadecimal y el decimal se leen a unos 12 pt, y el binario y el
+  mnemónico, en dos líneas por casilla, a unos 6 pt, pequeños pero
+  legibles. Las demás vistas no cambian (en ese monitor, Todo 35 %, CPU 65 %,
+  Disco 51 % y E/S 74 %); en otras pantallas los zooms serán otros.
 - Con **Seguir la acción** marcado, el mapa se desplaza solo a la ruta que se
   ilumina, sin cambiar el zoom.
 - Para leer los textos pequeños de un panel, acerca el zoom de Excel en esa
