@@ -352,42 +352,44 @@ row: in hex (column T), in binary (U) and in vertical form (V).
 | `JMPIF` | `En_IR` + `Ld_PC` if the condition holds; none otherwise |
 | `DECODE`, `CHK`, `HALT`, `NOTA` | None: the Sequencer resolves them itself |
 
-**Specification**, from bit 31 to 0; every signal is active high:
+**Specification**, from bit 31 to 0: the table that `Doc_ControlMarkdown`
+(`ModControl`) generates, translated; `build\Exportar-Doc.ps1` keeps the
+generated Spanish copy in `README.md`:
 
-| Bit | Signal | Meaning |
-|---:|---|---|
-| 31 | `En_PC` | Drives its value: to the MAR through the address path, or onto the internal bus |
-| 30 | `Ld_PC` | Loads the data on the internal bus |
-| 29 | `Ld_MAR` | Loads the address (address path or internal bus) |
-| 28 | `MEM_R` | Memory read line of the control bus |
-| 27 | `MEM_W` | Memory write line |
-| 26 | `Ld_MDR` | Loads data: from the internal bus or from the data bus |
-| 25 | `En_MDR` | Drives its data: onto the internal bus or the data bus |
-| 24 | `Ld_IR` | Loads the opcode |
-| 23 | `Ld_IRop` | Loads the operand byte |
-| 22 | `En_IR` | Drives the operand, the address (A8, IR.op) or the port |
-| 21 | `Ld_TMP1` | Loads ALU Operand 1 |
-| 20 | `Ld_TMP2` | Loads ALU Operand 2 |
-| 19 | `SEL_A` | Operand 1 selector: 0 = TMP1, 1 = PC |
-| 18 | `SEL_B` | Operand 2 selector: 0 = TMP2, 1 = constant 1 |
-| 17 | `ALU_OP2` | ALU operation, bit 2 |
-| 16 | `ALU_OP1` | ALU operation, bit 1 |
-| 15 | `ALU_OP0` | ALU operation, bit 0 |
-| 14 | `Ld_ALU` | The ALU computes and holds the result |
-| 13 | `Ld_FLG` | The status register loads the flags |
-| 12 | `En_ALU` | The ALU drives its result onto the internal bus |
-| 11 | `Ld_AX` | AX loads |
-| 10 | `En_AX` | AX drives its value |
-| 9 | `Ld_BX` | BX loads |
-| 8 | `En_BX` | BX drives its value |
-| 7 | `Ld_CX` | CX loads |
-| 6 | `En_CX` | CX drives its value |
-| 5 | `Ld_DX` | DX loads |
-| 4 | `En_DX` | DX drives its value |
-| 3 | `IO_R` | I/O read line |
-| 2 | `IO_W` | I/O write line |
-| 1 | `En_KBD` | The keyboard drives the head of its queue onto the data bus |
-| 0 | `Ld_LCD` | The LCD latch loads the data bus |
+| Bit | Signal | Meaning | Active level |
+|---:|---|---|---|
+| 31 | `En_PC` | Drives its value: to the MAR through the address path, or onto the internal bus | 1 (high) |
+| 30 | `Ld_PC` | Loads the data on the internal bus | 1 (high) |
+| 29 | `Ld_MAR` | Loads the address (address path or internal bus) | 1 (high) |
+| 28 | `MEM_R` | Memory read line of the control bus | 1 (high) |
+| 27 | `MEM_W` | Memory write line | 1 (high) |
+| 26 | `Ld_MDR` | Loads data: from the internal bus or from the data bus | 1 (high) |
+| 25 | `En_MDR` | Drives its data: onto the internal bus or the data bus | 1 (high) |
+| 24 | `Ld_IR` | Loads the opcode | 1 (high) |
+| 23 | `Ld_IRop` | Loads the operand byte | 1 (high) |
+| 22 | `En_IR` | Drives the operand, the address (A8, IR.op) or the port | 1 (high) |
+| 21 | `Ld_TMP1` | Loads ALU Operand 1 | 1 (high) |
+| 20 | `Ld_TMP2` | Loads ALU Operand 2 | 1 (high) |
+| 19 | `SEL_A` | Operand 1 selector: 0 = TMP1, 1 = PC | 1 (high) |
+| 18 | `SEL_B` | Operand 2 selector: 0 = TMP2, 1 = constant 1 | 1 (high) |
+| 17 | `ALU_OP2` | ALU operation, bit 2 (see the table) | 1 (high) |
+| 16 | `ALU_OP1` | ALU operation, bit 1 | 1 (high) |
+| 15 | `ALU_OP0` | ALU operation, bit 0 | 1 (high) |
+| 14 | `Ld_ALU` | The ALU computes and holds the result | 1 (high) |
+| 13 | `Ld_FLG` | The status register loads the flags | 1 (high) |
+| 12 | `En_ALU` | The ALU drives its result onto the internal bus | 1 (high) |
+| 11 | `Ld_AX` | AX loads | 1 (high) |
+| 10 | `En_AX` | AX drives its value | 1 (high) |
+| 9 | `Ld_BX` | BX loads | 1 (high) |
+| 8 | `En_BX` | BX drives its value | 1 (high) |
+| 7 | `Ld_CX` | CX loads | 1 (high) |
+| 6 | `En_CX` | CX drives its value | 1 (high) |
+| 5 | `Ld_DX` | DX loads | 1 (high) |
+| 4 | `En_DX` | DX drives its value | 1 (high) |
+| 3 | `IO_R` | I/O read line | 1 (high) |
+| 2 | `IO_W` | I/O write line | 1 (high) |
+| 1 | `En_KBD` | The keyboard drives the head of its queue onto the data bus | 1 (high) |
+| 0 | `Ld_LCD` | The LCD latch loads the data bus | 1 (high) |
 
 `ALU_OP` (bits 17–15): `000` ADD · `001` SUB · `010` INC · `011` DEC ·
 `100` AND · `101` OR · `110` XOR · `111` NOT.
@@ -1167,7 +1169,8 @@ powershell -ExecutionPolicy Bypass -File build\Exportar-Doc.ps1
   control word, I/O, catalog, programs 1–3, console, matrix formats and the
   Teoria sheet, among others. If any test fails, it exits with code 1.
 - `Exportar-Doc.ps1` regenerates, from the workbook, the ISA table and the
-  example 1 trace in `README.md` and `README_EN.md`.
+  example 1 trace in `README.md` and `README_EN.md`, and the control-word
+  specification in `README.md`.
 - `Comprobar-Layout.ps1` checks the map geometry without opening Excel.
 
 ### Workbook integration rule
@@ -1205,7 +1208,7 @@ build/
 ├── Layout.ps1             System map: zones, panels, views and wiring
 ├── Generar-Simulador.ps1  Builds the whole workbook
 ├── Verificar.ps1          Tests, by section
-├── Exportar-Doc.ps1       Regenerates the ISA table and trace in the READMEs
+├── Exportar-Doc.ps1       Regenerates the ISA table, trace and control word in the READMEs
 ├── Comprobar-Layout.ps1   Map geometry, without Excel
 ├── Comprobar-Paleta.ps1   Palette against the logo, and contrast
 ├── Captura.ps1            PNG image of a sheet or range

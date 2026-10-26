@@ -348,42 +348,45 @@ memoria y E/S, azul la ALU) y la hoja Log la guarda en cada fila: en hex
 | `JMPIF` | `En_IR` + `Ld_PC` si se cumple la condición; ninguna si no |
 | `DECODE`, `CHK`, `HALT`, `NOTA` | Ninguna: las resuelve el propio Sequencer |
 
-**Especificación**, del bit 31 al 0; todas las señales son activas en alto:
+**Especificación**, del bit 31 al 0, generada desde el código del libro
+(`ModControl`) por `build\Exportar-Doc.ps1`:
 
-| Bit | Señal | Significado |
-|---:|---|---|
-| 31 | `En_PC` | Pone su valor: al MAR por el camino de direcciones o al bus interno |
-| 30 | `Ld_PC` | Carga el dato del bus interno |
-| 29 | `Ld_MAR` | Carga la dirección (camino de direcciones o bus interno) |
-| 28 | `MEM_R` | Línea de lectura de memoria del bus de control |
-| 27 | `MEM_W` | Línea de escritura de memoria |
-| 26 | `Ld_MDR` | Carga el dato: del bus interno o del bus de datos |
-| 25 | `En_MDR` | Pone su dato: en el bus interno o en el bus de datos |
-| 24 | `Ld_IR` | Carga el opcode |
-| 23 | `Ld_IRop` | Carga el byte de operando |
-| 22 | `En_IR` | Pone el operando, la dirección (A8, IR.op) o el puerto |
-| 21 | `Ld_TMP1` | Carga el Operand 1 de la ALU |
-| 20 | `Ld_TMP2` | Carga el Operand 2 de la ALU |
-| 19 | `SEL_A` | Selector del Operand 1: 0 = TMP1, 1 = PC |
-| 18 | `SEL_B` | Selector del Operand 2: 0 = TMP2, 1 = constante 1 |
-| 17 | `ALU_OP2` | Operación de la ALU, bit 2 |
-| 16 | `ALU_OP1` | Operación de la ALU, bit 1 |
-| 15 | `ALU_OP0` | Operación de la ALU, bit 0 |
-| 14 | `Ld_ALU` | La ALU calcula y retiene el resultado |
-| 13 | `Ld_FLG` | El registro de estado carga los flags |
-| 12 | `En_ALU` | La ALU pone el resultado en el bus interno |
-| 11 | `Ld_AX` | AX carga |
-| 10 | `En_AX` | AX pone su valor |
-| 9 | `Ld_BX` | BX carga |
-| 8 | `En_BX` | BX pone su valor |
-| 7 | `Ld_CX` | CX carga |
-| 6 | `En_CX` | CX pone su valor |
-| 5 | `Ld_DX` | DX carga |
-| 4 | `En_DX` | DX pone su valor |
-| 3 | `IO_R` | Línea de lectura de E/S |
-| 2 | `IO_W` | Línea de escritura de E/S |
-| 1 | `En_KBD` | El teclado pone la cabeza de su cola en el bus de datos |
-| 0 | `Ld_LCD` | El latch del LCD carga el dato del bus de datos |
+<!-- MICROPALABRA:INICIO -->
+| Bit | Señal | Significado | Nivel activo |
+|---:|---|---|---|
+| 31 | `En_PC` | Pone su valor: al MAR por el camino de direcciones o al bus interno | 1 (alto) |
+| 30 | `Ld_PC` | Carga el dato del bus interno | 1 (alto) |
+| 29 | `Ld_MAR` | Carga la dirección (camino de direcciones o bus interno) | 1 (alto) |
+| 28 | `MEM_R` | Línea de lectura de memoria del bus de control | 1 (alto) |
+| 27 | `MEM_W` | Línea de escritura de memoria | 1 (alto) |
+| 26 | `Ld_MDR` | Carga el dato: del bus interno o del bus de datos | 1 (alto) |
+| 25 | `En_MDR` | Pone su dato: en el bus interno o en el bus de datos | 1 (alto) |
+| 24 | `Ld_IR` | Carga el opcode | 1 (alto) |
+| 23 | `Ld_IRop` | Carga el byte de operando | 1 (alto) |
+| 22 | `En_IR` | Pone el operando, la dirección (A8, IR.op) o el puerto | 1 (alto) |
+| 21 | `Ld_TMP1` | Carga el Operand 1 de la ALU | 1 (alto) |
+| 20 | `Ld_TMP2` | Carga el Operand 2 de la ALU | 1 (alto) |
+| 19 | `SEL_A` | Selector del Operand 1: 0 = TMP1, 1 = PC | 1 (alto) |
+| 18 | `SEL_B` | Selector del Operand 2: 0 = TMP2, 1 = constante 1 | 1 (alto) |
+| 17 | `ALU_OP2` | Operación de la ALU, bit 2 (ver la tabla) | 1 (alto) |
+| 16 | `ALU_OP1` | Operación de la ALU, bit 1 | 1 (alto) |
+| 15 | `ALU_OP0` | Operación de la ALU, bit 0 | 1 (alto) |
+| 14 | `Ld_ALU` | La ALU calcula y retiene el resultado | 1 (alto) |
+| 13 | `Ld_FLG` | El registro de estado carga los flags | 1 (alto) |
+| 12 | `En_ALU` | La ALU pone el resultado en el bus interno | 1 (alto) |
+| 11 | `Ld_AX` | AX carga | 1 (alto) |
+| 10 | `En_AX` | AX pone su valor | 1 (alto) |
+| 9 | `Ld_BX` | BX carga | 1 (alto) |
+| 8 | `En_BX` | BX pone su valor | 1 (alto) |
+| 7 | `Ld_CX` | CX carga | 1 (alto) |
+| 6 | `En_CX` | CX pone su valor | 1 (alto) |
+| 5 | `Ld_DX` | DX carga | 1 (alto) |
+| 4 | `En_DX` | DX pone su valor | 1 (alto) |
+| 3 | `IO_R` | Línea de lectura de E/S | 1 (alto) |
+| 2 | `IO_W` | Línea de escritura de E/S | 1 (alto) |
+| 1 | `En_KBD` | El teclado pone la cabeza de su cola en el bus de datos | 1 (alto) |
+| 0 | `Ld_LCD` | El latch del LCD carga el dato del bus de datos | 1 (alto) |
+<!-- MICROPALABRA:FIN -->
 
 `ALU_OP` (bits 17–15): `000` ADD · `001` SUB · `010` INC · `011` DEC ·
 `100` AND · `101` OR · `110` XOR · `111` NOT.
@@ -1165,7 +1168,8 @@ powershell -ExecutionPolicy Bypass -File build\Exportar-Doc.ps1
   la matriz y hoja Teoria, entre otras. Si alguna falla, termina con código
   de salida 1.
 - `Exportar-Doc.ps1` regenera, desde el libro, la tabla de la ISA y la traza
-  del ejemplo 1 en `README.md` y `README_EN.md`.
+  del ejemplo 1 en `README.md` y `README_EN.md`, y la especificación de la
+  micro-palabra en `README.md`.
 - `Comprobar-Layout.ps1` comprueba la geometría del mapa sin abrir Excel.
 
 ### Regla de integración del libro
@@ -1202,7 +1206,7 @@ build/
 ├── Layout.ps1             Mapa del sistema: zonas, paneles, vistas y cableado
 ├── Generar-Simulador.ps1  Construye el libro completo
 ├── Verificar.ps1          Pruebas por secciones
-├── Exportar-Doc.ps1       Regenera la tabla ISA y la traza de los README
+├── Exportar-Doc.ps1       Regenera la tabla ISA, la traza y la micro-palabra de los README
 ├── Comprobar-Layout.ps1   Geometría del mapa, sin Excel
 ├── Comprobar-Paleta.ps1   Paleta frente al logo y contraste
 ├── Captura.ps1            Imagen PNG de una hoja o de un rango
