@@ -168,9 +168,9 @@ detalle.
   ensambla sin cargarlo, **Load** lo carga en las páginas virtuales y
   **Save as** guarda el editor como programa del usuario.
 - **Teclado:** escribe en la celda *Type* y pulsa Enter, o haz clic en el
-  **teclado en pantalla** (bajo el LCD y la consola: `A`–`Z`, `0`–`9` y
-  **Space**); cada carácter entra en la cola de 8 bytes (`E0h`–`E7h`) que
-  lee `IN`.
+  **teclado en pantalla** (bajo el LCD y la consola: letras, cifras, `,` `.`
+  `-` y **Space**, con **Caps**, **Shift** y **Backspace**); cada carácter
+  entra en la cola de 8 bytes (`E0h`–`E7h`) que lee `IN`.
 - **LCD 8×1:** muestra el búfer de video `E8h`–`EFh` que escribe `OUT`.
 - **Consola del sistema** (junto al teclado): órdenes en español con alias en
   inglés para cargar, ejecutar y consultar el estado
@@ -628,13 +628,24 @@ que leerá `IN` y la **cola** (T), dónde entra la próxima tecla. Solo entran
 caracteres ASCII imprimibles (`20h`–`7Eh`); con la cola llena (8 de 8) la
 tecla se rechaza a la vista. Con la cola vacía, `IN` devuelve `00h`.
 
-**Teclado en pantalla.** Bajo el LCD y la consola, 37 teclas con la
-distribución de un teclado de PC: `1`–`0`, `Q`–`P`, `A`–`L`, `Z`–`M` y
-**Space**. Cada clic mete en la cola un byte, el de su tecla: las letras en
-mayúsculas (`A` = `41h`), las cifras (`0` = `30h`) y el espacio (`20h`).
+**Teclado en pantalla.** Bajo el LCD y la consola, 43 teclas con la
+distribución de un teclado latinoamericano, sin las que no son ASCII: `1`–`0`
+y **Backspace**, `Q`–`P`, **Caps** y `A`–`L`, **Shift**, `Z`–`M` y `,` `.`
+`-`, y **Space** centrado. Cada clic mete en la cola un byte, el de su tecla (`A` = `41h`,
+`a` = `61h`, `0` = `30h`, espacio = `20h`).
+
+- **Caps** cambia entre mayúsculas, como viene el libro, y minúsculas.
+- **Shift** vale para la tecla siguiente y se suelta solo: da
+  `! " # $ % & / ( ) =` sobre `1`–`0`, `; : _` sobre `, . -` y la letra en el
+  otro caso.
+- **Backspace** borra la última tecla que sigue en la cola, la que `IN` aún
+  no leyó: la cola retrocede y ese byte vuelve a `00h`. Con la cola vacía
+  avisa y no borra nada.
+- Los rótulos muestran lo que dará cada tecla, y Caps y Shift se ven en verde
+  mientras están activas. LOAD y RESET no las cambian.
+
 Entra por la misma rutina que la celda *Type* y la orden `TECLA`
-(`TecladoEncolar`), así que con la cola llena la tecla se rechaza igual. No
-tiene Shift ni signos: para minúsculas u otros caracteres, la celda *Type*.
+(`TecladoEncolar`), así que con la cola llena la tecla se rechaza igual.
 
 **LCD 8×1.** Muestra el búfer de video `E8h`–`EFh`, como la memoria de datos
 de un HD44780. Cada byte que toma el latch va a la posición del cursor, que

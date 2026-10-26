@@ -173,22 +173,28 @@ function Global:RectCeldas($p) {
 }
 
 # --- teclado en pantalla (T51), en CELDAS_TECLADO -------------------------
-#   Cada tecla es una forma KEY_<tecla> (KEY_A, KEY_0, KEY_SPACE) con la
-#   macro Btn_Tecla de ModES, que encola su byte ASCII como una tecla física.
-#   Distribución de un teclado de PC: cada fila empieza «offset» teclas a la
-#   derecha de la de los números y Espacio va de la C a la M. u = paso de
-#   tecla, ancho y alto de cada una y paso de fila, en puntos de la hoja; las
-#   teclas se centran en el panel, bajo su título
+#   Cada tecla es una forma KEY_<nombre> con la macro Btn_Tecla de ModES.
+#   KEY_A-KEY_Z, KEY_0-KEY_9, KEY_COMMA, KEY_PERIOD, KEY_MINUS y KEY_SPACE
+#   encolan su carácter como una tecla física; KEY_BACK borra la última
+#   tecla de la cola, y KEY_CAPS (mayúsculas o minúsculas) y KEY_SHIFT
+#   (segundo carácter de la tecla siguiente) no encolan nada. Distribución de un teclado latinoamericano sin las teclas
+#   que no son ASCII: cada fila empieza en x0 (en teclas, u) y una tecla es
+#   su carácter o @{ n; t; w } (nombre, rótulo y ancho en u). Espacio, de
+#   «espacio» u, va centrado bajo el teclado, y el teclado, en el panel,
+#   bajo su título. u = paso de tecla, ancho y alto de una tecla normal y
+#   paso de fila, en puntos de la hoja
 $Global:TecladoPantalla = @{
     filas = @(
-        @{ teclas = '1234567890'; offset = 0 }
-        @{ teclas = 'QWERTYUIOP'; offset = 0.5 }
-        @{ teclas = 'ASDFGHJKL';  offset = 0.75 }
-        @{ teclas = 'ZXCVBNM';    offset = 1.25 }
+        @{ x0 = 1;   teclas = @('1', '2', '3', '4', '5', '6', '7', '8', '9', '0', @{ n = 'BACK'; t = 'Backspace'; w = 2 }) }
+        @{ x0 = 1.5; teclas = @('Q', 'W', 'E', 'R', 'T', 'Y', 'U', 'I', 'O', 'P') }
+        @{ x0 = 0;   teclas = @(@{ n = 'CAPS'; t = 'Caps'; w = 1.75 }, 'A', 'S', 'D', 'F', 'G', 'H', 'J', 'K', 'L') }
+        @{ x0 = 0;   teclas = @(@{ n = 'SHIFT'; t = 'Shift'; w = 2.25 }, 'Z', 'X', 'C', 'V', 'B', 'N', 'M',
+                                @{ n = 'COMMA'; t = ',' }, @{ n = 'PERIOD'; t = '.' }, @{ n = 'MINUS'; t = '-' }) }
     )
-    espacio = @{ desde = 3.25; hasta = 8.25 }
+    espacio = 6
     u = 40; ancho = 36; alto = 22; paso = 25.2
-    titulo = 'On-screen keyboard · each click puts one ASCII byte in the queue (Space = 20h)'
+    titulo = 'On-screen keyboard · each click puts one ASCII byte in the queue'
+    pista = 'Caps: upper or lower case · Shift: second character of the next key'
 }
 
 # --- vistas de navegación (botones de la cabecera) ------------------------

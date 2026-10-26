@@ -439,12 +439,23 @@ the I/O frame (`E0h`–`FFh`) bypasses them. LOAD and RESET empty them.
 **On-screen keyboard** (*On-screen keyboard*, below the LCD and the console):
 
 - A click on a key puts its byte into the queue, just like typing it in
-  *Type*: letters in upper case (`A` = `41h`), digits (`0` = `30h`) and
-  **Space** (`20h`). The panel's arrow leads up to the queue.
+  *Type* (`A` = `41h`, `a` = `61h`, `0` = `30h`, **Space** = `20h`). The
+  panel's arrow leads up to the queue.
+- **Caps** switches between upper case (as the workbook comes) and lower
+  case.
+- **Shift** applies to the next key and then releases itself: `1`–`0` give
+  `! " # $ % & / ( ) =`, `, . -` give `; : _` and letters come out in the
+  other case. Press it again to cancel it.
+- **Backspace** deletes the last key still in the queue (the one `IN` has
+  not read yet); with an empty queue it warns
+  `Nothing to delete: the queue is empty`.
+- The labels show what each key will give; Caps and Shift turn green while
+  active. LOAD and RESET do not change them.
 - With the queue full, the key is rejected the same way: the same message,
   flash and beep.
-- It has no Shift, accents or symbols: for lower case or other characters,
-  use the *Type* cell or the console's `TECLA` command.
+- There are no accents, `ñ` or other symbols (they are not ASCII or not on
+  the keyboard): for other ASCII characters, use the *Type* cell or the
+  console's `TECLA` command.
 
 **LCD 8×1** (*LCD 8×1 · video buffer in RAM (E8h–EFh)*):
 

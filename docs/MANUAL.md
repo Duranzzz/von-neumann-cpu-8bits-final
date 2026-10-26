@@ -439,12 +439,21 @@ marco de E/S (`E0h`–`FFh`) no pasa por ellas. LOAD y RESET las vacían.
 **Teclado en pantalla** (*On-screen keyboard*, bajo el LCD y la consola):
 
 - Un clic en una tecla mete su byte en la cola, igual que escribirla en
-  *Type*: las letras en mayúsculas (`A` = `41h`), las cifras (`0` = `30h`) y
-  **Space** (`20h`). La flecha del panel sube hasta la cola.
+  *Type* (`A` = `41h`, `a` = `61h`, `0` = `30h`, **Space** = `20h`). La
+  flecha del panel sube hasta la cola.
+- **Caps** cambia entre mayúsculas (como viene el libro) y minúsculas.
+- **Shift** vale para la tecla siguiente y se suelta solo: `1`–`0` dan
+  `! " # $ % & / ( ) =`, `, . -` dan `; : _` y las letras salen en el otro
+  caso. Púlsalo otra vez para anularlo.
+- **Backspace** borra la última tecla que sigue en la cola (la que `IN` aún
+  no leyó); con la cola vacía avisa `Nothing to delete: the queue is empty`.
+- Los rótulos muestran lo que dará cada tecla; Caps y Shift se ven en verde
+  mientras están activas. LOAD y RESET no las cambian.
 - Con la cola llena, la tecla se rechaza igual: el mismo aviso, el destello y
   el pitido.
-- No tiene Shift, acentos ni signos: para minúsculas u otros caracteres, usa
-  la celda *Type* o la orden `TECLA` de la consola.
+- No hay acentos, `ñ` ni otros signos (no son ASCII o no están en el
+  teclado): para otros caracteres ASCII, usa la celda *Type* o la orden
+  `TECLA` de la consola.
 
 **LCD 8×1** (*LCD 8×1 · video buffer in RAM (E8h–EFh)*):
 

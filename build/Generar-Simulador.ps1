@@ -626,33 +626,42 @@ try {
     $hc = $wb.Worksheets.Item('_Consola')
     Set-Valor $hc.Range('A1') 'texto'; Set-Valor $hc.Range('B1') 'tipo'; $hc.Range('D1').Value2 = 0
 
-    # --- teclado en pantalla (T51), bajo el LCD y la consola: título y las
-    #     37 teclas de Layout (TecladoPantalla), centradas en las filas de
-    #     debajo (TECLADO_PANEL = el panel entero). Cada tecla es la forma
-    #     KEY_<tecla> con la macro Btn_Tecla (ModES); se colocan sobre las
-    #     celdas, como los botones del catálogo ---
+    # --- teclado en pantalla (T51), bajo el LCD y la consola: título con su
+    #     pista y las 43 teclas de Layout (TecladoPantalla), centradas en las
+    #     filas de debajo (TECLADO_PANEL = el panel entero). Cada tecla es la
+    #     forma KEY_<nombre> con la macro Btn_Tecla (ModES); se colocan sobre
+    #     las celdas, como los botones del catálogo. Los rótulos de Caps y
+    #     Shift los pinta TecladoRotular al terminar ---
     $p = $pc['CELDAS_TECLADO']; $c0 = $p.col; $f0 = $p.fila; $c1 = $c0 + $p.cols - 1; $tp = $TecladoPantalla
-    $r = RangoMapa $c0 $f0 $c1 $f0; $r.Merge(); $r.Value2 = $tp.titulo
+    $r = RangoMapa $c0 $f0 ($c1 - 12) $f0; $r.Merge(); $r.Value2 = $tp.titulo
     $r.Font.Size = 10.5; $r.Font.Bold = $true; $r.Font.Color = (Hex2Rgb '3F6B2A')
-    $bb = $r.Borders.Item(9); $bb.LineStyle = 1; $bb.Weight = -4138; $bb.Color = (Hex2Rgb '3F6B2A')
+    $r = RangoMapa ($c1 - 11) $f0 $c1 $f0; $r.Merge(); $r.Value2 = $tp.pista; $r.HorizontalAlignment = -4152
+    $r.Font.Size = 7.5; $r.Font.Italic = $true; $r.Font.Color = (Hex2Rgb '595959'); $r.ShrinkToFit = $true
+    $bb = (RangoMapa $c0 $f0 $c1 $f0).Borders.Item(9); $bb.LineStyle = 1; $bb.Weight = -4138; $bb.Color = (Hex2Rgb '3F6B2A')
     [void]$wb.Names.Add('TECLADO_PANEL', "='Simulador'!" + (RangoMapa $c0 $f0 $c1 ($f0 + $p.filas - 1)).Address(), $false)
     $zt = RangoMapa $c0 ($f0 + 1) $c1 ($f0 + $p.filas - 1)
     $u = [double]$tp.u; $hueco = $u - $tp.ancho
-    $extension = ($tp.filas | ForEach-Object { $_.offset + $_.teclas.Length } | Measure-Object -Maximum).Maximum
-    $x0 = [double]$zt.Left + ([double]$zt.Width - ($extension * $u - $hueco)) / 2
-    $y0 = [double]$zt.Top + ([double]$zt.Height - (($tp.filas.Count) * $tp.paso + $tp.alto)) / 2
-    function Nueva-Tecla([string]$n, [double]$x, [double]$y, [double]$w, [string]$t) {
-        $sh = Nueva-Caja $ws $n $x $y $w $tp.alto 'FFFFFF' '7F9F6A' 0.75 5
-        Set-Texto $sh $t 11 $true '1E2D12' 2
-        $sh.OnAction = 'Btn_Tecla'
-    }
+    # cada tecla con su x y su ancho en u y su fila; Espacio, centrado bajo
+    # todas las demás
+    $teclasPantalla = @()
     for ($i = 0; $i -lt $tp.filas.Count; $i++) {
-        $fila = $tp.filas[$i]
-        for ($k = 0; $k -lt $fila.teclas.Length; $k++) {
-            Nueva-Tecla ('KEY_' + $fila.teclas[$k]) ($x0 + ($fila.offset + $k) * $u) ($y0 + $i * $tp.paso) $tp.ancho ([string]$fila.teclas[$k])
+        $xt = [double]$tp.filas[$i].x0
+        foreach ($tk in $tp.filas[$i].teclas) {
+            if ($tk -is [string]) { $tk = @{ n = $tk; t = $tk } }
+            $wt = if ($tk.w) { [double]$tk.w } else { 1.0 }
+            $teclasPantalla += @{ n = $tk.n; t = $tk.t; x = $xt; w = $wt; fila = $i }
+            $xt += $wt
         }
     }
-    Nueva-Tecla 'KEY_SPACE' ($x0 + $tp.espacio.desde * $u) ($y0 + $tp.filas.Count * $tp.paso) (($tp.espacio.hasta - $tp.espacio.desde) * $u - $hueco) 'Space'
+    $extension = ($teclasPantalla | ForEach-Object { $_.x + $_.w } | Measure-Object -Maximum).Maximum
+    $teclasPantalla += @{ n = 'SPACE'; t = 'Space'; x = ($extension - $tp.espacio) / 2; w = [double]$tp.espacio; fila = $tp.filas.Count }
+    $x0 = [double]$zt.Left + ([double]$zt.Width - ($extension * $u - $hueco)) / 2
+    $y0 = [double]$zt.Top + ([double]$zt.Height - ($tp.filas.Count * $tp.paso + $tp.alto)) / 2
+    foreach ($tk in $teclasPantalla) {
+        $sh = Nueva-Caja $ws ('KEY_' + $tk.n) ($x0 + $tk.x * $u) ($y0 + $tk.fila * $tp.paso) ($tk.w * $u - $hueco) $tp.alto 'FFFFFF' '7F9F6A' 0.75 5
+        Set-Texto $sh $tk.t 11 $true '1E2D12' 2
+        $sh.OnAction = 'Btn_Tecla'
+    }
 
     # --- cachés (T24), en su zona: L1I, L1D y L2 como tablas TAG | DATA.
     #     Fila 0: nombre, indicador HIT/MISS (CACHE_<nivel>_IND) y contadores
@@ -1162,13 +1171,15 @@ try {
 
     # E/S (T25): registros de los dispositivos; del teclado, B1 cabeza,
     # B2 cola, B3 bytes en la cola y B4 En_KBD; del LCD (T26), B5 cursor y
-    # B6 Ld_LCD
+    # B6 Ld_LCD; del teclado en pantalla (T51), B7 Caps (1 = mayúsculas, al
+    # empezar) y B8 Shift
     $hojaES = $wb.Worksheets.Item('_ES')
-    $regsES = @('KBD_CABEZA', 'KBD_COLA', 'KBD_N', 'EN_KBD', 'LCD_CURSOR', 'LD_LCD')
+    $regsES = @('KBD_CABEZA', 'KBD_COLA', 'KBD_N', 'EN_KBD', 'LCD_CURSOR', 'LD_LCD', 'KBD_CAPS', 'KBD_SHIFT')
     for ($k = 0; $k -lt $regsES.Count; $k++) {
         Set-Valor $hojaES.Cells(($k + 1), 1) $regsES[$k]
         Set-Valor $hojaES.Cells(($k + 1), 2) ([double]0)
     }
+    Set-Valor $hojaES.Cells(7, 2) ([double]1)
 
     # caché (T23): filas 1-6 = L1I, L1D y las 4 líneas de L2 (B = V,
     # C = etiqueta, D = último uso, E:L = 8 bytes); 8-10 = aciertos y fallos
@@ -1430,6 +1441,7 @@ try {
     $res = $xl.Run('Ui_Inicializar')
     Write-Host "Inicializacion: $res"
     [void]$xl.Run('ConsolaReiniciar')     # consola del sistema vacía con su saludo (T44)
+    [void]$xl.Run('TecladoRotular')       # teclado en pantalla: rótulos y Caps encendida (T51)
     $wb.Save()
     $wb.Close($false)
     Write-Host "OK -> $Salida"
