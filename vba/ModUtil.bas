@@ -24,6 +24,7 @@ Public Const HOJA_MICRO As String = "_Micro"
 Public Const HOJA_RUTAS As String = "_Rutas"
 Public Const HOJA_ARISTAS As String = "_Aristas"
 Public Const HOJA_EJEMPLOS As String = "_Ejemplos"
+Public Const HOJA_SWAP As String = "_Swap"
 
 ' Traza de depuracion a traza_vba.log (junto al libro). Apagada normalmente.
 Public Const DEPURAR As Boolean = False
@@ -61,6 +62,21 @@ End Function
 ' "0x0A" (formato del log, como en el enunciado)
 Public Function Hex0x(ByVal v As Long) As String
     Hex0x = "0x" & Hex2(v)
+End Function
+
+' Direcciones virtuales (9 bits, 000h-1FFh): siempre tres cifras
+Public Function Hex3(ByVal v As Long) As String
+    Hex3 = Right$("00" & Hex$(v And &H1FF), 3)
+End Function
+
+' "180h"
+Public Function HexV(ByVal v As Long) As String
+    HexV = Hex3(v) & "h"
+End Function
+
+' "0x180" (log)
+Public Function Hex0xV(ByVal v As Long) As String
+    Hex0xV = "0x" & Hex3(v)
 End Function
 
 Public Function Bin8(ByVal v As Long) As String
@@ -121,27 +137,29 @@ End Function
 ' =====================================================================
 '  HOJAS
 ' =====================================================================
-Public Function Hoja(ByVal nombre As String) As Worksheet
-    Set Hoja = ThisWorkbook.Worksheets(nombre)
+Public Function Hoja(ByVal nombreHoja As String) As Worksheet
+    Set Hoja = ThisWorkbook.Worksheets(nombreHoja)
 End Function
 
 Public Function Sim() As Worksheet
     Set Sim = ThisWorkbook.Worksheets(HOJA_SIM)
 End Function
 
-Public Function Forma(ByVal nombre As String) As Shape
+Public Function Forma(ByVal nombreForma As String) As Shape
     Dim s As Shape
     On Error Resume Next
-    Set s = Sim().Shapes(nombre)
+    Set s = Sim().Shapes(nombreForma)
     On Error GoTo 0
     Set Forma = s
 End Function
 
-Public Sub FijarTexto(ByVal nombre As String, ByVal t As String)
+' OJO: el parametro no puede llamarse "t": VBA unifica las mayusculas de
+' cada nombre en todo el proyecto y la funcion T() pasaria a guardarse t()
+Public Sub FijarTexto(ByVal nombreForma As String, ByVal texto As String)
     Dim s As Shape
-    Set s = Forma(nombre)
+    Set s = Forma(nombreForma)
     If s Is Nothing Then Exit Sub
-    s.TextFrame2.TextRange.Text = t
+    s.TextFrame2.TextRange.Text = texto
 End Sub
 
 ' Escribe un texto en una celda sin que Excel lo marque como "numero

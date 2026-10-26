@@ -1,74 +1,132 @@
 # Manual de uso — Simulador de CPU de 8 bits
 
-Guía práctica del archivo `SimuladorCPU8bits.xlsm`: qué hay en la pantalla,
-**dónde se escribe el código** y qué hace cada control.
+**Español** · [English](MANUAL_EN.md)
+
+Guía práctica del libro `SimuladorCPU8bits.xlsm`: qué hay en la hoja, dónde
+se escribe el código, qué hace cada control y cómo se lee cada panel. La
+arquitectura (buses, micro-palabra, memoria virtual, cachés, ISA) se explica
+en el [README](../README.md).
+
+## Contenido
+
+1. [Abrir el simulador](#1-abrir-el-simulador)
+2. [Mapa de la hoja](#2-mapa-de-la-hoja)
+3. [Navegar y leer](#3-navegar-y-leer)
+4. [Escribir un programa](#4-escribir-un-programa)
+5. [Mandos de ejecución](#5-mandos-de-ejecución)
+6. [Catálogo de programas](#6-catálogo-de-programas)
+7. [Qué se ve mientras corre](#7-qué-se-ve-mientras-corre)
+8. [Memoria virtual: MMU, tabla de marcos y política](#8-memoria-virtual-mmu-tabla-de-marcos-y-política)
+9. [Paneles de caché](#9-paneles-de-caché)
+10. [Matriz de la RAM e inspector](#10-matriz-de-la-ram-e-inspector)
+11. [Teclado, cola y LCD](#11-teclado-cola-y-lcd)
+12. [Consola del sistema](#12-consola-del-sistema)
+13. [Mensajes de error](#13-mensajes-de-error)
+14. [Recetas rápidas](#14-recetas-rápidas)
+15. [Guion para la demostración](#15-guion-para-la-demostración)
 
 ---
 
 ## 1. Abrir el simulador
 
-1. Abre `SimuladorCPU8bits.xlsm` con Excel de escritorio (no funciona en
-   Excel para web: necesita macros VBA).
-2. Aparece una barra amarilla de seguridad: pulsa **Habilitar contenido**.
-   Sin eso verás el diagrama, pero ningún botón responderá.
-3. Si el archivo viene de una descarga y Excel lo abre en *Vista protegida*,
-   pulsa antes **Habilitar edición**.
-4. Trabaja siempre en la hoja **Simulador**. Las otras dos (`Log` y
-   `Teoria`) son de consulta.
-5. Al abrirlo, la CPU está siempre en su **estado inicial**: registros a
-   cero, log vacío y el programa del editor ya cargado en memoria. Al
-   cerrarlo **no pregunta si guardar**: lo que pasó durante la ejecución no
-   se guarda. Si escribiste un programa propio y quieres conservarlo, pulsa
-   **Ctrl+S** antes de cerrar; al volver a abrir, el programa seguirá en el
-   editor.
-
-> Si los botones no hacen nada, o Excel muestra una barra roja *Riesgo de
-> seguridad* (pasa con los archivos descargados de GitHub): cierra el libro,
-> clic derecho en el archivo → Propiedades → marca **Desbloquear** →
-> Aceptar, y vuelve a abrirlo.
+1. Descarga `SimuladorCPU8bits.xlsm` y, **antes de abrirlo**, desbloquéalo:
+   clic derecho en el archivo → **Propiedades** → marca **Desbloquear** →
+   **Aceptar**. Windows marca los archivos descargados y Office bloquea sus
+   macros (barra roja *Riesgo de seguridad*).
+2. Ábrelo con **Excel de escritorio para Windows** (Excel para la web no
+   ejecuta VBA). Si aparece *Vista protegida*, pulsa **Habilitar edición**;
+   después, en la barra amarilla, **Habilitar contenido**. Sin macros el
+   mapa se ve, pero ningún botón responde.
+3. Trabaja en la hoja **Simulador**. Las hojas **Log** (la traza completa de
+   micro-operaciones) y **Teoria** (resumen teórico y tabla de la ISA) son de
+   consulta.
+4. Al abrirlo, la CPU está en su **estado inicial**: registros a cero, log
+   vacío y el programa elegido ya cargado.
+5. Al cerrar **no pregunta si guardar**: lo que pasó durante la ejecución no
+   se guarda. Para conservar un programa propio usa **Save as** del catálogo
+   (apartado 6), que guarda también el libro, o **Ctrl+S**.
 
 ---
 
-## 2. Mapa de la pantalla
+## 2. Mapa de la hoja
 
-![Zonas de la hoja Simulador](../imgs/12-SimuladorInicio.png)
+La hoja **Simulador** es un mapa plano y grande, sin paneles inmovilizados.
 
-| Zona | Dónde está | Para qué sirve |
+| Zona | Dónde está | Qué contiene |
 |---|---|---|
-| **Barra de control** | Arriba | Botones, velocidad y contadores. |
-| **Editor** | Izquierda | Aquí escribes el programa en ensamblador. |
-| **Diagrama** | Centro | La CPU: Control Unit, ALU y memoria. |
-| **Matriz de memoria** | Derecha arriba | Los 256 bytes de RAM (`00h`–`FFh`). |
-| **Inspector** | Derecha, bajo la matriz | Detalle de la celda que selecciones. |
-| **Log** | Derecha abajo | Las últimas micro-operaciones ejecutadas. |
-| **Panel inferior** | Bajo el diagrama | Explica en palabras lo que acaba de pasar. |
+| **Banda de identidad** | Fila 1, a lo ancho | Logo, nombre del equipo, integrantes y proyecto. |
+| **Mandos** | Arriba a la izquierda | Botones de ejecución, *Velocidad*, *Animar datos*, el contador de instrucciones y ciclos, los botones de vista y *Seguir la acción*. |
+| **Editor** | Debajo de los mandos | El programa en ensamblador y, debajo, los mensajes de estado. |
+| **Disco** | Columna izquierda del mapa | *Program:* con su **Load**, el **catálogo** de programas y el **área de swap** (16 páginas). |
+| **Memoria virtual (MMU)** | A la derecha del disco | La **tabla de marcos**, el panel **MMU · VA → PA** y la **política** de reemplazo (*Policy*). |
+| **CPU** | Centro, arriba | Lista *Microprogram*, Control Unit (Clock, Decoder, Sequencer, fases y **Control word**), ALU con TMP1/TMP2, Op 1/Op 2 y Flags, registros AX–DX, PC, IR, MAR y MDR, el bus interno de datos y los indicadores tri-estado. |
+| **Traza** | Derecha, arriba | El **log** de micro-operaciones, el panel de **narración** y la **leyenda** del mapa. |
+| **Bus externo** | Franja central | Carriles de dirección virtual, direcciones, datos y control, con el valor de cada uno. |
+| **RAM** | Abajo, a la izquierda | La **matriz** de 256 bytes (8 marcos de 32 B) y el **inspector** de celda. |
+| **Cachés** | Abajo, al centro | Paneles **L1I**, **L1D** y **L2** y el tráfico con la RAM. |
+| **Entrada / salida** | Abajo, a la derecha | **Teclado** (cola de 8 B), **LCD 8×1** y **consola del sistema**. |
+
+Los rótulos del mapa están en inglés (`MAR`, `Sequencer`, `Cache
+hierarchy`…); los mensajes y la narración, en español.
 
 ---
 
-## 3. Dónde se escribe el código
+## 3. Navegar y leer
 
-**Solo en la columna `Código`, de la fila 6 a la 45** (40 líneas). Son las
-celdas **`C6:C45`**, las de fondo blanco bajo el encabezado *Código*.
+Los botones **Todo**, **CPU**, **Memoria**, **Disco** y **E/S** (bajo los
+mandos) ajustan el zoom y el desplazamiento a cada zona. El zoom se calcula
+con el tamaño de la ventana de Excel, así que cambia de un equipo a otro.
+
+| Vista | Qué encuadra | Zoom observado* |
+|---|---|:---:|
+| **Todo** | El mapa entero, para orientarse | 35 % |
+| **CPU** | La CPU y la traza (log, narración y leyenda) | 65 % |
+| **Memoria** | **Solo la matriz de la RAM**, para leer sus bytes | 130 % |
+| **Disco** | Catálogo, swap, tabla de marcos y MMU | 51 % |
+| **E/S** | Teclado, LCD y consola | 74 % |
+
+\* En un monitor de 1360×768 con Excel maximizado y la cinta visible. En
+otras pantallas el zoom será otro: la vista Memoria acerca la matriz todo lo
+que quepa (hasta el 400 % de Excel) y las demás quedan por debajo del 100 %.
+
+- En la vista **Memoria**, a ese 130 % el hexadecimal y el decimal se leen a
+  unos 12 pt. El **binario** y el **mnemónico** van en dos líneas dentro de
+  cada casilla y se ven a unos **6 pt**: pequeños, pero legibles. Si hace
+  falta, acerca un poco más con el zoom de Excel.
+- La **leyenda** del mapa (8 pt) está en la zona de la traza y el título del
+  log, a 10,5 pt; se leen bien en la vista **CPU** o acercando el zoom.
+- Con **Seguir la acción** marcado, el mapa se desplaza solo hasta la ruta
+  que se ilumina, sin cambiar el zoom. Viene desmarcado.
+- Para leer un panel pequeño, también vale el zoom de Excel (Ctrl + rueda del
+  ratón): la hoja no tiene paneles inmovilizados.
+
+---
+
+## 4. Escribir un programa
+
+El código se escribe **solo en la columna `Código` del editor**: las 40
+celdas **`C13:C52`**, bajo el título *Programa en ensamblador* y la
+cabecera *Dir · Código · Bytes*.
 
 ```
-        A    B         C                        D
-   4         Ejemplo:  [desplegable]            [Cargar]
-   5         Dir       Código                   Bytes
-   6         00        MOV AX, 5                10 05     <- escribe aquí
-   7         02        HLT                      00        <- y aquí
+        B      C                          D
+  11    Programa en ensamblador
+  12    Dir    Código                     Bytes
+  13    000    MOV AX, 5                  10 05     <- escribe aquí
+  14    002    HLT                        00        <- y aquí
   ...
-  45
-  46        (mensajes de estado: errores y confirmaciones)
+  52
+  53    (mensajes de estado: errores y confirmaciones)
 ```
 
-- **`Dir`** (columna B) y **`Bytes`** (columna D) **no se escriben a mano**:
-  las rellena el botón `LOAD` con la dirección donde quedó cada línea y su
-  código máquina. Si escribes ahí, se borrará en el siguiente `LOAD`.
-- **Una instrucción por línea.** Puedes dejar líneas en blanco.
-- Si el texto de una línea es muy largo, Excel lo encoge para que quepa; no
-  pasa nada, se sigue ensamblando igual.
-- Para empezar rápido: elige un programa en el desplegable **Ejemplo** (celda
-  `C4`) y pulsa **Cargar**. Eso escribe el ejemplo en el editor y lo carga.
+- **`Dir`** y **`Bytes`** no se escriben a mano: las rellena **LOAD** con la
+  dirección virtual de cada línea y su código máquina.
+- **Una instrucción por línea.** Puedes dejar líneas en blanco. Si una línea
+  es muy larga, Excel la encoge para que quepa; se ensambla igual.
+- El apóstrofo que ves en la barra de fórmulas (`'MOV AX, 0`) no forma parte
+  del programa: es la marca de Excel para «esto es texto». No hace falta
+  escribirlo.
+- Para empezar rápido, elige un programa del catálogo (apartado 6).
 
 ### Formato de una línea
 
@@ -78,87 +136,76 @@ celdas **`C6:C45`**, las de fondo blanco bajo el encabezado *Código*.
 
 | Elemento | Regla | Ejemplo |
 |---|---|---|
-| Etiqueta | letras, dígitos y `_`; termina en `:` | `bucle:` |
-| Instrucción | una de la tabla del apartado 6 | `ADD` |
-| Registro | `AX` o `BX` | `ADD AX, BX` |
-| Inmediato | un número | `MOV AX, 5` |
-| Dirección de memoria | entre corchetes | `LOAD AX, [80h]` o `LOAD AX, [NUM1]` |
-| Destino de salto | etiqueta o dirección, **sin** corchetes | `JMP bucle` |
+| Etiqueta | letras, dígitos y `_`; termina en `:`; no distingue mayúsculas | `bucle:` |
+| Registro | `AX`, `BX`, `CX` o `DX` | `ADD CX, DX` |
+| Inmediato | un número de un byte | `MOV AX, 5` |
+| Memoria | entre corchetes, de `000h` a `1FFh` | `LOAD AX, [80h]` · `STORE [1A0h], BX` · `LOAD CX, [NUM1]` |
+| Destino de salto | etiqueta o dirección, **sin** corchetes, en `000h`–`0FFh` | `JNZ bucle` |
+| Puertos de E/S | `[KBD]` y `[LCD]` | `IN AX, [KBD]` · `OUT [LCD], AX` |
 | Comentario | desde `;` hasta el final | `; producto = 0` |
 
-**Números**: `12` decimal · `0Ch` o `0x0C` hexadecimal · `1010b` binario ·
-`-1` negativo (se guarda como `FFh`, complemento a 2). Todo debe caber en un
-byte: 0–255 (o −128 a 127 con signo).
+**Números:** `12` decimal · `0Ch` o `0x0C` hexadecimal · `1010b` binario ·
+`-1` negativo (se guarda como `FFh`, complemento a 2). Los inmediatos y los
+datos de `DB` caben en un byte: 0–255, o −128 a 127 con signo.
 
-### Directivas
+**Direcciones:** son virtuales, de 9 bits. Los datos pueden ir en
+`000h`–`1FFh`; las instrucciones y los destinos de salto, en `000h`–`0FFh`,
+porque el PC es de 8 bits. Cada dirección virtual tiene su propio byte:
+`0A0h` y `1A0h` son datos distintos.
 
-| Directiva | Qué hace | Ejemplo |
+**Directivas:** `ORG n` sigue ensamblando en la dirección `n` (hasta
+`1FFh`); `DB a, b, …` reserva bytes con esos valores (`NUM1: DB 5`).
+
+**Alias de x86:** `MOV reg, [dir]` = `LOAD`, `MOV [dir], reg` = `STORE`,
+`JE` = `JZ`, `JNE` = `JNZ`. No hay registros de 32 bits, direccionamiento
+indexado, `MUL`, `DIV`, `PUSH`, `POP`, `CALL` ni `RET`: la multiplicación se
+hace con un bucle de sumas (programa 1 del catálogo).
+
+### Instrucciones
+
+| Grupo | Instrucciones | Notas |
 |---|---|---|
-| `ORG n` | Sigue ensamblando en la dirección `n` | `ORG 80h` |
-| `DB v, v, …` | Reserva bytes de datos con esos valores | `NUM1: DB 5` |
+| Transferencia | `MOV AX, 5` · `MOV DX, CX` | No alteran flags. |
+| Memoria | `LOAD CX, [80h]` · `STORE [1A0h], AX` | Direcciones `000h`–`1FFh`; no alteran flags. |
+| Aritméticas | `ADD` · `SUB` · `INC CX` · `DEC DX` | Actualizan `ZF CF SF OF`; `INC` y `DEC` no tocan `CF`. |
+| Lógicas | `AND` · `OR` · `XOR` · `NOT AX` | Ponen `CF = OF = 0`; `NOT` no toca flags. |
+| Comparación | `CMP CX, 5` | Resta sin guardar: solo deja los flags. |
+| Saltos | `JMP` · `JZ`/`JE` · `JNZ`/`JNE` · `JC` · `JNC` · `JS` · `JNS` | Destino: etiqueta o dirección. |
+| E/S | `IN reg, [KBD]` · `OUT [LCD], reg` | 1 byte; no tocan flags. `IN` da `00h` con la cola vacía. |
+| Control | `HLT` · `NOP` | `HLT` detiene el reloj. |
 
-**Convención**: el código va al principio (desde `00h`, que es donde arranca
-el PC) y los datos después de `ORG 80h`. No es obligatorio, pero la matriz
-colorea `00h–7Fh` como código y `80h–FFh` como datos, así se ve más claro.
+Las operaciones de dos operandos aceptan registro e inmediato (`ADD CX, 5`) o
+dos registros distintos (`SUB DX, BX`); un registro consigo mismo
+(`MOV CX, CX`) no existe. `INC`, `DEC` y `NOT` operan sobre un registro. La
+tabla completa, con los 157 opcodes, está en la hoja **Teoria** y en el
+README.
 
-### El apóstrofo que ves en la barra de fórmulas
-
-Si pinchas una línea del editor verás arriba algo como `'        MOV AX, 0`.
-Ese apóstrofo **no forma parte del programa**: es la marca de Excel para
-decir «esto es texto, no lo interpretes». Se usa porque, sin ella, Excel
-convertiría `10 05` en una fecha o trataría una línea que empiece por `-`
-como una fórmula. No se ve en la celda y el ensamblador no lo lee. Cuando
-escribes tú, **no necesitas ponerlo**.
-
-El `;` sí es parte del lenguaje: **todo lo que va detrás es un comentario**
-y el ensamblador lo ignora, igual que `//` en C++.
-
-### Los colores del editor
+### Colores del editor
 
 Al cargar o escribir, cada palabra se colorea según lo que el ensamblador
-entendió de ella. Sirve como comprobación: si una instrucción no se pinta
-del color que esperas, es que no la reconoce.
+entendió. Si una palabra sale en **rojo** sin ser `HLT` o `NOP`, el
+ensamblador no la reconoce.
 
 | Color | Qué es |
 |---|---|
-| Gris claro en cursiva | Comentario: no se ensambla |
-| Morado en negrita | Etiqueta (`bucle:`) o referencia a una etiqueta |
-| Azul | Transferencia: `MOV` |
-| Azul oscuro | Acceso a memoria: `LOAD`, `STORE`, y los operandos `[dir]` |
-| Verde | Aritmética: `ADD`, `SUB`, `CMP`, `INC`, `DEC` |
-| Verde azulado | Lógica: `AND`, `OR`, `XOR`, `NOT` |
-| Naranja | Saltos: `JMP`, `JZ`, `JNZ`, `JC`… |
-| Rojo | Control (`HLT`, `NOP`) **y también toda palabra que no reconoce** |
-| Gris oscuro | Directivas `ORG` y `DB` |
-| Magenta | Registros `AX` y `BX` |
+| Gris claro en cursiva | Comentario |
+| Morado en negrita | Etiqueta o referencia a una etiqueta |
+| Azul | `MOV` |
+| Azul oscuro | `LOAD`, `STORE` y los operandos `[dir]` |
+| Verde | `ADD`, `SUB`, `CMP`, `INC`, `DEC` |
+| Verde azulado | `AND`, `OR`, `XOR`, `NOT` |
+| Naranja | Saltos |
+| Rojo | `HLT`, `NOP` y toda palabra que no reconoce |
+| Gris oscuro | `ORG` y `DB` |
+| Magenta | Registros |
 | Ámbar | Números |
+| Verde oscuro | `IN`, `OUT`, `[KBD]` y `[LCD]` |
 
-Si escribes `MOVE AX, 5` la primera palabra saldrá en rojo antes incluso de
-pulsar `LOAD`: es la pista de que esa mnemónica no existe.
-
-### ¿Y si escribo ensamblador de x86 «de verdad»?
-
-No se ensamblará, y es normal: este simulador implementa un subconjunto
-didáctico de 8 bits, no el juego de instrucciones completo de Intel. Las
-diferencias que más se notan:
-
-| x86 real | Aquí |
-|---|---|
-| `mov eax, ebx` (32 bits) | `MOV AX, BX` (8 bits) |
-| Registros `EAX, EBX, ECX, EDX, ESI…` | Solo `AX` y `BX` |
-| `mov eax, [ebx+4]` (indirecto e indexado) | Solo directo: `LOAD AX, [80h]` |
-| `mul`, `div`, `push`, `pop`, `call`, `ret` | No existen (la multiplicación se hace con un bucle de sumas) |
-| Valores hasta 2³²−1 | Hasta 255 |
-
-Sí se aceptan, por comodidad, cuatro formas escritas como en x86:
-`MOV AX, [dir]` equivale a `LOAD`, `MOV [dir], AX` a `STORE`, `JE` a `JZ` y
-`JNE` a `JNZ`.
-
-### Ejemplo mínimo completo
+### Ejemplo mínimo
 
 ```asm
-        LOAD AX, [NUM1]    ; AX = primer numero
-        LOAD BX, [NUM2]    ; BX = segundo numero
+        LOAD AX, [NUM1]    ; AX = primer número
+        LOAD BX, [NUM2]    ; BX = segundo número
         ADD AX, BX         ; AX = AX + BX
         STORE [RES], AX    ; guarda el resultado
         HLT                ; detiene el reloj
@@ -169,120 +216,313 @@ NUM2:   DB 3
 RES:    DB 0
 ```
 
-Tras `LOAD`, el resultado aparece en `RES` (dirección `82h`) cuando el
-programa termina.
+Pulsa **LOAD** y después **RUN**: al llegar a `HLT`, `RES` (`082h`) vale 8.
 
 ---
 
-## 4. Botones
+## 5. Mandos de ejecución
 
-| Botón | Qué hace | Cuándo usarlo |
+| Mando | Qué hace |
+|---|---|
+| **LOAD** | Ensambla el editor y carga el programa en las **páginas virtuales** del swap. Registros y PC a 0, RAM a `00h`, todas las páginas fuera de la RAM, cachés vacías y contadores a 0, cola y LCD vacíos. La primera búsqueda provocará un fallo de página. |
+| **STEP** | Una **micro-operación** (un ciclo de reloj). |
+| **STEP INSTR** | Termina la instrucción en curso. |
+| **RUN ▶** | Ejecuta hasta `HLT` (o PAUSE). Si pasa de 20 000 ciclos se detiene y avisa de un posible bucle infinito. |
+| **PAUSE ‖** | Detiene RUN al acabar la micro-operación en curso. |
+| **↺ RESET** | Registros y PC a 0. Las páginas modificadas (`D = 1`) **vuelven antes al swap**, los marcos 0–6 quedan a `00h`, las cachés vacías y la cola y el LCD vacíos. El swap conserva el programa y los datos que cambió la ejecución. |
+| **Velocidad** | Deslizador de 1 (lento) a 10 (máximo); el rótulo dice el valor (*Velocidad 10/10*). |
+| **Animar datos** | Marcado, el dato viaja por los buses y se ven los pasos de cada fallo de página. Desmarcado, solo se iluminan las rutas y todo va mucho más rápido. |
+| **Instrucciones / Ciclos T** | Cuántas instrucciones y micro-operaciones lleva el programa. |
+
+- **LOAD y RESET no son lo mismo:** RESET conserva en el swap lo que la
+  ejecución anterior escribió (por ejemplo, el ejemplo 1 deja `NUM2` en 0),
+  así que repetir tras RESET no da necesariamente los mismos resultados ni
+  los mismos contadores. Para repetir exactamente, usa **LOAD**.
+- **Mientras RUN está en marcha**, pulsar otro botón no lo interrumpe a medias:
+  el simulador pide la pausa y avisa de que vuelvas a pulsarlo.
+- **Duración orientativa de RUN** sin animación y a velocidad 10, medida en
+  el equipo de pruebas: unos 0,2 s por micro-operación. El ejemplo 1
+  (470 ciclos) tarda menos de 2 minutos; el 5 (1129 ciclos), unos 4,5.
+
+---
+
+## 6. Catálogo de programas
+
+Está arriba, en el **disco**:
+
+- **Program:** — desplegable con el programa elegido. Su botón **Load**
+  copia ese programa al editor y lo carga (como LOAD).
+- **Program catalog** — la lista (`#`, *Program*, *Lines*, *Origin*:
+  `example` los del libro, `user` los guardados por ti). **Un clic en una
+  fila** elige ese programa. Si hay más de siete, la lista se desplaza para
+  que el elegido se vea.
+- **Open** — copia el programa elegido al editor, sin cargarlo.
+- **Verify** — ensambla el editor **sin cargarlo**: no toca la RAM, el swap
+  ni el programa que ya estaba cargado. Si hay un error, marca la línea en
+  rojo y lo dice en la fila de resultado.
+- **Load** — abre el programa elegido y lo carga en las páginas virtuales.
+- **Save as:** — escribe un nombre en la celda amarilla y pulsa **Save**:
+  guarda el programa del editor como programa del usuario **y guarda el
+  libro**, así sigue ahí al reabrirlo. No se puede usar el nombre de un
+  ejemplo del libro; con el nombre de otro programa tuyo, lo reemplaza.
+
+La fila de debajo muestra el resultado de la última acción, en rojo si es un
+error.
+
+### Programas del libro
+
+| Programa | Qué muestra | Resultado al llegar a `HLT` |
 |---|---|---|
-| **LOAD** | Ensambla el editor y carga el programa en memoria. Pone los registros a cero. | Siempre que cambies el código. |
-| **STEP** | Ejecuta **una micro-operación** (un ciclo de reloj). | Para explicar el ciclo con detalle. |
-| **STEP INSTR** | Termina la instrucción en curso. | Para avanzar instrucción a instrucción. |
-| **RUN ▶** | Ejecuta sin parar hasta `HLT`. | Para ver el programa completo. |
-| **PAUSE ‖** | Detiene `RUN` al acabar la micro-operación actual. | Para congelar algo interesante. |
-| **↺ RESET** | Registros y PC a cero. **La memoria no se toca.** | Para repetir desde el principio. |
-| **Cargar** (junto a *Ejemplo*) | Escribe el ejemplo elegido en el editor y lo carga. | Para probar rápido. |
+| 1. Multiplicación por sumas sucesivas | Bucle con `CMP` + `JZ` | `PROD` (`082h`) = 15 (5 × 3) |
+| 2. c = a + b | El ejemplo de la diapositiva *Conexión con C++ y ASM* | `c` (`082h`) = 8 (5 + 3) |
+| 3. Mayor de dos números | `CMP` + `JC` | `MAYOR` (`082h`) = 42 (entre 23 y 42) |
+| 4. Cuenta regresiva | Bucle con `JNZ` | `CUENTA` (`080h`) pasa de 5 a 0 |
+| 5. Fibonacci hasta desbordar 8 bits | `JC`; para al desbordar | `ULTIMO` (`080h`) = 233 |
+| **Programa 1** · A x B con CX y DX (desborde) | Cuatro registros, bucle y desborde (`CF`) | Con `A = 12`, `B = 10`: `DX = 120`, `PROD = 120`, `DESB = 0`, `CF = 0` |
+| **Programa 2** · Eco del teclado en el LCD | Sondeo con `IN`, eco con `OUT` | Las 8 teclas aparecen en el LCD |
+| **Programa 3** · Fallos de página y caché (FIFO/LRU) | 8 páginas con 7 marcos: reemplazo, write-back y cachés | Ver la tabla de abajo |
 
-**Velocidad**: el deslizador va de 1 (lento) a 10 (máximo). Afecta a la
-velocidad del dato por los buses y a las pausas entre micro-operaciones.
+**Programa 1, segunda entrada (desborde):** pulsa **Open**, cambia en el
+editor `A: DB 12` por `A: DB 30` y pulsa **LOAD**. La novena suma pasa de
+255: `AX = 1`, `CX = 8`, `DX = 14`; `PROD = 14`, `DESB = 1`, `CF = 1`.
 
-**Animar datos**: si lo desmarcas, el rótulo con el valor deja de recorrer
-los buses (solo se iluminan) y todo va mucho más rápido. Para `RUN` de
-programas largos conviene desmarcarlo.
+**Programa 2:** carga el programa, escribe `ABCDEFGH` en la celda *Type* del
+teclado (Enter) y pulsa RUN: el LCD muestra `ABCDEFGH` y el programa llega
+a `HLT`. Con 9 teclas (cambia `CANT: DB 8` por `CANT: DB 9` y pulsa LOAD):
 
-> `RESET` no recarga los datos originales: si el programa modificó la
-> memoria (el ejemplo 1 deja `NUM2` en 0), vuelve a pulsar `LOAD` para
-> dejarlo todo como al principio.
+1. Teclea `ABCDEFGHI`: entran 8 y la novena se **rechaza a la vista**
+   (`Queue full (8 of 8): key 'I' rejected`), porque la cola solo tiene
+   8 bytes.
+2. Pulsa RUN: el LCD repite las ocho y el programa sigue esperando la
+   novena (si nadie teclea, RUN se detendría al llegar a 20 000 ciclos).
+3. Pulsa **PAUSE**, teclea `I` (Enter) y vuelve a pulsar **RUN**: la `I`
+   aparece en la posición 0 del LCD (`IBCDEFGH`) y el programa termina.
 
----
+**Programa 3:** elige la política en *Policy* **después de Load y antes de
+RUN**. Resultados exactos (calculados a mano en el README y comprobados por
+las pruebas):
 
-## 5. Cómo leer la pantalla mientras ejecuta
+| Tras LOAD | Fallos | Expulsiones | Write-back | L1I | L1D | L2 | RAM (líneas / bytes) |
+|---|:---:|:---:|:---:|:---:|:---:|:---:|:---:|
+| FIFO | 17 | 10 | 1 | 33/8 | 2/14 | 0/22 | 20 / 2 |
+| LRU | 15 | 8 | 1 | 35/6 | 2/14 | 0/20 | 18 / 2 |
 
-- **Línea amarilla en el editor**: la instrucción que se está ejecutando.
-- **Indicador de fases** (`FETCH`, `DECODE`, `EXECUTE`, `STORE`): en qué fase
-  del ciclo está. El color coincide con el de las diapositivas de clase.
-- **Microprogram**: la lista de micro-operaciones de la instrucción actual;
-  la naranja es la que acaba de ejecutarse, las grises ya pasaron.
-- **Colores de los buses**: azul el de direcciones, verde el de datos y
-  morado el de control.
-- **Bus iluminado en naranja**: por dónde viaja el dato en este instante. El
-  rótulo ámbar lleva el valor de un registro a otro.
-- **Selectores Op 1 y Op 2 y chip Operation** (debajo y a la derecha de la
-  ALU): cuando la ALU trabaja, los selectores muestran qué operandos entran
-  (TMP1 o el PC; TMP2 o la constante 1) y Operation, qué operación le pide
-  el Sequencer (`ADD`, `SUB`, `INC`, `DEC`…). Así se ve, por ejemplo, que el
-  PC + 1 lo hace la ALU con `INC`.
-- **Chips azul marino**: el contenido de cada registro. Parpadean en ámbar
-  al recibir un valor nuevo.
-- **Flags**: `1` en azul marino cuando están activos.
-- **Primitivas de memoria** (dentro del bloque de memoria): la última
-  llamada a `Read(address)` (amarillo) o `Write(address, value)` (salmón).
-- **Matriz de memoria**: marco azul grueso = celda a la que apunta el PC;
-  amarillo = última celda leída; salmón = última escrita.
-- **Panel «Qué está pasando»**: la explicación en palabras del paso actual.
-- **Log**: la misma información en formato técnico, con el estado de los
-  registros. El historial completo está en la hoja `Log`.
+Con FIFO, la página del código (la 0) es la más antigua y sale; la búsqueda
+de `DEC CX` (`012h`) falla y hay que traerla otra vez. Con LRU se conserva,
+porque se usa en cada búsqueda.
 
 ---
 
-## 6. Instrucciones disponibles
+## 7. Qué se ve mientras corre
 
-| Grupo | Instrucciones | Notas |
-|---|---|---|
-| Transferencia | `MOV AX, 5` · `MOV AX, BX` | No alteran flags. |
-| Memoria | `LOAD AX, [80h]` · `STORE [80h], AX` | `MOV AX, [80h]` y `MOV [80h], AX` valen como alias. |
-| Aritméticas | `ADD` · `SUB` · `INC AX` · `DEC AX` | Actualizan `ZF CF SF OF` (`INC`/`DEC` no tocan `CF`). |
-| Lógicas | `AND` · `OR` · `XOR` · `NOT AX` | Ponen `CF = OF = 0`; `NOT` no toca flags. |
-| Comparación | `CMP AX, 5` | Resta sin guardar: solo deja los flags. |
-| Saltos | `JMP` · `JZ`/`JE` · `JNZ`/`JNE` · `JC` · `JNC` · `JS` · `JNS` | El destino es una etiqueta o una dirección. |
-| Control | `HLT` · `NOP` | `HLT` detiene el reloj. |
-
-Las operaciones de dos operandos aceptan cuatro formas: `AX, inmediato` ·
-`BX, inmediato` · `AX, BX` · `BX, AX`. La tabla completa con opcodes está en
-la hoja **Teoria** y en el `README.md`.
-
----
-
-## 7. La matriz de memoria
-
-- 256 celdas: la fila indica la decena hexadecimal (`00`, `10`, …, `F0`) y la
-  columna la unidad (`0`–`F`). La celda de la fila `80` y columna `2` es la
-  dirección **`82h`**.
-- **Dos segmentos**: el de **código** (`00h–7Fh`, azul) y el de **datos**
-  (`80h–FFh`, verde), separados por una línea gruesa y con su rótulo a la
-  derecha de la matriz.
-- **Selecciona** cualquier celda y el **inspector** muestra su valor en
-  hexadecimal, binario, decimal (con y sin signo) y qué instrucción sería.
-- **Puedes escribir directamente en una celda** para cambiar un dato o una
-  instrucción sin reensamblar:
-  - `3F` → hexadecimal (es lo normal);
-  - `#63` → decimal;
-  - `00111111b` → binario.
-- Esto es útil en la defensa: cambiar `NUM1` en `80h` y volver a ejecutar, o
-  sustituir un opcode para ver otra instrucción.
+- **Editor:** la línea amarilla es la instrucción en ejecución.
+- **Indicador de fases** (`FETCH`, `DECODE`, `EXECUTE`, `STORE`) y lista
+  **Microprogram**: la micro-operación actual en naranja; las grises ya
+  pasaron.
+- **Control word** (bajo el Sequencer): las 32 señales de la micro-palabra,
+  una caja por bit: **naranja** = `En` (pone su dato en un bus), **verde** =
+  `Ld` (carga), **morado** = línea `MEM_R`, `MEM_W`, `IO_R` o `IO_W`,
+  **azul** = la ALU. Debajo, la palabra en hexadecimal y binario y la
+  **vertical** de 16 bits (emisor, destino, operación de la ALU y líneas).
+- **Buses:** **azul** direcciones, **celeste** dirección virtual, **verde**
+  datos, **morado** control. La ruta activa se ilumina en **naranja** y, con
+  *Animar datos*, un rótulo ámbar lleva el valor. Discontinuo = libre.
+- **Buffers tri-estado:** junto a cada componente de un bus, su valor si
+  está habilitado (`En`), `Ld` si carga, `Z` si está desconectado y `X` si
+  hay colisión.
+- **Reglas de los buses:** si en un pulso hubiera dos emisores en un bus, o
+  dos líneas `MEM`/`IO` a la vez, la CPU se detiene, la barra de estado dice
+  qué señales chocan y el panel de la micro-palabra muestra `BUS COLLISION`.
+  Ningún programa de la ISA lo provoca; LOAD o RESET permiten seguir.
+- **Registros:** chips azul marino con su valor; parpadean en ámbar al
+  recibir uno nuevo. **Flags**: `1` en azul marino cuando están activos.
+- **ALU:** los selectores **Op 1** (TMP1 o el PC) y **Op 2** (TMP2 o la
+  constante 1) y el chip **Operation** (`ADD`, `SUB`, `INC`…).
+- **Bus externo:** la etiqueta de cada carril (`VA 080h`, `PA 20h`,
+  `Read 07h`, `MEM_R=1 …`).
+- **Log de micro-operaciones** (zona de la traza): las últimas 18
+  micro-operaciones, la más reciente arriba. La hoja **Log** guarda todas,
+  con los registros, los flags y la micro-palabra (columnas T, U y V).
+- **Narración:** qué acaba de pasar, en palabras.
 
 ---
 
-## 8. Mensajes de error
+## 8. Memoria virtual: MMU, tabla de marcos y política
 
-Aparecen bajo el editor; la línea culpable se marca en rojo.
+- **Swap area** (disco): 16 páginas de 32 B, dos filas de 16 bytes por
+  página; a la derecha, cada página y el marco en el que está, o `-`. Es solo
+  de lectura: lo llenan LOAD y la paginación.
+- **Frame table**: por página, `VPN`, `P` (presente), `PFN` (marco), `D`
+  (modificada, la pone un `STORE`), `R` (referenciada), el orden de carga
+  (FIFO) y el último uso (LRU).
+- **MMU · VA → PA**: la traducción de cada acceso en hexadecimal y binario,
+  `PA = PFN × 32 + offset` y la cuenta de traducciones (`T`) y fallos
+  (`F`). Un fallo se marca en rojo y el aviso lo dice, por ejemplo
+  `Page fault: page 8 -> frame 0, evicts page 0 (FIFO)`.
+- **Policy**: desplegable **FIFO** o **LRU** y la cuenta de expulsiones y
+  write-back. Cámbialo antes de RUN; vale para los fallos siguientes.
+
+La primera búsqueda tras LOAD falla en la página 0. Con *Animar datos* se ve
+cada paso del fallo: elegir marco (el libre de número más bajo o la
+víctima), write-back si la víctima tenía `D = 1`, traer la página e
+invalidar sus líneas de caché.
+
+---
+
+## 9. Paneles de caché
+
+Tres tablas, **L1I** (búsquedas de instrucción), **L1D** (datos) y **L2**
+(común, 4 líneas, LRU):
+
+- Columnas: `V` (válida), `Tag`, `Line` (dirección de la línea), los
+  **8 bytes** y, en L2, el orden **LRU** y el último uso.
+- Encima de cada tabla, el último acceso: **`HIT`** en verde, **`MISS`** en
+  rojo o `-` si ese nivel no intervino; los aciertos, los fallos y la tasa.
+- Debajo, la nota del último acceso (`D 81h: L1D MISS, L2 HIT → L2`) y, bajo
+  L2, el tráfico con la RAM (líneas leídas y bytes escritos).
+- Con *Animar datos*, la línea que entra viaja de la RAM a L2 y de L2 a L1.
+
+Las cachés son **write-through sin write-allocate** e **inclusivas**; el
+marco de E/S (`E0h`–`FFh`) no pasa por ellas. LOAD y RESET las vacían.
+
+---
+
+## 10. Matriz de la RAM e inspector
+
+- **256 bytes** físicos: la fila es la decena hexadecimal (`00`…`F0`) y la
+  columna la unidad (`0`–`F`); la celda de la fila `80`, columna `2`, es
+  `82h`.
+- **8 marcos de 32 B**, dos filas cada uno, con una línea gruesa entre
+  marcos. A la derecha, `M0`…`M7` y la página que guarda cada marco (`P4`) o
+  `-`. El **marco 7** (`E0h`–`FFh`, verde claro) es el de E/S: cola de
+  teclado, búfer del LCD y reservado.
+- **Colores:** borde azul grueso = celda a la que apunta el PC; amarillo =
+  última celda leída; salmón = última escrita. En negrita, el primer byte de
+  cada instrucción.
+- **Inspector de celda** (debajo de la matriz): selecciona una celda y
+  muestra su dirección física y la virtual que guarda, y el byte en
+  hexadecimal, binario, decimal y como instrucción.
+- **Formatos de toda la matriz:** los rótulos **Hexadecimal**, **Binario**,
+  **Decimal** y **Mnemónico** del inspector son botones; el elegido queda
+  oscuro. Binario y mnemónico van en **dos líneas** por casilla (por ejemplo
+  `0001` sobre `0000`, o `STORE` sobre `AX`). LOAD y RESET vuelven a
+  hexadecimal.
+- **Editar en vivo:** escribe un byte en una celda: `3F` o `0x3F`
+  (hexadecimal), `#63` (decimal) o `00111111b` (binario). Con la matriz en
+  **binario** basta con hasta 8 cifras `0`/`1` sin la `b`; en **decimal**,
+  un número 0–255 sin `#`. Cada edición queda en el Log (`EDIT`) e invalida
+  la línea de caché de esa dirección.
+
+> La edición cambia la **RAM física**: dura mientras esa página siga en su
+> marco. La página no queda marcada como modificada, así que **RESET o una
+> expulsión la descartan**. Para cambiar un dato de forma permanente,
+> cámbialo en el editor (`DB`) y pulsa LOAD.
+
+---
+
+## 11. Teclado, cola y LCD
+
+**Teclado** (*Keyboard · 8-byte queue in RAM (E0h–E7h)*):
+
+1. Escribe texto en la celda **Type:** y pulsa **Enter**. Cada carácter
+   entra en la cola como su código ASCII y la celda se vacía.
+2. La fila de la cola muestra los 8 bytes (`E0h`–`E7h`) con el carácter y su
+   valor; **H** marca la cabeza (lo próximo que leerá `IN`) y **T** la cola
+   (dónde entra la siguiente tecla). *In queue* dice cuántos hay.
+3. Con la cola llena (8 de 8), la tecla siguiente **se rechaza a la vista**:
+   `Queue full (8 of 8): key 'I' rejected`. Solo entran caracteres ASCII
+   imprimibles.
+4. Durante `IN` se enciende **En_KBD**: el teclado pone la cabeza de la cola
+   en el bus de datos. Con la cola vacía, `IN` da `00h`.
+
+**LCD 8×1** (*LCD 8×1 · video buffer in RAM (E8h–EFh)*):
+
+- La pantalla (*Screen*) muestra los 8 bytes del búfer `E8h`–`EFh`; el
+  **cursor** marca la próxima posición. Tras `EFh` vuelve a `E8h`: diez
+  caracteres `ABCDEFGHIJ` se ven `IJCDEFGH`.
+- Durante `OUT`, el latch **Ld_LCD** se abre y el byte del bus va a la
+  posición del cursor; el panel dice la última escritura.
+- Escribir un byte en `E8h`–`EFh` de la matriz cambia la pantalla.
+
+LOAD y RESET vacían la cola y el búfer y ponen el cursor en `E8h`.
+
+---
+
+## 12. Consola del sistema
+
+Junto al teclado y el LCD: fondo negro, **19 líneas** a la vista y un
+historial de 400. Escribe la orden tras el `>` y pulsa **Enter** o
+**Send**; la entrada se vacía para la siguiente. Colores: **verde** la orden
+y lo que sale bien, **cian** la información, **ámbar** los avisos y **rojo**
+los errores (una orden desconocida responde en rojo con la pista de
+`AYUDA`).
+
+Cada orden llama a la misma rutina que su botón o panel y dice qué hizo y
+dónde mirarlo. Órdenes en español con alias en inglés:
+
+<!-- CONSOLA:INICIO -->
+| Orden | Alias | Argumentos | Qué hace |
+|---|---|---|---|
+| `AYUDA` | `HELP` |  | lista las órdenes |
+| `LIMPIAR` | `CLEAR` |  | borra la consola |
+| `ESTADO` | `STATUS` |  | estado de la CPU y del programa |
+| `CATALOGO` | `CATALOG` |  | programas del disco: [n] y el elegido con * |
+| `ABRIR` | `OPEN` | `n` | abre el programa n (o por nombre) en el editor |
+| `VERIFICAR` | `VERIFY` |  | ensambla el editor sin cargarlo |
+| `CARGAR` | `LOAD` |  | carga el programa elegido en las páginas virtuales |
+| `PASO` | `STEP` | `[n]` | n micro-operaciones (STEP) |
+| `INSTR` | `INSTR` |  | una instrucción completa (STEP INSTR) |
+| `EJECUTAR` | `RUN` |  | el programa hasta HLT o PAUSE (RUN) |
+| `PAUSA` | `PAUSE` |  | detiene un RUN en marcha |
+| `RESET` | `RESET` |  | registros y PC a cero (RESET) |
+| `REG` | `REGS` |  | registros y flags |
+| `MEM` | `MEM` | `dir [n]` | n bytes desde la dirección virtual dir |
+| `PAGINAS` | `PAGES` |  | páginas en RAM, marcos y contadores de la MMU |
+| `CACHE` | `CACHE` |  | líneas y contadores de L1I, L1D y L2 |
+| `TECLA` | `KEY` | `texto` | teclea el texto en la cola del teclado (8 B) |
+<!-- CONSOLA:FIN -->
+
+`TECLA abc` deja `61 62 63` en `E0h`–`E2h`; lo que no cabe en la cola, o no
+es ASCII imprimible, aparece en rojo con el motivo. El LCD sigue siendo la
+salida de los programas: la consola no la sustituye.
+
+---
+
+## 13. Mensajes de error
+
+**Al ensamblar** (bajo el editor; la línea culpable se marca en rojo):
 
 | Mensaje | Qué pasó |
 |---|---|
-| `Instrucción desconocida: XXX` | La mnemónica no existe. Revisa la tabla del apartado 6. |
-| `Combinación no soportada: MOV AX, AX` | Esa pareja de operandos no está en la ISA. |
-| `No cabe en 8 bits (máximo 255)` | El número es mayor que 255 (o menor que −128). |
-| `Etiqueta no definida: xxx` | Saltas a una etiqueta que no existe; revisa que esté escrita con `:`. |
-| `Etiqueta repetida` | Dos líneas usan el mismo nombre. |
-| `Solapamiento: la dirección XXh ya está ocupada` | Dos bloques `ORG` se pisan. |
-| `Opcode inválido XXh` (durante la ejecución) | El PC llegó a una zona que no es código. Suele significar que falta un `HLT`. |
+| `Instrucción desconocida: XXX` | La mnemónica no existe (apartado 4). |
+| `Combinación no soportada: MOV …` | Esa pareja de operandos no está en la ISA (por ejemplo `MOV CX, CX`). |
+| `INC necesita un registro (AX, BX, CX o DX): …` | `INC`, `DEC` y `NOT` solo operan sobre un registro. |
+| `Nombre reservado como etiqueta: DX` | Registros, mnemónicas y `KBD`/`LCD` no pueden ser etiquetas. |
+| `Etiqueta inválida: …` | La etiqueta tiene caracteres no permitidos. |
+| `Etiqueta repetida: …` | Dos líneas usan el mismo nombre (sin distinguir mayúsculas). |
+| `Etiqueta no definida: …` | Se usa una etiqueta que no existe. |
+| `No cabe en 8 bits (máximo 255)` · `Negativo fuera de rango (mínimo -128)` | El número no cabe en un byte. |
+| `Valor inválido: …` | El número no se entiende (por ejemplo `12x`). |
+| `Una dirección no puede ser negativa: -…` | Un `[dir]` o un `ORG` negativo. |
+| `Dirección fuera del espacio virtual (máxima 1FFh)` | Un `[dir]` pasa de `1FFh`. |
+| `Dirección de ORG inválida (000h-1FFh)` | El `ORG` sale del espacio virtual. |
+| `Se sale del espacio virtual (más allá de 1FFh)` | Un `DB` termina después de `1FFh`. |
+| `Solapamiento: la dirección XXXh ya está ocupada` | Dos bloques `ORG` se pisan. |
+| `El código debe ir en 000h-0FFh (páginas 0-7); …` | Hay una instrucción después de un `ORG 100h` o mayor: allí solo caben datos. |
+| `El destino de un salto debe estar en el código (000h-0FFh)` | Un salto apunta más allá de `0FFh`. |
+
+**Al ejecutar** (barra de estado):
+
+| Mensaje | Qué pasó |
+|---|---|
+| `Opcode inválido XXh en YYh. ¿Se está ejecutando un dato?` | El PC llegó a una zona que no es código; suele faltar un `HLT`. |
+| `Colisión de buses en XXh: … La CPU se detiene.` | Se incumplió una regla de los buses (apartado 7). |
+| `RUN detenido tras N ciclos: ¿el programa tiene un bucle infinito?` | RUN pasó de 20 000 ciclos sin `HLT`. |
+| `Valor inválido '…': escribe un byte en hexadecimal…` | Lo escrito en la matriz no es un byte válido; la celda vuelve a su valor. |
 
 ---
 
-## 9. Recetas rápidas
+## 14. Recetas rápidas
 
 **Probar una operación suelta**
 
@@ -311,20 +551,48 @@ bucle:  DEC BX
         JMP fin
 menor:  MOV BX, 0
 fin:    HLT
+
+        ORG 80h
+NUM1:   DB 7
 ```
 
-**Cambiar los datos sin tocar el código**: escribe el nuevo valor en la celda
-de la matriz (por ejemplo `80h`) y pulsa `RESET`. Con `LOAD` volverían los
-valores originales del editor.
+**Esperar una tecla y mostrarla**
+
+```asm
+espera: IN AX, [KBD]
+        CMP AX, 0
+        JZ espera       ; cola vacía: vuelve a leer
+        OUT [LCD], AX
+        HLT
+```
+
+**Comparar FIFO y LRU:** carga el programa 3, elige **FIFO** en *Policy*,
+RUN y anota los contadores; vuelve a pulsar **Load** (no RESET), elige
+**LRU** y repite. Compara con la tabla del apartado 6.
+
+**Ver un fallo de página paso a paso:** LOAD, marca *Animar datos* y pulsa
+**STEP** dos veces: la búsqueda `F2` falla en la página 0, que entra en el
+marco 0.
 
 ---
 
-## 10. Consejos para la demostración
+## 15. Guion para la demostración
 
-1. Empieza con `LOAD` y **una sola instrucción** paso a paso (`STEP`) para
-   enseñar las cuatro fases.
-2. Usa `STEP INSTR` para recorrer el bucle sin aburrir al público.
-3. Para el programa completo, desmarca **Animar datos** y sube la velocidad.
-4. Ten la hoja `Log` a mano: ahí está la traza completa de registros.
-5. Antes de terminar, cambia un dato en la matriz y vuelve a ejecutar: se ve
-   que la memoria es real y no una decoración.
+1. **Antes:** desbloquea el archivo, ábrelo, habilita el contenido y
+   maximiza Excel. Pulsa **Todo** para orientar al público.
+2. **Ciclo de instrucción:** carga el ejemplo 2 y avanza con **STEP** un par
+   de instrucciones en la vista **CPU**: fases, micro-palabra, buses y
+   tri-estado.
+3. **Memoria virtual:** carga el programa 3 con *Animar datos* y enseña el
+   primer fallo con STEP; después desmarca *Animar datos*, elige la
+   política y pulsa RUN. Compara FIFO y LRU con la tabla del apartado 6.
+4. **Cachés:** durante el programa 3, la vista con los paneles L1I, L1D y L2
+   (HIT/MISS, tasas y viaje de las líneas).
+5. **E/S:** carga el programa 2, teclea en *Type* y pulsa RUN; enseña la cola
+   en `E0h`–`E7h` y el LCD. Prueba la novena tecla rechazada.
+6. **Matriz:** vista **Memoria** y los cuatro formatos; edita un byte y
+   ejecútalo.
+7. **Consola:** `AYUDA`, `PAGINAS`, `CACHE` y `TECLA` como resumen.
+
+RUN sin animación es lo más rápido; las cuentas de tiempo del apartado 5
+ayudan a no esperar con el público delante.

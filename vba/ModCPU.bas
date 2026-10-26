@@ -8,7 +8,11 @@ Option Explicit
 '  registro). Asi sobrevive aunque el proyecto VBA se reinicie, y el
 '  control deslizante y la casilla "Animar" pueden enlazarse a celdas.
 '
-'  Todos los registros son de 8 bits (0..255).
+'  Todos los registros son de 8 bits (0..255) salvo el MAR, de 9: lleva
+'  direcciones virtuales 000h-1FFh. El PC sigue siendo de 8 bits porque
+'  el codigo vive en 000h-0FFh.
+'  Registros de proposito general: AX (acumulador), BX, CX (contador de
+'  bucles) y DX (datos y E/S), todos enganchados al bus interno de datos.
 ' =====================================================================
 
 Public Const R_PC As Long = 1
@@ -44,6 +48,10 @@ Public Const R_ULTMEMT As Long = 30    ' "R" lectura | "W" escritura
 Public Const R_ULTPC As Long = 31      ' celda marcada como PC en la matriz
 Public Const R_ULTLINEA As Long = 32   ' fila del editor resaltada
 Public Const R_SEL As Long = 33        ' direccion en el Selector
+' CX y DX van al final para no mover las filas anteriores, que enlazan los
+' controles de la hoja (velocidad y "Animar datos")
+Public Const R_CX As Long = 34
+Public Const R_DX As Long = 35
 
 ' =====================================================================
 '  ESTADO
@@ -61,8 +69,8 @@ Public Sub CpuSet(ByVal r As Long, ByVal v As Variant)
 End Sub
 
 ' Fila de estado de un registro visible por su nombre
-Public Function FilaReg(ByVal nombre As String) As Long
-    Select Case UCase$(nombre)
+Public Function FilaReg(ByVal reg As String) As Long
+    Select Case UCase$(reg)
         Case "PC": FilaReg = R_PC
         Case "IROP": FilaReg = R_IROP
         Case "IRARG", "IR": FilaReg = R_IRARG
@@ -70,6 +78,8 @@ Public Function FilaReg(ByVal nombre As String) As Long
         Case "MDR": FilaReg = R_MDR
         Case "AX": FilaReg = R_AX
         Case "BX": FilaReg = R_BX
+        Case "CX": FilaReg = R_CX
+        Case "DX": FilaReg = R_DX
         Case "REN1": FilaReg = R_REN1
         Case "REN2": FilaReg = R_REN2
         Case "ALU": FilaReg = R_ALU
@@ -79,36 +89,50 @@ Public Function FilaReg(ByVal nombre As String) As Long
     End Select
 End Function
 
-Public Function RegLeer(ByVal nombre As String) As Long
+Public Function RegLeer(ByVal reg As String) As Long
     Dim f As Long
-    f = FilaReg(nombre)
+    f = FilaReg(reg)
     If f = 0 Then RegLeer = 1: Exit Function        ' la constante "1" de INC/DEC
-    If f < 0 Then Err.Raise vbObjectError + 1, "RegLeer", "Registro desconocido: " & nombre
-    RegLeer = CpuNum(f) And &HFF
+    If f < 0 Then Err.Raise vbObjectError + 1, "RegLeer", "Registro desconocido: " & reg
+    RegLeer = CpuNum(f) And RegMascara(f)
 End Function
 
-' Escribe un registro (8 bits) y refresca su chip en el diagrama
-Public Sub RegEscribir(ByVal nombre As String, ByVal v As Long)
+' Bits de un registro: 9 el MAR (direccion virtual), 8 todos los demas
+Private Function RegMascara(ByVal fila As Long) As Long
+    If fila = R_MAR Then RegMascara = &H1FF Else RegMascara = &HFF
+End Function
+
+' Escribe un registro (8 bits; 9 el MAR) y refresca su chip en el diagrama
+Public Sub RegEscribir(ByVal reg As String, ByVal v As Long)
     Dim f As Long
-    v = v And &HFF
-    f = FilaReg(nombre)
-    If f <= 0 Then Err.Raise vbObjectError + 2, "RegEscribir", "Registro no escribible: " & nombre
+    f = FilaReg(reg)
+    If f > 0 Then v = v And RegMascara(f)
+    If f <= 0 Then Err.Raise vbObjectError + 2, "RegEscribir", "Registro no escribible: " & reg
     CpuSet f, v
-    RegPintar nombre
-    If UCase$(nombre) = "MAR" Then MemVentana v
+    RegPintar reg
+    If UCase$(reg) = "MAR" Then MemVentana v
 End Sub
 
+' True para los registros de proposito general (AX, BX, CX, DX)
+Public Function EsRegGeneral(ByVal reg As String) As Boolean
+    Select Case UCase$(reg)
+        Case "AX", "BX", "CX", "DX": EsRegGeneral = True
+    End Select
+End Function
+
 ' Texto del chip de un registro
-Public Function RegTexto(ByVal nombre As String) As String
+Public Function RegTexto(ByVal reg As String) As String
     Dim v As Long
-    Select Case UCase$(nombre)
-        Case "AX", "BX"
-            v = RegLeer(nombre)
+    Select Case UCase$(reg)
+        Case "AX", "BX", "CX", "DX"
+            v = RegLeer(reg)
             RegTexto = HexH(v) & " (" & v & ")"
         Case "IROP", "IRARG", "IR"
             RegTexto = TextoIR()
+        Case "MAR"
+            RegTexto = HexV(RegLeer(reg))
         Case Else
-            RegTexto = HexH(RegLeer(nombre))
+            RegTexto = HexH(RegLeer(reg))
     End Select
 End Function
 
@@ -123,27 +147,27 @@ Public Function TextoIR() As String
     TextoIR = Hex2(op) & " " & Hex2(CpuNum(R_IRARG))
 End Function
 
-Public Sub RegPintar(ByVal nombre As String)
-    Select Case UCase$(nombre)
+Public Sub RegPintar(ByVal reg As String)
+    Select Case UCase$(reg)
         Case "IROP", "IRARG", "IR": FijarTexto "VAL_IR", TextoIR()
         Case "ALU", "UNO": ' sin chip propio
-        Case Else: FijarTexto "VAL_" & UCase$(nombre), RegTexto(nombre)
+        Case Else: FijarTexto "VAL_" & UCase$(reg), RegTexto(reg)
     End Select
 End Sub
 
 ' =====================================================================
 '  FLAGS
 ' =====================================================================
-Public Sub FlagEscribir(ByVal nombre As String, ByVal b As Boolean)
+Public Sub FlagEscribir(ByVal flag As String, ByVal b As Boolean)
     Dim r As Long, s As Shape
-    Select Case nombre
+    Select Case flag
         Case "ZF": r = R_ZF
         Case "CF": r = R_CF
         Case "SF": r = R_SF
         Case "OF": r = R_OF
     End Select
     CpuSet r, IIf(b, 1, 0)
-    Set s = Forma("FLAG_" & nombre)
+    Set s = Forma("FLAG_" & flag)
     If s Is Nothing Then Exit Sub
     s.TextFrame2.TextRange.Text = IIf(b, "1", "0")
     If b Then
@@ -155,8 +179,8 @@ Public Sub FlagEscribir(ByVal nombre As String, ByVal b As Boolean)
     End If
 End Sub
 
-Public Function FlagLeer(ByVal nombre As String) As Boolean
-    Select Case nombre
+Public Function FlagLeer(ByVal flag As String) As Boolean
+    Select Case flag
         Case "ZF": FlagLeer = (CpuNum(R_ZF) = 1)
         Case "CF": FlagLeer = (CpuNum(R_CF) = 1)
         Case "SF": FlagLeer = (CpuNum(R_SF) = 1)
@@ -251,6 +275,8 @@ Public Sub CpuReset()
     For r = R_PC To R_OF
         CpuSet r, 0
     Next r
+    CpuSet R_CX, 0
+    CpuSet R_DX, 0
     CpuSet R_FASE, "READY"
     CpuSet R_MICRO, 0
     CpuSet R_NMICRO, 0
@@ -265,7 +291,7 @@ End Sub
 
 Public Sub CpuPintarTodo()
     Dim n As Variant
-    For Each n In Array("PC", "IR", "MAR", "MDR", "AX", "BX", "REN1", "REN2", "SEL")
+    For Each n In Array("PC", "IR", "MAR", "MDR", "AX", "BX", "CX", "DX", "REN1", "REN2", "SEL")
         RegPintar CStr(n)
     Next n
     FlagEscribir "ZF", FlagLeer("ZF")

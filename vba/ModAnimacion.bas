@@ -64,6 +64,7 @@ Public Sub EncenderRuta(ByVal id As String)
     Set ws = Hoja(HOJA_RUTAS)
     f = FilaRuta(id)
     If f = 0 Then Traza "Ruta inexistente: " & id: Exit Sub
+    VistaSeguirRuta id                  ' con "Seguir la accion", la vista va a la ruta
     partes = Split(CStr(ws.Cells(f, 2).Value), ";")
     For k = LBound(partes) To UBound(partes)
         p = InStr(partes(k), ":")
@@ -99,10 +100,13 @@ Public Sub ApagarRutas()
             End If
         End If
     Next r
+    BusReposo                          ' el bus externo tambien queda libre (ModBus)
+    MmuReposo                          ' y el panel MMU, en gris hasta otro acceso (ModVirtual)
 End Sub
 
 ' Enciende la ruta y, si la animacion esta activa, hace viajar el dato
 Public Sub Transferir(ByVal id As String, ByVal texto As String)
+    TriRuta id, texto                  ' buffers tri-estado del bus (ModBus)
     EncenderRuta id
     If Animando() Then
         Pausa 0.05
@@ -249,8 +253,8 @@ Public Sub MicroListaResaltar(ByVal actual As Long)
     Next i
 End Sub
 
-Public Sub MicroTitulo(ByVal t As String)
-    FijarTexto "LBL_MICROPROG", t
+Public Sub MicroTitulo(ByVal texto As String)
+    FijarTexto "LBL_MICROPROG", texto
 End Sub
 
 Public Sub DecodMostrar(ByVal op As Long)
@@ -262,6 +266,9 @@ Public Sub DecodMostrar(ByVal op As Long)
                    IIf(Len(i.Flags) > 0, " | flags: " & Replace(Replace(Replace(Replace(i.Flags, "Z", "ZF "), "C", "CF "), "S", "SF "), "O", "OF "), "")
         FijarTexto "VAL_DEC", IsaFormato(op)
         ChipAlu IIf(i.Grupo = "ALU" Or i.Grupo = "CMP" Or i.Grupo = "UNARIA", IsaSimbolo(op), "")
+    ElseIf Len(IsaReservado(op)) > 0 Then
+        FijarTexto "DECOD_TXT", "Opcode " & HexH(op) & " -> " & IsaReservado(op) & T(": reservado, a~un sin implementar")
+        FijarTexto "VAL_DEC", "??"
     Else
         FijarTexto "DECOD_TXT", "Opcode " & HexH(op) & T(" no pertenece a la ISA: instrucci~on inv~alida")
         FijarTexto "VAL_DEC", "??"

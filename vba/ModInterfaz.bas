@@ -25,6 +25,7 @@ Public Sub Btn_Load()
     If Ocupado() Then Exit Sub
     Application.ScreenUpdating = False
     CpuReset
+    AccesoReiniciar
     LogLimpiar
     Ensamblar
     VistaInicial
@@ -50,6 +51,7 @@ Public Sub Btn_StepInstr()
     CpuSet R_PAUSA, 0
     Do
         If Not MicroPaso() Then Exit Do
+        If CpuNum(R_HALT) = 1 Then Exit Do          ' HLT o colision de buses (T15): se conserva su aviso
         If EnFrontera() Then Exit Do
         If CpuNum(R_PAUSA) = 1 Then Exit Do
         EsperaEntreMicros
@@ -98,13 +100,52 @@ Public Sub Btn_Reset()
     If Ocupado() Then Exit Sub
     Application.ScreenUpdating = False
     CpuReset
+    AccesoReiniciar
     LogLimpiar
     VistaInicial
     Application.ScreenUpdating = True
-    Estado T("RESET: registros y PC a cero. La memoria conserva su contenido (LOAD recarga el programa).")
+    Estado T("RESET: registros y PC a cero. Las p~aginas modificadas vuelven al swap, que conserva el programa, y los marcos 0-6 quedan a 00h (LOAD recarga el programa).")
     Exit Sub
 fallo:
     ErrorInterno "RESET"
+End Sub
+
+' --- catalogo del disco (T28): los botones del panel; el programa elegido
+'     es EJEMPLO_SEL y el nombre para guardar, CATALOGO_NOMBRE ---
+Public Sub Btn_CatAbrir()
+    On Error GoTo fallo
+    If Ocupado() Then Exit Sub
+    CatalogoAbrir CStr(Sim().Range("EJEMPLO_SEL").Value)
+    Exit Sub
+fallo:
+    ErrorInterno "Open"
+End Sub
+
+Public Sub Btn_CatVerificar()
+    On Error GoTo fallo
+    If Ocupado() Then Exit Sub
+    CatalogoVerificar
+    Exit Sub
+fallo:
+    ErrorInterno "Verify"
+End Sub
+
+Public Sub Btn_CatCargar()
+    On Error GoTo fallo
+    If Ocupado() Then Exit Sub
+    CatalogoCargar CStr(Sim().Range("EJEMPLO_SEL").Value)
+    Exit Sub
+fallo:
+    ErrorInterno "Load"
+End Sub
+
+Public Sub Btn_CatGuardar()
+    On Error GoTo fallo
+    If Ocupado() Then Exit Sub
+    CatalogoGuardar CStr(Sim().Range("CATALOGO_NOMBRE").Value)
+    Exit Sub
+fallo:
+    ErrorInterno "Save as"
 End Sub
 
 Public Sub Btn_Ejemplo()
@@ -148,6 +189,7 @@ End Sub
 Public Sub VistaInicial()
     ApagarRutas
     AluSenalesReposo
+    ControlReiniciar                   ' micro-palabra a cero (ModControl)
     FaseMostrar ""
     FijarTexto "SEC_TXT", "READY"
     Hoja(HOJA_MICRO).Range("A2:F41").ClearContents
@@ -176,9 +218,11 @@ Public Function Ui_Inicializar() As String
     TeoriaEscribirISA
     EjemploCargar CStr(Sim().Range("EJEMPLO_SEL").Value)
     CpuReset
+    AccesoReiniciar
     LogLimpiar
     Ui_Inicializar = Ensamblar()
     VistaInicial
+    CatalogoPintar                     ' el panel del catalogo del disco (T28)
     Exit Function
 fallo:
     Ui_Inicializar = "ERR " & Err.Number & ": " & Err.Description
@@ -193,9 +237,11 @@ Public Sub Ui_EstadoInicial()
     CpuSet R_CORRIENDO, 0
     CpuSet R_PAUSA, 0
     CpuReset
+    AccesoReiniciar
     LogLimpiar
     Ensamblar
     VistaInicial
+    CatalogoPintar
     Application.ScreenUpdating = True
     ThisWorkbook.Saved = True          ' abrir no cuenta como un cambio
     Exit Sub
@@ -206,10 +252,11 @@ End Sub
 
 ' Tabla de la ISA en la hoja Teoria, generada desde ModISA (una sola fuente)
 Public Sub TeoriaEscribirISA()
-    Dim ws As Worksheet, f As Long, ops As Variant, k As Long, i As TInstr, flags As String
+    Dim ws As Worksheet, f As Long, ops As Variant, k As Long, i As TInstr, fl As String
     Set ws = ThisWorkbook.Worksheets("Teoria")
     f = ws.Range("ISA_INICIO").Row
-    ws.Range(ws.Cells(f, 1), ws.Cells(f + 80, 6)).ClearContents
+    ' hasta 256 opcodes mas la cabecera
+    ws.Range(ws.Cells(f, 1), ws.Cells(f + 257, 6)).ClearContents
     ws.Cells(f, 1).Value = "Opcode"
     ws.Cells(f, 2).Value = T("Instrucci~on")
     ws.Cells(f, 3).Value = "Bytes"
@@ -222,20 +269,45 @@ Public Sub TeoriaEscribirISA()
     ops = IsaListaOpcodes()
     For k = LBound(ops) To UBound(ops)
         i = IsaInfo(ops(k))
-        flags = ""
-        If InStr(i.Flags, "Z") > 0 Then flags = flags & "ZF "
-        If InStr(i.Flags, "C") > 0 Then flags = flags & "CF "
-        If InStr(i.Flags, "S") > 0 Then flags = flags & "SF "
-        If InStr(i.Flags, "O") > 0 Then flags = flags & "OF "
-        If flags = "" Then flags = "-"
+        fl = ""
+        If InStr(i.Flags, "Z") > 0 Then fl = fl & "ZF "
+        If InStr(i.Flags, "C") > 0 Then fl = fl & "CF "
+        If InStr(i.Flags, "S") > 0 Then fl = fl & "SF "
+        If InStr(i.Flags, "O") > 0 Then fl = fl & "OF "
+        If fl = "" Then fl = "-"
         ws.Cells(f + 1 + k, 1).Value = "'" & HexH(ops(k))
         ws.Cells(f + 1 + k, 2).Value = IsaFormato(ops(k))
         ws.Cells(f + 1 + k, 3).Value = i.Bytes
         ws.Cells(f + 1 + k, 4).Value = T(i.Desc)
-        ws.Cells(f + 1 + k, 5).Value = Trim$(flags)
+        ws.Cells(f + 1 + k, 5).Value = Trim$(fl)
         ws.Cells(f + 1 + k, 6).Value = IsaModo(ops(k))
     Next k
 End Sub
+
+' Para las pruebas (T35): la tabla de la hoja Teoria, fila a fila en el
+' formato de Doc_IsaMarkdown, frente a esa funcion (las dos salen de
+' ModISA). "OK n filas" o la primera diferencia
+Public Function Test_TeoriaIsa() As String
+    Dim ws As Worksheet, f As Long, filas As Variant, k As Long, n As Long, s As String
+    On Error GoTo fallo
+    Set ws = ThisWorkbook.Worksheets("Teoria")
+    f = ws.Range("ISA_INICIO").Row
+    filas = Split(Doc_IsaMarkdown(), vbLf)
+    ' filas(0) cabecera y filas(1) separador; desde filas(2), un opcode por fila
+    For k = 2 To UBound(filas)
+        If Len(filas(k)) = 0 Then Exit For
+        s = "| `" & CStr(ws.Cells(f + k - 1, 1).Value) & "` | `" & CStr(ws.Cells(f + k - 1, 2).Value) & "` | " & _
+            CStr(ws.Cells(f + k - 1, 3).Value) & " | " & CStr(ws.Cells(f + k - 1, 4).Value) & " | " & _
+            CStr(ws.Cells(f + k - 1, 5).Value) & " | " & CStr(ws.Cells(f + k - 1, 6).Value) & " |"
+        If s <> filas(k) Then Test_TeoriaIsa = T("fila ") & (f + k - 1) & ": " & s & " <> " & filas(k): Exit Function
+        n = n + 1
+    Next k
+    If Len(CStr(ws.Cells(f + n + 1, 1).Value)) > 0 Then Test_TeoriaIsa = T("sobra la fila ") & (f + n + 1): Exit Function
+    Test_TeoriaIsa = "OK " & n & " filas"
+    Exit Function
+fallo:
+    Test_TeoriaIsa = "ERR " & Err.Description
+End Function
 
 ' =====================================================================
 '  API DE PRUEBAS (la usan los scripts de verificacion, sin interfaz)
@@ -244,6 +316,7 @@ Public Function Test_Cargar(ByVal ejemplo As String) As String
     On Error GoTo fallo
     EjemploCargar ejemplo
     CpuReset
+    AccesoReiniciar
     LogLimpiar
     Test_Cargar = Ensamblar()
     VistaInicial
@@ -274,6 +347,195 @@ End Function
 
 Public Function Test_Mem(ByVal d As Long) As Long
     Test_Mem = MemRead(d)
+End Function
+
+' Byte de una direccion virtual (000h-1FFh): en su marco o, si la pagina
+' esta fuera de la RAM, en el swap
+Public Function Test_MemV(ByVal va As Long) As Long
+    Test_MemV = MmuLeerVirtual(va)
+End Function
+
+' Ensambla un programa de varias lineas (separadas por "|"), lo carga como
+' LOAD y lo ejecuta hasta HLT o maxMicro micro-operaciones. Devuelve el
+' resultado del ensamblador y, si fue bien, "| AX=.. BX=.. CX=.. DX=.. ZF=..".
+Public Function Test_Programa(ByVal lineas As String, ByVal maxMicro As Long) As String
+    Dim cod As Range, v As Variant, k As Long, res As String
+    On Error GoTo fallo
+    Set cod = Sim().Range("EDITOR_COD")
+    Application.EnableEvents = False
+    cod.ClearContents
+    v = Split(lineas, "|")
+    For k = 0 To UBound(v)
+        cod.Cells(k + 1, 1).Value = "'" & Trim$(CStr(v(k)))
+    Next k
+    Application.EnableEvents = True
+    CpuReset
+    AccesoReiniciar
+    LogLimpiar
+    res = Ensamblar()
+    If Left$(res, 2) <> "OK" Then Test_Programa = res: Exit Function
+    res = Test_Correr(maxMicro)
+    If Left$(res, 3) = "ERR" Then Test_Programa = res: Exit Function
+    Test_Programa = "OK | " & Test_Regs() & " " & TextoFlags() & IIf(CpuNum(R_HALT) = 1, " HLT", "")
+    Exit Function
+fallo:
+    Application.EnableEvents = True
+    Test_Programa = "ERR " & Err.Description
+End Function
+
+' Columnas Dir y Bytes de una linea del editor: "180 | 07"
+Public Function Test_Editor(ByVal fila As Long) As String
+    Test_Editor = CStr(Sim().Range("EDITOR_DIR").Cells(fila, 1).Value) & " | " & _
+                  CStr(Sim().Range("EDITOR_HEX").Cells(fila, 1).Value)
+End Function
+
+' Contadores de la interfaz de acceso a memoria: "I=n D=n W=n"
+Public Function Test_Accesos() As String
+    Test_Accesos = AccesoContadores()
+End Function
+
+' Llama al gancho de reemplazo de marco y devuelve los contadores, que no
+' deben cambiar
+Public Function Test_Gancho(ByVal pfn As Long) As String
+    On Error GoTo fallo
+    AccesoMarcoReemplazado pfn
+    Test_Gancho = "OK " & AccesoContadores()
+    Exit Function
+fallo:
+    Test_Gancho = "ERR " & Err.Description
+End Function
+
+' Escribe un registro como el Sequencer (RegEscribir) y devuelve
+' "valor leido | texto de su chip". Con v < 0 solo lee.
+Public Function Test_Reg(ByVal reg As String, ByVal v As Long) As String
+    On Error GoTo fallo
+    If v >= 0 Then RegEscribir reg, v
+    Test_Reg = RegLeer(reg) & " | " & Forma(ChipDe(reg)).TextFrame2.TextRange.Text
+    Exit Function
+fallo:
+    Test_Reg = "ERR " & Err.Description
+End Function
+
+' Los cuatro registros de proposito general
+Public Function Test_Regs() As String
+    Test_Regs = "AX=" & CpuNum(R_AX) & " BX=" & CpuNum(R_BX) & " CX=" & CpuNum(R_CX) & " DX=" & CpuNum(R_DX)
+End Function
+
+' Transferencia por el bus interno, igual que la micro-operacion XFER: la
+' ruta src>dst se enciende, el dato viaja (si animar) y dst se carga. La
+' ruta queda encendida para que la prueba compruebe sus aristas.
+Public Function Test_Mover(ByVal src As String, ByVal dst As String, ByVal animar As Boolean) As String
+    Dim v As Long, animaba As Variant
+    On Error GoTo fallo
+    animaba = CpuGet(R_ANIMAR)
+    CpuSet R_ANIMAR, animar
+    ApagarRutas
+    If src = "ALU" Then v = CpuNum(R_ALU) Else v = RegLeer(src)
+    Transferir src & ">" & dst, HexH(v)
+    RegEscribir dst, v
+    Destello ChipDe(dst)
+    CpuSet R_ANIMAR, animaba
+    Test_Mover = Test_Reg(dst, -1)
+    Exit Function
+fallo:
+    CpuSet R_ANIMAR, animaba
+    Test_Mover = "ERR " & Err.Description
+End Function
+
+' Desensamblado de un byte como opcode ("DB xxh" si no esta definido)
+Public Function Test_Texto(ByVal op As Long, ByVal arg As Long) As String
+    Test_Texto = IsaTexto(op, arg)
+End Function
+
+' Ida y vuelta de los 256 valores de byte: cada uno se desensambla, el
+' texto se ensambla en el editor (de 40 en 40 lineas) y debe dar los mismos
+' bytes. Devuelve "iguales=n de 256" y, si los hay, el primer fallo.
+Public Function Test_IdaVuelta() As String
+    Dim cod As Range, hexes As Range, base As Long, k As Long, op As Long, arg As Long
+    Dim esperado(1 To 40) As String, iguales As Long, res As String, primero As String
+    On Error GoTo fallo
+    Set cod = Sim().Range("EDITOR_COD")
+    Set hexes = Sim().Range("EDITOR_HEX")
+    For base = 0 To 255 Step 40
+        Application.EnableEvents = False
+        cod.ClearContents
+        For k = 1 To 40
+            op = base + k - 1
+            esperado(k) = ""
+            If op <= 255 Then
+                arg = (op * 37 + 11) And &HFF
+                cod.Cells(k, 1).Value = "'" & IsaTexto(op, arg)
+                esperado(k) = Hex2(op)
+                If IsaExiste(op) Then
+                    If IsaInfo(op).Bytes = 2 Then esperado(k) = esperado(k) & " " & Hex2(arg)
+                End If
+            End If
+        Next k
+        Application.EnableEvents = True
+        res = Ensamblar()
+        For k = 1 To 40
+            If Len(esperado(k)) > 0 Then
+                If CStr(hexes.Cells(k, 1).Value) = esperado(k) Then
+                    iguales = iguales + 1
+                ElseIf Len(primero) = 0 Then
+                    primero = " | " & CStr(cod.Cells(k, 1).Value) & " -> [" & CStr(hexes.Cells(k, 1).Value) & _
+                              "] esperado [" & esperado(k) & "] " & res
+                End If
+            End If
+        Next k
+    Next base
+    Test_IdaVuelta = "iguales=" & iguales & " de 256" & primero
+    Exit Function
+fallo:
+    Application.EnableEvents = True
+    Test_IdaVuelta = "ERR " & Err.Description
+End Function
+
+' Ejecuta UNA instruccion con los microprogramas reales. El opcode y su
+' operando van en 000h-001h del swap (HLT detras), el dato en 090h y 190h,
+' y los registros y flags de partida son regs = "AX,BX,CX,DX" y
+' banderas = "ZCSO" ("0101"). El resto del swap no se borra: la instruccion
+' solo usa esos bytes. Devuelve "AX BX CX DX|ZCSO|PC|M[dir]|HLT o -", con
+' dir = la direccion de LOAD o STORE (090h o 190h) o 090h. Corre sin
+' repintar la pantalla: cada llamada repinta el swap, la tabla y los marcos,
+' y en la seccion 6 se hacen cientos (Excel no libera esa memoria).
+Public Function Test_Instr(ByVal op As Long, ByVal arg As Long, ByVal regs As String, _
+                           ByVal banderas As String, ByVal dato As Long) As String
+    Dim v As Variant, animaba As Variant, n As Long, dirDato As Long, pantalla As Boolean
+    On Error GoTo fallo
+    pantalla = Application.ScreenUpdating
+    Application.ScreenUpdating = False
+    animaba = CpuGet(R_ANIMAR)
+    CpuSet R_ANIMAR, False
+    CpuReset
+    AccesoReiniciar
+    LogLimpiar
+    ' la instruccion y el dato van al swap: el primer acceso a cada pagina
+    ' la trae a un marco con un fallo de pagina (T20). El dato esta en 090h
+    ' y en 190h, las dos direcciones que usan LOAD y STORE con arg = 90h
+    SwapEscribir 0, op: SwapEscribir 1, arg: SwapEscribir 2, 0
+    SwapEscribir &H90, dato: SwapEscribir &H190, dato
+    If IsaInfo(op).Grupo = "MEMR" Or IsaInfo(op).Grupo = "MEMW" Then dirDato = IsaDireccion(op, arg) Else dirDato = &H90
+    v = Split(regs, ",")
+    CpuSet R_AX, CLng(v(0)): CpuSet R_BX, CLng(v(1)): CpuSet R_CX, CLng(v(2)): CpuSet R_DX, CLng(v(3))
+    CpuSet R_ZF, CLng(Mid$(banderas, 1, 1)): CpuSet R_CF, CLng(Mid$(banderas, 2, 1))
+    CpuSet R_SF, CLng(Mid$(banderas, 3, 1)): CpuSet R_OF, CLng(Mid$(banderas, 4, 1))
+    CpuSet R_PROGOK, 1
+    Do
+        If Not MicroPaso() Then Exit Do
+        n = n + 1
+        If EnFrontera() Or n >= 40 Then Exit Do
+    Loop
+    CpuSet R_ANIMAR, animaba
+    Application.ScreenUpdating = pantalla
+    Test_Instr = CpuNum(R_AX) & " " & CpuNum(R_BX) & " " & CpuNum(R_CX) & " " & CpuNum(R_DX) & "|" & _
+                 CpuNum(R_ZF) & CpuNum(R_CF) & CpuNum(R_SF) & CpuNum(R_OF) & "|" & HexH(CpuNum(R_PC)) & "|" & _
+                 HexH(MmuLeerVirtual(dirDato)) & "|" & IIf(CpuNum(R_HALT) = 1, "HLT", "-")
+    Exit Function
+fallo:
+    CpuSet R_ANIMAR, animaba
+    Application.ScreenUpdating = pantalla
+    Test_Instr = "ERR " & Err.Description
 End Function
 
 ' Ensambla una sola linea en el editor (para probar errores del ensamblador)
@@ -337,8 +599,8 @@ Public Function Doc_TrazaMarkdown(ByVal ejemplo As String, ByVal maxInstr As Lon
         texto = IsaTexto(op, arg)
         g = IsaInfo(op).Grupo
         Select Case g
-            Case "MEMW": mem = "M[" & HexH(arg) & "] = " & HexH(MemRead(arg))
-            Case "MEMR": mem = IsaInfo(op).Op1 & " = M[" & HexH(arg) & "]"
+            Case "MEMW": mem = "M[" & HexV(IsaDireccion(op, arg)) & "] = " & HexH(MemRead(AccesoDireccionFisica(IsaDireccion(op, arg))))
+            Case "MEMR": mem = IsaInfo(op).Op1 & " = M[" & HexV(IsaDireccion(op, arg)) & "]"
             Case "SALTO"
                 If IsaCondicion(op) = "" Then
                     mem = "salta a " & HexH(arg)

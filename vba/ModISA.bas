@@ -8,18 +8,31 @@ Option Explicit
 '  es, cuantos bytes ocupa, sus operandos y que flags altera. La usan el
 '  Decodificador (fase DECODE), el ensamblador y el desensamblador.
 '
-'  Codificacion sistematica del opcode (1 byte):
-'     nibble alto = operacion      nibble bajo = modo / registros
-'       0 control (HLT, NOP)         x0  AX, imm     (2 bytes)
-'       1 MOV                        x1  BX, imm     (2 bytes)
-'       2 LOAD / STORE               x2  AX, BX      (1 byte)
-'       3 ADD   4 SUB   5 CMP        x3  BX, AX      (1 byte)
-'       6 INC / DEC / NOT
-'       7 AND   8 OR    9 XOR
-'       A saltos (JMP, JZ, JNZ, JC, JNC, JS, JNS)
+'  Codificacion del Segundo Parcial (diseno de #4), cuatro registros:
+'     nibble alto = operacion, nibble bajo = modo / registros
+'       0  HLT (00h), NOP (01h)
+'       1 MOV  3 ADD  4 SUB  5 CMP  7 AND  8 OR  9 XOR
+'            x0-x3  reg, imm   (AX, BX, CX, DX; 2 bytes)
+'            x4-xF  reg, reg   (los 12 pares de registros distintos; 1 byte)
+'       2  LOAD / STORE  bit 3: 0 LOAD, 1 STORE | bit 2: A8 | bits 1-0: reg
+'       6  INC (60-63), DEC (64-67), NOT (68-6B)
+'       A  saltos: JMP JZ JNZ JC JNC JS JNS (A0-A6)
+'       B  E/S: IN reg, [KBD] (B0-B3) y OUT [LCD], reg (B4-B7), de 1 byte;
+'          el puerto va implicito en el opcode: KBD = 00h, LCD = 01h
+'  Codigos de registro: AX = 0, BX = 1, CX = 2, DX = 3.
+'  Pares reg, reg: k = nibble - 4; destino = k \ 3; fuente = k Mod 3,
+'  mas 1 si es >= destino.
 '  HLT vale 00h a proposito: una zona de memoria vacia detiene la CPU.
 '
-'  Tipos de operando:  AX | BX | IMM (inmediato) | MEM ([dir]) | DIR (destino de salto)
+'  LOAD y STORE forman una direccion virtual de 9 bits: A8 (bit 2 del
+'  opcode) y los 8 bits bajos en el byte de operando. A8 = 0: 000h-0FFh
+'  (20h-23h, 28h-2Bh); A8 = 1: 100h-1FFh (24h-27h, 2Ch-2Fh).
+'
+'  Ya no quedan opcodes reservados: IN y OUT (T27) completan los 157 del
+'  diseno. Ninguno de los dos toca los flags.
+'
+'  Tipos de operando:  AX | BX | CX | DX | IMM (inmediato) | MEM ([dir]) | DIR (destino de salto)
+'                      KBD ([KBD], puerto del teclado) | LCD ([LCD], puerto del LCD)
 ' =====================================================================
 
 Public Type TInstr
@@ -29,9 +42,12 @@ Public Type TInstr
     Op2 As String
     Bytes As Long
     Flags As String      ' letras de los flags que altera: Z C S O
-    Grupo As String      ' CTRL | TRANS | MEMR | MEMW | ALU | CMP | UNARIA | SALTO
+    Grupo As String      ' CTRL | TRANS | MEMR | MEMW | ALU | CMP | UNARIA | SALTO | ES
     Desc As String       ' semantica en notacion RTL (con marcadores de T())
 End Type
+
+Public Const PUERTO_KBD As Long = &H0      ' puerto del teclado (IN)
+Public Const PUERTO_LCD As Long = &H1      ' puerto del LCD (OUT)
 
 Private mTabla(0 To 255) As TInstr
 Private mDefinido(0 To 255) As Boolean
@@ -49,48 +65,61 @@ Private Sub Def(ByVal op As Long, ByVal mn As String, ByVal o1 As String, ByVal 
     mDefinido(op) = True
 End Sub
 
-' Las 4 variantes de una operacion de dos operandos (x0..x3)
-Private Sub Def4(ByVal base As Long, ByVal mn As String, ByVal fl As String, _
-                 ByVal gr As String, ByVal simb As String)
-    Def base + 0, mn, "AX", "IMM", 2, fl, gr, "AX <- AX " & simb & " imm"
-    Def base + 1, mn, "BX", "IMM", 2, fl, gr, "BX <- BX " & simb & " imm"
-    Def base + 2, mn, "AX", "BX", 1, fl, gr, "AX <- AX " & simb & " BX"
-    Def base + 3, mn, "BX", "AX", 1, fl, gr, "BX <- BX " & simb & " AX"
+' Nombre del registro con codigo r (0..3)
+Public Function IsaRegistro(ByVal r As Long) As String
+    IsaRegistro = Choose((r And 3) + 1, "AX", "BX", "CX", "DX")
+End Function
+
+' Las 16 variantes de una operacion de dos operandos: x0-x3 reg, imm y
+' x4-xF los 12 pares (destino, fuente) de registros distintos.
+' rtl = semantica con {d} = destino y {s} = fuente: "{d} <- {d} + {s}" para
+' ADD, "{d} <- {s}" para MOV, "flags <- {d} - {s}" para CMP
+Private Sub Def16(ByVal base As Long, ByVal mn As String, ByVal fl As String, _
+                  ByVal gr As String, ByVal rtl As String)
+    Dim r As Long, k As Long, d As Long, s As Long
+    For r = 0 To 3
+        Def base + r, mn, IsaRegistro(r), "IMM", 2, fl, gr, Replace(Replace(rtl, "{d}", IsaRegistro(r)), "{s}", "imm")
+    Next r
+    For k = 0 To 11
+        d = k \ 3
+        s = k Mod 3
+        If s >= d Then s = s + 1
+        Def base + 4 + k, mn, IsaRegistro(d), IsaRegistro(s), 1, fl, gr, _
+            Replace(Replace(rtl, "{d}", IsaRegistro(d)), "{s}", IsaRegistro(s))
+    Next k
 End Sub
 
 Public Sub IsaInit()
+    Dim r As Long
     If mListo Then Exit Sub
 
     Def &H0, "HLT", "", "", 1, "", "CTRL", "Detiene el reloj (fin del programa)"
     Def &H1, "NOP", "", "", 1, "", "CTRL", "No opera"
 
-    Def &H10, "MOV", "AX", "IMM", 2, "", "TRANS", "AX <- imm"
-    Def &H11, "MOV", "BX", "IMM", 2, "", "TRANS", "BX <- imm"
-    Def &H12, "MOV", "AX", "BX", 1, "", "TRANS", "AX <- BX"
-    Def &H13, "MOV", "BX", "AX", 1, "", "TRANS", "BX <- AX"
+    Def16 &H10, "MOV", "", "TRANS", "{d} <- {s}"
 
-    Def &H20, "LOAD", "AX", "MEM", 2, "", "MEMR", "AX <- M[dir]"
-    Def &H21, "LOAD", "BX", "MEM", 2, "", "MEMR", "BX <- M[dir]"
-    Def &H22, "STORE", "MEM", "AX", 2, "", "MEMW", "M[dir] <- AX"
-    Def &H23, "STORE", "MEM", "BX", 2, "", "MEMW", "M[dir] <- BX"
+    ' LOAD/STORE: A8 = 0 para 000h-0FFh y A8 = 1 para 100h-1FFh (dir = byte
+    ' de operando). IsaBuscar devuelve el de A8 = 0; el ensamblador pone A8
+    For r = 0 To 3
+        Def &H20 + r, "LOAD", IsaRegistro(r), "MEM", 2, "", "MEMR", IsaRegistro(r) & " <- M[dir]"
+        Def &H24 + r, "LOAD", IsaRegistro(r), "MEM", 2, "", "MEMR", IsaRegistro(r) & " <- M[100h + dir]"
+        Def &H28 + r, "STORE", "MEM", IsaRegistro(r), 2, "", "MEMW", "M[dir] <- " & IsaRegistro(r)
+        Def &H2C + r, "STORE", "MEM", IsaRegistro(r), 2, "", "MEMW", "M[100h + dir] <- " & IsaRegistro(r)
+    Next r
 
-    Def4 &H30, "ADD", "ZCSO", "ALU", "+"
-    Def4 &H40, "SUB", "ZCSO", "ALU", "-"
-    Def4 &H50, "CMP", "ZCSO", "CMP", "-"
-    ' CMP no guarda el resultado: se reescribe su semantica
-    mTabla(&H50).Desc = "flags <- AX - imm": mTabla(&H51).Desc = "flags <- BX - imm"
-    mTabla(&H52).Desc = "flags <- AX - BX":  mTabla(&H53).Desc = "flags <- BX - AX"
+    Def16 &H30, "ADD", "ZCSO", "ALU", "{d} <- {d} + {s}"
+    Def16 &H40, "SUB", "ZCSO", "ALU", "{d} <- {d} - {s}"
+    Def16 &H50, "CMP", "ZCSO", "CMP", "flags <- {d} - {s}"      ' CMP no guarda el resultado
 
-    Def &H60, "INC", "AX", "", 1, "ZSO", "UNARIA", "AX <- AX + 1"
-    Def &H61, "INC", "BX", "", 1, "ZSO", "UNARIA", "BX <- BX + 1"
-    Def &H62, "DEC", "AX", "", 1, "ZSO", "UNARIA", "AX <- AX - 1"
-    Def &H63, "DEC", "BX", "", 1, "ZSO", "UNARIA", "BX <- BX - 1"
-    Def &H64, "NOT", "AX", "", 1, "", "UNARIA", "AX <- NOT AX"
-    Def &H65, "NOT", "BX", "", 1, "", "UNARIA", "BX <- NOT BX"
+    For r = 0 To 3
+        Def &H60 + r, "INC", IsaRegistro(r), "", 1, "ZSO", "UNARIA", IsaRegistro(r) & " <- " & IsaRegistro(r) & " + 1"
+        Def &H64 + r, "DEC", IsaRegistro(r), "", 1, "ZSO", "UNARIA", IsaRegistro(r) & " <- " & IsaRegistro(r) & " - 1"
+        Def &H68 + r, "NOT", IsaRegistro(r), "", 1, "", "UNARIA", IsaRegistro(r) & " <- NOT " & IsaRegistro(r)
+    Next r
 
-    Def4 &H70, "AND", "ZCSO", "ALU", "AND"
-    Def4 &H80, "OR", "ZCSO", "ALU", "OR"
-    Def4 &H90, "XOR", "ZCSO", "ALU", "XOR"
+    Def16 &H70, "AND", "ZCSO", "ALU", "{d} <- {d} AND {s}"
+    Def16 &H80, "OR", "ZCSO", "ALU", "{d} <- {d} OR {s}"
+    Def16 &H90, "XOR", "ZCSO", "ALU", "{d} <- {d} XOR {s}"
 
     Def &HA0, "JMP", "DIR", "", 2, "", "SALTO", "PC <- dir"
     Def &HA1, "JZ", "DIR", "", 2, "", "SALTO", "si ZF=1: PC <- dir"
@@ -99,6 +128,13 @@ Public Sub IsaInit()
     Def &HA4, "JNC", "DIR", "", 2, "", "SALTO", "si CF=0: PC <- dir"
     Def &HA5, "JS", "DIR", "", 2, "", "SALTO", "si SF=1: PC <- dir"
     Def &HA6, "JNS", "DIR", "", 2, "", "SALTO", "si SF=0: PC <- dir"
+
+    ' E/S (T27): IN lee la cabeza de la cola del teclado y OUT escribe en el
+    ' LCD, por IO_R / IO_W. 1 byte; no tocan los flags
+    For r = 0 To 3
+        Def &HB0 + r, "IN", IsaRegistro(r), "KBD", 1, "", "ES", IsaRegistro(r) & " <- cola de teclado"
+        Def &HB4 + r, "OUT", "LCD", IsaRegistro(r), 1, "", "ES", "LCD <- " & IsaRegistro(r)
+    Next r
 
     mListo = True
 End Sub
@@ -109,6 +145,19 @@ End Sub
 Public Function IsaExiste(ByVal op As Long) As Boolean
     IsaInit
     If op < 0 Or op > 255 Then IsaExiste = False Else IsaExiste = mDefinido(op)
+End Function
+
+' Opcode reservado: la ISA lo define pero aun no se ejecuta. Devuelve la
+' instruccion que sera, o "". Desde T27 no queda ninguno (B0h-B7h son IN y
+' OUT); el Decoder y el Sequencer conservan el aviso por si el diseno
+' reserva otros
+Public Function IsaReservado(ByVal op As Long) As String
+    IsaReservado = ""
+End Function
+
+' Puerto de una instruccion de E/S: KBD (00h) para IN, LCD (01h) para OUT
+Public Function IsaPuerto(ByVal op As Long) As Long
+    If (op And &HFC) = &HB4 Then IsaPuerto = PUERTO_LCD Else IsaPuerto = PUERTO_KBD
 End Function
 
 Public Function IsaInfo(ByVal op As Long) As TInstr
@@ -153,46 +202,54 @@ Public Function IsaEsMnemonica(ByVal mn As String) As Boolean
     IsaEsMnemonica = False
 End Function
 
+' Direccion virtual de 9 bits de un LOAD/STORE: A8 (bit 2 del opcode) y
+' los 8 bits bajos del byte de operando
+Public Function IsaDireccion(ByVal op As Long, ByVal arg As Long) As Long
+    IsaDireccion = (op And 4) * 64 + (arg And &HFF)
+End Function
+
 ' Texto de un operando para el desensamblado
-Private Function TextoOperando(ByVal tipo As String, ByVal arg As Long) As String
+Private Function TextoOperando(ByVal tipo As String, ByVal op As Long, ByVal arg As Long) As String
     Select Case tipo
-        Case "AX", "BX": TextoOperando = tipo
+        Case "AX", "BX", "CX", "DX": TextoOperando = tipo
         Case "IMM": TextoOperando = HexH(arg)
-        Case "MEM": TextoOperando = "[" & HexH(arg) & "]"
+        Case "MEM": TextoOperando = "[" & HexV(IsaDireccion(op, arg)) & "]"
         Case "DIR": TextoOperando = HexH(arg)
+        Case "KBD", "LCD": TextoOperando = "[" & tipo & "]"
         Case Else: TextoOperando = ""
     End Select
 End Function
 
-' Desensamblado: "ADD AX, 05h"  "LOAD BX, [80h]"  "JZ 0Ah"
+' Desensamblado: "ADD AX, 05h"  "LOAD BX, [080h]"  "STORE [1A0h], CX"  "JZ 0Ah"
 Public Function IsaTexto(ByVal op As Long, ByVal arg As Long) As String
     Dim s As String
     If Not IsaExiste(op) Then IsaTexto = "DB " & HexH(op): Exit Function
     With mTabla(op)
         s = .Mnem
-        If Len(.Op1) > 0 Then s = s & " " & TextoOperando(.Op1, arg)
-        If Len(.Op2) > 0 Then s = s & ", " & TextoOperando(.Op2, arg)
+        If Len(.Op1) > 0 Then s = s & " " & TextoOperando(.Op1, op, arg)
+        If Len(.Op2) > 0 Then s = s & ", " & TextoOperando(.Op2, op, arg)
     End With
     IsaTexto = s
 End Function
 
-' Formato generico: "ADD AX, imm8"
+' Formato generico: "ADD AX, imm8"  "LOAD AX, [1xxh]"
 Public Function IsaFormato(ByVal op As Long) As String
     Dim s As String
     If Not IsaExiste(op) Then IsaFormato = "?": Exit Function
     With mTabla(op)
         s = .Mnem
-        If Len(.Op1) > 0 Then s = s & " " & NombreTipo(.Op1)
-        If Len(.Op2) > 0 Then s = s & ", " & NombreTipo(.Op2)
+        If Len(.Op1) > 0 Then s = s & " " & NombreTipo(.Op1, op)
+        If Len(.Op2) > 0 Then s = s & ", " & NombreTipo(.Op2, op)
     End With
     IsaFormato = s
 End Function
 
-Private Function NombreTipo(ByVal tipo As String) As String
+Private Function NombreTipo(ByVal tipo As String, ByVal op As Long) As String
     Select Case tipo
         Case "IMM": NombreTipo = "imm8"
-        Case "MEM": NombreTipo = "[dir]"
+        Case "MEM": NombreTipo = IIf((op And 4) <> 0, "[1xxh]", "[0xxh]")
         Case "DIR": NombreTipo = "dir"
+        Case "KBD", "LCD": NombreTipo = "[" & tipo & "]"
         Case Else: NombreTipo = tipo
     End Select
 End Function
@@ -201,8 +258,10 @@ End Function
 Public Function IsaModo(ByVal op As Long) As String
     If Not IsaExiste(op) Then IsaModo = "?": Exit Function
     With mTabla(op)
-        If .Op1 = "MEM" Or .Op2 = "MEM" Then
-            IsaModo = "directo (memoria)"
+        If .Grupo = "ES" Then
+            IsaModo = "E/S (puerto " & IIf(IsaPuerto(op) = PUERTO_LCD, "LCD", "KBD") & ")"
+        ElseIf .Op1 = "MEM" Or .Op2 = "MEM" Then
+            IsaModo = "directo, A8 = " & IIf((op And 4) <> 0, "1", "0")
         ElseIf .Op1 = "DIR" Then
             IsaModo = "salto directo"
         ElseIf .Op2 = "IMM" Then

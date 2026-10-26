@@ -25,8 +25,24 @@ Option Explicit
 '  oculta _Micro (A fase | B codigo | C texto RTL | D accion | E arg1 | F arg2)
 '  y se ejecuta una fila por cada pulso de reloj (STEP).
 '
-'  Acciones:  XFER src dst | MEMREAD | MEMWRITE | DECODE
+'  Acciones:  XFER src dst | MEMREAD tipo | MEMWRITE | DECODE
+'             (src IRDIR = direccion de 9 bits de LOAD/STORE: A8 del opcode
+'              y el byte de operando)
 '             ALU op (INCPC = PC + 1 sin flags) | CHK cond | JMPIF | HALT | NOTA
+'             IOREAD | IOWRITE   (src IRPORT = puerto del opcode de IN/OUT)
+'  MEMREAD y MEMWRITE pasan por la interfaz de acceso (ModAcceso); tipo =
+'  ACC_INSTR en la busqueda de la instruccion (F2, D3) y ACC_DATO en E2.
+'  IOREAD e IOWRITE (T27) no pasan por ella: el puerto va en el bus de
+'  direcciones y la linea es IO_R o IO_W. En la micro-palabra (T14):
+'    IOREAD   IO_R + En_KBD + Ld_MDR   el teclado pone la cabeza de su cola
+'                                      en el bus de datos (00h si esta vacia)
+'    IOWRITE  IO_W + En_MDR + Ld_LCD   el latch del LCD toma el dato del MDR
+'  En_KBD y Ld_LCD vuelven a 0 al empezar la micro-operacion siguiente.
+'
+'  Micro-palabra (T14): al terminar cada micro-operacion, ControlEmitir
+'  (ModControl) deriva de su accion el vector horizontal de 32 senales,
+'  pinta el panel y la fila del Log lleva la palabra en hex, binario y
+'  vertical.
 ' =====================================================================
 
 Private Const N_MAX_MICRO As Long = 40
@@ -93,7 +109,7 @@ Private Sub IniciarInstruccion()
     CpuSet R_PCINSTR, pc
     LimpiarMicro
     AM "FETCH", "F1", "MAR <- PC", "XFER", "PC", "MAR"
-    AM "FETCH", "F2", "MDR <- M[MAR]", "MEMREAD"
+    AM "FETCH", "F2", "MDR <- M[MAR]", "MEMREAD", ACC_INSTR
     AM "FETCH", "F3", "IR <- MDR", "XFER", "MDR", "IROP"
     AgregarIncPC "FETCH", "F", 4
     AM "DECODE", "D1", "Decodificar el opcode del IR", "DECODE"
@@ -114,7 +130,7 @@ Private Sub CompletarMicroprograma(ByVal op As Long)
 
     If i.Bytes = 2 Then
         AM "DECODE", "D2", "MAR <- PC", "XFER", "PC", "MAR"
-        AM "DECODE", "D3", "MDR <- M[MAR]", "MEMREAD"
+        AM "DECODE", "D3", "MDR <- M[MAR]", "MEMREAD", ACC_INSTR
         AM "DECODE", "D4", "IR.op <- MDR", "XFER", "MDR", "IRARG"
         AgregarIncPC "DECODE", "D", 5
     End If
@@ -136,13 +152,15 @@ Private Sub CompletarMicroprograma(ByVal op As Long)
             AM "EXECUTE", "E1", "MOV no usa la ALU: los flags no cambian", "NOTA"
             AM "STORE", "S1", d & " <- " & Nombre(src), "XFER", src, d
 
+        ' E1 forma la direccion virtual de 9 bits: el bit A8 del opcode y
+        ' los 8 bits bajos del operando (IRDIR)
         Case "MEMR"            ' LOAD reg, [dir]
-            AM "EXECUTE", "E1", "MAR <- IR.op", "XFER", "IRARG", "MAR"
-            AM "EXECUTE", "E2", "MDR <- M[MAR]", "MEMREAD"
+            AM "EXECUTE", "E1", "MAR <- (A8, IR.op)", "XFER", "IRDIR", "MAR"
+            AM "EXECUTE", "E2", "MDR <- M[MAR]", "MEMREAD", ACC_DATO
             AM "STORE", "S1", d & " <- MDR", "XFER", "MDR", d
 
         Case "MEMW"            ' STORE [dir], reg
-            AM "EXECUTE", "E1", "MAR <- IR.op", "XFER", "IRARG", "MAR"
+            AM "EXECUTE", "E1", "MAR <- (A8, IR.op)", "XFER", "IRDIR", "MAR"
             AM "EXECUTE", "E2", "MDR <- " & i.Op2, "XFER", i.Op2, "MDR"
             AM "STORE", "S1", "M[MAR] <- MDR", "MEMWRITE"
 
@@ -175,6 +193,19 @@ Private Sub CompletarMicroprograma(ByVal op As Long)
                 AM "EXECUTE", "E2", "Si se cumple: PC <- IR.op", "JMPIF"
             End If
             AM "STORE", "S1", "Sin escritura (el PC ya apunta a la siguiente)", "NOTA"
+
+        ' E/S (T27): E1 pone el puerto (KBD = 00h, LCD = 01h) en el MAR, que
+        ' saldra por el bus de direcciones con IO_R o IO_W
+        Case "ES"
+            If i.Mnem = "IN" Then
+                AM "EXECUTE", "E1", "MAR <- puerto KBD (00h)", "XFER", "IRPORT", "MAR"
+                AM "EXECUTE", "E2", "MDR <- KBD (IO_R, En_KBD)", "IOREAD"
+                AM "STORE", "S1", d & " <- MDR", "XFER", "MDR", d
+            Else
+                AM "EXECUTE", "E1", "MAR <- puerto LCD (01h)", "XFER", "IRPORT", "MAR"
+                AM "EXECUTE", "E2", "MDR <- " & i.Op2, "XFER", i.Op2, "MDR"
+                AM "STORE", "S1", "LCD <- MDR (IO_W, Ld_LCD)", "IOWRITE"
+            End If
     End Select
 End Sub
 
@@ -190,6 +221,8 @@ End Sub
 Private Function Nombre(ByVal reg As String) As String
     Select Case reg
         Case "IRARG": Nombre = "IR.op"
+        Case "IRDIR": Nombre = "(A8, IR.op)"
+        Case "IRPORT": Nombre = "puerto"
         Case "IROP": Nombre = "IR"
         Case "UNO": Nombre = "1"
         Case "REN1": Nombre = "TMP1"
@@ -201,7 +234,7 @@ End Function
 ' Componente del bus/diagrama asociado a un registro (para elegir la ruta)
 Private Function Comp(ByVal reg As String) As String
     Select Case reg
-        Case "IROP", "IRARG": Comp = "IR"
+        Case "IROP", "IRARG", "IRDIR", "IRPORT": Comp = "IR"
         Case Else: Comp = reg
     End Select
 End Function
@@ -213,6 +246,8 @@ Private Sub MicroEjecutar(ByVal k As Long)
     Dim ws As Worksheet, fase As String, codigo As String, texto As String
     Dim accion As String, a1 As String, a2 As String
     Dim v As Long, d As Long, r As Long, op As Long, b As Long, detalle As String, narr As String
+    Dim pa As Long, txt As String
+    Dim enCola As Long
 
     Set ws = Hoja(HOJA_MICRO)
     fase = ws.Cells(k + 1, 1).Value
@@ -226,14 +261,22 @@ Private Sub MicroEjecutar(ByVal k As Long)
     FaseMostrar fase
     MicroListaResaltar k
     ApagarRutas
+    EsReposo                           ' En_KBD y Ld_LCD a 0 (ModES)
     AluSenalesReposo
     MemVentanaResaltar ""
 
     Select Case accion
         Case "XFER"
-            If a1 = "ALU" Then v = CpuNum(R_ALU) Else v = RegLeer(a1)
+            Select Case a1
+                Case "ALU": v = CpuNum(R_ALU)
+                Case "IRDIR": v = IsaDireccion(CpuNum(R_IROP), CpuNum(R_IRARG))
+                Case "IRPORT": v = IsaPuerto(CpuNum(R_IROP))
+                Case Else: v = RegLeer(a1)
+            End Select
             Narrar fase & " | " & texto & ": " & ExplicarXfer(codigo, a1, a2, v)
-            Transferir Comp(a1) & ">" & Comp(a2), HexH(v)
+            ' el MAR lleva direcciones virtuales de 9 bits: tres cifras
+            If a2 = "MAR" Then txt = HexV(v) Else txt = HexH(v)
+            Transferir Comp(a1) & ">" & Comp(a2), txt
             If a2 = "IROP" Then
                 CpuSet R_IROP, v: RegPintar "IR"
             ElseIf a2 = "IRARG" Then
@@ -243,44 +286,66 @@ Private Sub MicroEjecutar(ByVal k As Long)
             End If
             If a2 = "PC" Then MemMarcarPC v
             Destello ChipDe(a2)
-            detalle = Nombre(a2) & "=" & Hex0x(v)
+            If a2 = "MAR" Then detalle = "MAR=" & Hex0xV(v) Else detalle = Nombre(a2) & "=" & Hex0x(v)
 
+        ' d = direccion virtual (MAR, 9 bits); pa = la celda fisica que le
+        ' da la MMU al traducir (tras un fallo de pagina, si lo hubo). Read y
+        ' Write son las primitivas de la RAM, asi que llevan la direccion
+        ' fisica. El ciclo del bus externo (ModBus): direccion y MEM_R o
+        ' MEM_W, y luego el dato.
         Case "MEMREAD"
             d = CpuNum(R_MAR)
-            v = MemRead(d)
-            PrimitivaMostrar "Read(" & HexH(d) & T(") -> ") & HexH(v), "R"
-            Narrar fase & " | " & texto & ": Read(" & HexH(d) & T("). El Selector localiza la celda ") & HexH(d) & _
-                   T(" y su contenido (") & HexH(v) & T(") llega al MDR por el bus de datos.")
-            Transferir "MAR>SEL", HexH(d)
-            RegEscribir "SEL", d
-            Transferir "SEL>MEM", HexH(d)
-            MemMarcarAcceso d, "R"
+            v = AccesoLeer(d, a1)
+            pa = AccesoDireccionFisica(d)
+            PrimitivaMostrar "Read(" & HexH(pa) & T(") -> ") & HexH(v), "R"
+            Narrar fase & " | " & texto & T(": direcci~on virtual ") & HexV(d) & T(" -> celda ") & HexH(pa) & _
+                   ". Read(" & HexH(pa) & T("): el Selector localiza la celda y su contenido (") & HexH(v) & _
+                   T(") llega al MDR por el bus de datos.")
+            BusCiclo "MEM_R", pa, d
+            Transferir "MAR>SEL", HexH(pa)
+            RegEscribir "SEL", pa
+            Transferir "SEL>MEM", HexH(pa)
+            MemMarcarAcceso pa, "R"
             MemVentanaResaltar "R"
+            BusDato v
             Transferir "MEM>MDR", HexH(v)
             RegEscribir "MDR", v
             Destello "VAL_MDR"
-            detalle = "MAR=" & Hex0x(d) & ", MDR=" & Hex0x(v) & "  Read(" & Hex0x(d) & ")"
+            detalle = "MAR=" & Hex0xV(d) & ", MDR=" & Hex0x(v) & "  Read(" & Hex0x(pa) & ")"
 
         Case "MEMWRITE"
             d = CpuNum(R_MAR)
             v = CpuNum(R_MDR)
-            Narrar fase & " | " & texto & ": Write(" & HexH(d) & ", " & HexH(v) & T("). El dato del MDR se escribe en la celda ") & _
-                   HexH(d) & "."
-            Transferir "MAR>SEL", HexH(d)
-            RegEscribir "SEL", d
-            Transferir "SEL>MEM", HexH(d)
+            ' primero el acceso (la MMU traduce y atiende un fallo de pagina):
+            ' la celda que se muestra es la de despues de traducir (T20)
+            AccesoEscribir d, v
+            pa = AccesoDireccionFisica(d)
+            Narrar fase & " | " & texto & T(": direcci~on virtual ") & HexV(d) & T(" -> celda ") & HexH(pa) & _
+                   ". Write(" & HexH(pa) & ", " & HexH(v) & T("): el dato del MDR se escribe en la celda.")
+            BusCiclo "MEM_W", pa, d
+            Transferir "MAR>SEL", HexH(pa)
+            RegEscribir "SEL", pa
+            Transferir "SEL>MEM", HexH(pa)
+            BusDato v
             Transferir "MDR>MEM", HexH(v)
-            MemWrite d, v
-            PrimitivaMostrar "Write(" & HexH(d) & ", " & HexH(v) & ")", "W"
-            MemMarcarAcceso d, "W"
+            PrimitivaMostrar "Write(" & HexH(pa) & ", " & HexH(v) & ")", "W"
+            MemMarcarAcceso pa, "W"
             MemVentanaResaltar "W"
-            detalle = "RAM[" & Hex0x(d) & "] <- " & Hex0x(v) & "  Write(" & Hex0x(d) & ", " & Hex0x(v) & ")"
+            detalle = "RAM[" & Hex0x(pa) & "] <- " & Hex0x(v) & "  (MAR=" & Hex0xV(d) & ")  Write(" & Hex0x(pa) & ", " & Hex0x(v) & ")"
 
         Case "DECODE"
             op = CpuNum(R_IROP)
             Transferir "IR>DEC", HexH(op)
             DecodMostrar op
-            If Not IsaExiste(op) Then
+            If Len(IsaReservado(op)) > 0 Then
+                ' en la ISA, pero todavia sin microprograma: se detiene igual
+                Narrar fase & " | Opcode " & HexH(op) & " = " & IsaReservado(op) & _
+                       T(": est~a reservado en la ISA y a~un no se ejecuta. La CPU se detiene.")
+                CpuSet R_HALT, 1
+                Estado "Opcode " & HexH(op) & " (" & IsaReservado(op) & T(") reservado, a~un sin implementar, en ") & _
+                       HexH(CpuNum(R_PCINSTR)) & ".", True
+                detalle = "opcode reservado " & Hex0x(op)
+            ElseIf Not IsaExiste(op) Then
                 Narrar fase & " | Opcode " & HexH(op) & T(" desconocido: la CPU se detiene.")
                 CpuSet R_HALT, 1
                 Estado T("Opcode inv~alido ") & HexH(op) & " en " & HexH(CpuNum(R_PCINSTR)) & T(". ~?Se est~a ejecutando un dato?"), True
@@ -365,8 +430,36 @@ Private Sub MicroEjecutar(ByVal k As Long)
         Case "NOTA"
             Narrar fase & " | " & texto & "."
             detalle = "-"
+
+        ' E/S (T27): ciclos del bus con IO_R / IO_W y el puerto del MAR. Los
+        ' flags no cambian y la interfaz de memoria no interviene
+        Case "IOREAD"
+            d = CpuNum(R_MAR)
+            enCola = TecladoCuenta()
+            TecladoEnKbd True
+            v = TecladoDesencolar()                      ' 00h con la cola vacia
+            Narrar fase & " | " & texto & T(": IO_R con el puerto ") & HexH(d) & T(" (KBD). El buffer tri-estado del teclado ") & _
+                   T("(En_KBD = 1) pone en el bus de datos ") & IIf(enCola > 0, T("la cabeza de la cola, ") & HexH(v) & ".", _
+                   T("00h: la cola est~a vac~ia."))
+            BusCiclo "IO_R", d
+            BusDato v
+            RegEscribir "MDR", v
+            Destello "VAL_MDR"
+            detalle = "IO_R port=" & Hex0x(d) & " En_KBD=1 -> MDR=" & Hex0x(v) & IIf(enCola = 0, T(" (cola vac~ia)"), "")
+
+        Case "IOWRITE"
+            d = CpuNum(R_MAR)
+            v = CpuNum(R_MDR)
+            LcdLd True
+            BusCiclo "IO_W", d
+            BusDato v
+            LcdEscribir v
+            Narrar fase & " | " & texto & T(": IO_W con el puerto ") & HexH(d) & T(" (LCD). El MDR pone ") & HexH(v) & _
+                   T(" en el bus de datos y el latch del LCD (Ld_LCD = 1) lo guarda en la posici~on del cursor.")
+            detalle = "IO_W port=" & Hex0x(d) & " Ld_LCD=1 <- MDR=" & Hex0x(v)
     End Select
 
+    ControlEmitir accion, a1, a2           ' micro-palabra de este pulso (ModControl)
     LogAgregar fase, codigo, texto, detalle
 End Sub
 
@@ -386,12 +479,18 @@ Private Function ExplicarXfer(ByVal cod As String, ByVal src As String, ByVal ds
             ExplicarXfer = T("el operando (") & HexH(v) & T(") se guarda en la segunda mitad del IR.")
         Case src = "ALU" And dst = "PC"
             ExplicarXfer = T("el resultado de la ALU (") & HexH(v) & T(") vuelve al PC, que ya apunta a la siguiente direcci~on.")
+        Case src = "IRPORT"
+            ExplicarXfer = T("el n~umero de puerto del IR (") & HexH(v) & IIf(v = PUERTO_LCD, " = LCD", " = KBD") & _
+                           T(") pasa al MAR: saldr~a por el bus de direcciones con IO_R o IO_W.")
+        Case src = "IRDIR"
+            ExplicarXfer = T("el bit A8 del opcode (") & (v \ 256) & T(") y el operando (") & HexH(v And &HFF) & _
+                           T(") forman la direcci~on virtual de 9 bits ") & HexV(v) & T(", que pasa al MAR.")
         Case dst = "MAR"
-            ExplicarXfer = T("la direcci~on del operando (") & HexH(v) & T(") pasa al MAR.")
-        Case src = "IRARG" And (dst = "AX" Or dst = "BX")
+            ExplicarXfer = T("la direcci~on del operando (") & HexV(v) & T(") pasa al MAR.")
+        Case src = "IRARG" And EsRegGeneral(dst)
             ExplicarXfer = T("el dato inmediato ") & HexH(v) & " (" & v & T(") del IR se copia en ") & dst & _
                            T(" por el internal data bus, sin pasar por la ALU.")
-        Case (src = "AX" Or src = "BX") And (dst = "AX" Or dst = "BX")
+        Case EsRegGeneral(src) And EsRegGeneral(dst)
             ExplicarXfer = T("el contenido de ") & src & " (" & HexH(v) & T(") se copia en ") & dst & "."
         Case dst = "REN1" Or dst = "REN2"
             ExplicarXfer = T("el valor ") & HexH(v) & " (" & v & T(") entra en ") & Nombre(dst) & T(" de la ALU.")
@@ -424,10 +523,11 @@ End Function
 ' =====================================================================
 '  LOG DE MICRO-OPERACIONES (hoja Log)
 '  A # | B instr | C fase | D micro | E operacion | F detalle |
-'  G..L PC IR MAR MDR AX BX | M..P ZF CF SF OF | Q linea formateada
+'  G..N PC IR MAR MDR AX BX CX DX | O..R ZF CF SF OF | S linea formateada |
+'  T..V micro-palabra: horizontal en hex y en binario, y vertical (T14)
 ' =====================================================================
 Public Sub LogAgregar(ByVal fase As String, ByVal codigo As String, ByVal texto As String, ByVal detalle As String)
-    Dim ws As Worksheet, n As Long, f As Long, linea As String, fila(1 To 17) As Variant
+    Dim ws As Worksheet, n As Long, f As Long, linea As String, fila(1 To 22) As Variant, cw As String
     Set ws = Hoja(HOJA_LOG)
     n = CpuNum(R_LOGN) + 1
     CpuSet R_LOGN, n
@@ -438,11 +538,14 @@ Public Sub LogAgregar(ByVal fase As String, ByVal codigo As String, ByVal texto 
     ' con el prefijo 0x (el formato del enunciado) Excel ya no lo toma por
     ' un numero guardado como texto
     fila(7) = Hex0x(CpuNum(R_PC)): fila(8) = "'" & TextoIR()
-    fila(9) = Hex0x(CpuNum(R_MAR)): fila(10) = Hex0x(CpuNum(R_MDR))
+    fila(9) = Hex0xV(CpuNum(R_MAR)): fila(10) = Hex0x(CpuNum(R_MDR))
     fila(11) = Hex0x(CpuNum(R_AX)): fila(12) = Hex0x(CpuNum(R_BX))
-    fila(13) = CpuNum(R_ZF): fila(14) = CpuNum(R_CF): fila(15) = CpuNum(R_SF): fila(16) = CpuNum(R_OF)
-    fila(17) = linea
-    ws.Range(ws.Cells(f, 1), ws.Cells(f, 17)).Value = fila
+    fila(13) = Hex0x(CpuNum(R_CX)): fila(14) = Hex0x(CpuNum(R_DX))
+    fila(15) = CpuNum(R_ZF): fila(16) = CpuNum(R_CF): fila(17) = CpuNum(R_SF): fila(18) = CpuNum(R_OF)
+    fila(19) = linea
+    cw = ControlPalabra()
+    fila(20) = ControlHex(cw): fila(21) = ControlBin(cw): fila(22) = ControlHex(ControlCodificar(cw))
+    ws.Range(ws.Cells(f, 1), ws.Cells(f, 22)).Value = fila
     ' el IR ("10 00") si parece un numero en configuraciones regionales que
     ' separan los miles con espacio: se marca el aviso como ignorado
     On Error Resume Next
@@ -452,7 +555,7 @@ End Sub
 
 Public Sub LogLimpiar()
     With Hoja(HOJA_LOG)
-        .Range("A2:Q" & .Rows.Count).ClearContents
+        .Range("A2:V" & .Rows.Count).ClearContents
     End With
     CpuSet R_LOGN, 0
 End Sub
