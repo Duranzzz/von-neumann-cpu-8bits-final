@@ -1455,6 +1455,37 @@ try {
     # limpieza: el libro vuelve a su catálogo de ejemplos
     Comprobar 'T28 · Delete (limpieza)' ("{0} | {1}" -f $xl.Run('CatalogoBorrar', $nomT28), @(([string]$xl.Run('CatalogoListar')).Split('|')).Count) ("OK Prueba T28 borrado del catálogo | {0}" -f $nT28)
     Comprobar 'T28 · botones del panel' ((@('BTN_CAT_ABRIR', 'BTN_CAT_VERIFICAR', 'BTN_CAT_CARGAR', 'BTN_CAT_GUARDAR') | ForEach-Object { $ws.Shapes.Item($_).OnAction -replace '^.*!', '' }) -join ' ') 'Btn_CatAbrir Btn_CatVerificar Btn_CatCargar Btn_CatGuardar'
+    # una marca de RUN huérfana (VBA detenido a mitad del bucle, p. ej. con
+    # Esc) no bloquea los botones: el siguiente la limpia y hace su trabajo
+    $cpuT28 = $wb.Worksheets.Item('_CPU')
+    $progsT28 = @($listaT28.Split('|'))
+    $ws.Range('EJEMPLO_SEL').Value2 = $progsT28[3]
+    Set-Valor $cpuT28.Range('B21') ([double]1)
+    [void]$xl.Run('Btn_CatCargar')
+    Comprobar 'T28 · marca de RUN huérfana' ("{0} | corriendo {1}" -f $ws.Range('CATALOGO_AVISO').Text, $cpuT28.Range('B21').Value2) 'OK * bytes cargados en las páginas virtuales: STEP o RUN | corriendo 0'
+    # LOAD carga el programa recién elegido en el catálogo; si después se
+    # edita el editor, ensambla lo escrito
+    $ws.Range('EJEMPLO_SEL').Value2 = $progsT28[1]
+    [void]$xl.Run('Btn_Load')
+    $elegidoT28 = "{0} | {1}" -f $ws.Range('CATALOGO_AVISO').Text, $ws.Range('EDITOR_COD').Cells(1, 1).Text
+    $ws.Range('EJEMPLO_SEL').Value2 = $progsT28[2]
+    EditorT28 @('MOV AX, 7', 'HLT')
+    [void]$xl.Run('Btn_Load')
+    Comprobar 'T28 · LOAD: el elegido o lo editado' ("{0} || {1} | {2}" -f $elegidoT28, $ws.Range('ESTADO').Text, $ws.Range('EDITOR_COD').Cells(1, 1).Text) 'OK * bytes cargados en las páginas virtuales: STEP o RUN | ; int a=5; int b=3; int c=a+b; || Programa cargado: 3 bytes* | MOV AX, 7'
+    # con un RUN vivo, un botón pide la pausa y queda pendiente: se ejecuta
+    # en cuanto el bucle se detiene, sin segundo clic (Test_RunVivo hace de
+    # bucle); la consola espera igual
+    $ws.Range('EJEMPLO_SEL').Value2 = $progsT28[0]
+    [void]$xl.Run('Test_RunVivo', $true)
+    [void]$xl.Run('Btn_CatCargar')
+    $pendT28 = "{0} | corriendo/pausa {1}/{2} | {3}" -f $ws.Range('ESTADO').Text, $cpuT28.Range('B21').Value2, $cpuT28.Range('B22').Value2, $ws.Range('EDITOR_COD').Cells(1, 1).Text
+    [void]$xl.Run('Test_RunVivo', $false)
+    Comprobar 'T28 · botón durante un RUN' ("{0} || {1} | corriendo {2} | {3}" -f $pendT28, $ws.Range('CATALOGO_AVISO').Text, $cpuT28.Range('B21').Value2, $ws.Range('EDITOR_COD').Cells(1, 1).Text) 'Deteniendo la CPU al acabar la micro-operación en curso... | corriendo/pausa 1/1 | MOV AX, 7 || OK * bytes cargados en las páginas virtuales: STEP o RUN | corriendo 0 | ; PROD = NUM1 x NUM2 (sumas sucesivas)'
+    [void]$xl.Run('Test_RunVivo', $true)
+    $conT28 = [string]$xl.Run('Test_Consola', 'RESET')
+    $cicloT28 = "{0}" -f $cpuT28.Range('B21').Value2
+    [void]$xl.Run('Test_RunVivo', $false)
+    Comprobar 'T28 · consola durante un RUN' ("{0} | corriendo {1} || después: {2}" -f $conT28, $cicloT28, ([string]$xl.Run('Test_ConsolaPantalla', 0) -match 'RESET: registros y PC a cero')) 'INFO: CPU en marcha: se detiene al acabar la micro-operación y después se ejecuta esta orden. | corriendo 1 || después: True'
 
     Seccion "29. Programas 1 y 2 del catálogo (T29)"
     # se cargan por su nombre (el número de catálogo cambia al integrar) con

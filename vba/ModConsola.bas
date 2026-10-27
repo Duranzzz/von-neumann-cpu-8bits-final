@@ -89,6 +89,13 @@ Public Sub ConsolaEjecutar(ByVal linea As String)
     Else
         orden = UCase$(linea)
     End If
+    ' con un RUN en marcha, las ordenes que cambian la CPU o el editor esperan
+    ' a que se detenga, como los botones (ModInterfaz)
+    If CpuEnMarcha() And InStr("|ABRIR|VERIFICAR|CARGAR|PASO|INSTR|RESET|", "|" & OrdenCanonica(orden) & "|") > 0 Then
+        ConsolaEscribir T("CPU en marcha: se detiene al acabar la micro-operaci~on y despu~es se ejecuta esta orden."), "INFO"
+        CpuPedirParada "ConsolaEjecutar", linea
+        Exit Sub
+    End If
     Select Case OrdenCanonica(orden)
         Case "AYUDA": OrdenAyuda
         Case "LIMPIAR": ConsolaLimpiar

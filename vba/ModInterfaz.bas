@@ -13,16 +13,31 @@ Option Explicit
 '
 '  Todos los puntos de entrada atrapan sus errores: un error sin manejar
 '  abriria el depurador y dejaria la hoja bloqueada.
+'
+'  Un boton pulsado mientras corre un RUN o un STEP INSTR pide la pausa y
+'  queda pendiente: se ejecuta solo en cuanto la CPU se detiene, al acabar la
+'  micro-operacion en curso. R_CORRIENDO dice que la CPU corre, pero solo
+'  mEnMarcha sabe si el bucle sigue vivo: si VBA se detuvo a mitad (p. ej.
+'  con Esc), la marca queda huerfana y el siguiente boton la limpia.
 ' =====================================================================
 
 Private Const MAX_MICRO_RUN As Long = 20000
+
+Private mEnMarcha As Boolean        ' un bucle de RUN o STEP INSTR vivo en esta sesion de VBA
+Private mPendiente As String        ' macro pulsada durante ese bucle
+Private mPendienteArg As String     ' y su argumento (las ordenes de la consola)
 
 ' =====================================================================
 '  BOTONES
 ' =====================================================================
 Public Sub Btn_Load()
     On Error GoTo fallo
-    If Ocupado() Then Exit Sub
+    If Ocupado("Btn_Load") Then Exit Sub
+    ' un programa recien elegido en el catalogo se carga como con su Load
+    If CpuNum(R_ELEGIDO) = 1 Then
+        CatalogoCargar CStr(Sim().Range("EJEMPLO_SEL").Value)
+        Exit Sub
+    End If
     Application.ScreenUpdating = False
     CpuReset
     AccesoReiniciar
@@ -37,7 +52,7 @@ End Sub
 
 Public Sub Btn_Step()
     On Error GoTo fallo
-    If Ocupado() Then Exit Sub
+    If Ocupado("Btn_Step") Then Exit Sub
     MicroPaso
     Exit Sub
 fallo:
@@ -46,9 +61,10 @@ End Sub
 
 Public Sub Btn_StepInstr()
     On Error GoTo fallo
-    If Ocupado() Then Exit Sub
+    If Ocupado("Btn_StepInstr") Then Exit Sub
     CpuSet R_CORRIENDO, 1
     CpuSet R_PAUSA, 0
+    mEnMarcha = True
     Do
         If Not MicroPaso() Then Exit Do
         If CpuNum(R_HALT) = 1 Then Exit Do          ' HLT o colision de buses (T15): se conserva su aviso
@@ -56,19 +72,20 @@ Public Sub Btn_StepInstr()
         If CpuNum(R_PAUSA) = 1 Then Exit Do
         EsperaEntreMicros
     Loop
-    CpuSet R_CORRIENDO, 0
+    BucleTerminado True
     Exit Sub
 fallo:
-    CpuSet R_CORRIENDO, 0
     ErrorInterno "STEP INSTR"
+    BucleTerminado False
 End Sub
 
 Public Sub Btn_Run()
     Dim n As Long
     On Error GoTo fallo
-    If CpuNum(R_CORRIENDO) = 1 Then Exit Sub
+    If CpuEnMarcha() Then Exit Sub
     CpuSet R_CORRIENDO, 1
     CpuSet R_PAUSA, 0
+    mEnMarcha = True
     Estado T("Ejecutando... (PAUSE para detener)")
     Do
         If Not MicroPaso() Then Exit Do
@@ -84,11 +101,11 @@ Public Sub Btn_Run()
             Exit Do
         End If
     Loop
-    CpuSet R_CORRIENDO, 0
+    BucleTerminado True
     Exit Sub
 fallo:
-    CpuSet R_CORRIENDO, 0
     ErrorInterno "RUN"
+    BucleTerminado False
 End Sub
 
 Public Sub Btn_Pause()
@@ -97,7 +114,7 @@ End Sub
 
 Public Sub Btn_Reset()
     On Error GoTo fallo
-    If Ocupado() Then Exit Sub
+    If Ocupado("Btn_Reset") Then Exit Sub
     Application.ScreenUpdating = False
     CpuReset
     AccesoReiniciar
@@ -114,7 +131,7 @@ End Sub
 '     es EJEMPLO_SEL y el nombre para guardar, CATALOGO_NOMBRE ---
 Public Sub Btn_CatAbrir()
     On Error GoTo fallo
-    If Ocupado() Then Exit Sub
+    If Ocupado("Btn_CatAbrir") Then Exit Sub
     CatalogoAbrir CStr(Sim().Range("EJEMPLO_SEL").Value)
     Exit Sub
 fallo:
@@ -123,7 +140,7 @@ End Sub
 
 Public Sub Btn_CatVerificar()
     On Error GoTo fallo
-    If Ocupado() Then Exit Sub
+    If Ocupado("Btn_CatVerificar") Then Exit Sub
     CatalogoVerificar
     Exit Sub
 fallo:
@@ -132,7 +149,7 @@ End Sub
 
 Public Sub Btn_CatCargar()
     On Error GoTo fallo
-    If Ocupado() Then Exit Sub
+    If Ocupado("Btn_CatCargar") Then Exit Sub
     CatalogoCargar CStr(Sim().Range("EJEMPLO_SEL").Value)
     Exit Sub
 fallo:
@@ -141,7 +158,7 @@ End Sub
 
 Public Sub Btn_CatGuardar()
     On Error GoTo fallo
-    If Ocupado() Then Exit Sub
+    If Ocupado("Btn_CatGuardar") Then Exit Sub
     CatalogoGuardar CStr(Sim().Range("CATALOGO_NOMBRE").Value)
     Exit Sub
 fallo:
@@ -150,7 +167,7 @@ End Sub
 
 Public Sub Btn_Ejemplo()
     On Error GoTo fallo
-    If Ocupado() Then Exit Sub
+    If Ocupado("Btn_Ejemplo") Then Exit Sub
     EjemploCargar CStr(Sim().Range("EJEMPLO_SEL").Value)
     Btn_Load
     Exit Sub
@@ -170,14 +187,57 @@ Private Sub EsperaEntreMicros()
     If Animando() Then Pausa 0.25 Else Pausa 0.04
 End Sub
 
-' Si RUN esta en marcha, se pide la pausa y se ignora el boton pulsado
-Private Function Ocupado() As Boolean
-    If CpuNum(R_CORRIENDO) = 1 Then
-        CpuSet R_PAUSA, 1
-        Estado T("La CPU estaba en marcha: se ha pausado. Vuelve a pulsar el bot~on.")
-        Ocupado = True
+' Si un RUN o un STEP INSTR esta en marcha, pide la pausa y deja el boton
+' pendiente para cuando la CPU se detenga. Una marca de RUN sin bucle vivo
+' se limpia y el boton funciona
+Private Function Ocupado(ByVal boton As String) As Boolean
+    If CpuNum(R_CORRIENDO) <> 1 Then Exit Function
+    If Not mEnMarcha Then
+        CpuSet R_CORRIENDO, 0
+        CpuSet R_PAUSA, 0
+        Exit Function
     End If
+    CpuPedirParada boton
+    Ocupado = True
 End Function
+
+' La CPU corre de verdad: un bucle de RUN o STEP INSTR vivo en esta sesion
+Public Function CpuEnMarcha() As Boolean
+    CpuEnMarcha = mEnMarcha And CpuNum(R_CORRIENDO) = 1
+End Function
+
+' Pide parar el bucle en marcha y deja una macro (con su argumento, para la
+' consola) que se ejecuta en cuanto se detiene
+Public Sub CpuPedirParada(ByVal macro As String, Optional ByVal arg As String = "")
+    CpuSet R_PAUSA, 1
+    mPendiente = macro
+    mPendienteArg = arg
+    Estado T("Deteniendo la CPU al acabar la micro-operaci~on en curso...")
+End Sub
+
+' Fin de un bucle de RUN o STEP INSTR: la CPU queda parada y, si se pulso un
+' boton mientras corria, se ejecuta ahora (no tras un error)
+Private Sub BucleTerminado(ByVal conPendiente As Boolean)
+    Dim m As String, a As String
+    CpuSet R_CORRIENDO, 0
+    mEnMarcha = False
+    m = mPendiente: a = mPendienteArg
+    mPendiente = "": mPendienteArg = ""
+    If Not conPendiente Or Len(m) = 0 Then Exit Sub
+    If Len(a) > 0 Then Application.Run m, a Else Application.Run m
+End Sub
+
+' Pruebas: un bucle de RUN vivo (True) y su final (False), para probar un
+' boton pulsado mientras corre
+Public Sub Test_RunVivo(ByVal vivo As Boolean)
+    If vivo Then
+        CpuSet R_CORRIENDO, 1
+        CpuSet R_PAUSA, 0
+        mEnMarcha = True
+    Else
+        BucleTerminado True
+    End If
+End Sub
 
 Private Sub ErrorInterno(ByVal donde As String)
     Application.ScreenUpdating = True

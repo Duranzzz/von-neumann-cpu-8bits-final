@@ -238,6 +238,7 @@ Public Sub CatalogoElegirFila(ByVal k As Long)
     q = CLng(Val(CStr(Sim().Range("CATALOGO_LISTA").Cells(k, 1).Value)))
     If q < 1 Or q + 1 > UltimaFila(ws) Then Exit Sub
     Elegir CStr(ws.Cells(q + 1, COL_PROG).Value)
+    CpuSet R_ELEGIDO, 1                 ' LOAD (ModInterfaz) cargara este
     Estado T("Programa elegido: ") & CStr(ws.Cells(q + 1, COL_PROG).Value) & T(". Open lo abre en el editor; Load lo carga.")
 End Sub
 

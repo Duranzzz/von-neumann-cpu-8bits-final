@@ -241,7 +241,7 @@ pre.cod .c { color: var(--gris); }
       <li>Bus externo con cuatro carriles, buffers tri-estado y una micro-palabra de 32 señales</li>
       <li>512 B de memoria virtual sobre 256 B de RAM: 16 páginas, 7 marcos paginables</li>
       <li>Cachés L1I, L1D y L2 detrás de la MMU</li>
-      <li>Teclado con cola de 8 B y LCD 8×1, con <code>IN</code> y <code>OUT</code></li>
+      <li>Teclado en pantalla con cola de 8 B y LCD 8×1, con <code>IN</code> y <code>OUT</code></li>
       <li>Catálogo de 8 programas en disco y una consola del sistema</li>
     </ul>
     <div class="panel">
@@ -595,7 +595,7 @@ fin:    STORE [PROD], DX
     <ol class="pasos">
       <li><p>En el catálogo, <b>Programa 2 · Eco del teclado</b> y <b>Load</b></p></li>
       <li><p>Vista <b>E/S</b>: teclado, LCD y consola</p></li>
-      <li><p>Escribir <code>ABCDEFGH</code> en la celda <i>Type</i> y Enter: la cola queda 8 de 8</p></li>
+      <li><p>Pulsar <code>ABCDEFGH</code> en el teclado en pantalla (o escribirlo en <i>Type</i>): la cola queda 8 de 8</p></li>
       <li><p><b>RUN</b>: unos 2 min 12 s</p></li>
     </ol>
     <pre class="cod">        LOAD CX, [CANT]
@@ -621,7 +621,7 @@ espera: IN AX, [KBD]   <span class="c">; 00h si está vacía</span>
     <p><b>Teclado</b>: cola circular de 8 B en <code>E0h</code>–<code>E7h</code>, con cabeza y cola; solo ASCII imprimible.</p>
     <p><b>LCD 8×1</b>: búfer de video <code>E8h</code>–<code>EFh</code>; tras <code>EFh</code> el cursor vuelve a <code>E8h</code>, y <code>ABCDEFGHIJ</code> se ve <code>IJCDEFGH</code>.</p>
   </div>
-  <div class="nota">El bus de direcciones lleva el número de puerto, y el de control activa IO_R o IO_W en lugar de MEM_R o MEM_W. Ocupan 1 byte: el puerto va en el opcode.</div>
+  <div class="nota">El bus de direcciones lleva el número de puerto, y el de control activa IO_R o IO_W en lugar de MEM_R o MEM_W. Ocupan 1 byte: el puerto va en el opcode. El teclado en pantalla (con Caps, Shift y Backspace), la celda Type y TECLA llenan la misma cola.</div>
 </section>
 
 <section class="slide" data-parte="belen" data-quien="Belén" data-seg="50" aria-label="Resultado del Programa 2">
@@ -648,7 +648,7 @@ espera: IN AX, [KBD]   <span class="c">; 00h si está vacía</span>
   <h2>Cómo sabemos que funciona</h2>
   <div class="rejilla dos-a">
     <div>
-      <p><code>Verificar.ps1</code> genera el libro desde las fuentes y lo prueba en 36 secciones: <b>470 comprobaciones correctas y 0 fallidas</b> en la ejecución del 25 de octubre de 2026 (28 minutos).</p>
+      <p><code>Verificar.ps1</code> genera el libro desde las fuentes y lo prueba en 37 secciones: <b>491 comprobaciones correctas y 0 fallidas</b> en la ejecución del 26 de octubre de 2026 (29 minutos).</p>
       <p class="bajo" style="margin-top:24px">Los programas 1, 2 y 3 se cargan desde el catálogo y se comparan con estos mismos resultados, sin ninguna infracción de las reglas de los buses.</p>
       
       <p class="bajo" style="margin-top:24px">Tiempos de RUN medidos ese día con un Excel que dibuja el mapa, como en la demo.</p>

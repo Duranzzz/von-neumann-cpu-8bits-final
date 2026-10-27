@@ -52,6 +52,7 @@ Public Const R_SEL As Long = 33        ' direccion en el Selector
 ' controles de la hoja (velocidad y "Animar datos")
 Public Const R_CX As Long = 34
 Public Const R_DX As Long = 35
+Public Const R_ELEGIDO As Long = 36    ' 1 si se acaba de elegir un programa del catalogo: LOAD lo carga
 
 ' =====================================================================
 '  ESTADO

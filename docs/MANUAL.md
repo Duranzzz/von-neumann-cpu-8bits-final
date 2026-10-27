@@ -224,7 +224,7 @@ Pulsa **LOAD** y después **RUN**: al llegar a `HLT`, `RES` (`082h`) vale 8.
 
 | Mando | Qué hace |
 |---|---|
-| **LOAD** | Ensambla el editor y carga el programa en las **páginas virtuales** del swap. Registros y PC a 0, RAM a `00h`, todas las páginas fuera de la RAM, cachés vacías y contadores a 0, cola y LCD vacíos. La primera búsqueda provocará un fallo de página. |
+| **LOAD** | Ensambla el editor y carga el programa en las **páginas virtuales** del swap. Si acabas de elegir otro programa en el catálogo y no has tocado el editor después, carga ese, como el **Load** del catálogo. Registros y PC a 0, RAM a `00h`, todas las páginas fuera de la RAM, cachés vacías y contadores a 0, cola y LCD vacíos. La primera búsqueda provocará un fallo de página. |
 | **STEP** | Una **micro-operación** (un ciclo de reloj). |
 | **STEP INSTR** | Termina la instrucción en curso. |
 | **RUN ▶** | Ejecuta hasta `HLT` (o PAUSE). Si pasa de 20 000 ciclos se detiene y avisa de un posible bucle infinito. |
@@ -239,7 +239,9 @@ Pulsa **LOAD** y después **RUN**: al llegar a `HLT`, `RES` (`082h`) vale 8.
   así que repetir tras RESET no da necesariamente los mismos resultados ni
   los mismos contadores. Para repetir exactamente, usa **LOAD**.
 - **Mientras RUN está en marcha**, pulsar otro botón no lo interrumpe a medias:
-  el simulador pide la pausa y avisa de que vuelvas a pulsarlo.
+  el simulador detiene la CPU al acabar la micro-operación en curso y después
+  hace lo que pide el botón, sin que haga falta pulsarlo otra vez. Las órdenes
+  de la consola que cambian la CPU o el editor esperan igual.
 - **Duración orientativa de RUN** sin animación y a velocidad 10, medida en
   el equipo de pruebas: unos 0,2 s por micro-operación. El ejemplo 1
   (470 ciclos) tarda menos de 2 minutos; el 5 (1129 ciclos), unos 4,5.
