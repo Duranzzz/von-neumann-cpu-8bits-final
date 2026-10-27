@@ -156,9 +156,9 @@ explains every control in more detail.
   as close as it fits, up to Excel's 400 %. On a 1360×768 monitor with Excel
   maximized and the ribbon shown it opened at 130 %: hexadecimal and decimal
   read at about 12 pt, and binary and mnemonic, in two lines per cell, at
-  about 6 pt, small but readable. The other views are unchanged (on that
-  monitor, Todo 35 %, CPU 65 %, Disco 51 % and E/S 74 %); other screens give
-  other zooms.
+  about 6 pt, small but readable. The other views stay below 100 % (on that
+  monitor, Todo 35 %, CPU 65 %, Disco 51 % and E/S 65 %, which reaches down
+  to the on-screen keyboard); other screens give other zooms.
 - With **Seguir la acción** ticked, the map scrolls by itself to the path
   that lights up, without changing the zoom.
 - To read the small text of a panel, zoom Excel in on that area; the sheet
@@ -169,8 +169,10 @@ explains every control in more detail.
 - **Catalog** (disk): **Open** copies the program to the editor, **Verify**
   assembles it without loading it, **Load** loads it into the virtual pages
   and **Save as** stores the editor as a user program.
-- **Keyboard:** type into the *Type* cell and press Enter; each character
-  enters the 8-byte queue (`E0h`–`E7h`) that `IN` reads.
+- **Keyboard:** type into the *Type* cell and press Enter, or click the
+  **on-screen keyboard** (below the LCD and the console: letters, digits,
+  `,` `.` `-` and **Space**, with **Caps**, **Shift** and **Backspace**);
+  each character enters the 8-byte queue (`E0h`–`E7h`) that `IN` reads.
 - **8×1 LCD:** shows the `E8h`–`EFh` video buffer written by `OUT`.
 - **System console** (next to the keyboard): Spanish commands with English
   aliases to load, run and inspect the state
@@ -627,6 +629,26 @@ into the panel enters as its ASCII code. The **head** (H) is the next byte
 `IN` will read and the **tail** (T) is where the next key goes. Only
 printable ASCII (`20h`–`7Eh`) is accepted; with the queue full (8 of 8) the
 key is visibly rejected. With an empty queue, `IN` returns `00h`.
+
+**On-screen keyboard.** Below the LCD and the console, 43 keys laid out like
+a Latin American keyboard, without the keys that are not ASCII: `1`–`0` and
+**Backspace**, `Q`–`P`, **Caps** and `A`–`L`, **Shift**, `Z`–`M` and `,` `.`
+`-`, and a centred **Space**. Each click puts one byte into the queue, its key's
+(`A` = `41h`, `a` = `61h`, `0` = `30h`, space = `20h`).
+
+- **Caps** switches between upper case, as the workbook comes, and lower
+  case.
+- **Shift** applies to the next key and then releases itself: it gives
+  `! " # $ % & / ( ) =` on `1`–`0`, `; : _` on `, . -` and the letter in the
+  other case.
+- **Backspace** deletes the last key still in the queue, the one `IN` has
+  not read yet: the queue steps back and that byte returns to `00h`. With an
+  empty queue it warns and deletes nothing.
+- The labels show what each key will give, and Caps and Shift turn green
+  while active. LOAD and RESET do not change them.
+
+It goes through the same routine as the *Type* cell and the `TECLA` command
+(`TecladoEncolar`), so with the queue full the key is rejected the same way.
 
 **8×1 LCD.** Shows the `E8h`–`EFh` video buffer, like the data memory of an
 HD44780. Each byte the latch takes goes to the cursor position, which

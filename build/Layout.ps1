@@ -11,7 +11,8 @@
 #    - Arriba: el disco (catálogo y swap) junto al editor, la MMU con la
 #      tabla de marcos, la CPU y la traza (log y narración).
 #    - En medio: el bus externo de lado a lado.
-#    - Abajo, colgando del bus: RAM, cachés y E/S (teclado, LCD y consola).
+#    - Abajo, colgando del bus: RAM, cachés y E/S (teclado, LCD, consola y,
+#      debajo de todo, el teclado en pantalla).
 #    La jerarquía se lee hacia la izquierda: L1 -> L2 -> RAM -> swap.
 #
 #  ZONAS       fondo de cada subsistema (relleno de celdas + contorno)
@@ -78,7 +79,7 @@ $Global:Cabecera = @{
 $Global:GRID_X = 30
 $Global:GRID_Y = 20
 $Global:LAM_W = 2970     # 99 columnas del mapa
-$Global:LAM_H = 1300     # 65 filas del mapa
+$Global:LAM_H = 1440     # 72 filas del mapa (la zona de E/S baja hasta el final)
 
 # --- zonas (alineadas a la rejilla; el fondo es relleno de celdas) -------
 #   tc = color del título; tx = dónde empieza (si no, en x); grosor = del contorno
@@ -90,7 +91,7 @@ $Global:Zonas = @(
     @{ n = 'ZONA_BUS';   x = 630;  y = 600; w = 2340; h = 120;  fill = $PAL.BUSX_FILL;  line = $PAL.BUSX_LINE;  titulo = ''; tc = '404040' }
     @{ n = 'ZONA_RAM';   x = 660;  y = 740; w = 840;  h = 560;  fill = $PAL.RAM_FILL;   line = $PAL.MEM_LINE;   titulo = 'Main memory (RAM)'; tc = '8C4526' }
     @{ n = 'ZONA_CACHE'; x = 1530; y = 740; w = 480;  h = 560;  fill = $PAL.CACHE_FILL; line = $PAL.CACHE_LINE; titulo = 'Cache hierarchy'; tc = '7F6000' }
-    @{ n = 'ZONA_ES';    x = 2040; y = 740; w = 930;  h = 560;  fill = $PAL.IO_FILL;    line = $PAL.IO_LINE;    titulo = 'Input / Output'; tc = '3F6B2A'; tx = 2120 }
+    @{ n = 'ZONA_ES';    x = 2040; y = 740; w = 930;  h = 700;  fill = $PAL.IO_FILL;    line = $PAL.IO_LINE;    titulo = 'Input / Output'; tc = '3F6B2A'; tx = 2120 }   # T51: 7 filas más para el teclado en pantalla
 )
 
 # --- unidades dentro de la CPU (formas con relleno, encima de la zona) ---
@@ -151,11 +152,12 @@ $Global:TriNota = @{ n = 'LBL_TRI_NOTA'; x = 1161; y = 540; w = 320; h = 32
 #   col/fila = esquina en la rejilla del mapa; cols/filas = tamaño
 $Global:PanelesCeldas = @(
     @{ n = 'CELDAS_LOG';       col = 81; fila = 1;  cols = 17; filas = 19 }   # título + 18 líneas
-    @{ n = 'CELDAS_MATRIZ';    col = 32; fila = 38; cols = 18; filas = 20 }   # título, cabecera, 16 filas, leyenda, nota
+    @{ n = 'CELDAS_MATRIZ';    col = 32; fila = 38; cols = 18; filas = 21 }   # título, cabecera, 16 filas, leyenda y nota (2 filas)
     @{ n = 'CELDAS_INSPECTOR'; col = 32; fila = 59; cols = 17; filas = 6 }    # título + 5 filas
     @{ n = 'CELDAS_KBD';       col = 70; fila = 39; cols = 13; filas = 10 }   # teclado (T25): entrada, cola E0h–E7h, punteros, En_KBD y aviso
     @{ n = 'CELDAS_CONSOLA';   col = 84; fila = 39; cols = 14; filas = 22 }   # consola (T44): título, 19 líneas, entrada con Send y pista
     @{ n = 'CELDAS_LCD';       col = 70; fila = 51; cols = 13; filas = 10 }   # LCD (T26): pantalla y Ld_LCD, búfer E8h–EFh y cursor, latch, última escritura y leyenda
+    @{ n = 'CELDAS_TECLADO';   col = 70; fila = 62; cols = 28; filas = 9 }    # teclado en pantalla (T51): título y 5 filas de teclas bajo el LCD y la consola
     @{ n = 'CELDAS_L1I';       col = 52; fila = 39; cols = 14; filas = 4 }    # caché L1I (T24): título, cabecera, 1 línea y último acceso
     @{ n = 'CELDAS_L1D';       col = 52; fila = 44; cols = 14; filas = 4 }    # caché L1D (T24): lo mismo
     @{ n = 'CELDAS_L2';        col = 52; fila = 49; cols = 14; filas = 10 }   # caché L2 (T24): título, cabecera, 4 líneas, último acceso, RAM y leyenda
@@ -170,16 +172,41 @@ function Global:RectCeldas($p) {
     return @{ x = $p.col * $Global:GRID_X; y = $p.fila * $Global:GRID_Y; w = $p.cols * $Global:GRID_X; h = $p.filas * $Global:GRID_Y }
 }
 
+# --- teclado en pantalla (T51), en CELDAS_TECLADO -------------------------
+#   Cada tecla es una forma KEY_<nombre> con la macro Btn_Tecla de ModES.
+#   KEY_A-KEY_Z, KEY_0-KEY_9, KEY_COMMA, KEY_PERIOD, KEY_MINUS y KEY_SPACE
+#   encolan su carácter como una tecla física; KEY_BACK borra la última
+#   tecla de la cola, y KEY_CAPS (mayúsculas o minúsculas) y KEY_SHIFT
+#   (segundo carácter de la tecla siguiente) no encolan nada. Distribución de un teclado latinoamericano sin las teclas
+#   que no son ASCII: cada fila empieza en x0 (en teclas, u) y una tecla es
+#   su carácter o @{ n; t; w } (nombre, rótulo y ancho en u). Espacio, de
+#   «espacio» u, va centrado bajo el teclado, y el teclado, en el panel,
+#   bajo su título. u = paso de tecla, ancho y alto de una tecla normal y
+#   paso de fila, en puntos de la hoja
+$Global:TecladoPantalla = @{
+    filas = @(
+        @{ x0 = 1;   teclas = @('1', '2', '3', '4', '5', '6', '7', '8', '9', '0', @{ n = 'BACK'; t = 'Backspace'; w = 2 }) }
+        @{ x0 = 1.5; teclas = @('Q', 'W', 'E', 'R', 'T', 'Y', 'U', 'I', 'O', 'P') }
+        @{ x0 = 0;   teclas = @(@{ n = 'CAPS'; t = 'Caps'; w = 1.75 }, 'A', 'S', 'D', 'F', 'G', 'H', 'J', 'K', 'L') }
+        @{ x0 = 0;   teclas = @(@{ n = 'SHIFT'; t = 'Shift'; w = 2.25 }, 'Z', 'X', 'C', 'V', 'B', 'N', 'M',
+                                @{ n = 'COMMA'; t = ',' }, @{ n = 'PERIOD'; t = '.' }, @{ n = 'MINUS'; t = '-' }) }
+    )
+    espacio = 6
+    u = 40; ancho = 36; alto = 22; paso = 25.2
+    titulo = 'On-screen keyboard · each click puts one ASCII byte in the queue'
+    pista = 'Caps: upper or lower case · Shift: second character of the next key'
+}
+
 # --- vistas de navegación (botones de la cabecera) ------------------------
 #   rangos de la rejilla del mapa: columnas c0..c1 y filas f0..f1;
 #   macro = procedimiento de ModVista que llama el botón; hojaEntera = desde A1, con
 #   los mandos y el editor
 $Global:Vistas = @(
-    @{ n = 'VISTA_TODO';    t = 'Todo';    c0 = 0;  c1 = 98; f0 = 0;  f1 = 64; macro = 'Btn_VistaTodo'; hojaEntera = $true }
+    @{ n = 'VISTA_TODO';    t = 'Todo';    c0 = 0;  c1 = 98; f0 = 0;  f1 = 71; macro = 'Btn_VistaTodo'; hojaEntera = $true }
     @{ n = 'VISTA_CPU';     t = 'CPU';     c0 = 37; c1 = 98; f0 = 0;  f1 = 35; macro = 'Btn_VistaCPU' }
     @{ n = 'VISTA_MEMORIA'; t = 'Memoria'; c0 = 32; c1 = 49; f0 = 37; f1 = 57; macro = 'Btn_VistaMemoria' }   # T49: solo la matriz (CELDAS_MATRIZ y una fila encima)
     @{ n = 'VISTA_DISCO';   t = 'Disco';   c0 = 0;  c1 = 35; f0 = 0;  f1 = 52; macro = 'Btn_VistaDisco' }
-    @{ n = 'VISTA_ES';      t = 'E/S';     c0 = 66; c1 = 98; f0 = 28; f1 = 64; macro = 'Btn_VistaES' }
+    @{ n = 'VISTA_ES';      t = 'E/S';     c0 = 66; c1 = 98; f0 = 30; f1 = 71; macro = 'Btn_VistaES' }   # T51: del bus externo al teclado en pantalla
 )
 
 # --- bus externo -----------------------------------------------------------
@@ -361,6 +388,7 @@ $Global:Conexiones = [ordered]@{
     C_LCD_A = @(2060, $Y_DIR);      C_LCD_D = @(2072, $Y_DATW);    C_LCD_C = @(2084, $Y_CTL)
     C_L2_OUT = @(1980, 1080);       C_L2_L1I = @(1982, 820);       C_L2_L1D = @(1982, 920)
     C_CONS_KBD = @(2492, 880);      C_CAT_EDIT = @(4, 190);        C_ENS_SWAP = @(58, 420)
+    C_TECLADO_KBD = @(2492, 935)
 }
 
 # Guías: el camino de cada flujo que la tarea dueña convertirá en aristas
@@ -377,13 +405,19 @@ $Global:Guias = @(
     @{ n = 'G_CACHE_C';   tipo = 'ctrl';  punta = 'fin';   pts = @(@(1780, $Y_CTL), @(1780, 742)) }
     @{ n = 'G_L2_L1I';    tipo = 'dat';   punta = 'fin';   pts = @(@(1980, 1080), @(1995, 1080), @(1995, 820), @(1982, 820)) }
     @{ n = 'G_L2_L1D';    tipo = 'dat';   punta = 'fin';   pts = @(@(1995, 920), @(1982, 920)) }
-    @{ n = 'G_KBD_A';     tipo = 'dir';   punta = 'fin';   pts = @(@(2280, $Y_DIR), @(2280, 778)) }
-    @{ n = 'G_KBD_D';     tipo = 'dat';   punta = 'ambas'; pts = @(@(2320, $Y_DATR), @(2320, 778)) }
-    @{ n = 'G_KBD_C';     tipo = 'ctrl';  punta = 'fin';   pts = @(@(2360, $Y_CTL), @(2360, 778)) }
+    # 766: el borde de la fila 39 en la hoja (filas de 15,75 pt); las puntas
+    # quedan encima del título del teclado, sin taparlo
+    @{ n = 'G_KBD_A';     tipo = 'dir';   punta = 'fin';   pts = @(@(2280, $Y_DIR), @(2280, 766)) }
+    @{ n = 'G_KBD_D';     tipo = 'dat';   punta = 'ambas'; pts = @(@(2320, $Y_DATR), @(2320, 766)) }
+    @{ n = 'G_KBD_C';     tipo = 'ctrl';  punta = 'fin';   pts = @(@(2360, $Y_CTL), @(2360, 766)) }
     @{ n = 'G_LCD_A';     tipo = 'dir';   punta = 'fin';   pts = @(@(2060, $Y_DIR), @(2060, 1140), @(2098, 1140)) }
     @{ n = 'G_LCD_D';     tipo = 'dat';   punta = 'fin';   pts = @(@(2072, $Y_DATW), @(2072, 1100), @(2098, 1100)) }
     @{ n = 'G_LCD_C';     tipo = 'ctrl';  punta = 'fin';   pts = @(@(2084, $Y_CTL), @(2084, 1060), @(2098, 1060)) }
     @{ n = 'G_CONS_KBD';  tipo = 'flujo'; punta = 'fin';   pts = @(@(2518, 880), @(2492, 880)) }
+    # teclado en pantalla -> cola (T51): sube por el pasillo entre el LCD y la
+    # consola. 1220 es el borde de la fila 62 en la hoja, cuyas filas miden
+    # 15,75 pt y no 16: así la flecha sale del borde del panel, no de su título
+    @{ n = 'G_TECLADO_KBD'; tipo = 'flujo'; punta = 'fin'; pts = @(@(2505, 1220), @(2505, 935), @(2492, 935)) }
     @{ n = 'G_CAT_EDIT';  tipo = 'flujo'; punta = 'fin';   pts = @(@(58, 190), @(4, 190)) }
     @{ n = 'G_ENS_SWAP';  tipo = 'flujo'; punta = 'fin';   pts = @(@(4, 420), @(58, 420)) }
 )
@@ -407,6 +441,8 @@ $Global:Flujos = @(
        puntos = @('C_MDR_DATW', 'C_LCD_A', 'C_LCD_C', 'C_LCD_D') }
     @{ n = 'Console typing';      ruta = 'console → keyboard queue'; tareas = 'T44'
        puntos = @('C_CONS_KBD') }
+    @{ n = 'On-screen keyboard';  ruta = 'on-screen keys → keyboard queue'; tareas = 'T51'
+       puntos = @('C_TECLADO_KBD') }
     @{ n = 'Control word';        ruta = 'control unit → control lines MEM_R, MEM_W, IO_R, IO_W, CLK'; tareas = 'T12, T14'
        puntos = @('C_CW_CTL', 'C_RAM_CTL', 'C_CACHE_C', 'C_KBD_C', 'C_LCD_C') }
 )

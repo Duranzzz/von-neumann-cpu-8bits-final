@@ -438,4 +438,5 @@ Public Sub EjemploCargar(ByVal titulo As String)
     Next r
     Application.EnableEvents = True
     EditorColorearTodo
+    CpuSet R_ELEGIDO, 0                 ' el editor ya tiene un programa del catalogo
 End Sub

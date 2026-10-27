@@ -477,7 +477,9 @@ try {
     $cab2 = Celda ($c0 + 17) ($f0 + 1); $cab2.Font.Bold = $true; $cab2.HorizontalAlignment = -4108
     $cab2.Interior.Color = (Hex2Rgb '1F3864'); $cab2.Font.Color = (Hex2Rgb 'FFFFFF')
     [void]$wb.Names.Add('MEM_MARCOS', "='Simulador'!" + (RangoMapa ($c0 + 17) ($f0 + 2) ($c0 + 17) ($f0 + 17)).Address(), $false)
-    $nota = Celda $c0 ($f0 + 19)
+    # la nota, en las dos filas bajo la leyenda y a lo ancho de la matriz: en
+    # una sola celda se salía hasta la zona de las cachés
+    $nota = RangoMapa $c0 ($f0 + 19) ($c0 + 17) ($f0 + 20); $nota.Merge(); $nota.WrapText = $true; $nota.VerticalAlignment = -4160
     $nota.Value2 = 'Borde azul grueso = celda a la que apunta el PC. Puedes escribir un byte en cualquier celda (hex, #123 decimal, 00101010b binario). Los botones del inspector cambian el formato de toda la matriz.'
     $nota.Font.Size = 8; $nota.Font.Italic = $true; $nota.Font.Color = (Hex2Rgb '595959')
 
@@ -625,6 +627,43 @@ try {
     $r.Value2 = 'Enter or Send runs the command · green ok · cyan info · amber warning · red error'
     $hc = $wb.Worksheets.Item('_Consola')
     Set-Valor $hc.Range('A1') 'texto'; Set-Valor $hc.Range('B1') 'tipo'; $hc.Range('D1').Value2 = 0
+
+    # --- teclado en pantalla (T51), bajo el LCD y la consola: título con su
+    #     pista y las 43 teclas de Layout (TecladoPantalla), centradas en las
+    #     filas de debajo (TECLADO_PANEL = el panel entero). Cada tecla es la
+    #     forma KEY_<nombre> con la macro Btn_Tecla (ModES); se colocan sobre
+    #     las celdas, como los botones del catálogo. Los rótulos de Caps y
+    #     Shift los pinta TecladoRotular al terminar ---
+    $p = $pc['CELDAS_TECLADO']; $c0 = $p.col; $f0 = $p.fila; $c1 = $c0 + $p.cols - 1; $tp = $TecladoPantalla
+    $r = RangoMapa $c0 $f0 ($c1 - 12) $f0; $r.Merge(); $r.Value2 = $tp.titulo
+    $r.Font.Size = 10.5; $r.Font.Bold = $true; $r.Font.Color = (Hex2Rgb '3F6B2A')
+    $r = RangoMapa ($c1 - 11) $f0 $c1 $f0; $r.Merge(); $r.Value2 = $tp.pista; $r.HorizontalAlignment = -4152
+    $r.Font.Size = 7.5; $r.Font.Italic = $true; $r.Font.Color = (Hex2Rgb '595959'); $r.ShrinkToFit = $true
+    $bb = (RangoMapa $c0 $f0 $c1 $f0).Borders.Item(9); $bb.LineStyle = 1; $bb.Weight = -4138; $bb.Color = (Hex2Rgb '3F6B2A')
+    [void]$wb.Names.Add('TECLADO_PANEL', "='Simulador'!" + (RangoMapa $c0 $f0 $c1 ($f0 + $p.filas - 1)).Address(), $false)
+    $zt = RangoMapa $c0 ($f0 + 1) $c1 ($f0 + $p.filas - 1)
+    $u = [double]$tp.u; $hueco = $u - $tp.ancho
+    # cada tecla con su x y su ancho en u y su fila; Espacio, centrado bajo
+    # todas las demás
+    $teclasPantalla = @()
+    for ($i = 0; $i -lt $tp.filas.Count; $i++) {
+        $xt = [double]$tp.filas[$i].x0
+        foreach ($tk in $tp.filas[$i].teclas) {
+            if ($tk -is [string]) { $tk = @{ n = $tk; t = $tk } }
+            $wt = if ($tk.w) { [double]$tk.w } else { 1.0 }
+            $teclasPantalla += @{ n = $tk.n; t = $tk.t; x = $xt; w = $wt; fila = $i }
+            $xt += $wt
+        }
+    }
+    $extension = ($teclasPantalla | ForEach-Object { $_.x + $_.w } | Measure-Object -Maximum).Maximum
+    $teclasPantalla += @{ n = 'SPACE'; t = 'Space'; x = ($extension - $tp.espacio) / 2; w = [double]$tp.espacio; fila = $tp.filas.Count }
+    $x0 = [double]$zt.Left + ([double]$zt.Width - ($extension * $u - $hueco)) / 2
+    $y0 = [double]$zt.Top + ([double]$zt.Height - ($tp.filas.Count * $tp.paso + $tp.alto)) / 2
+    foreach ($tk in $teclasPantalla) {
+        $sh = Nueva-Caja $ws ('KEY_' + $tk.n) ($x0 + $tk.x * $u) ($y0 + $tk.fila * $tp.paso) ($tk.w * $u - $hueco) $tp.alto 'FFFFFF' '7F9F6A' 0.75 5
+        Set-Texto $sh $tk.t 11 $true '1E2D12' 2
+        $sh.OnAction = 'Btn_Tecla'
+    }
 
     # --- cachés (T24), en su zona: L1I, L1D y L2 como tablas TAG | DATA.
     #     Fila 0: nombre, indicador HIT/MISS (CACHE_<nivel>_IND) y contadores
@@ -1040,7 +1079,10 @@ try {
     $sh.Line.ForeColor.RGB = (Hex2Rgb '404040'); $sh.Line.Weight = 1
     $sh.Line.EndArrowheadStyle = 3; $sh.Line.EndArrowheadLength = 1; $sh.Line.EndArrowheadWidth = 1
     $pcw = $PanelControl
-    [void](Nueva-Caja $ws $pcw.n (PX $pcw.x) (PY $pcw.y) (PL $pcw.w) (PL $pcw.h) 'FFFFFF' $PAL.BUS_CTRL 0.75 5)
+    $sh = Nueva-Caja $ws $pcw.n (PX $pcw.x) (PY $pcw.y) (PL $pcw.w) (PL $pcw.h) 'FFFFFF' $PAL.BUS_CTRL 0.75 5
+    # esquinas casi rectas (radio de unos 4 pt): con el redondeo por defecto,
+    # de unos 23 pt, el título y la leyenda pisaban el borde
+    $sh.Adjustments.Item(1) = 0.03
     $cwBits = $ControlBits
     for ($k = 0; $k -lt $ControlNombres.Count; $k++) {
         $bx = $cwBits.x + ($k % $cwBits.porFila) * ($cwBits.w + $cwBits.sepX)
@@ -1118,7 +1160,7 @@ try {
     $cpu = $wb.Worksheets.Item('_CPU')
     $nombresCpu = @('PC', 'IR_OP', 'IR_ARG', 'MAR', 'MDR', 'AX', 'BX', 'REN1', 'REN2', 'ALU', 'ZF', 'CF', 'SF', 'OF',
         'FASE', 'MICRO', 'NMICRO', 'CICLOS', 'INSTR', 'HALT', 'CORRIENDO', 'PAUSA', 'VELOCIDAD', 'ANIMAR',
-        'SALTO', 'PROG_OK', 'LOG_N', 'PC_INSTR', 'ULT_MEM', 'ULT_MEM_T', 'ULT_PC', 'ULT_LINEA', 'SEL', 'CX', 'DX')
+        'SALTO', 'PROG_OK', 'LOG_N', 'PC_INSTR', 'ULT_MEM', 'ULT_MEM_T', 'ULT_PC', 'ULT_LINEA', 'SEL', 'CX', 'DX', 'ELEGIDO')
     for ($k = 0; $k -lt $nombresCpu.Count; $k++) {
         Set-Valor $cpu.Cells(($k + 1), 1) $nombresCpu[$k]
         Set-Valor $cpu.Cells(($k + 1), 2) ([double]0)
@@ -1134,13 +1176,15 @@ try {
 
     # E/S (T25): registros de los dispositivos; del teclado, B1 cabeza,
     # B2 cola, B3 bytes en la cola y B4 En_KBD; del LCD (T26), B5 cursor y
-    # B6 Ld_LCD
+    # B6 Ld_LCD; del teclado en pantalla (T51), B7 Caps (1 = mayúsculas, al
+    # empezar) y B8 Shift
     $hojaES = $wb.Worksheets.Item('_ES')
-    $regsES = @('KBD_CABEZA', 'KBD_COLA', 'KBD_N', 'EN_KBD', 'LCD_CURSOR', 'LD_LCD')
+    $regsES = @('KBD_CABEZA', 'KBD_COLA', 'KBD_N', 'EN_KBD', 'LCD_CURSOR', 'LD_LCD', 'KBD_CAPS', 'KBD_SHIFT')
     for ($k = 0; $k -lt $regsES.Count; $k++) {
         Set-Valor $hojaES.Cells(($k + 1), 1) $regsES[$k]
         Set-Valor $hojaES.Cells(($k + 1), 2) ([double]0)
     }
+    Set-Valor $hojaES.Cells(7, 2) ([double]1)
 
     # caché (T23): filas 1-6 = L1I, L1D y las 4 líneas de L2 (B = V,
     # C = etiqueta, D = último uso, E:L = 8 bytes); 8-10 = aciertos y fallos
@@ -1402,6 +1446,7 @@ try {
     $res = $xl.Run('Ui_Inicializar')
     Write-Host "Inicializacion: $res"
     [void]$xl.Run('ConsolaReiniciar')     # consola del sistema vacía con su saludo (T44)
+    [void]$xl.Run('TecladoRotular')       # teclado en pantalla: rótulos y Caps encendida (T51)
     $wb.Save()
     $wb.Close($false)
     Write-Host "OK -> $Salida"

@@ -69,7 +69,7 @@ The **Simulador** sheet is a large, flat map with no frozen panes.
 | **External bus** | Middle band | Virtual address, address, data and control lanes, each with its value. |
 | **RAM** | Bottom left | The 256-byte **matrix** (8 frames of 32 B) and the cell **inspector**. |
 | **Caches** | Bottom centre | The **L1I**, **L1D** and **L2** panels and the traffic with the RAM. |
-| **Input / Output** | Bottom right | **Keyboard** (8-byte queue), **LCD 8×1** and **system console**. |
+| **Input / Output** | Bottom right | **Keyboard** (8-byte queue), **LCD 8×1**, **system console** and, below them, the **on-screen keyboard**. |
 
 ---
 
@@ -86,7 +86,7 @@ from one computer to another.
 | **CPU** | The CPU and the trace (log, narration and legend) | 65 % |
 | **Memoria** | **Only the RAM matrix**, to read its bytes | 130 % |
 | **Disco** | Catalog, swap, frame table and MMU | 51 % |
-| **E/S** | Keyboard, LCD and console | 74 % |
+| **E/S** | Keyboard, LCD, console and on-screen keyboard | 65 % |
 
 \* On a 1360×768 monitor with Excel maximized and the ribbon shown. Other
 screens give other zooms: the Memoria view brings the matrix as close as it
@@ -226,7 +226,7 @@ Press **LOAD** and then **RUN**: at `HLT`, `RES` (`082h`) holds 8.
 
 | Control | What it does |
 |---|---|
-| **LOAD** | Assembles the editor and loads the program into the swap's **virtual pages**. Registers and PC at 0, RAM at `00h`, every page out of RAM, caches empty and counters at 0, keyboard queue and LCD empty. The first fetch will cause a page fault. |
+| **LOAD** | Assembles the editor and loads the program into the swap's **virtual pages**. If you have just chosen another program in the catalog and have not edited the editor since, it loads that one, like the catalog's **Load**. Registers and PC at 0, RAM at `00h`, every page out of RAM, caches empty and counters at 0, keyboard queue and LCD empty. The first fetch will cause a page fault. |
 | **STEP** | One **micro-operation** (one clock cycle). |
 | **STEP INSTR** | Finishes the current instruction. |
 | **RUN ▶** | Runs until `HLT` (or PAUSE). Past 20,000 cycles it stops and warns of a possible infinite loop. |
@@ -241,7 +241,9 @@ Press **LOAD** and then **RUN**: at `HLT`, `RES` (`082h`) holds 8.
   RESET does not necessarily give the same results or counters. To repeat
   exactly, use **LOAD**.
 - **While RUN is going**, pressing another button does not cut it halfway:
-  the simulator requests the pause and asks you to press the button again.
+  the simulator stops the CPU after the current micro-operation and then does
+  what the button asks, with no need to press it again. Console commands that
+  change the CPU or the editor wait the same way.
 - **Indicative RUN duration** without animation at speed 10, measured on the
   test computer: about 0.2 s per micro-operation. Example 1 (470 cycles)
   takes under 2 minutes; example 5 (1,129 cycles), about 4.5.
@@ -288,8 +290,9 @@ to `A: DB 30` in the editor and press **LOAD**. The ninth addition passes
 255: `AX = 1`, `CX = 8`, `DX = 14`; `PROD = 14`, `DESB = 1`, `CF = 1`.
 
 **Program 2:** load the program, type `ABCDEFGH` in the keyboard's *Type*
-cell (Enter) and press RUN: the LCD shows `ABCDEFGH` and the program reaches
-`HLT`. With 9 keys (change `CANT: DB 8` to `CANT: DB 9` and press LOAD):
+cell (Enter) or click those keys on the on-screen keyboard, and press RUN:
+the LCD shows `ABCDEFGH` and the program reaches `HLT`. With 9 keys (change
+`CANT: DB 8` to `CANT: DB 9` and press LOAD):
 
 1. Type `ABCDEFGHI`: 8 go in and the ninth is **visibly rejected**
    (`Queue full (8 of 8): key 'I' rejected`), because the queue only has
@@ -434,6 +437,27 @@ the I/O frame (`E0h`–`FFh`) bypasses them. LOAD and RESET empty them.
    are accepted.
 4. During `IN`, **En_KBD** lights up: the keyboard drives the queue head onto
    the data bus. With an empty queue, `IN` returns `00h`.
+
+**On-screen keyboard** (*On-screen keyboard*, below the LCD and the console):
+
+- A click on a key puts its byte into the queue, just like typing it in
+  *Type* (`A` = `41h`, `a` = `61h`, `0` = `30h`, **Space** = `20h`). The
+  panel's arrow leads up to the queue.
+- **Caps** switches between upper case (as the workbook comes) and lower
+  case.
+- **Shift** applies to the next key and then releases itself: `1`–`0` give
+  `! " # $ % & / ( ) =`, `, . -` give `; : _` and letters come out in the
+  other case. Press it again to cancel it.
+- **Backspace** deletes the last key still in the queue (the one `IN` has
+  not read yet); with an empty queue it warns
+  `Nothing to delete: the queue is empty`.
+- The labels show what each key will give; Caps and Shift turn green while
+  active. LOAD and RESET do not change them.
+- With the queue full, the key is rejected the same way: the same message,
+  flash and beep.
+- There are no accents, `ñ` or other symbols (they are not ASCII or not on
+  the keyboard): for other ASCII characters, use the *Type* cell or the
+  console's `TECLA` command.
 
 **LCD 8×1** (*LCD 8×1 · video buffer in RAM (E8h–EFh)*):
 
@@ -585,8 +609,9 @@ repeat. Compare with the table in section 6.
    RUN. Compare FIFO and LRU with the table in section 6.
 4. **Caches:** during program 3, the view with the L1I, L1D and L2 panels
    (HIT/MISS, rates and lines travelling).
-5. **I/O:** load program 2, type in *Type* and press RUN; show the queue in
-   `E0h`–`E7h` and the LCD. Try the rejected ninth key.
+5. **I/O:** load program 2, type in *Type* (or click the keys of the
+   on-screen keyboard) and press RUN; show the queue in `E0h`–`E7h` and the
+   LCD. Try the rejected ninth key.
 6. **Matrix:** **Memoria** view and the four formats; edit a byte and run it.
 7. **Console:** `AYUDA`, `PAGINAS`, `CACHE` and `TECLA` as a summary.
 
