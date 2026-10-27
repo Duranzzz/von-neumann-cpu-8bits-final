@@ -226,7 +226,7 @@ Press **LOAD** and then **RUN**: at `HLT`, `RES` (`082h`) holds 8.
 
 | Control | What it does |
 |---|---|
-| **LOAD** | Assembles the editor and loads the program into the swap's **virtual pages**. Registers and PC at 0, RAM at `00h`, every page out of RAM, caches empty and counters at 0, keyboard queue and LCD empty. The first fetch will cause a page fault. |
+| **LOAD** | Assembles the editor and loads the program into the swap's **virtual pages**. If you have just chosen another program in the catalog and have not edited the editor since, it loads that one, like the catalog's **Load**. Registers and PC at 0, RAM at `00h`, every page out of RAM, caches empty and counters at 0, keyboard queue and LCD empty. The first fetch will cause a page fault. |
 | **STEP** | One **micro-operation** (one clock cycle). |
 | **STEP INSTR** | Finishes the current instruction. |
 | **RUN ▶** | Runs until `HLT` (or PAUSE). Past 20,000 cycles it stops and warns of a possible infinite loop. |
@@ -241,7 +241,9 @@ Press **LOAD** and then **RUN**: at `HLT`, `RES` (`082h`) holds 8.
   RESET does not necessarily give the same results or counters. To repeat
   exactly, use **LOAD**.
 - **While RUN is going**, pressing another button does not cut it halfway:
-  the simulator requests the pause and asks you to press the button again.
+  the simulator stops the CPU after the current micro-operation and then does
+  what the button asks, with no need to press it again. Console commands that
+  change the CPU or the editor wait the same way.
 - **Indicative RUN duration** without animation at speed 10, measured on the
   test computer: about 0.2 s per micro-operation. Example 1 (470 cycles)
   takes under 2 minutes; example 5 (1,129 cycles), about 4.5.

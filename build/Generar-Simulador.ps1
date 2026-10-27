@@ -1160,7 +1160,7 @@ try {
     $cpu = $wb.Worksheets.Item('_CPU')
     $nombresCpu = @('PC', 'IR_OP', 'IR_ARG', 'MAR', 'MDR', 'AX', 'BX', 'REN1', 'REN2', 'ALU', 'ZF', 'CF', 'SF', 'OF',
         'FASE', 'MICRO', 'NMICRO', 'CICLOS', 'INSTR', 'HALT', 'CORRIENDO', 'PAUSA', 'VELOCIDAD', 'ANIMAR',
-        'SALTO', 'PROG_OK', 'LOG_N', 'PC_INSTR', 'ULT_MEM', 'ULT_MEM_T', 'ULT_PC', 'ULT_LINEA', 'SEL', 'CX', 'DX')
+        'SALTO', 'PROG_OK', 'LOG_N', 'PC_INSTR', 'ULT_MEM', 'ULT_MEM_T', 'ULT_PC', 'ULT_LINEA', 'SEL', 'CX', 'DX', 'ELEGIDO')
     for ($k = 0; $k -lt $nombresCpu.Count; $k++) {
         Set-Valor $cpu.Cells(($k + 1), 1) $nombresCpu[$k]
         Set-Valor $cpu.Cells(($k + 1), 2) ([double]0)

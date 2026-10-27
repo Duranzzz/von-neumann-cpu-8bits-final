@@ -78,12 +78,14 @@ Private Sub Worksheet_Change(ByVal Target As Range)
 
     Set zona = Intersect(Target, Me.Range("EJEMPLO_SEL").MergeArea)
     If Not zona Is Nothing Then
+        CpuSet R_ELEGIDO, 1             ' LOAD (ModInterfaz) cargara el elegido
         CatalogoPintar
         GoTo fin
     End If
 
     Set zona = Intersect(Target, Me.Range("EDITOR_COD"))
     If Not zona Is Nothing Then
+        CpuSet R_ELEGIDO, 0             ' el editor manda: LOAD ensambla lo escrito
         Application.EnableEvents = False
         For Each c In zona.Cells
             EditorColorear c.Row - Me.Range("EDITOR_COD").Row + 1
