@@ -113,6 +113,7 @@ explains every control in more detail.
 | **RUN ▶** | Runs continuously until `HLT` (or PAUSE). |
 | **PAUSE ‖** | Stops RUN when the current micro-operation ends. |
 | **↺ RESET** | Registers and PC to zero; modified pages go back to the swap and frames 0–6 are cleared to `00h` (see [LOAD and RESET](#load-and-reset)). |
+| **Power** | Next to the title: turns the simulator on or off (green *ON*, grey *OFF*). While it is off, the controls that change the CPU do nothing (see [LOAD and RESET](#load-and-reset)). |
 
 4. **Speed and animation:** the slider goes from 1 (slow) to 10 (fastest).
    With **Animar datos** the data travels along the buses; without it, RUN
@@ -523,10 +524,28 @@ start, operand or data). The RAM is left at `00h` and every page has
 |---|---|---|---|---|---|
 | **LOAD** | Registers and PC to 0 | Cleared, then receives the assembled program | Every page with P = 0, D = 0, R = 0; frames at `00h` | Invalid and at 0 | Empty |
 | **RESET** | Registers and PC to 0 | Kept; first it receives the resident pages with D = 1 | Every page with P = 0, D = 0, R = 0; frames at `00h` | Invalid and at 0 | Empty |
+| **Power: off** | Registers and PC to 0; a running RUN stops first, when the current micro-operation ends | Kept; first it receives the resident pages with D = 1 | Every page with P = 0, D = 0, R = 0; frames at `00h` | Invalid and at 0 | Empty; no keys accepted |
+| **Power: on** | Registers and PC to 0 | Kept | Every page with P = 0, D = 0, R = 0; frames at `00h` | Invalid and at 0 | Empty |
 
 After LOAD or RESET execution starts cold. RESET keeps in the swap the data
 changed by the previous run, so it **does not guarantee the same fault and
 hit counts**; to repeat a run exactly, use LOAD.
+
+**Power.** The workbook opens powered on.
+
+- **Turning it off** is an orderly shutdown. If RUN or STEP INSTR is
+  running, the CPU stops when the current micro-operation ends and then
+  powers off. The shutdown replaces a pending button, and no other button
+  replaces it.
+- **Turning it on** is a cold start, like RESET: the program is still in the
+  swap, and STEP or RUN execute it from PC 0.
+- **While it is off, these do nothing**: LOAD, STEP, STEP INSTR, RUN, RESET,
+  the catalog **Load** buttons, the keyboard, editing the matrix and their
+  console commands. They say that the simulator has to be turned on.
+- **While it is off, these still work**: Power, the views, the editor, Open,
+  Verify, Save as, the formats and the query commands.
+- The catalog and the swap are on the disk, so turning the simulator off
+  does not change them.
 
 ---
 
@@ -914,6 +933,95 @@ example `MOV CX, CX`), `INC`, `DEC` or `NOT` without a register, reserved name
 used as a label, value that does not fit in 8 bits, repeated or undefined
 label (labels are case-insensitive), overlapping bytes, address outside
 `000h`–`1FFh`, and code or jump outside `000h`–`0FFh`.
+
+### Didactic C/C++ subset
+
+The **C++ (subconjunto)** sheet translates a **small subset of C/C++** into
+assembly for this ISA. **It is not a C++ compiler** and it uses no external
+programs: the translator lives in the workbook itself (`ModCSubset`). The
+assembly it produces goes the usual way: it is copied to the simulator's
+editor, and LOAD assembles it and loads it into the virtual pages.
+
+| Supported | How |
+|---|---|
+| Types | `int`, `char`, `unsigned char` and `uint8_t`, all **8-bit unsigned** (0–255) |
+| Declarations | `int x;` or `int x = expr;`, one per line and outside `if` and `while`. They are initialised when they run (to 0 if no value is given) |
+| Assignments | `x = expr;` · `x += expr;` · `x -= expr;` · `x++;` · `x--;` · `++x;` · `--x;` |
+| Expressions | Values joined with `+` and `-`. A value is a variable or a number from 0 to 255 (decimal or `0x..`) |
+| Conditions | `a == b`, `a != b`, `a < b`, `a > b`, `a <= b`, `a >= b`: unsigned, one comparison per condition |
+| Control | `if (…) { … } else { … }` and `while (…) { … }`, with the `{` on the same line |
+| Program | `int main() { … }` is optional; `return 0;` ends the program (`HLT`); comments with `//` |
+
+It does not support `for`, `do`, `switch`, `break`, functions, pointers,
+arrays, `*`, `/`, `%`, `&&`, `||`, strings or input/output (`cin`, `cout`,
+`printf`). Each of them gives an error with its line, which is marked in red.
+
+**How it translates.**
+
+- Arithmetic is modulo 256: `255 + 1 = 0` and `0 - 1 = 255`.
+- Variables are global and live at `100h`, `101h`… (page 8), up to 32.
+- `AX` accumulates the result and `BX` holds the second operand; `CX` and
+  `DX` are not used.
+- Each condition is a `CMP` followed by an unsigned jump, which goes to the
+  end of the block (or to the `else`) when the condition is false:
+
+  | Condition | Instructions |
+  |---|---|
+  | `a == b` | `CMP a, b` · `JNZ` |
+  | `a != b` | `CMP a, b` · `JZ` |
+  | `a < b` | `CMP a, b` · `JNC` |
+  | `a >= b` | `CMP a, b` · `JC` |
+  | `a > b` | `CMP b, a` · `JNC` |
+  | `a <= b` | `CMP b, a` · `JC` |
+
+- The generated assembly must fit in the **40 lines** of the simulator's
+  editor (about 15 to 20 statements). If it does not fit, the error says so.
+
+Example *while: suma de 1 a n*, one of the three on the sheet:
+
+```c
+int main() {
+    int n = 5;
+    int i = 1;
+    int suma = 0;
+    while (i <= n) {
+        suma += i;
+        i++;
+    }
+    return 0;
+}
+```
+
+It becomes 19 instructions (34 bytes). Each comment carries the C line it
+comes from:
+
+```asm
+MOV AX, 5    ; 3: int n = 5;
+STORE [100h], AX
+MOV AX, 1    ; 4: int i = 1;
+STORE [101h], AX
+MOV AX, 0    ; 5: int suma = 0;
+STORE [102h], AX
+L1: LOAD AX, [100h]    ; 6: while (i <= n) {
+LOAD BX, [101h]
+CMP AX, BX
+JC L2
+LOAD AX, [102h]    ; 7: suma += i;
+LOAD BX, [101h]
+ADD AX, BX
+STORE [102h], AX
+LOAD AX, [101h]    ; 8: i++;
+INC AX
+STORE [101h], AX
+JMP L1    ; 9: }
+L2: HLT    ; fin del programa
+```
+
+When it reaches `HLT`, `suma` (`102h`) is 15 and `i` (`101h`) is 6. The
+sheet's buttons are **Abrir** (open an example), **Compilar** (translate
+only), **Compilar y cargar** (translate, copy the assembly to the editor and
+press LOAD) and **Variables** (read the values in memory without counting
+accesses).
 
 ---
 
@@ -1335,6 +1443,7 @@ vba/
 ├── ModMemoria.bas         RAM in 8 frames: matrix, formats and inspector
 ├── ModES.bas              Keyboard and LCD
 ├── ModEnsamblador.bas     Two-pass assembler
+├── ModCSubset.bas         Didactic C/C++ subset (C++ sheet)
 ├── ModCatalogo.bas        Disk program catalog
 ├── ModConsola.bas         System console
 ├── ModEditor.bas          Editor colors

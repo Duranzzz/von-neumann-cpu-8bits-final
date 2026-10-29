@@ -111,6 +111,7 @@ detalle.
 | **RUN ▶** | Ejecución continua hasta `HLT` (o hasta PAUSE). |
 | **PAUSE ‖** | Detiene RUN al acabar la micro-operación en curso. |
 | **↺ RESET** | Registros y PC a cero; las páginas modificadas vuelven al swap y los marcos 0–6 quedan a `00h` (ver [LOAD y RESET](#load-y-reset)). |
+| **Power** | Junto al título: enciende o apaga el simulador (verde *ON*, gris *OFF*). Apagado, los mandos que cambian la CPU no hacen nada (ver [LOAD y RESET](#load-y-reset)). |
 
 4. **Velocidad y animación:** el deslizador va de 1 (lento) a 10 (máximo).
    Con **Animar datos** el dato viaja por los buses; sin animar, RUN solo
@@ -521,11 +522,28 @@ instrucción, operando o dato). La RAM queda a `00h` y todas las páginas con
 |---|---|---|---|---|---|
 | **LOAD** | Registros y PC a 0 | Se vacía y recibe el programa ensamblado | Todas las páginas con P = 0, D = 0, R = 0; marcos a `00h` | Inválidas y a 0 | Vacíos |
 | **RESET** | Registros y PC a 0 | Se conserva; antes recibe las páginas residentes con D = 1 | Todas las páginas con P = 0, D = 0, R = 0; marcos a `00h` | Inválidas y a 0 | Vacíos |
+| **Power: apagar** | Registros y PC a 0; un RUN en marcha se detiene antes, al acabar la micro-operación | Se conserva; antes recibe las páginas residentes con D = 1 | Todas las páginas con P = 0, D = 0, R = 0; marcos a `00h` | Inválidas y a 0 | Vacíos; no aceptan teclas |
+| **Power: encender** | Registros y PC a 0 | Se conserva | Todas las páginas con P = 0, D = 0, R = 0; marcos a `00h` | Inválidas y a 0 | Vacíos |
 
 Tras LOAD o RESET la ejecución arranca en frío. RESET conserva en el swap los
 datos que modificó la ejecución anterior, así que **no garantiza repetir los
 mismos conteos** de fallos y aciertos; para repetir una ejecución
 exactamente, se usa LOAD.
+
+**Power.** El libro se abre encendido.
+
+- **Apagar** es un apagado ordenado. Si RUN o STEP INSTR están en marcha, la
+  CPU se detiene al acabar la micro-operación en curso y entonces se apaga.
+  El apagado sustituye a un botón que estuviera pendiente, y ningún otro
+  botón lo sustituye a él.
+- **Encender** es un arranque en frío, como RESET: el programa sigue en el
+  swap, y STEP o RUN lo ejecutan desde el PC 0.
+- **Apagado no funcionan** LOAD, STEP, STEP INSTR, RUN, RESET, los **Load**
+  del catálogo, el teclado, la edición de la matriz ni sus órdenes de
+  consola: avisan de que hay que encender.
+- **Apagado sí funcionan** Power, las vistas, el editor, Open, Verify,
+  Save as, los formatos y las órdenes de consulta.
+- El catálogo y el swap están en el disco, así que apagar no los cambia.
 
 ---
 
@@ -909,6 +927,94 @@ nombre reservado como etiqueta, valor que no cabe en 8 bits, etiqueta
 repetida o no definida (las etiquetas no distinguen mayúsculas),
 solapamiento de bytes, dirección fuera de `000h`–`1FFh` y código o salto
 fuera de `000h`–`0FFh`.
+
+### Subconjunto didáctico de C/C++
+
+La hoja **C++ (subconjunto)** traduce un **subconjunto pequeño de C/C++** a
+ASM de esta ISA. **No es un compilador de C++** ni usa programas externos:
+el traductor está en el propio libro (`ModCSubset`). El ASM que genera entra
+por el camino de siempre: se copia al editor del simulador y LOAD lo
+ensambla y lo carga en las páginas virtuales.
+
+| Admite | Cómo |
+|---|---|
+| Tipos | `int`, `char`, `unsigned char` y `uint8_t`, todos de **8 bits sin signo** (0–255) |
+| Declaraciones | `int x;` o `int x = expr;`, una por línea y fuera de `if` y `while`. Se inicializan al ejecutarse (sin valor, a 0) |
+| Asignaciones | `x = expr;` · `x += expr;` · `x -= expr;` · `x++;` · `x--;` · `++x;` · `--x;` |
+| Expresiones | Valores unidos con `+` y `-`. Un valor es una variable o un número de 0 a 255 (decimal o `0x..`) |
+| Condiciones | `a == b`, `a != b`, `a < b`, `a > b`, `a <= b`, `a >= b`: sin signo y una sola por condición |
+| Control | `if (…) { … } else { … }` y `while (…) { … }`, con la `{` en la misma línea |
+| Programa | `int main() { … }` es opcional; `return 0;` termina (`HLT`); comentarios con `//` |
+
+No admite `for`, `do`, `switch`, `break`, funciones, punteros, arrays, `*`,
+`/`, `%`, `&&`, `||`, textos ni entrada/salida (`cin`, `cout`, `printf`).
+Cada uno da un error con su línea, que se marca en rojo.
+
+**Cómo traduce.**
+
+- La aritmética es módulo 256: `255 + 1 = 0` y `0 - 1 = 255`.
+- Las variables son globales y viven en `100h`, `101h`… (página 8), hasta 32.
+- `AX` acumula el resultado y `BX` lleva el segundo operando; `CX` y `DX` no
+  se usan.
+- Cada condición es un `CMP` seguido de un salto sin signo, que va al final
+  del bloque (o al `else`) cuando la condición es falsa:
+
+  | Condición | Instrucciones |
+  |---|---|
+  | `a == b` | `CMP a, b` · `JNZ` |
+  | `a != b` | `CMP a, b` · `JZ` |
+  | `a < b` | `CMP a, b` · `JNC` |
+  | `a >= b` | `CMP a, b` · `JC` |
+  | `a > b` | `CMP b, a` · `JNC` |
+  | `a <= b` | `CMP b, a` · `JC` |
+
+- El ASM generado tiene que caber en las **40 líneas** del editor del
+  simulador (unas 15 a 20 sentencias). Si no cabe, el error lo dice.
+
+Ejemplo *while: suma de 1 a n*, uno de los tres de la hoja:
+
+```c
+int main() {
+    int n = 5;
+    int i = 1;
+    int suma = 0;
+    while (i <= n) {
+        suma += i;
+        i++;
+    }
+    return 0;
+}
+```
+
+Lo traduce a 19 instrucciones (34 bytes). Cada comentario lleva la línea de C
+de la que sale:
+
+```asm
+MOV AX, 5    ; 3: int n = 5;
+STORE [100h], AX
+MOV AX, 1    ; 4: int i = 1;
+STORE [101h], AX
+MOV AX, 0    ; 5: int suma = 0;
+STORE [102h], AX
+L1: LOAD AX, [100h]    ; 6: while (i <= n) {
+LOAD BX, [101h]
+CMP AX, BX
+JC L2
+LOAD AX, [102h]    ; 7: suma += i;
+LOAD BX, [101h]
+ADD AX, BX
+STORE [102h], AX
+LOAD AX, [101h]    ; 8: i++;
+INC AX
+STORE [101h], AX
+JMP L1    ; 9: }
+L2: HLT    ; fin del programa
+```
+
+Al llegar a `HLT`, `suma` (`102h`) vale 15 e `i` (`101h`), 6. Los botones de
+la hoja son **Abrir** (un ejemplo), **Compilar** (solo traduce), **Compilar y
+cargar** (traduce, copia el ASM al editor y pulsa LOAD) y **Variables** (lee
+los valores en memoria sin contar accesos).
 
 ---
 
@@ -1335,6 +1441,7 @@ vba/
 ├── ModMemoria.bas         RAM en 8 marcos: matriz, formatos e inspector
 ├── ModES.bas              Teclado y LCD
 ├── ModEnsamblador.bas     Ensamblador de dos pasadas
+├── ModCSubset.bas         Subconjunto didáctico de C/C++ (hoja C++)
 ├── ModCatalogo.bas        Catálogo de programas del disco
 ├── ModConsola.bas         Consola del sistema
 ├── ModEditor.bas          Colores del editor

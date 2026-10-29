@@ -4,7 +4,8 @@ Option Explicit
 '  Codigo de la hoja Simulador
 '   - Editar una celda de la matriz de memoria escribe ese byte en la RAM
 '     (permite modificar instrucciones o datos en vivo); su linea sale de
-'     las caches, que ya no coinciden con la RAM (ModCache).
+'     las caches, que ya no coinciden con la RAM (ModCache). Con el
+'     simulador apagado (T53) no se edita: se repinta.
 '   - Seleccionar una celda de la matriz la muestra en el inspector
 '     (hexadecimal, binario, decimal y mnemonico); los botones de esos
 '     rotulos pasan toda la matriz a ese formato (T32, ModMemoria).
@@ -26,6 +27,14 @@ Private Sub Worksheet_Change(ByVal Target As Range)
     Set zona = Intersect(Target, Me.Range("MEM_GRID"))
     If Not zona Is Nothing Then
         Application.EnableEvents = False
+        ' apagado (T53), la RAM no se edita: lo escrito se repinta
+        If Not SimEncendido() Then
+            For Each c In zona.Cells
+                MemPintar MemDireccionDeCelda(c)
+            Next c
+            Estado T("Simulador apagado: la memoria no se edita. Pulsa Power para encenderlo."), True
+            GoTo fin
+        End If
         For Each c In zona.Cells
             d = MemDireccionDeCelda(c)
             s = Trim$(CStr(c.Value))

@@ -39,9 +39,11 @@ en el [README](../README.md).
    mapa se ve, pero ningún botón responde.
 3. Trabaja en la hoja **Simulador**. Las hojas **Log** (la traza completa de
    micro-operaciones) y **Teoria** (resumen teórico y tabla de la ISA) son de
-   consulta.
-4. Al abrirlo, la CPU está en su **estado inicial**: registros a cero, log
-   vacío y el programa elegido ya cargado.
+   consulta. La hoja **C++ (subconjunto)** traduce un subconjunto de C/C++ a
+   ASM (apartado 4).
+4. Al abrirlo, el simulador está **encendido** (botón **Power** en verde) y
+   la CPU, en su **estado inicial**: registros a cero, log vacío y el
+   programa elegido ya cargado.
 5. Al cerrar **no pregunta si guardar**: lo que pasó durante la ejecución no
    se guarda. Para conservar un programa propio usa **Save as** del catálogo
    (apartado 6), que guarda también el libro, o **Ctrl+S**.
@@ -55,7 +57,7 @@ La hoja **Simulador** es un mapa plano y grande, sin paneles inmovilizados.
 | Zona | Dónde está | Qué contiene |
 |---|---|---|
 | **Banda de identidad** | Fila 1, a lo ancho | Logo, nombre del equipo, integrantes y proyecto. |
-| **Mandos** | Arriba a la izquierda | Botones de ejecución, *Velocidad*, *Animar datos*, el contador de instrucciones y ciclos, los botones de vista y *Seguir la acción*. |
+| **Mandos** | Arriba a la izquierda | **Power** (junto al título), botones de ejecución, *Velocidad*, *Animar datos*, el contador de instrucciones y ciclos, los botones de vista y *Seguir la acción*. |
 | **Editor** | Debajo de los mandos | El programa en ensamblador y, debajo, los mensajes de estado. |
 | **Disco** | Columna izquierda del mapa | *Program:* con su **Load**, el **catálogo** de programas y el **área de swap** (16 páginas). |
 | **Memoria virtual (MMU)** | A la derecha del disco | La **tabla de marcos**, el panel **MMU · VA → PA** y la **política** de reemplazo (*Policy*). |
@@ -218,6 +220,51 @@ RES:    DB 0
 
 Pulsa **LOAD** y después **RUN**: al llegar a `HLT`, `RES` (`082h`) vale 8.
 
+### En el subconjunto C/C++ (hoja «C++ (subconjunto)»)
+
+Es un **subconjunto pequeño de C/C++, no C++ completo**: el libro lo traduce
+a ASM de la ISA sin programas externos, y ese ASM se carga como cualquier
+programa del editor.
+
+1. En la hoja **C++ (subconjunto)**, elige un ejemplo en la celda amarilla y
+   pulsa **Abrir**, o escribe tu código en la columna *Código C/C++*, una
+   sentencia por línea.
+2. **Compilar** traduce sin tocar el simulador. Muestra el ASM, la línea de C
+   de cada instrucción y las variables con su dirección (`100h`, `101h`…). Si
+   hay un error, el mensaje dice su línea y la marca en rojo.
+3. **Compilar y cargar** traduce, copia el ASM al editor del simulador y
+   pulsa LOAD; después lleva a la hoja **Simulador**.
+4. Ejecuta con **RUN** o **STEP** como cualquier programa.
+5. De vuelta en la hoja C++, **Variables** muestra el valor de cada variable
+   en memoria, sin contar accesos.
+
+Lo que admite está en la tabla de la propia hoja. En resumen:
+
+- **Tipos:** `int`, `char`, `unsigned char` y `uint8_t`, todos de 8 bits sin
+  signo (0–255).
+- **Declaraciones:** fuera de `if` y `while`.
+- **Asignaciones:** `=`, `+=`, `-=`, `++` y `--`.
+- **Expresiones:** con `+` y `-`.
+- **Condiciones:** una comparación (`==`, `!=`, `<`, `>`, `<=`, `>=`), sin
+  signo.
+- **Control:** `if`/`else` y `while`, con la `{` en la misma línea;
+  `int main() { … }` y `return 0;` son opcionales.
+
+La aritmética es módulo 256 (`255 + 1 = 0`). El ASM generado tiene que caber
+en las 40 líneas del editor del simulador.
+
+Un error de traducción no toca el programa que ya está cargado. Errores
+típicos:
+
+| Mensaje | Qué pasa |
+|---|---|
+| `la variable y no está declarada` | Falta `int y;` antes de usarla. |
+| `el número 300 no cabe en 8 bits (0-255)` | Los valores van de 0 a 255. |
+| `solo se admiten + y -` | No hay `*`, `/` ni `%`. |
+| `for no está admitido: usa while` | Igual con `do`, `switch` y `break`. |
+| `falta la } que cierra el while de esta línea` | Bloque sin cerrar. |
+| `el ASM generado ocupa 43 líneas y el editor del simulador tiene 40` | Hay que acortar el programa. |
+
 ---
 
 ## 5. Mandos de ejecución
@@ -230,6 +277,7 @@ Pulsa **LOAD** y después **RUN**: al llegar a `HLT`, `RES` (`082h`) vale 8.
 | **RUN ▶** | Ejecuta hasta `HLT` (o PAUSE). Si pasa de 20 000 ciclos se detiene y avisa de un posible bucle infinito. |
 | **PAUSE ‖** | Detiene RUN al acabar la micro-operación en curso. |
 | **↺ RESET** | Registros y PC a 0. Las páginas modificadas (`D = 1`) **vuelven antes al swap**, los marcos 0–6 quedan a `00h`, las cachés vacías y la cola y el LCD vacíos. El swap conserva el programa y los datos que cambió la ejecución. |
+| **Power** | Junto al título. Verde *ON*: encendido; gris *OFF*: apagado (el Sequencer y el reloj dicen `OFF`). Apagar hace lo mismo que RESET con la memoria; encender es un arranque en frío. |
 | **Velocidad** | Deslizador de 1 (lento) a 10 (máximo); el rótulo dice el valor (*Velocidad 10/10*). |
 | **Animar datos** | Marcado, el dato viaja por los buses y se ven los pasos de cada fallo de página. Desmarcado, solo se iluminan las rutas y todo va mucho más rápido. |
 | **Instrucciones / Ciclos T** | Cuántas instrucciones y micro-operaciones lleva el programa. |
@@ -242,6 +290,23 @@ Pulsa **LOAD** y después **RUN**: al llegar a `HLT`, `RES` (`082h`) vale 8.
   el simulador detiene la CPU al acabar la micro-operación en curso y después
   hace lo que pide el botón, sin que haga falta pulsarlo otra vez. Las órdenes
   de la consola que cambian la CPU o el editor esperan igual.
+- **Power apaga de forma ordenada:**
+  - Con RUN en marcha, la CPU se detiene al acabar la micro-operación en
+    curso y entonces se apaga. El apagado sustituye a un botón pendiente, y
+    ningún otro botón lo sustituye a él.
+  - Como RESET, primero devuelve al swap las páginas modificadas y después
+    deja a cero la CPU, la RAM, las cachés, el teclado y el LCD.
+  - El swap y el catálogo, que están en el disco, se conservan; también el
+    editor, el programa elegido y la vista.
+- **Encender** es un arranque en frío: el programa sigue en el swap, y STEP o
+  RUN lo ejecutan desde el PC 0. Para empezar con el programa del editor,
+  pulsa LOAD.
+- **Apagado no hacen nada** LOAD, STEP, STEP INSTR, RUN, RESET, los **Load**
+  del catálogo, el teclado ni la edición de la matriz, ni sus órdenes de
+  consola (`CARGAR`, `PASO`, `INSTR`, `EJECUTAR`, `RESET`, `TECLA`). Lo
+  avisan en la barra de estado, en el aviso del teclado o en la consola.
+- **Apagado siguen funcionando** Power, las vistas, el editor, Open, Verify,
+  Save as, los formatos de la matriz y las órdenes de consulta.
 - **Duración orientativa de RUN** sin animación y a velocidad 10, medida en
   el equipo de pruebas: unos 0,2 s por micro-operación. El ejemplo 1
   (470 ciclos) tarda menos de 2 minutos; el 5 (1129 ciclos), unos 4,5.

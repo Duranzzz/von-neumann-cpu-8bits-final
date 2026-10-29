@@ -335,7 +335,7 @@ try {
     while ($wb.Worksheets.Count -gt 1) { $wb.Worksheets.Item($wb.Worksheets.Count).Delete() }
     $ws = $wb.Worksheets.Item(1)
     $ws.Name = 'Simulador'
-    foreach ($n in @('Log', 'Teoria', '_CPU', '_RAM', '_Swap', '_Micro', '_Rutas', '_Aristas', '_Ejemplos', '_ES', '_Cache', '_Consola')) {
+    foreach ($n in @('Log', 'Teoria', 'C++ (subconjunto)', '_CPU', '_RAM', '_Swap', '_Micro', '_Rutas', '_Aristas', '_Ejemplos', '_ES', '_Cache', '_Consola', '_EjemplosC')) {
         $nueva = $wb.Worksheets.Add([System.Reflection.Missing]::Value, $wb.Worksheets.Item($wb.Worksheets.Count))
         $nueva.Name = $n
     }
@@ -912,6 +912,10 @@ try {
         $sh.TextFrame2.TextRange.Font.Size = 8.5
         $bx += $b[4] + 4
     }
+    # Power (T53), junto al título: verde encendido, gris apagado; el libro
+    # se abre encendido y ModInterfaz (PowerPintar) lo repinta al cambiar
+    $sh = Nuevo-Boton $ws 'BTN_POWER' 240 ($y0 + 6) 86 30 'Power: ON' 'Btn_Power' '548235'
+    $sh.TextFrame2.TextRange.Font.Size = 10
     [void](Nueva-Etiqueta $ws 'LBL_VELOC' 4 ($y0 + 68) 86 16 'Velocidad 10/10' 8.5 $true '1F3864' 1)
     $sb = $ws.Shapes.AddFormControl(8, 92, ($y0 + 70), 110, 14)        # xlScrollBar
     $sb.Name = 'CTL_VELOC'
@@ -1203,7 +1207,7 @@ try {
     $cpu = $wb.Worksheets.Item('_CPU')
     $nombresCpu = @('PC', 'IR_OP', 'IR_ARG', 'MAR', 'MDR', 'AX', 'BX', 'REN1', 'REN2', 'ALU', 'ZF', 'CF', 'SF', 'OF',
         'FASE', 'MICRO', 'NMICRO', 'CICLOS', 'INSTR', 'HALT', 'CORRIENDO', 'PAUSA', 'VELOCIDAD', 'ANIMAR',
-        'SALTO', 'PROG_OK', 'LOG_N', 'PC_INSTR', 'ULT_MEM', 'ULT_MEM_T', 'ULT_PC', 'ULT_LINEA', 'SEL', 'CX', 'DX', 'ELEGIDO')
+        'SALTO', 'PROG_OK', 'LOG_N', 'PC_INSTR', 'ULT_MEM', 'ULT_MEM_T', 'ULT_PC', 'ULT_LINEA', 'SEL', 'CX', 'DX', 'ELEGIDO', 'ENCENDIDO')
     for ($k = 0; $k -lt $nombresCpu.Count; $k++) {
         Set-Valor $cpu.Cells(($k + 1), 1) $nombresCpu[$k]
         Set-Valor $cpu.Cells(($k + 1), 2) ([double]0)
@@ -1452,7 +1456,133 @@ try {
     $te.Columns(1).ColumnWidth = [double]12; $te.Columns(2).ColumnWidth = [double]18; $te.Columns(3).ColumnWidth = [double]7
     $te.Columns(4).ColumnWidth = [double]26; $te.Columns(5).ColumnWidth = [double]16; $te.Columns(6).ColumnWidth = [double]18
 
-    foreach ($n in @('_CPU', '_RAM', '_Swap', '_Micro', '_Rutas', '_Aristas', '_Ejemplos', '_ES', '_Cache', '_Consola')) {
+    # =============================================================
+    #  HOJA C++ (SUBCONJUNTO) (T42): el código C, el ASM que genera el
+    #  traductor de ModCSubset, las variables y lo que admite. No es un
+    #  compilador de C++: el ASM entra por el editor y LOAD, como siempre
+    # =============================================================
+    $EjemplosC = [ordered]@{
+        'Aritmética: a + b - c' = @(
+            '// Suma y resta con valores de 8 bits sin signo'
+            'int main() {'
+            '    int a = 200;'
+            '    int b = 100;'
+            '    int c = 50;'
+            '    int r = a + b - c;   // (200 + 100) mod 256 = 44; 44 - 50 = 250'
+            '    r += 10;             // 260 mod 256 = 4'
+            '    return 0;'
+            '}'
+        )
+        'if / else: el mayor de dos' = @(
+            '// El mayor de dos números con if / else'
+            'int main() {'
+            '    int x = 37;'
+            '    int y = 52;'
+            '    int mayor;'
+            '    if (x > y) {'
+            '        mayor = x;'
+            '    } else {'
+            '        mayor = y;'
+            '    }'
+            '    return 0;'
+            '}'
+        )
+        'while: suma de 1 a n' = @(
+            '// Suma de 1 a n con while'
+            'int main() {'
+            '    int n = 5;'
+            '    int i = 1;'
+            '    int suma = 0;'
+            '    while (i <= n) {'
+            '        suma += i;'
+            '        i++;'
+            '    }'
+            '    return 0;'
+            '}'
+        )
+    }
+    $ejc = $wb.Worksheets.Item('_EjemplosC')
+    Set-Valor $ejc.Range('A1') 'ejemplo'; Set-Valor $ejc.Range('B1') 'linea'; Set-Valor $ejc.Range('D1') 'lista'
+    $fe = 2; $fl2 = 2
+    foreach ($nom in $EjemplosC.Keys) {
+        Set-Valor $ejc.Cells($fl2, 4) $nom; $fl2++
+        foreach ($linea in $EjemplosC[$nom]) {
+            Set-Valor $ejc.Cells($fe, 1) $nom
+            Set-Valor $ejc.Cells($fe, 2) ("'" + $linea)
+            $fe++
+        }
+    }
+    $c8 = $wb.Worksheets.Item('C++ (subconjunto)')
+    $c8.Cells.Font.Name = 'Segoe UI'; $c8.Cells.Font.Size = 10
+    foreach ($a in @(@('A', 22), @('B', 300), @('C', 8), @('D', 34), @('E', 270), @('F', 8), @('G', 70), @('H', 56), @('I', 40), @('J', 10), @('K', 520))) { Set-AnchoPts $c8 $a[0] ([double]$a[1]) }
+    $refC8 = "='C++ (subconjunto)'!"
+    Set-Valor $c8.Range('A1') 'Subconjunto didáctico de C/C++ → ISA del simulador (8 bits)'
+    $c8.Range('A1').Font.Size = 15; $c8.Range('A1').Font.Bold = $true; $c8.Range('A1').Font.Color = (Hex2Rgb '1F3864')
+    Set-Valor $c8.Range('A2') 'No es C++ completo: el traductor de este libro (VBA, sin compiladores externos) pasa estas pocas construcciones a ASM real. «Compilar y cargar» copia ese ASM al editor del simulador y LOAD lo carga, como cualquier programa.'
+    $c8.Range('A2').Font.Size = 9.5; $c8.Range('A2').Font.Color = (Hex2Rgb '595959')
+    $c8.Rows(4).RowHeight = [double]22; $c8.Rows(5).RowHeight = [double]22; $c8.Rows(6).RowHeight = [double]30
+    Set-Valor $c8.Range('A4') 'Ejemplo'
+    $c8.Range('A4').Font.Bold = $true
+    [void]$wb.Names.Add('CPP_EJEMPLO', $refC8 + $c8.Range('B4').Address(), $false)
+    [void]$wb.Names.Add('CPP_EJEMPLOS_LISTA', "=OFFSET('_EjemplosC'!`$D`$2,0,0,COUNTA('_EjemplosC'!`$D:`$D)-1,1)", $false)
+    $selC8 = $c8.Range('B4'); $selC8.Interior.Color = (Hex2Rgb 'FFF2CC')
+    $selC8.Validation.Delete(); $selC8.Validation.Add(3, 1, 1, '=CPP_EJEMPLOS_LISTA')
+    Set-Valor $selC8 ([string]@($EjemplosC.Keys)[0])
+    $botonesC8 = @(
+        @('BTN_CPP_ABRIR', 'Abrir', 'Btn_CppAbrir', '1F3864', $c8.Range('D4'), 90),
+        @('BTN_CPP_COMPILAR', 'Compilar', 'Btn_CppCompilar', '2E75B6', $c8.Range('B5'), 90),
+        @('BTN_CPP_CARGAR', 'Compilar y cargar', 'Btn_CppCargar', '548235', $c8.Range('B5'), 130),
+        @('BTN_CPP_VARIABLES', 'Variables', 'Btn_CppVariables', '44546A', $c8.Range('G5'), 90)
+    )
+    $xC8 = 0
+    foreach ($b in $botonesC8) {
+        $x = [double]$b[4].Left + 2
+        if ($b[0] -eq 'BTN_CPP_CARGAR') { $x = $xC8 }
+        $sh = Nuevo-Boton $c8 $b[0] $x ([double]$b[4].Top + 2) $b[5] 18 $b[1] $b[2] $b[3]
+        $sh.TextFrame2.TextRange.Font.Size = 9
+        $xC8 = $x + $b[5] + 6
+    }
+    $msjC8 = $c8.Range('B6:I6'); $msjC8.Merge(); $msjC8.WrapText = $true; $msjC8.VerticalAlignment = -4108
+    [void]$wb.Names.Add('CPP_MENSAJE', $refC8 + $c8.Range('B6').Address(), $false)
+    $encC8 = @(@('A8', '#'), @('B8', 'Código C/C++ (una sentencia por línea)'), @('D8', 'Línea'), @('E8', 'ASM generado (va al editor del simulador)'),
+               @('G8', 'Variable'), @('H8', 'Dirección'), @('I8', 'Valor'), @('K8', 'Qué admite este subconjunto (no es C++ completo)'))
+    foreach ($e in $encC8) {
+        Set-Valor $c8.Range($e[0]) $e[1]
+        $c8.Range($e[0]).Font.Bold = $true; $c8.Range($e[0]).Font.Color = (Hex2Rgb 'FFFFFF'); $c8.Range($e[0]).Interior.Color = (Hex2Rgb '1F3864')
+    }
+    for ($k = 1; $k -le 40; $k++) { Set-Valor $c8.Cells(8 + $k, 1) ([double]$k) }
+    $c8.Range('A9:A48').Font.Color = (Hex2Rgb '7F7F7F'); $c8.Range('A9:A48').HorizontalAlignment = -4152
+    foreach ($r in @('B9:B48', 'D9:D48', 'E9:E48', 'G9:I40')) {
+        $bd = $c8.Range($r).Borders; $bd.LineStyle = 1; $bd.Weight = 2; $bd.Color = (Hex2Rgb 'D3DAE6')
+    }
+    $c8.Range('B9:B48').Font.Name = 'Consolas'; $c8.Range('E9:E48').Font.Name = 'Consolas'; $c8.Range('E9:E48').Font.Size = 9
+    $c8.Range('D9:E48').Interior.Color = (Hex2Rgb 'F3F5F9'); $c8.Range('D9:D48').HorizontalAlignment = -4108
+    [void]$wb.Names.Add('CPP_FUENTE', $refC8 + $c8.Range('B9:B48').Address(), $false)
+    [void]$wb.Names.Add('CPP_ASMLINEA', $refC8 + $c8.Range('D9:D48').Address(), $false)
+    [void]$wb.Names.Add('CPP_ASM', $refC8 + $c8.Range('E9:E48').Address(), $false)
+    [void]$wb.Names.Add('CPP_VARS', $refC8 + $c8.Range('G9:I40').Address(), $false)
+    $admiteC8 = @(
+        'Tipos: int, char, unsigned char y uint8_t; todos son de 8 bits sin signo (0–255).',
+        'Declaración: int x;  o  int x = expr;  una por línea y fuera de if y while. Se inicializa al ejecutarse (sin valor, a 0).',
+        'Asignación: x = expr;   x += expr;   x -= expr;   x++;   x--;   ++x;   --x;',
+        'Expresión: valores unidos con + y −. Un valor es una variable o un número 0–255 (decimal o 0x..). Sin *, /, paréntesis ni negativos.',
+        'Condición: a == b,  a != b,  a < b,  a > b,  a <= b,  a >= b. Compara sin signo; una sola comparación por condición.',
+        'if (cond) { … } else { … }   y   while (cond) { … }, con la { en la misma línea; else va tras la } del if.',
+        'int main() { … } es opcional; return 0; termina el programa (HLT). Comentarios con //.',
+        'Aritmética módulo 256: 255 + 1 = 0 y 0 − 1 = 255 (CF lo marca, pero el programa no lo consulta).',
+        'Traducción: AX acumula y BX lleva el segundo operando; CX y DX no se usan. Las variables viven en 100h, 101h… (página 8), hasta 32.',
+        'Cada condición es un CMP y un salto sin signo: == JNZ · != JZ · < JNC · >= JC; > y <= comparan al revés (CMP b, a).',
+        'Límite: el ASM generado tiene que caber en las 40 líneas del editor del simulador (unas 15 a 20 sentencias).',
+        'No admite: for, do, switch, break, funciones, punteros, arrays, *, /, %, &&, ||, textos ni entrada/salida (cin, cout, printf).',
+        '',
+        'Cómo se usa: Abrir un ejemplo (o escribir el código) → Compilar → Compilar y cargar → en Simulador, RUN o STEP → aquí, Variables.'
+    )
+    for ($k = 0; $k -lt $admiteC8.Count; $k++) { Set-Valor $c8.Cells(9 + $k, 11) $admiteC8[$k] }
+    $c8.Range("K9:K$(8 + $admiteC8.Count)").WrapText = $true
+    $c8.Tab.Color = (Hex2Rgb '548235')
+    $c8.Activate(); $xl.ActiveWindow.DisplayGridlines = $false
+
+    foreach ($n in @('_CPU', '_RAM', '_Swap', '_Micro', '_Rutas', '_Aristas', '_Ejemplos', '_ES', '_Cache', '_Consola', '_EjemplosC')) {
         $wb.Worksheets.Item($n).Visible = 2      # xlSheetVeryHidden
     }
     $ws.Tab.Color = (Hex2Rgb '1F3864'); $te.Tab.Color = (Hex2Rgb '2D6A4A')
@@ -1490,6 +1620,8 @@ try {
     Write-Host "Inicializacion: $res"
     [void]$xl.Run('ConsolaReiniciar')     # consola del sistema vacía con su saludo (T44)
     [void]$xl.Run('TecladoRotular')       # teclado en pantalla: rótulos y Caps encendida (T51)
+    [void]$xl.Run('CppAbrir', [string]@($EjemplosC.Keys)[0])   # hoja C++: el primer ejemplo, traducido (T42)
+    [void]$xl.Run('CppCompilar')
     $wb.Save()
     $wb.Close($false)
     Write-Host "OK -> $Salida"

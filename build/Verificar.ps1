@@ -47,6 +47,10 @@
 #                            cronometrado (T36)
 #   38. Teclado en pantalla  las 43 teclas y su macro, Caps, Shift y
 #                            Backspace, cola llena, vuelta y eco (T51)
+#   39. Encendido y apagado  Power: transiciones, RUN en marcha, pendientes,
+#                            páginas modificadas, mandos y consola apagados (T53)
+#   40. Subconjunto C/C++    traducción a ASM, carga con LOAD y ejecución en
+#                            la CPU; errores con su línea (T42)
 #   41. Presión del swap     programa 4: 16 páginas con 7 marcos, FIFO y
 #                            LRU, write-back, RESET y límites de 1FFh (T54)
 #  -RecargarVba   reemplaza antes el código VBA con el de ..\vba\
@@ -96,7 +100,8 @@ function Seccion([string]$titulo) {
 # la sección 21 y una en la 14 el 2026-10-25); por tramos, ninguno pasa de
 # unos 9 minutos. Ningún corte separa estado compartido: el Log va de la 3 a
 # la 8, la animación de la 19 a la 20 y el editor y el swap de la 23 a la 25
-$reciclarAntes = 9, 19, 21, 23, 28, 34, 37
+# (39: las secciones nuevas del lote L09, 39-41, en su propio tramo)
+$reciclarAntes = 9, 19, 21, 23, 28, 34, 37, 39
 function Reciclar-Excel {
     try { $script:wb.Close($false) } catch { }
     Cerrar-ExcelPropio $script:ctx
@@ -1992,6 +1997,168 @@ try {
     $trasResetT51 = 'Caps {0} Shift {1}' -f $xl.Run('TecladoMayus'), $xl.Run('TecladoShift')
     ClicT51 '~'
     Comprobar 'T51 · Type, clic y TECLA; RESET' ("{0} || {1} | {2} | {3}" -f $mixT51, (ColaT51), $xl.Run('Test_TecladoPanel'), $trasResetT51) 'H=0 T=4 N=4 | 41 42 43 44 || H=0 T=0 N=0 | | . . . . . . . . | HT . . . . . . . | 0 / 8 | EMPTY | Caps False Shift False'
+
+    Seccion "39. Encendido y apagado (T53)"
+    # Power, junto al título; el libro se abre encendido. Apagar es un
+    # apagado ordenado: con un RUN en marcha espera al final de la
+    # micro-operación, sustituye al botón pendiente y, como RESET, devuelve
+    # al swap las páginas con D = 1 antes de dejar a cero la CPU, la RAM, las
+    # cachés, el teclado y el LCD. Encender es un arranque en frío. Apagado,
+    # los mandos que cambian la CPU, la consola, el teclado y la matriz no
+    # hacen nada; el catálogo (Open, Verify, Save as) y las vistas, sí
+    $p1T53 = '1. Multiplicación por sumas sucesivas'
+    $cpuT53 = $wb.Worksheets.Item('_CPU')
+    function EstadoT53 { [string]$ws.Range('ESTADO').Text }
+    function TextoT53([string]$forma) { [string]$ws.Shapes.Item($forma).TextFrame2.TextRange.Text }
+    function PowerT53 { "{0} | {1} | color {2} | SEC {3} | reloj {4}" -f $xl.Run('SimEncendido'), (TextoT53 'BTN_POWER'), $ws.Shapes.Item('BTN_POWER').Fill.ForeColor.RGB, (TextoT53 'SEC_TXT'), (TextoT53 'VAL_RELOJ') }
+    function PresentesT53 { @(0..15 | Where-Object { $xl.Run('TablaPresente', $_) }).Count }
+    [void]$xl.Run('Test_Cargar', $p1T53)
+    Comprobar 'T53 · botón Power; encendido al empezar' ("{0} | {1}" -f ($ws.Shapes.Item('BTN_POWER').OnAction -replace '^.*!', ''), (PowerT53)) 'Btn_Power | True | Power: ON | color 3506772 | SEC READY | reloj T 0'
+    # apagar en reposo: OFF en el botón, el Sequencer y el reloj; el programa
+    # sigue en el swap (PROG_OK se conserva, como con RESET)
+    [void]$xl.Run('Btn_Power')
+    Comprobar 'T53 · apagar en reposo' ("{0} | PROG_OK {1} | {2}" -f (PowerT53), $cpuT53.Range('B26').Value2, ((EstadoT53) -replace ':.*$', '')) 'False | Power: OFF | color 8355711 | SEC OFF | reloj OFF | PROG_OK 1 | Apagado'
+    # apagado, los mandos que cambian la CPU no hacen nada y lo dicen
+    $avisosT53 = foreach ($m in 'Btn_Step', 'Btn_StepInstr', 'Btn_Run', 'Btn_Load', 'Btn_Reset', 'Btn_CatCargar', 'Btn_Ejemplo') { [void]$xl.Run($m); (EstadoT53) -replace '^Simulador apagado: (.*) no hace nada\..*$', '$1' }
+    Comprobar 'T53 · apagado: los mandos no hacen nada' ("{0} | ciclos {1} PC {2} | corriendo {3} | P {4}" -f ($avisosT53 -join ', '), $cpuT53.Range('B18').Value2, $cpuT53.Range('B1').Value2, $cpuT53.Range('B21').Value2, (PresentesT53)) 'STEP, STEP INSTR, RUN, LOAD, RESET, Load, Load | ciclos 0 PC 0 | corriendo 0 | P 0'
+    $conT53 = foreach ($o in 'PASO 2', 'EJECUTAR', 'CARGAR', 'RESET', 'TECLA ab') { ([string]$xl.Run('Test_Consola', $o)) -replace ' no hace nada.*$', '' }
+    $consultaT53 = '{0} || {1}' -f (([string]$xl.Run('Test_Consola', 'ESTADO')) -replace ' \| INFO.*$', ''), (([string]$xl.Run('Test_Consola', 'REG')) -replace ' \| PC=.*$', '')
+    Comprobar 'T53 · apagado: consola' ("{0} || {1}" -f ($conT53 -join ' / '), $consultaT53) 'AVISO: Simulador apagado: PASO / AVISO: Simulador apagado: EJECUTAR / AVISO: Simulador apagado: CARGAR / AVISO: Simulador apagado: RESET / AVISO: Simulador apagado: TECLA || AVISO: Simulador apagado: Power lo enciende (arranque en frío, como RESET). || INFO: AX=00h BX=00h CX=00h DX=00h'
+    # apagado, ni el teclado (función, tecla en pantalla y celda Type) ni la
+    # matriz cambian la memoria
+    $tecT53 = '{0} | {1}' -f $xl.Run('TecladoEncolar', 'A'), $ws.Range('KBD_AVISO').Text
+    [void]$xl.Run('Test_TeclaCaller', 'KEY_B'); [void]$xl.Run('Btn_Tecla')
+    $ws.Range('KBD_ENTRADA').Value2 = 'CD'
+    $ws.Range('MEM_GRID').Cells(1, 1).Value2 = '55'
+    Comprobar 'T53 · apagado: teclado y matriz' ("{0} || {1} | byte 00h {2} | celda {3} | {4}" -f $tecT53, ([string]$xl.Run('TecladoEstado')), $xl.Run('Test_Mem', 0), $ws.Range('MEM_GRID').Cells(1, 1).Text, ((EstadoT53) -replace ':.*$', '')) 'False | Power is off: key rejected || H=0 T=0 N=0 | | byte 00h 0 | celda 00 | Simulador apagado'
+    # apagado siguen el catálogo (Open, Verify) y las vistas
+    $catT53 = '{0} | {1}' -f (([string]$xl.Run('CatalogoAbrir', $p1T53)) -replace ' abierto.*$', ''), (([string]$xl.Run('CatalogoVerificar')) -replace ':.*$', '')
+    [void]$xl.Run('Btn_VistaCPU'); [void]$xl.Run('Btn_VistaTodo')
+    Comprobar 'T53 · apagado: catálogo y vistas' $catT53 'OK 1. Multiplicación por sumas sucesivas | OK verificación correcta'
+    # encender: arranque en frío; el programa sigue en el swap y se ejecuta
+    [void]$xl.Run('Btn_Power')
+    Comprobar 'T53 · encender: arranque en frío' ("{0} | PC {1} | HLT {2} | PROG_OK {3} | P {4} | {5}" -f (PowerT53), $cpuT53.Range('B1').Value2, $cpuT53.Range('B20').Value2, $cpuT53.Range('B26').Value2, (PresentesT53), ((EstadoT53) -replace ':.*$', '')) 'True | Power: ON | color 3506772 | SEC READY | reloj T 0 | PC 0 | HLT 0 | PROG_OK 1 | P 0 | Encendido'
+    Comprobar 'T53 · el programa del swap se ejecuta' ("{0} | PROD {1}" -f (([string]$xl.Run('Test_Correr', 20000)) -replace ' micro=.*$', ''), $xl.Run('Test_MemV', 0x82)) 'HALT | PROD 15'
+    # apagar tras HLT con la página 4 modificada: su write-back llega al swap
+    # antes de vaciar la RAM; encendido otra vez, el swap lo conserva
+    $antesT53 = 'D {0} | swap 081h {1} 082h {2}' -f $xl.Run('TablaSucia', 4), $xl.Run('SwapLeer', 0x81), $xl.Run('SwapLeer', 0x82)
+    [void]$xl.Run('Btn_Power')
+    $ramT53 = @(0..0xDF | Where-Object { [int]$xl.Run('Test_Mem', $_) -ne 0 }).Count
+    $apagadoT53 = 'swap 081h {0} 082h {1} | P {2} | RAM 00h-DFh distintos de 0: {3} | HLT {4} PC {5}' -f $xl.Run('SwapLeer', 0x81), $xl.Run('SwapLeer', 0x82), (PresentesT53), $ramT53, $cpuT53.Range('B20').Value2, $cpuT53.Range('B1').Value2
+    [void]$xl.Run('Btn_Power')
+    Comprobar 'T53 · apagar guarda las páginas modificadas' ("{0} || {1} || encendido: swap 082h {2}" -f $antesT53, $apagadoT53, $xl.Run('SwapLeer', 0x82)) 'D True | swap 081h 3 082h 0 || swap 081h 0 082h 15 | P 0 | RAM 00h-DFh distintos de 0: 0 | HLT 0 PC 0 || encendido: swap 082h 15'
+    # con un RUN en marcha (Test_RunVivo hace de bucle), Power pide la parada
+    # y se apaga al acabar la micro-operación; un LOAD pulsado entretanto no
+    # sustituye al apagado, y después no queda nada pendiente
+    [void]$xl.Run('Test_Cargar', $p1T53)
+    [void]$xl.Run('Test_RunVivo', $true)
+    [void]$xl.Run('Btn_Power')
+    $pidiendoT53 = '{0} | pausa {1} | {2}' -f $xl.Run('SimEncendido'), $cpuT53.Range('B22').Value2, ((EstadoT53) -replace ':.*$', '')
+    [void]$xl.Run('Btn_Load')
+    $loadT53 = (EstadoT53) -replace ':.*$', ''
+    [void]$xl.Run('Test_RunVivo', $false)
+    $trasT53 = '{0} | corriendo {1} pausa {2}' -f (PowerT53), $cpuT53.Range('B21').Value2, $cpuT53.Range('B22').Value2
+    [void]$xl.Run('Test_RunVivo', $false)
+    Comprobar 'T53 · apagar con RUN en marcha' ("{0} | LOAD: {1} || {2} || otra vez: {3}" -f $pidiendoT53, $loadT53, $trasT53, $xl.Run('SimEncendido')) 'True | pausa 1 | Apagando | LOAD: Apagando || False | Power: OFF | color 8355711 | SEC OFF | reloj OFF | corriendo 0 pausa 0 || otra vez: False'
+    # un botón ya pendiente lo sustituye el apagado
+    [void]$xl.Run('Btn_Power')
+    [void]$xl.Run('Test_Cargar', $p1T53)
+    [void]$xl.Run('Test_RunVivo', $true)
+    [void]$xl.Run('Btn_Step')
+    [void]$xl.Run('Btn_Power')
+    [void]$xl.Run('Test_RunVivo', $false)
+    Comprobar 'T53 · el apagado sustituye al pendiente' ("{0} | ciclos {1}" -f $xl.Run('SimEncendido'), $cpuT53.Range('B18').Value2) 'False | ciclos 0'
+    # una marca de RUN huérfana (sin bucle vivo) no impide apagar
+    [void]$xl.Run('Btn_Power')
+    Set-Valor $cpuT53.Range('B21') ([double]1)
+    [void]$xl.Run('Btn_Power')
+    Comprobar 'T53 · marca de RUN huérfana' ('{0} | corriendo {1}' -f $xl.Run('SimEncendido'), $cpuT53.Range('B21').Value2) 'False | corriendo 0'
+    # seis cambios seguidos: termina encendido; un programa guardado en el
+    # catálogo se conserva y se abre; la consola vuelve a ejecutar
+    [void]$xl.Run('Btn_Power')
+    [void]$xl.Run('CatalogoAbrir', $p1T53)
+    $nomT53 = 'Prueba T53'
+    $guardaT53 = ([string]$xl.Run('CatalogoGuardar', $nomT53)) -replace ' guardado.*$', ''
+    1..6 | ForEach-Object { [void]$xl.Run('Btn_Power') }
+    $sigueT53 = '{0} | en la lista {1} | {2}' -f $guardaT53, (@(([string]$xl.Run('CatalogoListar')).Split('|')) -contains $nomT53), (([string]$xl.Run('CatalogoAbrir', $nomT53)) -replace ' abierto.*$', '')
+    [void]$xl.Run('Test_Cargar', $p1T53)
+    $pasoT53 = ([string]$xl.Run('Test_Consola', 'PASO 2')) -replace ' micro-operaci.*$', ''
+    [void]$xl.Run('CatalogoBorrar', $nomT53)
+    Comprobar 'T53 · 6 cambios; catálogo y consola' ("{0} | {1} | {2}" -f (PowerT53), $sigueT53, $pasoT53) 'True | Power: ON | color 3506772 | SEC * | reloj T * | OK Prueba T53 | en la lista True | OK Prueba T53 | OK: PASO → 2'
+
+    Seccion "40. Subconjunto C/C++ (T42)"
+    # La hoja «C++ (subconjunto)»: ModCSubset traduce el código C a ASM de la
+    # ISA; «Compilar y cargar» lo copia al editor del simulador y pulsa LOAD,
+    # y la CPU real lo ejecuta (Test_Correr). Los valores esperados están
+    # calculados a mano, módulo 256; no salen del traductor
+    $c8T42 = $wb.Worksheets.Item('C++ (subconjunto)')
+    $ejT42 = $wb.Worksheets.Item('_EjemplosC')
+    function C8T42([string[]]$lineas) { [string]$xl.Run('Test_Cpp', ($lineas -join '|'), 20000) }
+    function TradT42([string[]]$lineas) { [string]$xl.Run('Test_CppTraducir', ($lineas -join '|')) }
+    $botonesT42 = @('BTN_CPP_ABRIR', 'BTN_CPP_COMPILAR', 'BTN_CPP_CARGAR', 'BTN_CPP_VARIABLES') | ForEach-Object { $c8T42.Shapes.Item($_).OnAction -replace '^.*!', '' }
+    $listaT42 = @(2..4 | ForEach-Object { $ejT42.Cells($_, 4).Text }) -join ' | '
+    Comprobar 'T42 · hoja, botones y ejemplos' ("{0} | {1} | al abrir: {2}" -f ($botonesT42 -join ' '), $listaT42, ($c8T42.Range('CPP_MENSAJE').Text -replace ' instrucciones.*$', '')) 'Btn_CppAbrir Btn_CppCompilar Btn_CppCargar Btn_CppVariables | Aritmética: a + b - c | if / else: el mayor de dos | while: suma de 1 a n | al abrir: OK *'
+    # los tres ejemplos por su camino real: Abrir, Compilar y cargar (editor
+    # del simulador + LOAD), RUN hasta HLT y Variables
+    $casosT42 = @(
+        @('Aritmética: a + b - c', 'a=200 b=100 c=50 r=4'),
+        @('if / else: el mayor de dos', 'x=37 y=52 mayor=52'),
+        @('while: suma de 1 a n', 'n=5 i=6 suma=15')
+    )
+    foreach ($c in $casosT42) {
+        [void]$xl.Run('CppAbrir', $c[0])
+        $cargaT42 = ([string]$xl.Run('CppCargar')) -replace ':.*$', ''
+        $mismoT42 = $ws.Range('EDITOR_COD').Cells(1, 1).Text -eq $c8T42.Range('CPP_ASM').Cells(1, 1).Text
+        $finT42 = ([string]$xl.Run('Test_Correr', 20000)) -replace ' micro=.*$', ''
+        Comprobar ('T42 · ' + $c[0]) ("{0} | editor = ASM {1} | {2} | {3}" -f $cargaT42, $mismoT42, $finT42, $xl.Run('CppVariables')) ("OK Programa cargado | editor = ASM True | HALT | {0}" -f $c[1])
+    }
+    # el ASM pasó por el ensamblador de siempre: el primer ejemplo empieza
+    # por MOV AX, 200 (10 C8) y STORE [100h], AX (28h con A8 = 2Ch, 00)
+    [void]$xl.Run('CppAbrir', 'Aritmética: a + b - c')
+    [void]$xl.Run('CppCargar')
+    Comprobar 'T42 · bytes del ensamblador y del swap' ("{0} || {1} || swap {2:X2} {3:X2} {4:X2} {5:X2}" -f $xl.Run('Test_Editor', 1), $xl.Run('Test_Editor', 2), [int]$xl.Run('SwapLeer', 0), [int]$xl.Run('SwapLeer', 1), [int]$xl.Run('SwapLeer', 2), [int]$xl.Run('SwapLeer', 3)) '000 | 10 C8 || 002 | 2C 00 || swap 10 C8 2C 00'
+    # límites de 8 bits: módulo 256 en ++, --, + y -
+    Comprobar 'T42 · aritmética módulo 256' (C8T42 @('int a = 255;', 'a++;', 'int b = 0;', 'b--;', 'int c = 200 + 100;', 'int d = 10 - 20;')) 'HALT | a=0 b=255 c=44 d=246'
+    # comparaciones sin signo (200 > 100 aunque con signo 200 sería -56),
+    # con variables y con números a cada lado
+    Comprobar 'T42 · comparaciones > < ==' (C8T42 @('int x = 200;', 'int y = 100;', 'int r = 0;', 'if (x > y) {', 'r += 1;', '}', 'if (x < y) {', 'r += 2;', '}', 'if (x == y) {', 'r += 4;', '}')) 'HALT | x=200 y=100 r=1'
+    Comprobar 'T42 · comparaciones != <= >=' (C8T42 @('int x = 200;', 'int y = 100;', 'int r = 0;', 'if (x != y) {', 'r += 1;', '}', 'if (x <= y) {', 'r += 2;', '}', 'if (x >= y) {', 'r += 4;', '}')) 'HALT | x=200 y=100 r=5'
+    Comprobar 'T42 · comparaciones con números' (C8T42 @('int x = 7;', 'int r = 0;', 'if (x == 7) {', 'r += 1;', '}', 'if (8 > x) {', 'r += 2;', '}', 'if (x <= 6) {', 'r += 4;', '}', 'if (x >= 7) {', 'r += 8;', '}')) 'HALT | x=7 r=11'
+    # bloques anidados: if / else dentro de un while, con el else en la
+    # línea siguiente a su }; y un return en medio, que salta al HLT final
+    Comprobar 'T42 · while con if / else dentro' (C8T42 @('int main(void) {', 'int k = 0;', 'int a = 0;', 'int b = 0;', 'int t = 0;', 'while (k != 4) {', 'if (t == 0) {', 'a++;', 't = 1;', '}', 'else {', 'b += 2;', 't = 0;', '}', 'k++;', '}', 'return 0;', '}')) 'HALT | k=4 a=2 b=4 t=0'
+    Comprobar 'T42 · return en medio' (C8T42 @('int a = 1;', 'if (a == 1) {', 'return 0;', '}', 'a = 9;')) 'HALT | a=1'
+    # errores: cada uno con su línea, marcada en rojo en el código C
+    $erroresT42 = @(
+        @(@('int x = 300;'), 'ERR línea 1: el número 300 no cabe en 8 bits (0-255)'),
+        @(@('int x;', 'y = 1;'), 'ERR línea 2: la variable y no está declarada'),
+        @(@('int a;', 'int a;'), 'ERR línea 2: la variable a ya está declarada en la línea 1'),
+        @(@('int a;', 'int b;', 'a = a * b;'), 'ERR línea 3: solo se admiten + y -'),
+        @(@('for (int i = 0; i < 3; i++) {'), 'ERR línea 1: for no está admitido: usa while'),
+        @(@('int a = 1'), 'ERR línea 1: falta ; al final'),
+        @(@('int a = 0;', 'while (a < 3) {', 'a++;'), 'ERR línea 2: falta la } que cierra el while de esta línea'),
+        @(@('int a;', 'if (a) {', '}'), 'ERR línea 2: la condición compara dos valores: (a OP b), con OP = == != < > <= >='),
+        @(@('#include <iostream>'), 'ERR línea 1: #include y las directivas no están admitidas (no hacen falta)'),
+        @(@('int a = -1;'), 'ERR línea 1: un valor negativo no cabe en 8 bits sin signo: escribe 255 en vez de -1'),
+        @(@('int a;', 'cout << a;'), 'ERR línea 2: << y >> no están admitidos (tampoco cin ni cout)'),
+        @(@('int a;', 'if (a > 1) {', '} else if (a < 1) {', '}'), 'ERR línea 3: else if no está admitido: pon el if dentro del else'),
+        @(@('int a;', 'if (a > 1) {', 'int b;', '}'), 'ERR línea 3: declara las variables fuera de if y while (al principio)'),
+        @(@(1..21 | ForEach-Object { "int v$_;" }), 'ERR línea 21: el ASM generado ocupa 43 líneas y el editor del simulador tiene 40: hay que acortar el programa')
+    )
+    $malT42 = @()
+    foreach ($e in $erroresT42) {
+        $resT42 = TradT42 $e[0]
+        $linT42 = [int](($resT42 -replace '^ERR línea (\d+):.*$', '$1'))
+        $rojaT42 = $c8T42.Range('CPP_FUENTE').Cells($linT42, 1).Interior.Color -eq 13551615
+        if ($resT42 -ne $e[1] -or -not $rojaT42) { $malT42 += "[$resT42 | roja $rojaT42]" }
+    }
+    Comprobar 'T42 · 14 errores con su línea, en rojo' ("{0} de {1} distintos{2}" -f $malT42.Count, $erroresT42.Count, $(if ($malT42) { ': ' + ($malT42 -join ' ') })) '0 de 14 distintos'
+    # un error no toca el programa cargado en el simulador
+    [void]$xl.Run('CatalogoCargar', '1. Multiplicación por sumas sucesivas')
+    $antesT42 = '{0} | PROG_OK {1} | swap 000h {2:X2}' -f $ws.Range('EDITOR_COD').Cells(1, 1).Text, $wb.Worksheets.Item('_CPU').Range('B26').Value2, [int]$xl.Run('SwapLeer', 0)
+    $errT42 = C8T42 @('int a = 1;', 'b = 2;')
+    $despuesT42 = '{0} | PROG_OK {1} | swap 000h {2:X2}' -f $ws.Range('EDITOR_COD').Cells(1, 1).Text, $wb.Worksheets.Item('_CPU').Range('B26').Value2, [int]$xl.Run('SwapLeer', 0)
+    Comprobar 'T42 · un error no toca el programa cargado' ("{0} || igual {1}" -f $errT42, ($antesT42 -eq $despuesT42)) 'ERR línea 2: la variable b no está declarada || igual True'
 
     Seccion "41. Presión del swap (T54)"
     # Programa 4: escribe un byte en cada página 2-15 (k·11h en la página k)

@@ -10,9 +10,25 @@ Option Explicit
 '    RUN         ejecucion continua; la velocidad la marca el deslizador
 '    PAUSE       detiene RUN al terminar la micro-operacion en curso
 '    RESET       registros y PC a cero (la memoria se conserva)
+'    POWER       enciende o apaga el simulador (T53)
 '
 '  Todos los puntos de entrada atrapan sus errores: un error sin manejar
 '  abriria el depurador y dejaria la hoja bloqueada.
+'
+'  Power (T53). El libro se abre encendido. Apagar es un apagado ordenado:
+'  con un RUN o un STEP INSTR en marcha, la CPU se detiene al acabar la
+'  micro-operacion en curso y entonces se apaga; el apagado sustituye al
+'  boton que hubiera pendiente y ningun otro lo sustituye a el. Al apagar,
+'  como RESET, las paginas con D = 1 vuelven al swap y despues la CPU, la
+'  RAM (marcos 0-6), las caches, la MMU, el teclado y el LCD quedan a cero.
+'  Lo que esta en el disco (el swap y el catalogo) se conserva, y tambien
+'  el editor, el programa elegido y la vista. Encender es un arranque en
+'  frio, igual que RESET: el swap conserva el programa, que STEP o RUN
+'  ejecutan desde el PC 0. Apagado, no hacen nada LOAD, STEP, STEP INSTR,
+'  RUN, RESET, los Load del catalogo y del programa, el teclado ni la
+'  edicion de la matriz, ni sus ordenes de la consola; avisan de que hay
+'  que encender. Siguen funcionando Power, las vistas, el editor, Open,
+'  Verify, Save as, los formatos y las ordenes de consulta.
 '
 '  Un boton pulsado mientras corre un RUN o un STEP INSTR pide la pausa y
 '  queda pendiente: se ejecuta solo en cuanto la CPU se detiene, al acabar la
@@ -23,6 +39,10 @@ Option Explicit
 
 Private Const MAX_MICRO_RUN As Long = 20000
 
+' colores del boton Power (BGR)
+Private Const C_POWER_ON As Long = 3506772      ' 548235 verde: encendido
+Private Const C_POWER_OFF As Long = 8355711     ' 7F7F7F gris: apagado
+
 Private mEnMarcha As Boolean        ' un bucle de RUN o STEP INSTR vivo en esta sesion de VBA
 Private mPendiente As String        ' macro pulsada durante ese bucle
 Private mPendienteArg As String     ' y su argumento (las ordenes de la consola)
@@ -32,6 +52,7 @@ Private mPendienteArg As String     ' y su argumento (las ordenes de la consola)
 ' =====================================================================
 Public Sub Btn_Load()
     On Error GoTo fallo
+    If Apagado("LOAD") Then Exit Sub
     If Ocupado("Btn_Load") Then Exit Sub
     ' un programa recien elegido en el catalogo se carga como con su Load
     If CpuNum(R_ELEGIDO) = 1 Then
@@ -52,6 +73,7 @@ End Sub
 
 Public Sub Btn_Step()
     On Error GoTo fallo
+    If Apagado("STEP") Then Exit Sub
     If Ocupado("Btn_Step") Then Exit Sub
     MicroPaso
     Exit Sub
@@ -61,6 +83,7 @@ End Sub
 
 Public Sub Btn_StepInstr()
     On Error GoTo fallo
+    If Apagado("STEP INSTR") Then Exit Sub
     If Ocupado("Btn_StepInstr") Then Exit Sub
     CpuSet R_CORRIENDO, 1
     CpuSet R_PAUSA, 0
@@ -82,6 +105,7 @@ End Sub
 Public Sub Btn_Run()
     Dim n As Long
     On Error GoTo fallo
+    If Apagado("RUN") Then Exit Sub
     If CpuEnMarcha() Then Exit Sub
     CpuSet R_CORRIENDO, 1
     CpuSet R_PAUSA, 0
@@ -114,6 +138,7 @@ End Sub
 
 Public Sub Btn_Reset()
     On Error GoTo fallo
+    If Apagado("RESET") Then Exit Sub
     If Ocupado("Btn_Reset") Then Exit Sub
     Application.ScreenUpdating = False
     CpuReset
@@ -149,6 +174,7 @@ End Sub
 
 Public Sub Btn_CatCargar()
     On Error GoTo fallo
+    If Apagado("Load") Then Exit Sub
     If Ocupado("Btn_CatCargar") Then Exit Sub
     CatalogoCargar CStr(Sim().Range("EJEMPLO_SEL").Value)
     Exit Sub
@@ -167,6 +193,7 @@ End Sub
 
 Public Sub Btn_Ejemplo()
     On Error GoTo fallo
+    If Apagado("Load") Then Exit Sub
     If Ocupado("Btn_Ejemplo") Then Exit Sub
     EjemploCargar CStr(Sim().Range("EJEMPLO_SEL").Value)
     Btn_Load
@@ -178,6 +205,79 @@ End Sub
 ' Al mover el deslizador de velocidad
 Public Sub Btn_Velocidad()
     FijarTexto "LBL_VELOC", "Velocidad " & CpuNum(R_VELOC) & "/10"
+End Sub
+
+' --- Power (T53): el contrato esta en la cabecera del modulo ---
+Public Sub Btn_Power()
+    On Error GoTo fallo
+    If SimEncendido() And CpuEnMarcha() Then
+        ' apagado ordenado: al acabar la micro-operacion en curso
+        CpuPedirParada "Btn_Power"
+        Estado T("Apagando: la CPU se detiene al acabar la micro-operaci~on en curso y despu~es se apaga.")
+        Exit Sub
+    End If
+    If SimEncendido() Then Apagar Else Encender
+    Exit Sub
+fallo:
+    ErrorInterno "Power"
+End Sub
+
+' True mientras el simulador esta encendido
+Public Function SimEncendido() As Boolean
+    SimEncendido = (CpuNum(R_ENCENDIDO) = 1)
+End Function
+
+' Apagado, un mando que cambia la CPU no hace nada y lo dice
+Private Function Apagado(ByVal mando As String) As Boolean
+    If SimEncendido() Then Exit Function
+    Estado T("Simulador apagado: ") & mando & T(" no hace nada. Pulsa Power para encenderlo.")
+    Apagado = True
+End Function
+
+Private Sub Apagar()
+    Application.ScreenUpdating = False
+    CpuSet R_ENCENDIDO, 0
+    CpuSet R_CORRIENDO, 0
+    CpuSet R_PAUSA, 0
+    mEnMarcha = False
+    mPendiente = "": mPendienteArg = ""
+    CpuReset
+    AccesoReiniciar                    ' write-back de las paginas con D = 1 y todo a cero
+    LogLimpiar
+    VistaInicial                       ' termina con PowerPintar: OFF
+    Application.ScreenUpdating = True
+    Estado T("Apagado: las p~aginas modificadas volvieron al swap; la CPU, la RAM, las cach~es, el teclado y el LCD quedan a cero. El swap y el cat~alogo se conservan.")
+End Sub
+
+Private Sub Encender()
+    Application.ScreenUpdating = False
+    CpuSet R_ENCENDIDO, 1
+    CpuSet R_CORRIENDO, 0
+    CpuSet R_PAUSA, 0
+    CpuReset
+    AccesoReiniciar
+    LogLimpiar
+    VistaInicial
+    Application.ScreenUpdating = True
+    Estado T("Encendido: arranque en fr~io, como RESET. El swap conserva el programa: STEP o RUN lo ejecutan desde el PC 0; LOAD lo vuelve a cargar.")
+End Sub
+
+' El boton Power y, apagado, el Sequencer, el reloj y la narracion
+Public Sub PowerPintar()
+    Dim encendido As Boolean, texto As String
+    encendido = SimEncendido()
+    texto = IIf(encendido, "Power: ON", "Power: OFF")
+    With Forma("BTN_POWER")
+        ' solo si cambia: VistaInicial lo llama en cada LOAD y RESET
+        If .TextFrame2.TextRange.Text <> texto Then
+            .Fill.ForeColor.RGB = IIf(encendido, C_POWER_ON, C_POWER_OFF)
+            .TextFrame2.TextRange.Text = texto
+        End If
+    End With
+    If encendido Then Exit Sub
+    FijarTexto "SEC_TXT", "OFF"
+    FijarTexto "VAL_RELOJ", "OFF"
+    Narrar T("Apagado. Power lo enciende. Mientras, se pueden editar programas, usar Open, Verify y Save as del cat~alogo y cambiar de vista.")
 End Sub
 
 ' =====================================================================
@@ -210,6 +310,11 @@ End Function
 ' consola) que se ejecuta en cuanto se detiene
 Public Sub CpuPedirParada(ByVal macro As String, Optional ByVal arg As String = "")
     CpuSet R_PAUSA, 1
+    ' un apagado pendiente (T53) no lo sustituye ningun otro boton
+    If mPendiente = "Btn_Power" And macro <> "Btn_Power" Then
+        Estado T("Apagando: la CPU se detiene al acabar la micro-operaci~on en curso y despu~es se apaga.")
+        Exit Sub
+    End If
     mPendiente = macro
     mPendienteArg = arg
     Estado T("Deteniendo la CPU al acabar la micro-operaci~on en curso...")
@@ -270,6 +375,7 @@ Public Sub VistaInicial()
     MemInspeccionar 0
     Narrar T("Listo. STEP ejecuta una micro-operaci~on; STEP INSTR, una instrucci~on completa; RUN, el programa entero. ") & _
            T("La l~inea amarilla del editor es la instrucci~on que va a ejecutarse.")
+    PowerPintar                        ' apagado: OFF en el Sequencer y el reloj (T53)
 End Sub
 
 ' Llamado por el generador al construir el libro
@@ -277,6 +383,7 @@ Public Function Ui_Inicializar() As String
     On Error GoTo fallo
     TeoriaEscribirISA
     EjemploCargar CStr(Sim().Range("EJEMPLO_SEL").Value)
+    CpuSet R_ENCENDIDO, 1              ' el libro empieza encendido (T53)
     CpuReset
     AccesoReiniciar
     LogLimpiar
@@ -294,6 +401,7 @@ End Function
 Public Sub Ui_EstadoInicial()
     On Error GoTo fallo
     Application.ScreenUpdating = False
+    CpuSet R_ENCENDIDO, 1              ' al abrir, siempre encendido (T53)
     CpuSet R_CORRIENDO, 0
     CpuSet R_PAUSA, 0
     CpuReset
