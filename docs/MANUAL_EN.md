@@ -352,6 +352,7 @@ The row below shows the result of the last action, in red if it is an error.
 | **Programa 1** · A x B con CX y DX (desborde) | Four registers, a loop and overflow (`CF`) | With `A = 12`, `B = 10`: `DX = 120`, `PROD = 120`, `DESB = 0`, `CF = 0` |
 | **Programa 2** · Eco del teclado en el LCD (keyboard echo on the LCD) | Polling with `IN`, echo with `OUT` | The 8 keys appear on the LCD |
 | **Programa 3** · Fallos de página y caché (FIFO/LRU) | 8 pages with 7 frames: replacement, write-back and caches | See the table below |
+| **Programa 4** · Presión del swap (16 páginas) | All 16 swap pages with 7 frames: write-back and a full swap | See below |
 
 **Program 1, second input (overflow):** press **Open**, change `A: DB 12`
 to `A: DB 30` in the editor and press **LOAD**. The ninth addition passes
@@ -381,6 +382,29 @@ Exact results (calculated by hand in the README and checked by the tests):
 With FIFO the code page (page 0) is the oldest and leaves; the fetch of
 `DEC CX` (`012h`) faults and it has to come back. LRU keeps it, because every
 fetch uses it.
+
+**Programa 4:** it uses all 16 swap pages with only 7 frames.
+
+1. **Load** program 4, choose the policy in *Policy* and press the **Disco**
+   view, which shows the swap and the frame table.
+2. Press RUN, or STEP INSTR to go page by page. Each `STORE` writes *k*·11h to
+   page *k* (from `22h` on page 2 to `FFh` on page 15).
+3. At `HLT`, compare the swap with the table:
+   - pages 2–11 are already back in the swap with their byte (write-back);
+   - pages 12–15 are still in RAM with `D = 1`, and in the swap they still
+     hold `00h`;
+   - page 2 came back from the swap into the RAM: `BX = 22h`.
+4. Press **RESET**: pages 12–15 go back to the swap and the swap is full. The
+   RAM is left empty.
+
+| After LOAD | Faults | Evictions | Write-backs | At `HLT` |
+|---|:---:|:---:|:---:|---|
+| FIFO | 20 | 13 | 10 | `AX = FFh`, `BX = 22h`, `CX = 88h`; in RAM 1, 2, 8 and 12–15 |
+| LRU | 18 | 11 | 10 | The same; LRU does not evict the code page while it is in use |
+
+There is no page 16. The assembler rejects `STORE [200h], AX` and `ORG 200h`
+(*máxima 1FFh*) and code outside `000h`–`0FFh`, and a failed LOAD leaves no
+program loaded.
 
 ---
 
