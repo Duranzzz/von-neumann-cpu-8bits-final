@@ -932,6 +932,7 @@ The disk **catalog** stores the workbook's programs and the user's own
 | Programa 1 · A x B con CX y DX (desborde) | The four registers, a loop and overflow (`CF`) |
 | Programa 2 · Eco del teclado en el LCD | Polling with `IN`, echo with `OUT` and the 8-byte queue |
 | Programa 3 · Fallos de página y caché (FIFO/LRU) | More pages than frames: replacement, write-back and caches |
+| Programa 4 · Presión del swap (16 páginas) | All 16 swap pages with 7 frames: write-back and a full swap |
 
 The last three are the programs required by the assignment. The automated
 tests load them by name and check their results and that the bus rules hold
@@ -1138,6 +1139,83 @@ Every measurement starts with LOAD: RESET keeps in the swap what the
 previous turn wrote and does not repeat the same starting data. Section 30
 of `Verificar.ps1` loads the program, runs it with each policy and compares
 these counters, and also checks the bus rules of #15 (0 violations).
+
+### Program 4 · Swap pressure (16 pages) (#112)
+
+From the catalog: *Programa 4 · Presión del swap (16 páginas)*.
+
+- The code takes pages 0 and 1 (`000h`–`03Ch`).
+- It writes one byte at the first address of each page from 2 to 15: page
+  *k* gets *k*·11h, from `22h` at `040h` to `FFh` at `1E0h`.
+- That is **all 16 swap pages for 7 pageable frames**: frame 7 is for I/O and
+  holds no pages.
+- At the end it reads pages 2 and 8 again, which had already left the RAM.
+
+```asm
+        MOV AX, 22h
+        STORE [040h], AX  ; página 2
+        MOV AX, 33h
+        STORE [060h], AX  ; página 3
+        ...               ; one MOV / STORE pair per page, up to 15
+        MOV AX, 0FFh
+        STORE [1E0h], AX  ; página 15: la última del swap
+        LOAD BX, [040h]   ; página 2 otra vez: vuelve del swap
+        LOAD CX, [100h]   ; página 8 otra vez
+        HLT
+```
+
+**Accesses.** Each `MOV` makes 2 (opcode and operand), each `STORE` and each
+`LOAD` 3, and `HLT` 1. In total, 14 × 2 + 14 × 3 + 2 × 3 + 1 = **77
+translations**.
+
+**Page faults** (lowest-numbered free frame; if there is none, the policy's
+victim):
+
+- **The first seven fill frames 0–6:** page 0 (code) and pages 2–7.
+- **From page 8 on, every new page needs a victim.** Pages 2–11 were written
+  (`D = 1`) and leave before the end, so each goes back to the swap with a
+  write-back. That makes **10 write-backs with both policies**.
+- **FIFO also evicts code.** It evicts page 0 twice: the first time while the
+  code is still running on it, so its fetch at `01Ch` faults. It also evicts
+  page 1 when `LOAD BX` brings page 2 back, so the next fetch faults. Total:
+  **20 faults and 13 evictions**.
+- **LRU keeps the code page in use.** Page 0 only leaves once it is no
+  longer used, and page 1 never does. Total: **18 faults and 11 evictions**.
+- **`LOAD BX, [040h]` proves the write-back:** page 2 is no longer in RAM and
+  comes back from the swap with the `22h` written to it. Both policies end
+  with `BX = 22h`, `CX = 88h` and `AX = FFh`.
+
+| After LOAD | Faults | Evictions | Write-backs | Translations | Pages in RAM at `HLT` |
+|---|:---:|:---:|:---:|:---:|---|
+| FIFO | 20 | 13 | 10 | 77 | 1, 2, 8 and 12–15 (12–15 with `D = 1`) |
+| LRU | 18 | 11 | 10 | 77 | 1, 2, 8 and 12–15 (12–15 with `D = 1`) |
+
+**The swap only receives a page when it leaves the RAM.** At `HLT`, the first
+byte of pages 2–15 in the swap is `22 33 44 55 66 77 88 99 AA BB 00 00 00 00`:
+pages 12–15 are still modified in RAM (`CC DD EE FF`). RESET first sends the
+pages with `D = 1` back to the swap, and then the swap is full: the code in
+pages 0 and 1 and `22 … BB CC DD EE FF` in the others. The RAM is left
+empty.
+
+**Limits.** The swap holds 512 B, that is 16 pages: **there is no page 16**,
+and nothing makes it grow.
+
+- The assembler rejects `STORE [200h], AX` (*Dirección fuera del espacio
+  virtual (máxima 1FFh)*) and `ORG 200h`.
+- It also rejects code outside `000h`–`0FFh` (*El código debe ir en
+  000h-0FFh*).
+- A failed LOAD leaves no program loaded.
+- A running program cannot ask for a higher address either: an instruction
+  only carries 8 address bits plus the A8 bit, so the highest address is
+  `1FFh`.
+
+To watch it: **Load** program 4, choose the *Policy* and press RUN (or STEP
+INSTR) with the **Disco** view, which shows the swap and the frame table. At
+`HLT`, compare the swap with the table, then press RESET.
+
+Section 41 of `Verificar.ps1` checks the counters, the pages in RAM, the swap
+bytes before and after RESET, and the limits. Section 37 runs it with RUN:
+413 micro-operations.
 
 ---
 

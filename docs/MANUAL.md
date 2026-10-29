@@ -283,6 +283,7 @@ error.
 | **Programa 1** · A x B con CX y DX (desborde) | Cuatro registros, bucle y desborde (`CF`) | Con `A = 12`, `B = 10`: `DX = 120`, `PROD = 120`, `DESB = 0`, `CF = 0` |
 | **Programa 2** · Eco del teclado en el LCD | Sondeo con `IN`, eco con `OUT` | Las 8 teclas aparecen en el LCD |
 | **Programa 3** · Fallos de página y caché (FIFO/LRU) | 8 páginas con 7 marcos: reemplazo, write-back y cachés | Ver la tabla de abajo |
+| **Programa 4** · Presión del swap (16 páginas) | Las 16 páginas del swap con 7 marcos: write-back y swap lleno | Ver abajo |
 
 **Programa 1, segunda entrada (desborde):** pulsa **Open**, cambia en el
 editor `A: DB 12` por `A: DB 30` y pulsa **LOAD**. La novena suma pasa de
@@ -313,6 +314,28 @@ las pruebas):
 Con FIFO, la página del código (la 0) es la más antigua y sale; la búsqueda
 de `DEC CX` (`012h`) falla y hay que traerla otra vez. Con LRU se conserva,
 porque se usa en cada búsqueda.
+
+**Programa 4:** usa las 16 páginas del swap con solo 7 marcos.
+
+1. **Load** del programa 4, elige la política en *Policy* y pulsa la vista
+   **Disco**, que muestra el swap y la tabla de marcos.
+2. Pulsa RUN, o STEP INSTR para ir página a página. Cada `STORE` escribe
+   *k*·11h en la página *k* (de `22h` en la 2 a `FFh` en la 15).
+3. Al llegar a `HLT`, compara el swap con la tabla:
+   - las páginas 2–11 ya volvieron al swap con su byte (write-back);
+   - las 12–15 siguen en la RAM con `D = 1`, y en el swap aún tienen `00h`;
+   - la página 2 volvió a la RAM desde el swap: `BX = 22h`.
+4. Pulsa **RESET**: las páginas 12–15 vuelven al swap y el swap queda lleno.
+   La RAM queda vacía.
+
+| Tras LOAD | Fallos | Expulsiones | Write-back | Al llegar a `HLT` |
+|---|:---:|:---:|:---:|---|
+| FIFO | 20 | 13 | 10 | `AX = FFh`, `BX = 22h`, `CX = 88h`; en RAM 1, 2, 8 y 12–15 |
+| LRU | 18 | 11 | 10 | Lo mismo; LRU no saca la página del código mientras se usa |
+
+No hay página 16. El ensamblador rechaza `STORE [200h], AX` y `ORG 200h`
+(*máxima 1FFh*) y el código fuera de `000h`–`0FFh`, y un LOAD que falla no
+deja ningún programa cargado.
 
 ---
 

@@ -927,6 +927,7 @@ El **catálogo** del disco guarda los programas del libro y los del usuario
 | Programa 1 · A x B con CX y DX (desborde) | Los cuatro registros, un bucle y el desborde (`CF`) |
 | Programa 2 · Eco del teclado en el LCD | Sondeo con `IN`, eco con `OUT` y la cola de 8 bytes |
 | Programa 3 · Fallos de página y caché (FIFO/LRU) | Más páginas que marcos: reemplazo, write-back y cachés |
+| Programa 4 · Presión del swap (16 páginas) | Las 16 páginas del swap con 7 marcos: write-back y swap lleno |
 
 Los tres últimos son los programas que pide el enunciado. Las pruebas
 automáticas los cargan por su nombre y comprueban sus resultados y que en
@@ -1136,6 +1137,85 @@ vuelta anterior y no repite los mismos datos de partida. La sección 30 de
 `Verificar.ps1` carga el programa, lo ejecuta con cada política y compara
 estos contadores, además de comprobar las reglas de los buses de #15 (0
 infracciones).
+
+### Programa 4 · Presión del swap (16 páginas) (#112)
+
+Del catálogo: *Programa 4 · Presión del swap (16 páginas)*.
+
+- El código ocupa las páginas 0 y 1 (`000h`–`03Ch`).
+- Escribe un byte en la primera dirección de cada página de la 2 a la 15:
+  la página *k* recibe *k*·11h, de `22h` en `040h` a `FFh` en `1E0h`.
+- Son las **16 páginas del swap para 7 marcos paginables**: el marco 7 es de
+  E/S y no aloja páginas.
+- Al final lee otra vez las páginas 2 y 8, que ya habían salido de la RAM.
+
+```asm
+        MOV AX, 22h
+        STORE [040h], AX  ; página 2
+        MOV AX, 33h
+        STORE [060h], AX  ; página 3
+        ...               ; una pareja MOV / STORE por página, hasta la 15
+        MOV AX, 0FFh
+        STORE [1E0h], AX  ; página 15: la última del swap
+        LOAD BX, [040h]   ; página 2 otra vez: vuelve del swap
+        LOAD CX, [100h]   ; página 8 otra vez
+        HLT
+```
+
+**Accesos.** Cada `MOV` hace 2 (opcode y operando), cada `STORE` y cada
+`LOAD` 3 y `HLT` 1. En total, 14 × 2 + 14 × 3 + 2 × 3 + 1 = **77
+traducciones**.
+
+**Fallos de página** (marco libre de número más bajo; si no queda ninguno,
+la víctima de la política):
+
+- **Los siete primeros llenan los marcos 0–6:** la página 0 (código) y las
+  2–7.
+- **Desde la página 8, cada página nueva necesita una víctima.** Las páginas
+  2–11 se escribieron (`D = 1`) y salen antes del final, así que cada una
+  vuelve al swap con un write-back. Son **10 write-back con las dos
+  políticas**.
+- **FIFO saca también el código.** Saca la página 0 dos veces: la primera,
+  cuando el código aún corre en ella, y su búsqueda de `01Ch` falla. Y saca
+  la página 1 cuando `LOAD BX` trae la 2, así que la búsqueda siguiente
+  falla. Total: **20 fallos y 13 expulsiones**.
+- **LRU conserva la página del código en uso.** La 0 solo sale cuando ya no
+  se usa, y la 1 nunca. Total: **18 fallos y 11 expulsiones**.
+- **`LOAD BX, [040h]` demuestra el write-back:** la página 2 ya no está en la
+  RAM y vuelve del swap con el `22h` escrito. Las dos políticas terminan con
+  `BX = 22h`, `CX = 88h` y `AX = FFh`.
+
+| Tras LOAD | Fallos | Expulsiones | Write-back | Traducciones | Páginas en RAM al llegar a `HLT` |
+|---|:---:|:---:|:---:|:---:|---|
+| FIFO | 20 | 13 | 10 | 77 | 1, 2, 8 y 12–15 (12–15 con `D = 1`) |
+| LRU | 18 | 11 | 10 | 77 | 1, 2, 8 y 12–15 (12–15 con `D = 1`) |
+
+**El swap solo recibe una página cuando sale de la RAM.** Al llegar a `HLT`,
+el primer byte de las páginas 2–15 en el swap es
+`22 33 44 55 66 77 88 99 AA BB 00 00 00 00`: las páginas 12–15 siguen
+modificadas en la RAM (`CC DD EE FF`). RESET devuelve antes al swap las
+páginas con `D = 1`, y entonces el swap queda lleno: el código en las
+páginas 0 y 1 y `22 … BB CC DD EE FF` en las demás. La RAM queda vacía.
+
+**Límites.** El swap tiene 512 B, que son 16 páginas: **no existe una página
+16** y nada lo amplía.
+
+- El ensamblador rechaza `STORE [200h], AX` (*Dirección fuera del espacio
+  virtual (máxima 1FFh)*) y `ORG 200h`.
+- También rechaza el código fuera de `000h`–`0FFh` (*El código debe ir en
+  000h-0FFh*).
+- Un LOAD que falla no deja ningún programa cargado.
+- Durante la ejecución tampoco se puede pedir una dirección más allá: una
+  instrucción solo lleva 8 bits de dirección más el bit A8, así que la
+  dirección más alta es `1FFh`.
+
+Para verlo: **Load** del programa 4, elegir *Policy* y pulsar RUN (o STEP
+INSTR) con la vista **Disco**, que muestra el swap y la tabla de marcos.
+Al llegar a `HLT`, comparar el swap con la tabla y pulsar RESET.
+
+La sección 41 de `Verificar.ps1` comprueba los contadores, las páginas en
+RAM, los bytes del swap antes y después de RESET y los límites. La sección
+37 lo ejecuta con RUN: 413 micro-operaciones.
 
 ---
 

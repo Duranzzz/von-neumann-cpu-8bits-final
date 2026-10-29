@@ -47,6 +47,8 @@
 #                            cronometrado (T36)
 #   38. Teclado en pantalla  las 43 teclas y su macro, Caps, Shift y
 #                            Backspace, cola llena, vuelta y eco (T51)
+#   41. Presión del swap     programa 4: 16 páginas con 7 marcos, FIFO y
+#                            LRU, write-back, RESET y límites de 1FFh (T54)
 #  -RecargarVba   reemplaza antes el código VBA con el de ..\vba\
 #  -Guardar       al final deja el ejemplo 1 cargado y guarda el libro
 #  -Exhaustiva    en la sección 6 ejecuta los 256 bytes en los dos estados
@@ -1990,6 +1992,43 @@ try {
     $trasResetT51 = 'Caps {0} Shift {1}' -f $xl.Run('TecladoMayus'), $xl.Run('TecladoShift')
     ClicT51 '~'
     Comprobar 'T51 · Type, clic y TECLA; RESET' ("{0} || {1} | {2} | {3}" -f $mixT51, (ColaT51), $xl.Run('Test_TecladoPanel'), $trasResetT51) 'H=0 T=4 N=4 | 41 42 43 44 || H=0 T=0 N=0 | | . . . . . . . . | HT . . . . . . . | 0 / 8 | EMPTY | Caps False Shift False'
+
+    Seccion "41. Presión del swap (T54)"
+    # Programa 4: escribe un byte en cada página 2-15 (k·11h en la página k)
+    # con el código en las páginas 0 y 1: las 16 páginas del swap para 7
+    # marcos paginables (el 7 es de E/S). Los contadores, las páginas que
+    # quedan en RAM y los bytes del swap están calculados a mano en el README
+    # (programa 4), no ajustados a lo observado; cada medida empieza con LOAD
+    $p4T54 = 'Programa 4 · Presión del swap (16 páginas)'
+    function SwapT54 { @(2..15 | ForEach-Object { '{0:X2}' -f [int]$xl.Run('SwapLeer', 32 * $_) }) -join ' ' }
+    # páginas presentes, con D si están modificadas
+    function ResidentesT54 { @(0..15 | Where-Object { $xl.Run('TablaPresente', $_) } | ForEach-Object { '{0}{1}' -f $_, $(if ($xl.Run('TablaSucia', $_)) { 'D' } else { '' }) }) -join ' ' }
+    Comprobar 'T54 · en el catálogo' (@(([string]$xl.Run('CatalogoListar')).Split('|')) -contains $p4T54) 'True'
+    $esperadoT54 = @{
+        FIFO = 'HALT | F=20 E=13 W=10 | T=77 F=20 | AX=255 BX=34 CX=136 DX=0 | en RAM 1 2 8 12D 13D 14D 15D'
+        LRU  = 'HALT | F=18 E=11 W=10 | T=77 F=18 | AX=255 BX=34 CX=136 DX=0 | en RAM 1 2 8 12D 13D 14D 15D'
+    }
+    foreach ($polT54 in 'FIFO', 'LRU') {
+        [void]$xl.Run('CatalogoCargar', $p4T54)
+        [void]$xl.Run('MmuFijarPolitica', $polT54)
+        $finT54 = [string]$xl.Run('Test_Correr', 20000) -replace ' micro=.*$', ''
+        Comprobar ("T54 · {0}: fallos, expulsiones y write-back" -f $polT54) ("{0} | {1} | {2} | {3} | en RAM {4}" -f $finT54, $xl.Run('MmuPaginacion'), $xl.Run('MmuContadores'), $xl.Run('Test_Regs'), (ResidentesT54)) $esperadoT54[$polT54]
+    }
+    # al llegar a HLT, el swap tiene lo que volvió con un write-back (páginas
+    # 2-11); 12-15 están en RAM, modificadas, y el swap aún guarda su 00h
+    $ramT54 = @(12..15 | ForEach-Object { '{0:X2}' -f [int]$xl.Run('MmuLeerVirtual', 32 * $_) }) -join ' '
+    Comprobar 'T54 · en HLT: swap y RAM' ("swap {0} | 12-15 en RAM {1}" -f (SwapT54), $ramT54) 'swap 22 33 44 55 66 77 88 99 AA BB 00 00 00 00 | 12-15 en RAM CC DD EE FF'
+    # RESET devuelve antes al swap las páginas con D = 1: las 16 páginas del
+    # swap quedan con datos (el código en la 0 y la 1) y la RAM, vacía
+    [void]$xl.Run('Btn_Reset')
+    $codigoT54 = '{0:X2} {1:X2} | {2:X2} {3:X2}' -f [int]$xl.Run('SwapLeer', 0), [int]$xl.Run('SwapLeer', 1), [int]$xl.Run('SwapLeer', 0x20), [int]$xl.Run('SwapLeer', 0x21)
+    Comprobar 'T54 · RESET: el swap, lleno' ("swap {0} | código 000h {1} | páginas en RAM {2} | marcos 0-6 distintos de 0: {3}" -f (SwapT54), $codigoT54, @(0..15 | Where-Object { $xl.Run('TablaPresente', $_) }).Count, @(0..0xDF | Where-Object { [int]$xl.Run('Test_Mem', $_) -ne 0 }).Count) 'swap 22 33 44 55 66 77 88 99 AA BB CC DD EE FF | código 000h 10 22 | 10 AA | páginas en RAM 0 | marcos 0-6 distintos de 0: 0'
+    # el espacio virtual acaba en 1FFh (no hay página 16): el ensamblador
+    # rechaza una dirección o un ORG más allá y el código fuera de 000h-0FFh,
+    # y un LOAD que falla no deja ningún programa cargado
+    $limT54 = @('STORE [200h], AX', 'ORG 200h') | ForEach-Object { [string]$xl.Run('Test_Linea', $_) -replace ' \| bytes:.*$', '' }
+    $codT54 = [string]$xl.Run('Test_Programa', 'ORG 0FFh|MOV AX, 1|HLT', 100)
+    Comprobar 'T54 · límites: 1FFh y código en 000h-0FFh' ("{0} || {1} || {2} | PROG_OK {3}" -f $limT54[0], $limT54[1], $codT54, $wb.Worksheets.Item('_CPU').Range('B26').Value2) 'ERR linea 1: Dirección fuera del espacio virtual (máxima 1FFh): 200h || ERR linea 1: Dirección de ORG inválida (000h-1FFh): 200h || ERR linea 2: El código debe ir en 000h-0FFh (páginas 0-7); esta instrucción queda en 0FFh | PROG_OK 0'
 
     if ($Guardar) {
         [void]$xl.Run('Test_Cargar', '1. Multiplicación por sumas sucesivas')
