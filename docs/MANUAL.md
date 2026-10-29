@@ -39,7 +39,8 @@ en el [README](../README.md).
    mapa se ve, pero ningún botón responde.
 3. Trabaja en la hoja **Simulador**. Las hojas **Log** (la traza completa de
    micro-operaciones) y **Teoria** (resumen teórico y tabla de la ISA) son de
-   consulta.
+   consulta. La hoja **C++ (subconjunto)** traduce un subconjunto de C/C++ a
+   ASM (apartado 4).
 4. Al abrirlo, la CPU está en su **estado inicial**: registros a cero, log
    vacío y el programa elegido ya cargado.
 5. Al cerrar **no pregunta si guardar**: lo que pasó durante la ejecución no
@@ -217,6 +218,51 @@ RES:    DB 0
 ```
 
 Pulsa **LOAD** y después **RUN**: al llegar a `HLT`, `RES` (`082h`) vale 8.
+
+### En el subconjunto C/C++ (hoja «C++ (subconjunto)»)
+
+Es un **subconjunto pequeño de C/C++, no C++ completo**: el libro lo traduce
+a ASM de la ISA sin programas externos, y ese ASM se carga como cualquier
+programa del editor.
+
+1. En la hoja **C++ (subconjunto)**, elige un ejemplo en la celda amarilla y
+   pulsa **Abrir**, o escribe tu código en la columna *Código C/C++*, una
+   sentencia por línea.
+2. **Compilar** traduce sin tocar el simulador. Muestra el ASM, la línea de C
+   de cada instrucción y las variables con su dirección (`100h`, `101h`…). Si
+   hay un error, el mensaje dice su línea y la marca en rojo.
+3. **Compilar y cargar** traduce, copia el ASM al editor del simulador y
+   pulsa LOAD; después lleva a la hoja **Simulador**.
+4. Ejecuta con **RUN** o **STEP** como cualquier programa.
+5. De vuelta en la hoja C++, **Variables** muestra el valor de cada variable
+   en memoria, sin contar accesos.
+
+Lo que admite está en la tabla de la propia hoja. En resumen:
+
+- **Tipos:** `int`, `char`, `unsigned char` y `uint8_t`, todos de 8 bits sin
+  signo (0–255).
+- **Declaraciones:** fuera de `if` y `while`.
+- **Asignaciones:** `=`, `+=`, `-=`, `++` y `--`.
+- **Expresiones:** con `+` y `-`.
+- **Condiciones:** una comparación (`==`, `!=`, `<`, `>`, `<=`, `>=`), sin
+  signo.
+- **Control:** `if`/`else` y `while`, con la `{` en la misma línea;
+  `int main() { … }` y `return 0;` son opcionales.
+
+La aritmética es módulo 256 (`255 + 1 = 0`). El ASM generado tiene que caber
+en las 40 líneas del editor del simulador.
+
+Un error de traducción no toca el programa que ya está cargado. Errores
+típicos:
+
+| Mensaje | Qué pasa |
+|---|---|
+| `la variable y no está declarada` | Falta `int y;` antes de usarla. |
+| `el número 300 no cabe en 8 bits (0-255)` | Los valores van de 0 a 255. |
+| `solo se admiten + y -` | No hay `*`, `/` ni `%`. |
+| `for no está admitido: usa while` | Igual con `do`, `switch` y `break`. |
+| `falta la } que cierra el while de esta línea` | Bloque sin cerrar. |
+| `el ASM generado ocupa 43 líneas y el editor del simulador tiene 40` | Hay que acortar el programa. |
 
 ---
 

@@ -44,7 +44,8 @@ parentheses.
    button responds.
 3. Work on the **Simulador** sheet. The **Log** sheet (the full
    micro-operation trace) and the **Teoria** sheet (theory summary and ISA
-   table) are for reference.
+   table) are for reference. The **C++ (subconjunto)** sheet translates a
+   C/C++ subset into assembly (section 4).
 4. When opened, the CPU is in its **initial state**: registers at zero, empty
    log and the selected program already loaded.
 5. When closing, it **does not ask to save**: what happened during the run
@@ -219,6 +220,53 @@ RES:    DB 0
 ```
 
 Press **LOAD** and then **RUN**: at `HLT`, `RES` (`082h`) holds 8.
+
+### In the C/C++ subset («C++ (subconjunto)» sheet)
+
+It is a **small subset of C/C++, not full C++**: the workbook translates it
+into assembly for the ISA without external programs, and that assembly is
+loaded like any program in the editor.
+
+1. On the **C++ (subconjunto)** sheet, pick an example in the yellow cell and
+   press **Abrir** (open), or type your code in the *Código C/C++* column,
+   one statement per line.
+2. **Compilar** (compile) translates without touching the simulator. It shows
+   the assembly, the C line of each instruction and the variables with their
+   address (`100h`, `101h`…). If there is an error, the message gives its
+   line and marks it in red.
+3. **Compilar y cargar** (compile and load) translates, copies the assembly
+   to the simulator's editor and presses LOAD; then it takes you to the
+   **Simulador** sheet.
+4. Run it with **RUN** or **STEP** like any program.
+5. Back on the C++ sheet, **Variables** shows each variable's value in
+   memory, without counting accesses.
+
+What it supports is in the sheet's own table. In short:
+
+- **Types:** `int`, `char`, `unsigned char` and `uint8_t`, all 8-bit unsigned
+  (0–255).
+- **Declarations:** outside `if` and `while`.
+- **Assignments:** `=`, `+=`, `-=`, `++` and `--`.
+- **Expressions:** with `+` and `-`.
+- **Conditions:** one comparison (`==`, `!=`, `<`, `>`, `<=`, `>=`),
+  unsigned.
+- **Control:** `if`/`else` and `while`, with the `{` on the same line;
+  `int main() { … }` and `return 0;` are optional.
+
+Arithmetic is modulo 256 (`255 + 1 = 0`). The generated assembly must fit in
+the 40 lines of the simulator's editor.
+
+A translation error does not touch the program already loaded. Typical
+errors (the messages are in Spanish):
+
+| Message | Meaning |
+|---|---|
+| `la variable y no está declarada` | `int y;` is missing before using it. |
+| `el número 300 no cabe en 8 bits (0-255)` | Values go from 0 to 255. |
+| `solo se admiten + y -` | There is no `*`, `/` or `%`. |
+| `for no está admitido: usa while` | The same goes for `do`, `switch` and `break`. |
+| `falta la } que cierra el while de esta línea` | A block is not closed. |
+| `el ASM generado ocupa 43 líneas y el editor del simulador tiene 40` | The program has to be shorter. |
 
 ---
 
