@@ -46,7 +46,11 @@ describe aquí.
 
 ## 1. Equipo y responsabilidades
 
-<p align="center"><img src="imgs/logo.jpeg" alt="Logo de «En mi compu sí le daba»: un chip de 8 × 8 celdas con una marca de verificación verde" width="200"></p>
+<p align="center"><img src="assets/branding/team-logo.jpeg" alt="Logo de «En mi compu sí le daba»: un chip de 8 × 8 celdas con una marca de verificación verde" width="200"></p>
+
+<p align="center"><a href="https://www.ucb.edu.bo/"><picture><source media="(prefers-color-scheme: dark)" srcset="assets/branding/ucb-white.png"><img src="assets/branding/ucb-60-blue.png" alt="Universidad Católica Boliviana San Pablo" width="239"></picture></a></p>
+
+Identidad institucional UCB: variante oficial del 60 aniversario sobre claro y logo blanco sobre oscuro. [Fuentes y normas de uso](assets/branding/README.md).
 
 | Integrante | GitHub | Responsabilidades (tareas asignadas en el tablero) |
 |---|---|---|
@@ -1199,8 +1203,9 @@ powershell -ExecutionPolicy Bypass -File build\Exportar-Doc.ps1
 `SimuladorCPU8bits.xlsm` es un archivo **generado y binario**: se construye
 desde `vba/` y `build/`, y Git no puede combinar dos versiones distintas.
 
-1. **Las ramas `feature/` y `bugfix/` solo llevan fuentes de texto**
-   (`vba/`, `build/`, `docs/`, `imgs/` y los README), nunca el `.xlsm`.
+1. **Las ramas `feature/` y `bugfix/` llevan fuentes y recursos de marca**
+   (`vba/`, `build/`, `docs/`, `assets/branding/` y los README), nunca el `.xlsm`.
+   Los recursos de marca requeridos se versionan; `imgs/` queda local e ignorado.
 2. **Para ver o probar una rama se genera una vista previa fuera del
    repositorio**, que no se versiona:
 
@@ -1223,7 +1228,8 @@ desde `vba/` y `build/`, y Git no puede combinar dos versiones distintas.
 SimuladorCPU8bits.xlsm     El simulador (libro generado; ver la regla de integración)
 README.md · README_EN.md   Esta documentación, en español e inglés
 docs/MANUAL.md             Manual de uso
-imgs/                      Logo del equipo
+assets/branding/           Logos del equipo y UCB con su procedencia
+imgs/                      Imágenes/evidencias locales, ignoradas por Git
 build/
 ├── Layout.ps1             Mapa del sistema: zonas, paneles, vistas y cableado
 ├── Generar-Simulador.ps1  Construye el libro completo
@@ -1338,7 +1344,7 @@ y Belén (`belenmejia07`).
 
 - **Nombre:** se escribe siempre así, con tilde en «sí»; dentro de una frase
   va entre comillas latinas.
-- **Logo:** [`imgs/logo.jpeg`](imgs/logo.jpeg), un chip con una matriz de
+- **Logo:** [`assets/branding/team-logo.jpeg`](assets/branding/team-logo.jpeg), un chip con una matriz de
   8 × 8 bits, una marca de verificación en verde y el cursor de memoria en
   ámbar. Se usa entero y sobre su propio fondo oscuro, sin recortarlo,
   deformarlo ni cambiarle los colores, con un margen libre de al menos el

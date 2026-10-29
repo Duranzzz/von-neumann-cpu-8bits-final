@@ -49,7 +49,11 @@ below (ISA, trace) come from the workbook, so they keep its Spanish wording.
 
 ## 1. Team and responsibilities
 
-<p align="center"><img src="imgs/logo.jpeg" alt="«En mi compu sí le daba» logo: an 8 × 8 cell chip with a green check mark" width="200"></p>
+<p align="center"><img src="assets/branding/team-logo.jpeg" alt="«En mi compu sí le daba» logo: an 8 × 8 cell chip with a green check mark" width="200"></p>
+
+<p align="center"><a href="https://www.ucb.edu.bo/"><picture><source media="(prefers-color-scheme: dark)" srcset="assets/branding/ucb-white.png"><img src="assets/branding/ucb-60-blue.png" alt="Universidad Católica Boliviana San Pablo" width="239"></picture></a></p>
+
+Official UCB identity: the 60th-anniversary variant on light backgrounds and the white logo on dark backgrounds. [Sources and usage](assets/branding/README.md).
 
 | Member | GitHub | Responsibilities (tasks assigned on the board) |
 |---|---|---|
@@ -1200,8 +1204,9 @@ powershell -ExecutionPolicy Bypass -File build\Exportar-Doc.ps1
 `SimuladorCPU8bits.xlsm` is a **generated binary** file: it is built from
 `vba/` and `build/`, and Git cannot merge two different versions of it.
 
-1. **`feature/` and `bugfix/` branches carry text sources only** (`vba/`,
-   `build/`, `docs/`, `imgs/` and the READMEs), never the `.xlsm`.
+1. **`feature/` and `bugfix/` branches carry sources and brand assets** (`vba/`,
+   `build/`, `docs/`, `assets/branding/` and the READMEs), never the `.xlsm`.
+   Required brand assets are versioned; `imgs/` stays local and ignored.
 2. **To view or test a branch, generate a preview outside the repository**,
    which is not versioned:
 
@@ -1225,7 +1230,8 @@ powershell -ExecutionPolicy Bypass -File build\Exportar-Doc.ps1
 SimuladorCPU8bits.xlsm     The simulator (generated workbook; see the integration rule)
 README.md · README_EN.md   This documentation, in Spanish and English
 docs/MANUAL.md             User manual
-imgs/                      Team logo
+assets/branding/           Team and UCB logos with provenance
+imgs/                      Local images/evidence, ignored by Git
 build/
 ├── Layout.ps1             System map: zones, panels, views and wiring
 ├── Generar-Simulador.ps1  Builds the whole workbook
@@ -1340,7 +1346,7 @@ gitGraph
 
 - **Name:** always written exactly like this, with the accent on «sí»;
   inside a sentence it goes between Spanish quotation marks (« »).
-- **Logo:** [`imgs/logo.jpeg`](imgs/logo.jpeg), a chip with an 8 × 8 bit
+- **Logo:** [`assets/branding/team-logo.jpeg`](assets/branding/team-logo.jpeg), a chip with an 8 × 8 bit
   matrix, a green check mark and the memory cursor in amber. It is used
   whole and on its own dark background, without cropping, distorting or
   recoloring it, with clear space of at least 10 % of its width, and at

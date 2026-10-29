@@ -68,7 +68,7 @@ $Global:PAL = @{
 #   de banda libre (más del 10 % de su ancho).
 $Global:Cabecera = @{
     alto = 93                      # múltiplo de 0,75 pt: Excel redondea la altura de fila
-    logo = @{ n = 'IMG_LOGO'; x = 10; y = 9; lado = 74; archivo = 'imgs\logo.jpeg' }
+    logo = @{ n = 'IMG_LOGO'; x = 10; y = 9; lado = 74; archivo = 'assets\branding\team-logo.jpeg' }
     textos = @(
         @{ n = 'LBL_EQUIPO';      x = 100; y = 12; w = 460; h = 32; t = 'En mi compu sí le daba'; size = 20; bold = $true; color = $PAL.EQ_CREMA }
         @{ n = 'LBL_INTEGRANTES'; x = 100; y = 46; w = 460; h = 18; t = 'Leonardo Durán · Luna Gallego · Belén Mejía'; size = 10.5; bold = $false; color = $PAL.EQ_GRIS }

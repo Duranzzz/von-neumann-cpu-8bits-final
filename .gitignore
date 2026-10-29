@@ -10,3 +10,6 @@ build/*.pdf
 build/*.log
 build/preview.svg
 build/preview.html
+
+# imagenes y evidencias locales; recursos de marca requeridos en assets/branding
+/imgs/
