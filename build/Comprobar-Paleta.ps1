@@ -1,7 +1,7 @@
 ﻿# =====================================================================
 #  Comprobar-Paleta.ps1 - comprueba la paleta del equipo sin abrir Excel.
 #
-#    1. Cada color sale del logo (imgs/logo.jpeg, 1600 x 1600): mediana
+#    1. Cada color sale del logo (assets/branding/team-logo.jpeg, 1600 x 1600): mediana
 #       de los píxeles de una zona conocida, con hasta 10 de diferencia
 #       por canal (el JPEG suaviza los trazos finos). La rejilla no es un
 #       trazo del logo: es el fondo + 15h en cada canal.
@@ -47,7 +47,7 @@ function Mediana($v) { $o = @($v | Sort-Object); return $o[[int][Math]::Floor($o
 
 # --- 1. colores del logo ---------------------------------------------------
 Write-Host 'Colores del logo'
-$img = [System.Drawing.Bitmap]::FromFile((Join-Path (Split-Path -Parent $PSScriptRoot) 'imgs\logo.jpeg'))
+$img = [System.Drawing.Bitmap]::FromFile((Join-Path (Split-Path -Parent $PSScriptRoot) 'assets\branding\team-logo.jpeg'))
 try {
     if ($img.Width -ne 1600 -or $img.Height -ne 1600) { Falla "el logo mide $($img.Width) x $($img.Height); las zonas suponen 1600 x 1600" }
     foreach ($nombre in $Zonas.Keys) {
