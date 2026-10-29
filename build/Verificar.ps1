@@ -47,6 +47,8 @@
 #                            cronometrado (T36)
 #   38. Teclado en pantalla  las 43 teclas y su macro, Caps, Shift y
 #                            Backspace, cola llena, vuelta y eco (T51)
+#   39. Encendido y apagado  Power: transiciones, RUN en marcha, pendientes,
+#                            páginas modificadas, mandos y consola apagados (T53)
 #   40. Subconjunto C/C++    traducción a ASM, carga con LOAD y ejecución en
 #                            la CPU; errores con su línea (T42)
 #  -RecargarVba   reemplaza antes el código VBA con el de ..\vba\
@@ -96,7 +98,8 @@ function Seccion([string]$titulo) {
 # la sección 21 y una en la 14 el 2026-10-25); por tramos, ninguno pasa de
 # unos 9 minutos. Ningún corte separa estado compartido: el Log va de la 3 a
 # la 8, la animación de la 19 a la 20 y el editor y el swap de la 23 a la 25
-$reciclarAntes = 9, 19, 21, 23, 28, 34, 37
+# (39: las secciones nuevas del lote L09, 39-41, en su propio tramo)
+$reciclarAntes = 9, 19, 21, 23, 28, 34, 37, 39
 function Reciclar-Excel {
     try { $script:wb.Close($false) } catch { }
     Cerrar-ExcelPropio $script:ctx
@@ -1992,6 +1995,94 @@ try {
     $trasResetT51 = 'Caps {0} Shift {1}' -f $xl.Run('TecladoMayus'), $xl.Run('TecladoShift')
     ClicT51 '~'
     Comprobar 'T51 · Type, clic y TECLA; RESET' ("{0} || {1} | {2} | {3}" -f $mixT51, (ColaT51), $xl.Run('Test_TecladoPanel'), $trasResetT51) 'H=0 T=4 N=4 | 41 42 43 44 || H=0 T=0 N=0 | | . . . . . . . . | HT . . . . . . . | 0 / 8 | EMPTY | Caps False Shift False'
+
+    Seccion "39. Encendido y apagado (T53)"
+    # Power, junto al título; el libro se abre encendido. Apagar es un
+    # apagado ordenado: con un RUN en marcha espera al final de la
+    # micro-operación, sustituye al botón pendiente y, como RESET, devuelve
+    # al swap las páginas con D = 1 antes de dejar a cero la CPU, la RAM, las
+    # cachés, el teclado y el LCD. Encender es un arranque en frío. Apagado,
+    # los mandos que cambian la CPU, la consola, el teclado y la matriz no
+    # hacen nada; el catálogo (Open, Verify, Save as) y las vistas, sí
+    $p1T53 = '1. Multiplicación por sumas sucesivas'
+    $cpuT53 = $wb.Worksheets.Item('_CPU')
+    function EstadoT53 { [string]$ws.Range('ESTADO').Text }
+    function TextoT53([string]$forma) { [string]$ws.Shapes.Item($forma).TextFrame2.TextRange.Text }
+    function PowerT53 { "{0} | {1} | color {2} | SEC {3} | reloj {4}" -f $xl.Run('SimEncendido'), (TextoT53 'BTN_POWER'), $ws.Shapes.Item('BTN_POWER').Fill.ForeColor.RGB, (TextoT53 'SEC_TXT'), (TextoT53 'VAL_RELOJ') }
+    function PresentesT53 { @(0..15 | Where-Object { $xl.Run('TablaPresente', $_) }).Count }
+    [void]$xl.Run('Test_Cargar', $p1T53)
+    Comprobar 'T53 · botón Power; encendido al empezar' ("{0} | {1}" -f ($ws.Shapes.Item('BTN_POWER').OnAction -replace '^.*!', ''), (PowerT53)) 'Btn_Power | True | Power: ON | color 3506772 | SEC READY | reloj T 0'
+    # apagar en reposo: OFF en el botón, el Sequencer y el reloj; el programa
+    # sigue en el swap (PROG_OK se conserva, como con RESET)
+    [void]$xl.Run('Btn_Power')
+    Comprobar 'T53 · apagar en reposo' ("{0} | PROG_OK {1} | {2}" -f (PowerT53), $cpuT53.Range('B26').Value2, ((EstadoT53) -replace ':.*$', '')) 'False | Power: OFF | color 8355711 | SEC OFF | reloj OFF | PROG_OK 1 | Apagado'
+    # apagado, los mandos que cambian la CPU no hacen nada y lo dicen
+    $avisosT53 = foreach ($m in 'Btn_Step', 'Btn_StepInstr', 'Btn_Run', 'Btn_Load', 'Btn_Reset', 'Btn_CatCargar', 'Btn_Ejemplo') { [void]$xl.Run($m); (EstadoT53) -replace '^Simulador apagado: (.*) no hace nada\..*$', '$1' }
+    Comprobar 'T53 · apagado: los mandos no hacen nada' ("{0} | ciclos {1} PC {2} | corriendo {3} | P {4}" -f ($avisosT53 -join ', '), $cpuT53.Range('B18').Value2, $cpuT53.Range('B1').Value2, $cpuT53.Range('B21').Value2, (PresentesT53)) 'STEP, STEP INSTR, RUN, LOAD, RESET, Load, Load | ciclos 0 PC 0 | corriendo 0 | P 0'
+    $conT53 = foreach ($o in 'PASO 2', 'EJECUTAR', 'CARGAR', 'RESET', 'TECLA ab') { ([string]$xl.Run('Test_Consola', $o)) -replace ' no hace nada.*$', '' }
+    $consultaT53 = '{0} || {1}' -f (([string]$xl.Run('Test_Consola', 'ESTADO')) -replace ' \| INFO.*$', ''), (([string]$xl.Run('Test_Consola', 'REG')) -replace ' \| PC=.*$', '')
+    Comprobar 'T53 · apagado: consola' ("{0} || {1}" -f ($conT53 -join ' / '), $consultaT53) 'AVISO: Simulador apagado: PASO / AVISO: Simulador apagado: EJECUTAR / AVISO: Simulador apagado: CARGAR / AVISO: Simulador apagado: RESET / AVISO: Simulador apagado: TECLA || AVISO: Simulador apagado: Power lo enciende (arranque en frío, como RESET). || INFO: AX=00h BX=00h CX=00h DX=00h'
+    # apagado, ni el teclado (función, tecla en pantalla y celda Type) ni la
+    # matriz cambian la memoria
+    $tecT53 = '{0} | {1}' -f $xl.Run('TecladoEncolar', 'A'), $ws.Range('KBD_AVISO').Text
+    [void]$xl.Run('Test_TeclaCaller', 'KEY_B'); [void]$xl.Run('Btn_Tecla')
+    $ws.Range('KBD_ENTRADA').Value2 = 'CD'
+    $ws.Range('MEM_GRID').Cells(1, 1).Value2 = '55'
+    Comprobar 'T53 · apagado: teclado y matriz' ("{0} || {1} | byte 00h {2} | celda {3} | {4}" -f $tecT53, ([string]$xl.Run('TecladoEstado')), $xl.Run('Test_Mem', 0), $ws.Range('MEM_GRID').Cells(1, 1).Text, ((EstadoT53) -replace ':.*$', '')) 'False | Power is off: key rejected || H=0 T=0 N=0 | | byte 00h 0 | celda 00 | Simulador apagado'
+    # apagado siguen el catálogo (Open, Verify) y las vistas
+    $catT53 = '{0} | {1}' -f (([string]$xl.Run('CatalogoAbrir', $p1T53)) -replace ' abierto.*$', ''), (([string]$xl.Run('CatalogoVerificar')) -replace ':.*$', '')
+    [void]$xl.Run('Btn_VistaCPU'); [void]$xl.Run('Btn_VistaTodo')
+    Comprobar 'T53 · apagado: catálogo y vistas' $catT53 'OK 1. Multiplicación por sumas sucesivas | OK verificación correcta'
+    # encender: arranque en frío; el programa sigue en el swap y se ejecuta
+    [void]$xl.Run('Btn_Power')
+    Comprobar 'T53 · encender: arranque en frío' ("{0} | PC {1} | HLT {2} | PROG_OK {3} | P {4} | {5}" -f (PowerT53), $cpuT53.Range('B1').Value2, $cpuT53.Range('B20').Value2, $cpuT53.Range('B26').Value2, (PresentesT53), ((EstadoT53) -replace ':.*$', '')) 'True | Power: ON | color 3506772 | SEC READY | reloj T 0 | PC 0 | HLT 0 | PROG_OK 1 | P 0 | Encendido'
+    Comprobar 'T53 · el programa del swap se ejecuta' ("{0} | PROD {1}" -f (([string]$xl.Run('Test_Correr', 20000)) -replace ' micro=.*$', ''), $xl.Run('Test_MemV', 0x82)) 'HALT | PROD 15'
+    # apagar tras HLT con la página 4 modificada: su write-back llega al swap
+    # antes de vaciar la RAM; encendido otra vez, el swap lo conserva
+    $antesT53 = 'D {0} | swap 081h {1} 082h {2}' -f $xl.Run('TablaSucia', 4), $xl.Run('SwapLeer', 0x81), $xl.Run('SwapLeer', 0x82)
+    [void]$xl.Run('Btn_Power')
+    $ramT53 = @(0..0xDF | Where-Object { [int]$xl.Run('Test_Mem', $_) -ne 0 }).Count
+    $apagadoT53 = 'swap 081h {0} 082h {1} | P {2} | RAM 00h-DFh distintos de 0: {3} | HLT {4} PC {5}' -f $xl.Run('SwapLeer', 0x81), $xl.Run('SwapLeer', 0x82), (PresentesT53), $ramT53, $cpuT53.Range('B20').Value2, $cpuT53.Range('B1').Value2
+    [void]$xl.Run('Btn_Power')
+    Comprobar 'T53 · apagar guarda las páginas modificadas' ("{0} || {1} || encendido: swap 082h {2}" -f $antesT53, $apagadoT53, $xl.Run('SwapLeer', 0x82)) 'D True | swap 081h 3 082h 0 || swap 081h 0 082h 15 | P 0 | RAM 00h-DFh distintos de 0: 0 | HLT 0 PC 0 || encendido: swap 082h 15'
+    # con un RUN en marcha (Test_RunVivo hace de bucle), Power pide la parada
+    # y se apaga al acabar la micro-operación; un LOAD pulsado entretanto no
+    # sustituye al apagado, y después no queda nada pendiente
+    [void]$xl.Run('Test_Cargar', $p1T53)
+    [void]$xl.Run('Test_RunVivo', $true)
+    [void]$xl.Run('Btn_Power')
+    $pidiendoT53 = '{0} | pausa {1} | {2}' -f $xl.Run('SimEncendido'), $cpuT53.Range('B22').Value2, ((EstadoT53) -replace ':.*$', '')
+    [void]$xl.Run('Btn_Load')
+    $loadT53 = (EstadoT53) -replace ':.*$', ''
+    [void]$xl.Run('Test_RunVivo', $false)
+    $trasT53 = '{0} | corriendo {1} pausa {2}' -f (PowerT53), $cpuT53.Range('B21').Value2, $cpuT53.Range('B22').Value2
+    [void]$xl.Run('Test_RunVivo', $false)
+    Comprobar 'T53 · apagar con RUN en marcha' ("{0} | LOAD: {1} || {2} || otra vez: {3}" -f $pidiendoT53, $loadT53, $trasT53, $xl.Run('SimEncendido')) 'True | pausa 1 | Apagando | LOAD: Apagando || False | Power: OFF | color 8355711 | SEC OFF | reloj OFF | corriendo 0 pausa 0 || otra vez: False'
+    # un botón ya pendiente lo sustituye el apagado
+    [void]$xl.Run('Btn_Power')
+    [void]$xl.Run('Test_Cargar', $p1T53)
+    [void]$xl.Run('Test_RunVivo', $true)
+    [void]$xl.Run('Btn_Step')
+    [void]$xl.Run('Btn_Power')
+    [void]$xl.Run('Test_RunVivo', $false)
+    Comprobar 'T53 · el apagado sustituye al pendiente' ("{0} | ciclos {1}" -f $xl.Run('SimEncendido'), $cpuT53.Range('B18').Value2) 'False | ciclos 0'
+    # una marca de RUN huérfana (sin bucle vivo) no impide apagar
+    [void]$xl.Run('Btn_Power')
+    Set-Valor $cpuT53.Range('B21') ([double]1)
+    [void]$xl.Run('Btn_Power')
+    Comprobar 'T53 · marca de RUN huérfana' ('{0} | corriendo {1}' -f $xl.Run('SimEncendido'), $cpuT53.Range('B21').Value2) 'False | corriendo 0'
+    # seis cambios seguidos: termina encendido; un programa guardado en el
+    # catálogo se conserva y se abre; la consola vuelve a ejecutar
+    [void]$xl.Run('Btn_Power')
+    [void]$xl.Run('CatalogoAbrir', $p1T53)
+    $nomT53 = 'Prueba T53'
+    $guardaT53 = ([string]$xl.Run('CatalogoGuardar', $nomT53)) -replace ' guardado.*$', ''
+    1..6 | ForEach-Object { [void]$xl.Run('Btn_Power') }
+    $sigueT53 = '{0} | en la lista {1} | {2}' -f $guardaT53, (@(([string]$xl.Run('CatalogoListar')).Split('|')) -contains $nomT53), (([string]$xl.Run('CatalogoAbrir', $nomT53)) -replace ' abierto.*$', '')
+    [void]$xl.Run('Test_Cargar', $p1T53)
+    $pasoT53 = ([string]$xl.Run('Test_Consola', 'PASO 2')) -replace ' micro-operaci.*$', ''
+    [void]$xl.Run('CatalogoBorrar', $nomT53)
+    Comprobar 'T53 · 6 cambios; catálogo y consola' ("{0} | {1} | {2}" -f (PowerT53), $sigueT53, $pasoT53) 'True | Power: ON | color 3506772 | SEC * | reloj T * | OK Prueba T53 | en la lista True | OK Prueba T53 | OK: PASO → 2'
 
     Seccion "40. Subconjunto C/C++ (T42)"
     # La hoja «C++ (subconjunto)»: ModCSubset traduce el código C a ASM de la

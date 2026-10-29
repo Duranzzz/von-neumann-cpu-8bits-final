@@ -113,6 +113,7 @@ explains every control in more detail.
 | **RUN ▶** | Runs continuously until `HLT` (or PAUSE). |
 | **PAUSE ‖** | Stops RUN when the current micro-operation ends. |
 | **↺ RESET** | Registers and PC to zero; modified pages go back to the swap and frames 0–6 are cleared to `00h` (see [LOAD and RESET](#load-and-reset)). |
+| **Power** | Next to the title: turns the simulator on or off (green *ON*, grey *OFF*). While it is off, the controls that change the CPU do nothing (see [LOAD and RESET](#load-and-reset)). |
 
 4. **Speed and animation:** the slider goes from 1 (slow) to 10 (fastest).
    With **Animar datos** the data travels along the buses; without it, RUN
@@ -523,10 +524,28 @@ start, operand or data). The RAM is left at `00h` and every page has
 |---|---|---|---|---|---|
 | **LOAD** | Registers and PC to 0 | Cleared, then receives the assembled program | Every page with P = 0, D = 0, R = 0; frames at `00h` | Invalid and at 0 | Empty |
 | **RESET** | Registers and PC to 0 | Kept; first it receives the resident pages with D = 1 | Every page with P = 0, D = 0, R = 0; frames at `00h` | Invalid and at 0 | Empty |
+| **Power: off** | Registers and PC to 0; a running RUN stops first, when the current micro-operation ends | Kept; first it receives the resident pages with D = 1 | Every page with P = 0, D = 0, R = 0; frames at `00h` | Invalid and at 0 | Empty; no keys accepted |
+| **Power: on** | Registers and PC to 0 | Kept | Every page with P = 0, D = 0, R = 0; frames at `00h` | Invalid and at 0 | Empty |
 
 After LOAD or RESET execution starts cold. RESET keeps in the swap the data
 changed by the previous run, so it **does not guarantee the same fault and
 hit counts**; to repeat a run exactly, use LOAD.
+
+**Power.** The workbook opens powered on.
+
+- **Turning it off** is an orderly shutdown. If RUN or STEP INSTR is
+  running, the CPU stops when the current micro-operation ends and then
+  powers off. The shutdown replaces a pending button, and no other button
+  replaces it.
+- **Turning it on** is a cold start, like RESET: the program is still in the
+  swap, and STEP or RUN execute it from PC 0.
+- **While it is off, these do nothing**: LOAD, STEP, STEP INSTR, RUN, RESET,
+  the catalog **Load** buttons, the keyboard, editing the matrix and their
+  console commands. They say that the simulator has to be turned on.
+- **While it is off, these still work**: Power, the views, the editor, Open,
+  Verify, Save as, the formats and the query commands.
+- The catalog and the swap are on the disk, so turning the simulator off
+  does not change them.
 
 ---
 

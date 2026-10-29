@@ -869,6 +869,10 @@ try {
         $sh.TextFrame2.TextRange.Font.Size = 8.5
         $bx += $b[4] + 4
     }
+    # Power (T53), junto al título: verde encendido, gris apagado; el libro
+    # se abre encendido y ModInterfaz (PowerPintar) lo repinta al cambiar
+    $sh = Nuevo-Boton $ws 'BTN_POWER' 240 ($y0 + 6) 86 30 'Power: ON' 'Btn_Power' '548235'
+    $sh.TextFrame2.TextRange.Font.Size = 10
     [void](Nueva-Etiqueta $ws 'LBL_VELOC' 4 ($y0 + 68) 86 16 'Velocidad 10/10' 8.5 $true '1F3864' 1)
     $sb = $ws.Shapes.AddFormControl(8, 92, ($y0 + 70), 110, 14)        # xlScrollBar
     $sb.Name = 'CTL_VELOC'
@@ -1160,7 +1164,7 @@ try {
     $cpu = $wb.Worksheets.Item('_CPU')
     $nombresCpu = @('PC', 'IR_OP', 'IR_ARG', 'MAR', 'MDR', 'AX', 'BX', 'REN1', 'REN2', 'ALU', 'ZF', 'CF', 'SF', 'OF',
         'FASE', 'MICRO', 'NMICRO', 'CICLOS', 'INSTR', 'HALT', 'CORRIENDO', 'PAUSA', 'VELOCIDAD', 'ANIMAR',
-        'SALTO', 'PROG_OK', 'LOG_N', 'PC_INSTR', 'ULT_MEM', 'ULT_MEM_T', 'ULT_PC', 'ULT_LINEA', 'SEL', 'CX', 'DX', 'ELEGIDO')
+        'SALTO', 'PROG_OK', 'LOG_N', 'PC_INSTR', 'ULT_MEM', 'ULT_MEM_T', 'ULT_PC', 'ULT_LINEA', 'SEL', 'CX', 'DX', 'ELEGIDO', 'ENCENDIDO')
     for ($k = 0; $k -lt $nombresCpu.Count; $k++) {
         Set-Valor $cpu.Cells(($k + 1), 1) $nombresCpu[$k]
         Set-Valor $cpu.Cells(($k + 1), 2) ([double]0)

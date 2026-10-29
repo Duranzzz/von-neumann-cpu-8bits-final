@@ -46,8 +46,9 @@ parentheses.
    micro-operation trace) and the **Teoria** sheet (theory summary and ISA
    table) are for reference. The **C++ (subconjunto)** sheet translates a
    C/C++ subset into assembly (section 4).
-4. When opened, the CPU is in its **initial state**: registers at zero, empty
-   log and the selected program already loaded.
+4. When opened, the simulator is **powered on** (green **Power** button) and
+   the CPU is in its **initial state**: registers at zero, empty log and the
+   selected program already loaded.
 5. When closing, it **does not ask to save**: what happened during the run
    is not kept. To keep a program of your own, use the catalog's **Save as**
    (section 6), which also saves the workbook, or **Ctrl+S**.
@@ -61,7 +62,7 @@ The **Simulador** sheet is a large, flat map with no frozen panes.
 | Zone | Where | What it contains |
 |---|---|---|
 | **Identity band** | Row 1, full width | Logo, team name, members and project. |
-| **Controls** | Top left | Execution buttons, *Velocidad* (speed), *Animar datos* (animate data), the instruction and cycle counter, the view buttons and *Seguir la acción* (follow the action). |
+| **Controls** | Top left | **Power** (next to the title), execution buttons, *Velocidad* (speed), *Animar datos* (animate data), the instruction and cycle counter, the view buttons and *Seguir la acción* (follow the action). |
 | **Editor** | Below the controls | The assembly program and, below it, the status messages. |
 | **Disk** | Left column of the map | *Program:* with its **Load**, the program **catalog** and the **swap area** (16 pages). |
 | **Virtual memory (MMU)** | Right of the disk | The **frame table**, the **MMU · VA → PA** panel and the replacement **policy** (*Policy*). |
@@ -280,6 +281,7 @@ errors (the messages are in Spanish):
 | **RUN ▶** | Runs until `HLT` (or PAUSE). Past 20,000 cycles it stops and warns of a possible infinite loop. |
 | **PAUSE ‖** | Stops RUN after the current micro-operation. |
 | **↺ RESET** | Registers and PC at 0. Modified pages (`D = 1`) **go back to the swap first**, frames 0–6 are cleared to `00h`, the caches emptied and the queue and LCD emptied. The swap keeps the program and the data the run changed. |
+| **Power** | Next to the title. Green *ON*: powered on; grey *OFF*: powered off (the Sequencer and the clock show `OFF`). Turning it off does to the memory what RESET does; turning it on is a cold start. |
 | **Velocidad** (speed) | Slider from 1 (slow) to 10 (fastest); its label shows the value (*Velocidad 10/10*). |
 | **Animar datos** (animate data) | Ticked, the value travels along the buses and each page-fault step is shown. Unticked, routes only light up and everything is much faster. |
 | **Instrucciones / Ciclos T** | How many instructions and micro-operations the program has run. |
@@ -292,6 +294,24 @@ errors (the messages are in Spanish):
   the simulator stops the CPU after the current micro-operation and then does
   what the button asks, with no need to press it again. Console commands that
   change the CPU or the editor wait the same way.
+- **Power shuts down in order:**
+  - With RUN going, the CPU stops after the current micro-operation and then
+    powers off. The shutdown replaces a pending button, and no other button
+    replaces it.
+  - Like RESET, it first sends the modified pages back to the swap and then
+    clears the CPU, the RAM, the caches, the keyboard and the LCD.
+  - The swap and the catalog are on the disk, so they are kept; so are the
+    editor, the selected program and the view.
+- **Turning it on** is a cold start: the program is still in the swap, and
+  STEP or RUN execute it from PC 0. To start with the editor's program, press
+  LOAD.
+- **While it is off, these do nothing**: LOAD, STEP, STEP INSTR, RUN, RESET,
+  the catalog **Load** buttons, the keyboard and editing the matrix, nor
+  their console commands (`CARGAR`, `PASO`, `INSTR`, `EJECUTAR`, `RESET`,
+  `TECLA`). They say so in the status bar, the keyboard notice or the
+  console.
+- **While it is off, these still work**: Power, the views, the editor, Open,
+  Verify, Save as, the matrix formats and the query commands.
 - **Indicative RUN duration** without animation at speed 10, measured on the
   test computer: about 0.2 s per micro-operation. Example 1 (470 cycles)
   takes under 2 minutes; example 5 (1,129 cycles), about 4.5.
