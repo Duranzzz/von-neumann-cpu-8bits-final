@@ -928,6 +928,94 @@ repetida o no definida (las etiquetas no distinguen mayúsculas),
 solapamiento de bytes, dirección fuera de `000h`–`1FFh` y código o salto
 fuera de `000h`–`0FFh`.
 
+### Subconjunto didáctico de C/C++
+
+La hoja **C++ (subconjunto)** traduce un **subconjunto pequeño de C/C++** a
+ASM de esta ISA. **No es un compilador de C++** ni usa programas externos:
+el traductor está en el propio libro (`ModCSubset`). El ASM que genera entra
+por el camino de siempre: se copia al editor del simulador y LOAD lo
+ensambla y lo carga en las páginas virtuales.
+
+| Admite | Cómo |
+|---|---|
+| Tipos | `int`, `char`, `unsigned char` y `uint8_t`, todos de **8 bits sin signo** (0–255) |
+| Declaraciones | `int x;` o `int x = expr;`, una por línea y fuera de `if` y `while`. Se inicializan al ejecutarse (sin valor, a 0) |
+| Asignaciones | `x = expr;` · `x += expr;` · `x -= expr;` · `x++;` · `x--;` · `++x;` · `--x;` |
+| Expresiones | Valores unidos con `+` y `-`. Un valor es una variable o un número de 0 a 255 (decimal o `0x..`) |
+| Condiciones | `a == b`, `a != b`, `a < b`, `a > b`, `a <= b`, `a >= b`: sin signo y una sola por condición |
+| Control | `if (…) { … } else { … }` y `while (…) { … }`, con la `{` en la misma línea |
+| Programa | `int main() { … }` es opcional; `return 0;` termina (`HLT`); comentarios con `//` |
+
+No admite `for`, `do`, `switch`, `break`, funciones, punteros, arrays, `*`,
+`/`, `%`, `&&`, `||`, textos ni entrada/salida (`cin`, `cout`, `printf`).
+Cada uno da un error con su línea, que se marca en rojo.
+
+**Cómo traduce.**
+
+- La aritmética es módulo 256: `255 + 1 = 0` y `0 - 1 = 255`.
+- Las variables son globales y viven en `100h`, `101h`… (página 8), hasta 32.
+- `AX` acumula el resultado y `BX` lleva el segundo operando; `CX` y `DX` no
+  se usan.
+- Cada condición es un `CMP` seguido de un salto sin signo, que va al final
+  del bloque (o al `else`) cuando la condición es falsa:
+
+  | Condición | Instrucciones |
+  |---|---|
+  | `a == b` | `CMP a, b` · `JNZ` |
+  | `a != b` | `CMP a, b` · `JZ` |
+  | `a < b` | `CMP a, b` · `JNC` |
+  | `a >= b` | `CMP a, b` · `JC` |
+  | `a > b` | `CMP b, a` · `JNC` |
+  | `a <= b` | `CMP b, a` · `JC` |
+
+- El ASM generado tiene que caber en las **40 líneas** del editor del
+  simulador (unas 15 a 20 sentencias). Si no cabe, el error lo dice.
+
+Ejemplo *while: suma de 1 a n*, uno de los tres de la hoja:
+
+```c
+int main() {
+    int n = 5;
+    int i = 1;
+    int suma = 0;
+    while (i <= n) {
+        suma += i;
+        i++;
+    }
+    return 0;
+}
+```
+
+Lo traduce a 19 instrucciones (34 bytes). Cada comentario lleva la línea de C
+de la que sale:
+
+```asm
+MOV AX, 5    ; 3: int n = 5;
+STORE [100h], AX
+MOV AX, 1    ; 4: int i = 1;
+STORE [101h], AX
+MOV AX, 0    ; 5: int suma = 0;
+STORE [102h], AX
+L1: LOAD AX, [100h]    ; 6: while (i <= n) {
+LOAD BX, [101h]
+CMP AX, BX
+JC L2
+LOAD AX, [102h]    ; 7: suma += i;
+LOAD BX, [101h]
+ADD AX, BX
+STORE [102h], AX
+LOAD AX, [101h]    ; 8: i++;
+INC AX
+STORE [101h], AX
+JMP L1    ; 9: }
+L2: HLT    ; fin del programa
+```
+
+Al llegar a `HLT`, `suma` (`102h`) vale 15 e `i` (`101h`), 6. Los botones de
+la hoja son **Abrir** (un ejemplo), **Compilar** (solo traduce), **Compilar y
+cargar** (traduce, copia el ASM al editor y pulsa LOAD) y **Variables** (lee
+los valores en memoria sin contar accesos).
+
 ---
 
 ## 11. Programas del catálogo y trazas
@@ -1273,6 +1361,7 @@ vba/
 ├── ModMemoria.bas         RAM en 8 marcos: matriz, formatos e inspector
 ├── ModES.bas              Teclado y LCD
 ├── ModEnsamblador.bas     Ensamblador de dos pasadas
+├── ModCSubset.bas         Subconjunto didáctico de C/C++ (hoja C++)
 ├── ModCatalogo.bas        Catálogo de programas del disco
 ├── ModConsola.bas         Consola del sistema
 ├── ModEditor.bas          Colores del editor
