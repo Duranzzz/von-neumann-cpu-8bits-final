@@ -40,8 +40,9 @@ en el [README](../README.md).
 3. Trabaja en la hoja **Simulador**. Las hojas **Log** (la traza completa de
    micro-operaciones) y **Teoria** (resumen teórico y tabla de la ISA) son de
    consulta.
-4. Al abrirlo, la CPU está en su **estado inicial**: registros a cero, log
-   vacío y el programa elegido ya cargado.
+4. Al abrirlo, el simulador está **encendido** (botón **Power** en verde) y
+   la CPU, en su **estado inicial**: registros a cero, log vacío y el
+   programa elegido ya cargado.
 5. Al cerrar **no pregunta si guardar**: lo que pasó durante la ejecución no
    se guarda. Para conservar un programa propio usa **Save as** del catálogo
    (apartado 6), que guarda también el libro, o **Ctrl+S**.
@@ -55,7 +56,7 @@ La hoja **Simulador** es un mapa plano y grande, sin paneles inmovilizados.
 | Zona | Dónde está | Qué contiene |
 |---|---|---|
 | **Banda de identidad** | Fila 1, a lo ancho | Logo, nombre del equipo, integrantes y proyecto. |
-| **Mandos** | Arriba a la izquierda | Botones de ejecución, *Velocidad*, *Animar datos*, el contador de instrucciones y ciclos, los botones de vista y *Seguir la acción*. |
+| **Mandos** | Arriba a la izquierda | **Power** (junto al título), botones de ejecución, *Velocidad*, *Animar datos*, el contador de instrucciones y ciclos, los botones de vista y *Seguir la acción*. |
 | **Editor** | Debajo de los mandos | El programa en ensamblador y, debajo, los mensajes de estado. |
 | **Disco** | Columna izquierda del mapa | *Program:* con su **Load**, el **catálogo** de programas y el **área de swap** (16 páginas). |
 | **Memoria virtual (MMU)** | A la derecha del disco | La **tabla de marcos**, el panel **MMU · VA → PA** y la **política** de reemplazo (*Policy*). |
@@ -230,6 +231,7 @@ Pulsa **LOAD** y después **RUN**: al llegar a `HLT`, `RES` (`082h`) vale 8.
 | **RUN ▶** | Ejecuta hasta `HLT` (o PAUSE). Si pasa de 20 000 ciclos se detiene y avisa de un posible bucle infinito. |
 | **PAUSE ‖** | Detiene RUN al acabar la micro-operación en curso. |
 | **↺ RESET** | Registros y PC a 0. Las páginas modificadas (`D = 1`) **vuelven antes al swap**, los marcos 0–6 quedan a `00h`, las cachés vacías y la cola y el LCD vacíos. El swap conserva el programa y los datos que cambió la ejecución. |
+| **Power** | Junto al título. Verde *ON*: encendido; gris *OFF*: apagado (el Sequencer y el reloj dicen `OFF`). Apagar hace lo mismo que RESET con la memoria; encender es un arranque en frío. |
 | **Velocidad** | Deslizador de 1 (lento) a 10 (máximo); el rótulo dice el valor (*Velocidad 10/10*). |
 | **Animar datos** | Marcado, el dato viaja por los buses y se ven los pasos de cada fallo de página. Desmarcado, solo se iluminan las rutas y todo va mucho más rápido. |
 | **Instrucciones / Ciclos T** | Cuántas instrucciones y micro-operaciones lleva el programa. |
@@ -242,6 +244,23 @@ Pulsa **LOAD** y después **RUN**: al llegar a `HLT`, `RES` (`082h`) vale 8.
   el simulador detiene la CPU al acabar la micro-operación en curso y después
   hace lo que pide el botón, sin que haga falta pulsarlo otra vez. Las órdenes
   de la consola que cambian la CPU o el editor esperan igual.
+- **Power apaga de forma ordenada:**
+  - Con RUN en marcha, la CPU se detiene al acabar la micro-operación en
+    curso y entonces se apaga. El apagado sustituye a un botón pendiente, y
+    ningún otro botón lo sustituye a él.
+  - Como RESET, primero devuelve al swap las páginas modificadas y después
+    deja a cero la CPU, la RAM, las cachés, el teclado y el LCD.
+  - El swap y el catálogo, que están en el disco, se conservan; también el
+    editor, el programa elegido y la vista.
+- **Encender** es un arranque en frío: el programa sigue en el swap, y STEP o
+  RUN lo ejecutan desde el PC 0. Para empezar con el programa del editor,
+  pulsa LOAD.
+- **Apagado no hacen nada** LOAD, STEP, STEP INSTR, RUN, RESET, los **Load**
+  del catálogo, el teclado ni la edición de la matriz, ni sus órdenes de
+  consola (`CARGAR`, `PASO`, `INSTR`, `EJECUTAR`, `RESET`, `TECLA`). Lo
+  avisan en la barra de estado, en el aviso del teclado o en la consola.
+- **Apagado siguen funcionando** Power, las vistas, el editor, Open, Verify,
+  Save as, los formatos de la matriz y las órdenes de consulta.
 - **Duración orientativa de RUN** sin animación y a velocidad 10, medida en
   el equipo de pruebas: unos 0,2 s por micro-operación. El ejemplo 1
   (470 ciclos) tarda menos de 2 minutos; el 5 (1129 ciclos), unos 4,5.

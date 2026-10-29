@@ -111,6 +111,7 @@ detalle.
 | **RUN ▶** | Ejecución continua hasta `HLT` (o hasta PAUSE). |
 | **PAUSE ‖** | Detiene RUN al acabar la micro-operación en curso. |
 | **↺ RESET** | Registros y PC a cero; las páginas modificadas vuelven al swap y los marcos 0–6 quedan a `00h` (ver [LOAD y RESET](#load-y-reset)). |
+| **Power** | Junto al título: enciende o apaga el simulador (verde *ON*, gris *OFF*). Apagado, los mandos que cambian la CPU no hacen nada (ver [LOAD y RESET](#load-y-reset)). |
 
 4. **Velocidad y animación:** el deslizador va de 1 (lento) a 10 (máximo).
    Con **Animar datos** el dato viaja por los buses; sin animar, RUN solo
@@ -521,11 +522,28 @@ instrucción, operando o dato). La RAM queda a `00h` y todas las páginas con
 |---|---|---|---|---|---|
 | **LOAD** | Registros y PC a 0 | Se vacía y recibe el programa ensamblado | Todas las páginas con P = 0, D = 0, R = 0; marcos a `00h` | Inválidas y a 0 | Vacíos |
 | **RESET** | Registros y PC a 0 | Se conserva; antes recibe las páginas residentes con D = 1 | Todas las páginas con P = 0, D = 0, R = 0; marcos a `00h` | Inválidas y a 0 | Vacíos |
+| **Power: apagar** | Registros y PC a 0; un RUN en marcha se detiene antes, al acabar la micro-operación | Se conserva; antes recibe las páginas residentes con D = 1 | Todas las páginas con P = 0, D = 0, R = 0; marcos a `00h` | Inválidas y a 0 | Vacíos; no aceptan teclas |
+| **Power: encender** | Registros y PC a 0 | Se conserva | Todas las páginas con P = 0, D = 0, R = 0; marcos a `00h` | Inválidas y a 0 | Vacíos |
 
 Tras LOAD o RESET la ejecución arranca en frío. RESET conserva en el swap los
 datos que modificó la ejecución anterior, así que **no garantiza repetir los
 mismos conteos** de fallos y aciertos; para repetir una ejecución
 exactamente, se usa LOAD.
+
+**Power.** El libro se abre encendido.
+
+- **Apagar** es un apagado ordenado. Si RUN o STEP INSTR están en marcha, la
+  CPU se detiene al acabar la micro-operación en curso y entonces se apaga.
+  El apagado sustituye a un botón que estuviera pendiente, y ningún otro
+  botón lo sustituye a él.
+- **Encender** es un arranque en frío, como RESET: el programa sigue en el
+  swap, y STEP o RUN lo ejecutan desde el PC 0.
+- **Apagado no funcionan** LOAD, STEP, STEP INSTR, RUN, RESET, los **Load**
+  del catálogo, el teclado, la edición de la matriz ni sus órdenes de
+  consola: avisan de que hay que encender.
+- **Apagado sí funcionan** Power, las vistas, el editor, Open, Verify,
+  Save as, los formatos y las órdenes de consulta.
+- El catálogo y el swap están en el disco, así que apagar no los cambia.
 
 ---
 
