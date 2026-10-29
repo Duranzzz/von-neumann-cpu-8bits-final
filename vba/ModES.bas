@@ -25,8 +25,9 @@ Option Explicit
 '    TecladoCuenta, TecladoCabeza, TecladoCola, TecladoEstado
 '    TecladoEnKbd(activo)            enciende o apaga el buffer tri-estado
 '    TecladoVaciar                   LOAD y RESET (desde AccesoReiniciar)
-'  Una tecla rechazada (cola llena, o fuera del ASCII imprimible) da un
-'  destello en la cola, un pitido y el motivo en el panel (KBD_AVISO).
+'  Una tecla rechazada (cola llena, fuera del ASCII imprimible o con el
+'  simulador apagado, T53) da un destello en la cola, un pitido y el motivo
+'  en el panel (KBD_AVISO).
 '
 '  Teclado en pantalla (T51): 43 formas KEY_<nombre> bajo el LCD, todas con
 '  la macro Btn_Tecla. KEY_A-KEY_Z, KEY_0-KEY_9, KEY_COMMA, KEY_PERIOD,
@@ -147,6 +148,7 @@ End Function
 ' tecla rechazada y devuelve False
 Public Function TecladoBorrarUltima() As Boolean
     Dim n As Long, cola As Long, v As Long
+    If Not SimEncendido() Then TecladoRechazar "", "APAGADO", 0: Exit Function   ' T53
     n = TecladoCuenta()
     If n = 0 Then
         TecladoRechazar "", "VACIA", 0
@@ -213,6 +215,7 @@ End Sub
 Private Function Encolar(ByVal ch As String, ByRef motivo As String) As Boolean
     Dim codigo As Long, n As Long, cola As Long
     If Len(ch) = 0 Then Exit Function
+    If Not SimEncendido() Then motivo = "APAGADO": Exit Function   ' T53
     codigo = AscW(Left$(ch, 1)) And &HFFFF&
     If codigo < &H20 Or codigo > &H7E Then
         motivo = "ASCII"
@@ -241,6 +244,9 @@ Private Sub TecladoRechazar(ByVal ch As String, ByVal motivo As String, ByVal ot
     ElseIf motivo = "VACIA" Then
         aviso = "Nothing to delete: the queue is empty"
         txt = T("Teclado: la cola est~a vac~ia; no hay tecla que borrar")
+    ElseIf motivo = "APAGADO" Then
+        aviso = "Power is off: key rejected"
+        txt = T("Teclado: el simulador est~a apagado; pulsa Power para encenderlo")
     Else
         aviso = "Key '" & ch & "' rejected: printable ASCII only (20h-7Eh)"
         txt = "Teclado: '" & ch & "' no es ASCII imprimible (20h-7Eh); tecla rechazada"

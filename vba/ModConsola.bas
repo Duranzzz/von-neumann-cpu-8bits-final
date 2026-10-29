@@ -89,6 +89,12 @@ Public Sub ConsolaEjecutar(ByVal linea As String)
     Else
         orden = UCase$(linea)
     End If
+    ' apagado (T53), las ordenes que cambian la CPU, la memoria o el teclado
+    ' no hacen nada, como sus botones; las de consulta siguen funcionando
+    If Not SimEncendido() And InStr("|CARGAR|PASO|INSTR|EJECUTAR|RESET|TECLA|", "|" & OrdenCanonica(orden) & "|") > 0 Then
+        ConsolaEscribir T("Simulador apagado: ") & orden & T(" no hace nada. Pulsa Power para encenderlo."), "AVISO"
+        Exit Sub
+    End If
     ' con un RUN en marcha, las ordenes que cambian la CPU o el editor esperan
     ' a que se detenga, como los botones (ModInterfaz)
     If CpuEnMarcha() And InStr("|ABRIR|VERIFICAR|CARGAR|PASO|INSTR|RESET|", "|" & OrdenCanonica(orden) & "|") > 0 Then
@@ -147,6 +153,7 @@ Private Sub OrdenAyuda()
 End Sub
 
 Private Sub OrdenEstado()
+    If Not SimEncendido() Then ConsolaEscribir T("Simulador apagado: Power lo enciende (arranque en fr~io, como RESET)."), "AVISO"
     ConsolaEscribir "PC=" & HexH(CpuNum(R_PC)) & " IR=" & TextoIR() & " MAR=" & HexV(CpuNum(R_MAR)) & _
                     T(" | fase ") & CStr(CpuGet(R_FASE)) & " | instr " & CpuNum(R_INSTR) & T(" | ciclos ") & CpuNum(R_CICLOS) & _
                     IIf(CpuNum(R_HALT) = 1, " | HLT", ""), "INFO"
