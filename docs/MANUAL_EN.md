@@ -353,6 +353,7 @@ The row below shows the result of the last action, in red if it is an error.
 | **Programa 2** · Eco del teclado en el LCD (keyboard echo on the LCD) | Polling with `IN`, echo with `OUT` | The 8 keys appear on the LCD |
 | **Programa 3** · Fallos de página y caché (FIFO/LRU) | 8 pages with 7 frames: replacement, write-back and caches | See the table below |
 | **Programa 4** · Presión del swap (16 páginas) | All 16 swap pages with 7 frames: write-back and a full swap | See below |
+| **Programa 5** · Del teclado al swap (write-back) (keyboard to swap) | A key read by `IN` up to the swap: dirty page and write-back | See below |
 
 **Program 1, second input (overflow):** press **Open**, change `A: DB 12`
 to `A: DB 30` in the editor and press **LOAD**. The ninth addition passes
@@ -405,6 +406,32 @@ fetch uses it.
 There is no page 16. The assembler rejects `STORE [200h], AX` and `ORG 200h`
 (*máxima 1FFh*) and code outside `000h`–`0FFh`, and a failed LOAD leaves no
 program loaded.
+
+**Programa 5:** it follows a real key from the keyboard queue to the swap.
+
+1. **Load** program 5 and choose the policy in *Policy*.
+2. Type a key (*Type* cell or on-screen keyboard), for example `A`. If you
+   press RUN first, the program waits for the key.
+3. Press RUN, or STEP INSTR to go instruction by instruction, and watch the
+   **Byte trace** panel, below the disk (**Todo** view). In order it marks:
+   queue (`E0h`) → `IN` and MDR → `AX` → `STORE [040h]`: the MMU translates
+   and the key reaches the RAM → page 2 dirty (`D = 1`).
+4. After that `STORE`, the **RAM / swap** row turns red: the RAM holds the
+   key and the swap still holds `00h` at `040h`. A `STORE` does not write to
+   the swap.
+5. When page 2 leaves the RAM, its write-back takes the key to the swap
+   (stage 7) and the row turns green; `LOAD CX, [040h]` brings it back
+   (stage 8).
+
+| After LOAD | Faults | Evictions | Write-backs | Write-back of the key | At `HLT` |
+|---|:---:|:---:|:---:|---|---|
+| FIFO | 10 | 3 | 2 | At the fetch of `LOAD CX` (`015h`) | `AX = CX` = the key, `BX = 33h`; swap `040h` = the key |
+| LRU | 9 | 2 | 2 | At `STORE [100h]` (`013h`) | The same |
+
+With *Animar datos* each stage is highlighted in the panel, the queue and
+the swap; without animation the same is recorded, without pauses. RESET or
+Power before the write-back also send the page back to the swap (stage 7,
+*RESET/Power*).
 
 ---
 

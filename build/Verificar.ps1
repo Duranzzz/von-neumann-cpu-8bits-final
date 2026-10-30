@@ -53,6 +53,9 @@
 #                            la CPU; errores con su línea (T42)
 #   41. Presión del swap     programa 4: 16 páginas con 7 marcos, FIFO y
 #                            LRU, write-back, RESET y límites de 1FFh (T54)
+#   42. Recorrido de una tecla  programa 5: IN, STORE, página sucia y
+#                            write-back al swap, etapa por etapa; con y sin
+#                            animación, RESET pendiente y Power (T55)
 #  -RecargarVba   reemplaza antes el código VBA con el de ..\vba\
 #  -Guardar       al final deja el ejemplo 1 cargado y guarda el libro
 #  -Exhaustiva    en la sección 6 ejecuta los 256 bytes en los dos estados
@@ -100,8 +103,9 @@ function Seccion([string]$titulo) {
 # la sección 21 y una en la 14 el 2026-10-25); por tramos, ninguno pasa de
 # unos 9 minutos. Ningún corte separa estado compartido: el Log va de la 3 a
 # la 8, la animación de la 19 a la 20 y el editor y el swap de la 23 a la 25
-# (39: las secciones nuevas del lote L09, 39-41, en su propio tramo)
-$reciclarAntes = 9, 19, 21, 23, 28, 34, 37, 39
+# (39: las secciones nuevas del lote L09, 39-41, en su propio tramo; 42:
+# el recorrido de T55, que repinta el mapa animado, en otro)
+$reciclarAntes = 9, 19, 21, 23, 28, 34, 37, 39, 42
 function Reciclar-Excel {
     try { $script:wb.Close($false) } catch { }
     Cerrar-ExcelPropio $script:ctx
@@ -1829,7 +1833,7 @@ try {
     Seccion "37. Rendimiento: RUN de cada programa del catálogo (T36)"
     # cada programa con el Load del catálogo, sin animación y a velocidad 10,
     # pulsando RUN (Btn_Run) hasta HLT; el programa 2 con sus 8 teclas ya en
-    # la cola. Sin animación RUN espera 40 ms entre micro-operaciones; el
+    # la cola y el 5 con una (T55). Sin animación RUN espera 40 ms entre micro-operaciones; el
     # resto es el repintado de los paneles. El 2026-10-25 se midieron de 74
     # a 78 ms por micro-operación con este Excel minimizado, que apenas
     # dibuja, y de 212 a 272 ms con uno oculto, más cerca de una ventana
@@ -1843,6 +1847,7 @@ try {
         Set-Valor $cpuT36.Range('B24') $false
         Set-Valor $cpuT36.Range('B23') 10
         if ($pT36 -like 'Programa 2*') { [void]$xl.Run('TecladoEscribir', 'ABCDEFGH') }
+        if ($pT36 -like 'Programa 5*') { [void]$xl.Run('TecladoEscribir', 'A') }    # T55: espera una tecla
         $relojT36 = [Diagnostics.Stopwatch]::StartNew()
         [void]$xl.Run('Btn_Run')
         $sT36 = $relojT36.Elapsed.TotalSeconds; $totalT36 += $sT36
@@ -2196,6 +2201,89 @@ try {
     $limT54 = @('STORE [200h], AX', 'ORG 200h') | ForEach-Object { [string]$xl.Run('Test_Linea', $_) -replace ' \| bytes:.*$', '' }
     $codT54 = [string]$xl.Run('Test_Programa', 'ORG 0FFh|MOV AX, 1|HLT', 100)
     Comprobar 'T54 · límites: 1FFh y código en 000h-0FFh' ("{0} || {1} || {2} | PROG_OK {3}" -f $limT54[0], $limT54[1], $codT54, $wb.Worksheets.Item('_CPU').Range('B26').Value2) 'ERR linea 1: Dirección fuera del espacio virtual (máxima 1FFh): 200h || ERR linea 1: Dirección de ORG inválida (000h-1FFh): 200h || ERR linea 2: El código debe ir en 000h-0FFh (páginas 0-7); esta instrucción queda en 0FFh | PROG_OK 0'
+
+    Seccion "42. Recorrido de una tecla hasta el swap (T55)"
+    # Programa 5: IN saca la tecla de la cola, STORE la deja en la página 2
+    # (solo en la RAM: D = 1 y el swap sigue con 00h) y la presión de T54
+    # expulsa la página; su write-back lleva la tecla al swap y LOAD CX la
+    # vuelve a traer. Contadores, etapas (con la instrucción de cada una) y
+    # bytes calculados a mano en el README (programa 5), no ajustados a lo
+    # observado. ModRecorrido solo observa: con y sin "Animar datos", y con
+    # el RUN partido en dos (como tras PAUSE), todo sale igual. Cada medida
+    # empieza con el Load del catálogo y la tecla A (41h) en la cola
+    $p5T55 = 'Programa 5 · Del teclado al swap (write-back)'
+    $cpuT55 = $wb.Worksheets.Item('_CPU')
+    function CargarT55([string]$pol) {
+        [void]$xl.Run('CatalogoCargar', $p5T55)
+        [void]$xl.Run('MmuFijarPolitica', $pol)
+        [void]$xl.Run('TecladoEscribir', 'A')
+    }
+    function ResidentesT55 { @(0..15 | Where-Object { $xl.Run('TablaPresente', $_) } | ForEach-Object { '{0}{1}' -f $_, $(if ($xl.Run('TablaSucia', $_)) { 'D' } else { '' }) }) -join ' ' }
+    # lo que se compara entre ejecuciones: contadores, registros, páginas,
+    # swap, el recorrido y el panel, y el fondo de las celdas que destella
+    function FotoT55 {
+        "{0} | {1} | {2} | {3} | ciclos {4} instr {5} | en RAM {6} | swap 040h {7:X2} 060h {8:X2} | {9} || {10} || fondos {11} {12}" -f $xl.Run('MmuPaginacion'), $xl.Run('MmuContadores'), $xl.Run('AccesoContadores'), $xl.Run('Test_Regs'),
+            $cpuT55.Range('B18').Value2, $cpuT55.Range('B19').Value2, (ResidentesT55), [int]$xl.Run('SwapLeer', 0x40), [int]$xl.Run('SwapLeer', 0x60),
+            $xl.Run('Test_Recorrido'), $xl.Run('Test_RecorridoPanel'), $ws.Range('SWAP_GRID').Cells(5, 1).Interior.Color, $ws.Range('KBD_BYTES').Cells(1, 1).Interior.Color
+    }
+    function FilaT55([int]$k) { $g = $ws.Range('RASTRO_ETAPAS'); '{0} | {1} | {2}' -f $g.Cells($k, 9).Text, $g.Cells($k, 15).Text, $g.Cells($k, 17).Text }
+    [void]$xl.Run('CatalogoCargar', $p5T55)
+    Comprobar 'T55 · en el catálogo; panel en espera' ("{0} | {1} | {2} | {3}" -f (@(([string]$xl.Run('CatalogoListar')).Split('|')) -contains $p5T55), $xl.Run('Test_Recorrido'), $ws.Range('RASTRO_BYTE').Text, $ws.Range('RASTRO_AHORA').Text) 'True | etapa 0 | -- |  | RAM 0 swap 0 | -- -- -- -- -- -- -- -- | waiting for IN | Type a key, then run a program with IN: Programa 5 takes it to the swap'
+    # hasta la etapa 6, en el S1 del STORE [040h] (9 + 15 + 14 + 14 = 52
+    # micro-operaciones): la tecla está en la RAM y el swap aún tiene 00h
+    CargarT55 'FIFO'
+    $hastaT55 = [string]$xl.Run('Test_RecorridoHasta', 6, 500, $false)
+    Comprobar 'T55 · etapa 6: IN, AX y STORE [040h]' ("{0} | {1}" -f $hastaT55, $xl.Run('Test_Recorrido')) 'CORRIENDO micro=52 instr=4 PC=07h | etapa 6 | 41h | AX REN1 MDR | RAM 1 swap 0 | 00h 00h 00h 05h 05h 05h -- --'
+    Comprobar 'T55 · etapa 6: las etapas en el panel' ((1..8 | ForEach-Object { FilaT55 $_ }) -join ' / ') 'queue E0h (I/O frame 7) | 41h | done / IO_R port 00h → MDR | 41h | done / AX ← MDR | 41h | done / VA 040h → PA 20h (page 2, frame 1) | 41h | done / RAM 20h (L1D write-through) | 41h | done / page 2 D = 1, swap 040h = 00h | 41h | now /  |  |  /  |  | '
+    Comprobar 'T55 · etapa 6: RAM y swap distintos' ("{0} || {1} || {2} | rojo {3} | ambar {4} || RAM {5:X2} swap {6:X2} D {7}" -f $ws.Range('RASTRO_BYTE').Text, $ws.Range('RASTRO_DUENOS').Text, $ws.Range('RASTRO_COMPARA').Text, ($ws.Range('RASTRO_COMPARA').Font.Color -eq 192), ($ws.Range('RASTRO_ETAPAS').Rows(6).Interior.Color -eq 10086143), [int]$xl.Run('MmuLeerVirtual', 0x40), [int]$xl.Run('SwapLeer', 0x40), $xl.Run('TablaSucia', 2)) '41h ''A'' || AX, TMP1, MDR · RAM 20h (page 2, frame 1) || RAM 20h = 41h · swap 040h = 00h  differ: page 2 D = 1, not written back yet | rojo True | ambar True || RAM 41 swap 00 D True'
+    # el resto, como un RUN que sigue tras PAUSE. FIFO saca primero la
+    # página 0 (limpia) en STORE [100h]; el fetch de LOAD (15h) la vuelve a
+    # pedir y sale la 2, sucia: su write-back lleva la tecla al swap. El dato
+    # de LOAD trae la 2 al marco 2 en lugar de la 3 (sucia: 33h al swap)
+    [void]$xl.Run('Test_Correr', 20000)
+    $fifoT55 = FotoT55
+    Comprobar 'T55 · FIFO: write-back en el fetch de LOAD' ($fifoT55 -replace ' \|\| .*$', '') 'F=10 E=3 W=2 | T=32 F=10 | I=24 D=1 W=7 | AX=65 BX=51 CX=65 DX=0 | ciclos 170 instr 13 | en RAM 0 2 4D 5D 6D 7D 8D | swap 040h 41 060h 33 | etapa 8 | 41h | AX REN1 CX | RAM 1 swap 1 | 00h 00h 00h 05h 05h 05h 15h 15h'
+    Comprobar 'T55 · FIFO: etapas 7 y 8, RAM = swap' ("{0} / {1} || {2} || {3} | verde {4} || {5}" -f (FilaT55 7), (FilaT55 8), $ws.Range('RASTRO_DUENOS').Text, $ws.Range('RASTRO_COMPARA').Text, ($ws.Range('RASTRO_COMPARA').Font.Color -eq 2779967), $ws.Range('RASTRO_AHORA').Text) 'FIFO evicts page 2 (frame 1) → swap 040h | 41h | done / page 2 swap → frame 2 → MDR | 41h | now || AX, TMP1, CX · RAM 40h (page 2, frame 2) · swap 040h || RAM 40h = 41h · swap 040h = 41h  same byte | verde True || 15h: page 2 came back from the swap (page-in) and the read brings the key to the MDR'
+    # LRU guarda la página 0 (cada fetch la usa) y saca la 2 en el mismo
+    # STORE [100h] (13h); LOAD [040h] saca la 3
+    CargarT55 'LRU'
+    [void]$xl.Run('Test_Correr', 20000)
+    Comprobar 'T55 · LRU: write-back en STORE [100h]' ("{0} | {1}" -f ((FotoT55) -replace ' \|\| .*$', ''), (FilaT55 7)) 'F=9 E=2 W=2 | T=32 F=9 | I=24 D=1 W=7 | AX=65 BX=51 CX=65 DX=0 | ciclos 170 instr 13 | en RAM 0 2 4D 5D 6D 7D 8D | swap 040h 41 060h 33 | etapa 8 | 41h | AX REN1 CX | RAM 1 swap 1 | 00h 00h 00h 05h 05h 05h 13h 15h | LRU evicts page 2 (frame 1) → swap 040h | 41h | done'
+    # FIFO entero con "Animar datos" a velocidad 10: el mismo resultado,
+    # contadores, panel y fondos que partido en dos y sin animar
+    $velocidadT55 = $cpuT55.Range('B23').Value2; $animabaT55 = $cpuT55.Range('B24').Value2
+    Set-Valor $cpuT55.Range('B23') 10
+    CargarT55 'FIFO'
+    $relojT55 = [Diagnostics.Stopwatch]::StartNew()
+    $animadoT55 = [string]$xl.Run('Test_RecorridoHasta', 99, 20000, $true)
+    $sT55 = $relojT55.Elapsed.TotalSeconds
+    Set-Valor $cpuT55.Range('B23') $velocidadT55
+    $cpuT55.Range('B24').Value2 = [bool]$animabaT55
+    Comprobar 'T55 · animado = sin animar' ("{0} | igual {1}" -f $animadoT55, ((FotoT55) -ceq $fifoT55)) 'HALT micro=170 instr=13 PC=18h | igual True'
+    Write-Host ("  INFO  Programa 5 animado (FIFO, velocidad 10): {0:N0} s" -f $sT55)
+    # RESET pulsado con un RUN en marcha (Test_RunVivo hace de bucle) y la
+    # tecla en la RAM: queda pendiente hasta acabar la micro-operación;
+    # entonces devuelve la página 2 al swap (write-back) y vacía la RAM
+    CargarT55 'FIFO'
+    [void]$xl.Run('Test_RecorridoHasta', 6, 500, $false)
+    [void]$xl.Run('Test_RunVivo', $true)
+    [void]$xl.Run('Btn_Reset')
+    $pendienteT55 = '{0} | pausa {1}' -f $xl.Run('Test_Recorrido'), $cpuT55.Range('B22').Value2
+    [void]$xl.Run('Test_RunVivo', $false)
+    Comprobar 'T55 · RESET pendiente: write-back' ("{0} || {1} || {2} || {3} || {4} || swap {5:X2} | P {6}" -f $pendienteT55, $xl.Run('Test_Recorrido'), (FilaT55 7), $ws.Range('RASTRO_DUENOS').Text, $ws.Range('RASTRO_COMPARA').Text, [int]$xl.Run('SwapLeer', 0x40), @(0..15 | Where-Object { $xl.Run('TablaPresente', $_) }).Count) 'etapa 6 | 41h | AX REN1 MDR | RAM 1 swap 0 | 00h 00h 00h 05h 05h 05h -- -- | pausa 1 || etapa 7 | 41h |  | RAM 0 swap 1 | 00h 00h 00h 05h 05h 05h RS -- || RESET/Power: page 2 (frame 1) → swap 040h | 41h | now || swap 040h || page 2 not in RAM · swap 040h = 41h || swap 41 | P 0'
+    # Power: apagar también devuelve la página al swap; encender la conserva
+    CargarT55 'LRU'
+    [void]$xl.Run('Test_RecorridoHasta', 6, 500, $false)
+    [void]$xl.Run('Btn_Power')
+    $apagadoT55 = '{0} | {1} | swap {2:X2}' -f $xl.Run('SimEncendido'), $xl.Run('Test_Recorrido'), [int]$xl.Run('SwapLeer', 0x40)
+    [void]$xl.Run('Btn_Power')
+    Comprobar 'T55 · Power: write-back y swap conservado' ("{0} || {1} | {2} | swap {3:X2}" -f $apagadoT55, $xl.Run('SimEncendido'), $ws.Range('RASTRO_AHORA').Text, [int]$xl.Run('SwapLeer', 0x40)) 'False | etapa 7 | 41h |  | RAM 0 swap 1 | 00h 00h 00h 05h 05h 05h RS -- | swap 41 || True | RESET/Power: CPU and RAM cleared; the key stays in the swap at 040h | swap 41'
+    # el eco del programa 2 no cambia; cada IN sigue la tecla nueva, que no
+    # pasa de un registro (OUT no escribe en la memoria)
+    [void]$xl.Run('CatalogoCargar', 'Programa 2 · Eco del teclado en el LCD')
+    [void]$xl.Run('TecladoEscribir', 'ABCDEFGH')
+    $ecoT55 = ([string]$xl.Run('Test_Correr', 20000)) -replace ' micro=.*$', ''
+    Comprobar 'T55 · programa 2: eco y última tecla' ("{0} | «{1}» | {2}" -f $ecoT55, $xl.Run('LcdTexto'), $xl.Run('Test_Recorrido')) 'HALT | «ABCDEFGH» | etapa 3 | 48h | AX | RAM 0 swap 0 | 02h 02h 02h -- -- -- -- --'
 
     if ($Guardar) {
         [void]$xl.Run('Test_Cargar', '1. Multiplicación por sumas sucesivas')
