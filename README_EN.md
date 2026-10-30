@@ -1062,18 +1062,43 @@ The disk **catalog** stores the workbook's programs and the user's own
 | 1. Multiplicación por sumas sucesivas | Loop with `CMP` + `JZ` (trace below) |
 | 2. c = a + b | The example from the *Conexión con C++ y ASM* slide |
 | 3. Mayor de dos números | `CMP` + `JC` |
-| 4. Cuenta regresiva | Loop with `JNZ` |
-| 5. Fibonacci hasta desbordar 8 bits | `JC`; ends at 233 |
 | Programa 1 · A x B con CX y DX (desborde) | The four registers, a loop and overflow (`CF`) |
 | Programa 2 · Eco del teclado en el LCD | Polling with `IN`, echo with `OUT` and the 8-byte queue |
 | Programa 3 · Fallos de página y caché (FIFO/LRU) | More pages than frames: replacement, write-back and caches |
 | Programa 4 · Presión del swap (16 páginas) | All 16 swap pages with 7 frames: write-back and a full swap |
 | Programa 5 · Del teclado al swap (write-back) | A key read by `IN` up to the swap, stage by stage: dirty page and write-back |
 | Programa 6 · Recorridos de la caché (L1/L2/RAM) | Every reachable L1I, L1D, L2 and RAM case: fills, hits, write-through, LRU and inclusion |
+| Programa 7 · Demostración de todos los componentes | One short pass through every block of the simulator, with its coverage matrix |
 
-The last three are the programs required by the assignment. The automated
-tests load them by name and check their results and that the bus rules hold
-on every run.
+**The programs the assignment requires** (section 3.2) are three:
+
+- *Programa 1 · A x B con CX y DX (desborde)*;
+- *Programa 2 · Eco del teclado en el LCD*;
+- *Programa 3 · Fallos de página y caché (FIFO/LRU)*.
+
+Programs 4 to 7 are extra demonstrations (#112–#115) and examples 1 to 3
+are classroom examples. The automated tests load each program by name and
+check its results and that the bus rules hold on every run.
+
+**What was kept and what was removed (#115).** The catalog review removed
+two examples that added nothing:
+
+- *4. Cuenta regresiva* (countdown): the `DEC` + `JNZ` loop is already in
+  programs 1 and 2;
+- *5. Fibonacci hasta desbordar 8 bits*: the overflow with `ADD` + `JC` is
+  already in program 1.
+
+Their code is still in release v2.1.0 and in the history. These were kept:
+
+- **example 1**, even though program 1 also multiplies: it is the default
+  program, it has the hand trace below and the one in the document, and
+  many tests use it;
+- **example 2**: it is the *Conexión con C++ y ASM* slide example;
+- **example 3**: it is the only assembly example with `CMP` and `JC`;
+- the three rubric programs and demonstrations 4 to 7.
+
+Programs the user saves with *Save as* belong to their workbook and are not
+touched.
 
 ### Repeated-addition multiplication (example 1)
 
@@ -1506,6 +1531,82 @@ Section 43 of `Verificar.ps1` checks the 49 accesses one by one, the panel,
 the narration and the paths, and the final state. It also compares the run
 with and without animation and tests the invalidations, RESET and Power.
 Section 37 runs it with RUN.
+
+### Program 7 · Demonstration of every component (#115)
+
+From the catalog: *Programa 7 · Demostración de todos los componentes*. It
+is a short pass, 13 instructions and 147 micro-operations, through every
+block of the simulator. What does not fit in such a short program is in the
+guided steps of the matrix.
+
+```asm
+espera: IN AX, [KBD]   ; 00h si la cola está vacía
+        CMP AX, 0
+        JZ espera      ; vacía: seguir esperando
+        OUT [LCD], AX  ; eco de la 1a tecla
+        IN BX, [KBD]   ; la 2a tecla (la sigue el Byte trace)
+        OUT [LCD], BX
+        MOV CX, AX
+        ADD CX, BX     ; 41h + 42h = 83h: SF = 1, OF = 1
+        STORE [SUMA], CX  ; página 2: fallo; solo RAM
+        LOAD DX, [SUMA]   ; RAM -> L2 -> L1D
+        STORE [TECLA], BX ; L1D HIT: write-through
+        ADD DX, 7Dh    ; 83h + 7Dh = 00h: ZF = 1, CF = 1
+        HLT
+        ORG 040h       ; página 2
+SUMA:   DB 0
+TECLA:  DB 0
+```
+
+**How to watch it.**
+
+1. **Load** program 7 and use the **Todo** view.
+2. Type `AB`, in the *Type* cell or on the on-screen keyboard.
+3. Press RUN with *Animar datos*, or STEP INSTR to go instruction by
+   instruction. Without keys, the program waits in its loop.
+4. At `HLT`, press **RESET**: page 2 goes back to the swap.
+5. Press **Power** twice, type `CD` and press RUN: the program is still in
+   the swap.
+
+**Duration.** In the minimized test Excel, RUN without animation took about
+29 s (196 ms per micro-operation), and with *Animar datos* at speed 10
+about 2 minutes (115 s). A visible window is slower, because Excel
+repaints the map; that measurement has not been made yet.
+
+**Coverage matrix.** Section 44 of `Verificar.ps1` checks program 7; the
+guided steps are checked by their programs' sections. Each piece of
+evidence is a value or a counter the CPU leaves, not a color.
+
+| Component | Step | What you see | Expected result | Evidence |
+|---|---|---|---|---|
+| Catalog and LOAD | **Load** program 7 | the program in the editor and in swap pages 0 and 2 | 21 bytes: 19 of code at `000h`–`012h` and 2 of data at `040h`–`041h` | §44 |
+| Keyboard and its queue | `AB`; `IN AX` and `IN BX` | the `E0h`–`E7h` queue, `En_KBD`, the MDR | `AX = 41h`, `BX = 42h`; empty queue (`H=2 T=2 N=0`) | §44 |
+| LCD | `OUT [LCD], AX` and `OUT [LCD], BX` | `Ld_LCD` and the `E8h`–`EFh` buffer | the LCD shows `AB` | §44 |
+| ALU and flags | `ADD CX, BX` and `ADD DX, 7Dh` | Operand 1 and 2, Operation and the flags | `CX = 83h` with SF = OF = 1; `DX = 00h` with ZF = CF = 1 | §44 |
+| Registers and internal bus | `MOV`, each instruction's XFERs | the AX–DX, TMP1 and TMP2 chips | `AX = 41h`, `BX = 42h`, `CX = 83h`, `DX = 00h` | §44 |
+| Control word, buses and tri-state | every micro-operation | *Control word*, the buses and the buffers | 147 steps: the derived word matches the buses, one driver per bus and 0 violations | §44 |
+| MMU and page faults | the first fetch and `STORE [SUMA]` | the MMU panel and the frame table | 22 translations; 2 faults (pages 0 and 2 to frames 0 and 1), no evictions | §44 |
+| Caches | fetches, `LOAD` and `STORE` | L1I, L1D, L2 and *Cache path* | L1I 16/3, L1D 1/2, L2 1/5; `STORE [TECLA]` with an L1D HIT and write-through | §44 |
+| Byte trace | `IN BX`, then `STORE [TECLA], BX` | stages 1 to 6: the key in RAM, the swap still `00h` | stage 6, `42h` at `021h` | §44 |
+| Swap and write-back | RESET after `HLT` | the swap at `040h`–`041h` | `83 42` in the swap; stage 7 *RESET/Power* | §44 |
+| Power | Power twice, `CD` and RUN | a cold start with the program in the swap | `AX = 43h`, `BX = 44h`, `CX = 87h`, `DX = 04h` with CF = 1; LCD `CD` | §44 |
+| Animation | RUN with and without *Animar datos* | the #113 and #114 paths | the same accesses and the same state | §44 |
+| Replacement and write-back on eviction | programs 4 and 5 | FIFO and LRU, the swap | their tables, above | §41, §42 |
+| L2 reuse, LRU and inclusion | program 6 | *Cache path* | its trace, above | §43 |
+| Page faults and cache from the assignment | program 3 | FIFO and LRU | its table, above | §30 |
+| C/C++ | C++ sheet: *Aritmética: a + b - c*, **Compilar y cargar** and RUN | **Variables** | `a = 200`, `b = 100`, `c = 50`, `r = 4` | §40, §44 |
+
+**Calculation** (with `AB`). There are 19 instruction-byte fetches, 1 read
+and 2 writes: 22 translations. Code lines `00h`, `08h` and `10h` miss in L1I
+and L2 and come from RAM. `STORE [SUMA]` misses in L1D and L2 and, with no
+write-allocate, only writes RAM. `LOAD DX, [SUMA]` brings line `20h` into L2
+and L1D, which is why `STORE [TECLA]` hits in L1D and L2. Total: L1I 16/3,
+L1D 1/2, L2 1/5, and RAM, 4 lines read and 2 bytes written.
+
+Section 44 checks every row for program 7: the state halfway and at the
+end, the 22 cache accesses, the control word and tri-state over the 147
+steps, RESET, Power, the C/C++ step and that everything ends the same with
+and without animation. Section 37 runs it with RUN.
 
 ---
 

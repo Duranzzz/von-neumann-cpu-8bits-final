@@ -309,7 +309,8 @@ típicos:
   Save as, los formatos de la matriz y las órdenes de consulta.
 - **Duración orientativa de RUN** sin animación y a velocidad 10, medida en
   el equipo de pruebas: unos 0,2 s por micro-operación. El ejemplo 1
-  (470 ciclos) tarda menos de 2 minutos; el 5 (1129 ciclos), unos 4,5.
+  (470 ciclos) tarda menos de 2 minutos; el programa 1 (799 ciclos), unos
+  3.
 
 ---
 
@@ -343,14 +344,13 @@ error.
 | 1. Multiplicación por sumas sucesivas | Bucle con `CMP` + `JZ` | `PROD` (`082h`) = 15 (5 × 3) |
 | 2. c = a + b | El ejemplo de la diapositiva *Conexión con C++ y ASM* | `c` (`082h`) = 8 (5 + 3) |
 | 3. Mayor de dos números | `CMP` + `JC` | `MAYOR` (`082h`) = 42 (entre 23 y 42) |
-| 4. Cuenta regresiva | Bucle con `JNZ` | `CUENTA` (`080h`) pasa de 5 a 0 |
-| 5. Fibonacci hasta desbordar 8 bits | `JC`; para al desbordar | `ULTIMO` (`080h`) = 233 |
 | **Programa 1** · A x B con CX y DX (desborde) | Cuatro registros, bucle y desborde (`CF`) | Con `A = 12`, `B = 10`: `DX = 120`, `PROD = 120`, `DESB = 0`, `CF = 0` |
 | **Programa 2** · Eco del teclado en el LCD | Sondeo con `IN`, eco con `OUT` | Las 8 teclas aparecen en el LCD |
 | **Programa 3** · Fallos de página y caché (FIFO/LRU) | 8 páginas con 7 marcos: reemplazo, write-back y cachés | Ver la tabla de abajo |
 | **Programa 4** · Presión del swap (16 páginas) | Las 16 páginas del swap con 7 marcos: write-back y swap lleno | Ver abajo |
 | **Programa 5** · Del teclado al swap (write-back) | Una tecla leída por `IN` hasta el swap: página sucia y write-back | Ver abajo |
 | **Programa 6** · Recorridos de la caché (L1/L2/RAM) | Llenados, aciertos, write-through, LRU e inclusión en L1I, L1D y L2 | Ver abajo |
+| **Programa 7** · Demostración de todos los componentes | Una pasada por cada bloque: teclado, LCD, ALU, buses, MMU, cachés y swap | Ver abajo |
 
 **Programa 1, segunda entrada (desborde):** pulsa **Open**, cambia en el
 editor `A: DB 12` por `A: DB 30` y pulsa **LOAD**. La novena suma pasa de
@@ -457,6 +457,33 @@ Con *Animar datos* se ve el camino de cada acceso:
 En una lectura que atiende la caché no se encienden las rutas de la RAM.
 Sin animar, el resultado es el mismo. Editar un byte de la matriz durante
 una pausa invalida su línea, y el panel lo anota.
+
+**Programa 7:** la demostración de todos los componentes, en una pasada.
+
+1. **Load** del programa 7 y vista **Todo**. Teclea `AB` (celda *Type* o
+   teclado en pantalla); sin teclas, el programa espera.
+2. Pulsa RUN con *Animar datos*, o STEP INSTR, y sigue:
+   - las dos teclas salen de la cola, `IN` las deja en `AX` y `BX`, y `OUT`
+     las muestra en el LCD;
+   - `ADD CX, BX` da `83h` con SF = 1 y OF = 1;
+   - el `STORE [SUMA]` provoca un fallo de página y, sin write-allocate, solo
+     escribe la RAM;
+   - el `LOAD` trae la línea a L2 y a L1D;
+   - el `STORE [TECLA]` acierta en L1D y deja la tecla en la RAM con la
+     página sucia (*Byte trace*, etapa 6).
+3. Al llegar a `HLT`, `ADD DX, 7Dh` ha dado `00h` con ZF = 1 y CF = 1. Pulsa
+   **RESET**: la página 2 vuelve al swap (`040h`–`041h` = `83 42`).
+4. Pulsa **Power** dos veces, teclea `CD` y pulsa RUN: el programa sigue en
+   el swap y termina con `DX = 04h` y CF = 1.
+5. Para lo que no cabe en esta pasada, sigue la matriz de cobertura del
+   README (programa 7): los programas 3, 4, 5 y 6 y la hoja C++.
+
+| Con `AB` | Resultado al llegar a `HLT` |
+|---|---|
+| Registros | `AX = 41h`, `BX = 42h`, `CX = 83h`, `DX = 00h`; ZF = CF = 1 |
+| E/S | LCD `AB`; la cola, vacía |
+| MMU | 22 traducciones y 2 fallos de página, sin expulsiones |
+| Cachés | L1I 16/3, L1D 1/2, L2 1/5; la RAM, 4 líneas leídas y 2 bytes escritos |
 
 ---
 
