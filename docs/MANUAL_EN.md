@@ -314,7 +314,7 @@ errors (the messages are in Spanish):
   Verify, Save as, the matrix formats and the query commands.
 - **Indicative RUN duration** without animation at speed 10, measured on the
   test computer: about 0.2 s per micro-operation. Example 1 (470 cycles)
-  takes under 2 minutes; example 5 (1,129 cycles), about 4.5.
+  takes under 2 minutes; program 1 (799 cycles), about 3.
 
 ---
 
@@ -347,14 +347,13 @@ The row below shows the result of the last action, in red if it is an error.
 | 1. Multiplicación por sumas sucesivas (multiplication by repeated addition) | Loop with `CMP` + `JZ` | `PROD` (`082h`) = 15 (5 × 3) |
 | 2. c = a + b | The example from the *C++ and ASM* slide | `c` (`082h`) = 8 (5 + 3) |
 | 3. Mayor de dos números (larger of two numbers) | `CMP` + `JC` | `MAYOR` (`082h`) = 42 (of 23 and 42) |
-| 4. Cuenta regresiva (countdown) | Loop with `JNZ` | `CUENTA` (`080h`) goes from 5 to 0 |
-| 5. Fibonacci hasta desbordar 8 bits (Fibonacci until 8-bit overflow) | `JC`; stops on overflow | `ULTIMO` (`080h`) = 233 |
 | **Programa 1** · A x B con CX y DX (desborde) | Four registers, a loop and overflow (`CF`) | With `A = 12`, `B = 10`: `DX = 120`, `PROD = 120`, `DESB = 0`, `CF = 0` |
 | **Programa 2** · Eco del teclado en el LCD (keyboard echo on the LCD) | Polling with `IN`, echo with `OUT` | The 8 keys appear on the LCD |
 | **Programa 3** · Fallos de página y caché (FIFO/LRU) | 8 pages with 7 frames: replacement, write-back and caches | See the table below |
 | **Programa 4** · Presión del swap (16 páginas) | All 16 swap pages with 7 frames: write-back and a full swap | See below |
 | **Programa 5** · Del teclado al swap (write-back) (keyboard to swap) | A key read by `IN` up to the swap: dirty page and write-back | See below |
 | **Programa 6** · Recorridos de la caché (L1/L2/RAM) (cache paths) | Fills, hits, write-through, LRU and inclusion in L1I, L1D and L2 | See below |
+| **Programa 7** · Demostración de todos los componentes (every component) | One pass through every block: keyboard, LCD, ALU, buses, MMU, caches and swap | See below |
 
 **Program 1, second input (overflow):** press **Open**, change `A: DB 12`
 to `A: DB 30` in the editor and press **LOAD**. The ninth addition passes
@@ -464,6 +463,33 @@ With *Animar datos* each access shows its path:
 In a read served by the cache, the RAM paths do not light up. Without
 animation the result is the same. Editing a byte of the matrix during a
 pause invalidates its line, and the panel records it.
+
+**Programa 7:** the demonstration of every component, in one pass.
+
+1. **Load** program 7 and use the **Todo** view. Type `AB` (*Type* cell or
+   on-screen keyboard); without keys, the program waits.
+2. Press RUN with *Animar datos*, or STEP INSTR, and follow:
+   - both keys leave the queue, `IN` puts them in `AX` and `BX`, and `OUT`
+     shows them on the LCD;
+   - `ADD CX, BX` gives `83h` with SF = 1 and OF = 1;
+   - `STORE [SUMA]` causes a page fault and, with no write-allocate, only
+     writes RAM;
+   - the `LOAD` brings the line into L2 and L1D;
+   - `STORE [TECLA]` hits in L1D and leaves the key in RAM with the page
+     dirty (*Byte trace*, stage 6).
+3. At `HLT`, `ADD DX, 7Dh` has given `00h` with ZF = 1 and CF = 1. Press
+   **RESET**: page 2 goes back to the swap (`040h`–`041h` = `83 42`).
+4. Press **Power** twice, type `CD` and press RUN: the program is still in
+   the swap and ends with `DX = 04h` and CF = 1.
+5. For what does not fit in this pass, follow the coverage matrix in the
+   README (program 7): programs 3, 4, 5 and 6 and the C++ sheet.
+
+| With `AB` | Result at `HLT` |
+|---|---|
+| Registers | `AX = 41h`, `BX = 42h`, `CX = 83h`, `DX = 00h`; ZF = CF = 1 |
+| I/O | LCD `AB`; the queue, empty |
+| MMU | 22 translations and 2 page faults, no evictions |
+| Caches | L1I 16/3, L1D 1/2, L2 1/5; RAM, 4 lines read and 2 bytes written |
 
 ---
 

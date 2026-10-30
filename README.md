@@ -1054,18 +1054,44 @@ El **catálogo** del disco guarda los programas del libro y los del usuario
 | 1. Multiplicación por sumas sucesivas | Bucle con `CMP` + `JZ` (traza abajo) |
 | 2. c = a + b | El ejemplo de la diapositiva *Conexión con C++ y ASM* |
 | 3. Mayor de dos números | `CMP` + `JC` |
-| 4. Cuenta regresiva | Bucle con `JNZ` |
-| 5. Fibonacci hasta desbordar 8 bits | `JC`; termina en 233 |
 | Programa 1 · A x B con CX y DX (desborde) | Los cuatro registros, un bucle y el desborde (`CF`) |
 | Programa 2 · Eco del teclado en el LCD | Sondeo con `IN`, eco con `OUT` y la cola de 8 bytes |
 | Programa 3 · Fallos de página y caché (FIFO/LRU) | Más páginas que marcos: reemplazo, write-back y cachés |
 | Programa 4 · Presión del swap (16 páginas) | Las 16 páginas del swap con 7 marcos: write-back y swap lleno |
 | Programa 5 · Del teclado al swap (write-back) | Una tecla leída por `IN` hasta el swap, etapa por etapa: página sucia y write-back |
 | Programa 6 · Recorridos de la caché (L1/L2/RAM) | Cada caso alcanzable de L1I, L1D, L2 y RAM: llenados, aciertos, write-through, LRU e inclusión |
+| Programa 7 · Demostración de todos los componentes | Una pasada corta por cada bloque del simulador, con su matriz de cobertura |
 
-Los tres últimos son los programas que pide el enunciado. Las pruebas
-automáticas los cargan por su nombre y comprueban sus resultados y que en
-cada ejecución se cumplen las reglas de los buses.
+**Los que pide el enunciado** (apartado 3.2) son tres:
+
+- *Programa 1 · A x B con CX y DX (desborde)*;
+- *Programa 2 · Eco del teclado en el LCD*;
+- *Programa 3 · Fallos de página y caché (FIFO/LRU)*.
+
+Los programas 4 a 7 son demostraciones extra (#112–#115) y los ejemplos 1
+a 3, ejemplos de clase. Las pruebas automáticas cargan cada programa por su
+nombre y comprueban sus resultados y que en cada ejecución se cumplen las
+reglas de los buses.
+
+**Qué se conservó y qué se retiró (#115).** La revisión del catálogo
+retiró dos ejemplos que no añadían nada:
+
+- *4. Cuenta regresiva*: el bucle con `DEC` y `JNZ` ya está en los
+  programas 1 y 2;
+- *5. Fibonacci hasta desbordar 8 bits*: el desborde con `ADD` y `JC` ya
+  está en el programa 1.
+
+Su código sigue en la versión v2.1.0 y en el historial. Se conservaron:
+
+- **el ejemplo 1**, aunque el programa 1 también multiplica: es el programa
+  por omisión, tiene la traza a mano de abajo y la del documento, y muchas
+  pruebas lo usan;
+- **el ejemplo 2**: es el de la diapositiva *Conexión con C++ y ASM*;
+- **el ejemplo 3**: es el único en ensamblador con `CMP` y `JC`;
+- los tres de la rúbrica y las demostraciones 4 a 7.
+
+Los programas que guarda el usuario con *Save as* son de su libro y no se
+tocan.
 
 ### Multiplicación por sumas sucesivas (ejemplo 1)
 
@@ -1504,6 +1530,83 @@ La sección 43 de `Verificar.ps1` comprueba los 49 accesos uno por uno, el
 panel, la narración y las rutas, y el estado final. También compara la
 ejecución con y sin animación y prueba las invalidaciones, RESET y Power.
 La sección 37 lo ejecuta con RUN.
+
+### Programa 7 · Demostración de todos los componentes (#115)
+
+Del catálogo: *Programa 7 · Demostración de todos los componentes*. Es una
+pasada corta, de 13 instrucciones y 147 micro-operaciones, por cada bloque
+del simulador. Lo que no cabe en un programa tan corto está en los pasos
+guiados de la matriz.
+
+```asm
+espera: IN AX, [KBD]   ; 00h si la cola está vacía
+        CMP AX, 0
+        JZ espera      ; vacía: seguir esperando
+        OUT [LCD], AX  ; eco de la 1a tecla
+        IN BX, [KBD]   ; la 2a tecla (la sigue el Byte trace)
+        OUT [LCD], BX
+        MOV CX, AX
+        ADD CX, BX     ; 41h + 42h = 83h: SF = 1, OF = 1
+        STORE [SUMA], CX  ; página 2: fallo; solo RAM
+        LOAD DX, [SUMA]   ; RAM -> L2 -> L1D
+        STORE [TECLA], BX ; L1D HIT: write-through
+        ADD DX, 7Dh    ; 83h + 7Dh = 00h: ZF = 1, CF = 1
+        HLT
+        ORG 040h       ; página 2
+SUMA:   DB 0
+TECLA:  DB 0
+```
+
+**Cómo verlo.**
+
+1. **Load** del programa 7 y vista **Todo**.
+2. Teclea `AB`, en la celda *Type* o en el teclado en pantalla.
+3. Pulsa RUN con *Animar datos*, o STEP INSTR para ir instrucción a
+   instrucción. Sin teclas, el programa espera en el bucle.
+4. Al llegar a `HLT`, pulsa **RESET**: la página 2 vuelve al swap.
+5. Pulsa **Power** dos veces, teclea `CD` y pulsa RUN: el programa sigue en
+   el swap.
+
+**Duración.** En el Excel de pruebas, minimizado, RUN sin animar tardó unos
+29 s (196 ms por micro-operación) y con *Animar datos* a velocidad 10, unos
+2 minutos (115 s). En una ventana visible va más despacio, porque Excel
+repinta el mapa; esa medida aún no se ha hecho.
+
+**Matriz de cobertura.** El programa 7 lo comprueba la sección 44 de
+`Verificar.ps1`; los pasos guiados, las secciones de sus programas. Cada
+evidencia es un valor o un contador que la CPU deja, no un color.
+
+| Componente | Paso | Qué se ve | Resultado esperado | Evidencia |
+|---|---|---|---|---|
+| Catálogo y LOAD | **Load** del programa 7 | el programa en el editor y en las páginas 0 y 2 del swap | 21 bytes: 19 de código en `000h`–`012h` y 2 de datos en `040h`–`041h` | §44 |
+| Teclado y su cola | `AB`; `IN AX` e `IN BX` | la cola `E0h`–`E7h`, `En_KBD`, el MDR | `AX = 41h`, `BX = 42h`; cola vacía (`H=2 T=2 N=0`) | §44 |
+| LCD | `OUT [LCD], AX` y `OUT [LCD], BX` | `Ld_LCD` y el búfer `E8h`–`EFh` | el LCD muestra `AB` | §44 |
+| ALU y flags | `ADD CX, BX` y `ADD DX, 7Dh` | Operand 1 y 2, Operation y los flags | `CX = 83h` con SF = OF = 1; `DX = 00h` con ZF = CF = 1 | §44 |
+| Registros y bus interno | `MOV`, los XFER de cada instrucción | los chips de AX–DX, TMP1 y TMP2 | `AX = 41h`, `BX = 42h`, `CX = 83h`, `DX = 00h` | §44 |
+| Micro-palabra, buses y tri-estado | cada micro-operación | *Control word*, los buses y los buffers | 147 pasos: la palabra derivada coincide con los buses, un solo emisor por bus y 0 infracciones | §44 |
+| MMU y fallos de página | la primera búsqueda y `STORE [SUMA]` | el panel MMU y la tabla de marcos | 22 traducciones; 2 fallos (páginas 0 y 2 a los marcos 0 y 1), sin expulsiones | §44 |
+| Cachés | búsquedas, `LOAD` y `STORE` | L1I, L1D, L2 y *Cache path* | L1I 16/3, L1D 1/2, L2 1/5; `STORE [TECLA]` con L1D HIT y write-through | §44 |
+| Byte trace | `IN BX` y luego `STORE [TECLA], BX` | etapas 1 a 6: la tecla en la RAM, el swap aún con `00h` | etapa 6, `42h` en `021h` | §44 |
+| Swap y write-back | RESET tras `HLT` | el swap en `040h`–`041h` | `83 42` en el swap; etapa 7 *RESET/Power* | §44 |
+| Power | Power dos veces, `CD` y RUN | arranque en frío con el programa en el swap | `AX = 43h`, `BX = 44h`, `CX = 87h`, `DX = 04h` con CF = 1; LCD `CD` | §44 |
+| Animación | RUN con y sin *Animar datos* | los recorridos de #113 y #114 | los mismos accesos y el mismo estado | §44 |
+| Reemplazo y write-back al expulsar | programas 4 y 5 | FIFO y LRU, el swap | sus tablas, más arriba | §41, §42 |
+| L2 reutilizada, LRU e inclusión | programa 6 | *Cache path* | su traza, más arriba | §43 |
+| Fallos de página y caché del enunciado | programa 3 | FIFO y LRU | su tabla, más arriba | §30 |
+| C/C++ | hoja C++: *Aritmética: a + b - c*, **Compilar y cargar** y RUN | **Variables** | `a = 200`, `b = 100`, `c = 50`, `r = 4` | §40, §44 |
+
+**Cálculo** (con `AB`). Son 19 búsquedas de bytes de instrucción, 1 lectura
+y 2 escrituras: 22 traducciones. Las líneas de código `00h`, `08h` y `10h`
+fallan en L1I y en L2 y entran desde la RAM. `STORE [SUMA]` falla en L1D y
+L2, y sin write-allocate solo escribe la RAM. `LOAD DX, [SUMA]` trae la
+línea `20h` a L2 y L1D, y por eso `STORE [TECLA]` acierta en L1D y en L2.
+Total: L1I 16/3, L1D 1/2, L2 1/5 y la RAM, 4 líneas leídas y 2 bytes
+escritos.
+
+La sección 44 comprueba cada fila del programa 7: el estado a mitad y al
+final, los 22 accesos a la caché, la micro-palabra y el tri-estado en los
+147 pasos, RESET, Power, el paso de C/C++ y que con y sin animación todo
+sale igual. La sección 37 lo ejecuta con RUN.
 
 ---
 

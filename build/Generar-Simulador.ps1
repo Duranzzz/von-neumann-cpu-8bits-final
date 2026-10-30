@@ -160,35 +160,9 @@ $Ejemplos = [ordered]@{
         'NUM2:   DB 42'
         'MAYOR:  DB 0'
     )
-    '4. Cuenta regresiva (bucle con JNZ)' = @(
-        '; Cuenta de 5 a 0 en CUENTA'
-        '        MOV AX, 5'
-        'bucle:  STORE [CUENTA], AX'
-        '        DEC AX         ; ZF=1 en 0'
-        '        JNZ bucle'
-        '        STORE [CUENTA], AX  ; el 0 final'
-        '        HLT'
-        ''
-        '        ORG 80h'
-        'CUENTA: DB 0'
-    )
-    '5. Fibonacci hasta desbordar 8 bits (CF)' = @(
-        '; ULTIMO = mayor Fibonacci de 8 bits'
-        '        MOV AX, 0          ; a = 0'
-        '        MOV BX, 1          ; b = 1'
-        'bucle:  STORE [ULTIMO], BX'
-        '        STORE [TMP], BX ; tmp = b'
-        '        ADD AX, BX     ; CF=1 si >255'
-        '        JC fin'
-        '        MOV BX, AX     ; b = a+b'
-        '        LOAD AX, [TMP] ; a = b previo'
-        '        JMP bucle'
-        'fin:    HLT'
-        ''
-        '        ORG 80h'
-        'ULTIMO: DB 0'
-        'TMP:    DB 0'
-    )
+    # T57: los ejemplos 4 (cuenta regresiva, DEC + JNZ) y 5 (Fibonacci, ADD
+    # + JC) salieron del catálogo: los programas 1 y 2 hacen lo mismo. Su
+    # código sigue en v2.1.0 y en el historial
     # programas 1 y 2 del catálogo (enunciado 3.2, T29); los resultados
     # esperados van en sus comentarios
     'Programa 1 · A x B con CX y DX (desborde)' = @(
@@ -382,6 +356,38 @@ $Ejemplos = [ordered]@{
         'C:      DB 33h'
         '        ORG 050h'
         'D:      DB 0'
+    )
+    # demostración de todos los componentes (T57): una pasada corta por el
+    # teclado, el LCD, la ALU y sus flags, la MMU, las cachés y el swap; la
+    # guía, la matriz de cobertura y lo esperado, calculado a mano, están en
+    # el README (programa 7)
+    'Programa 7 · Demostración de todos los componentes' = @(
+        '; Tras LOAD teclea dos teclas (por ejemplo AB) y pulsa'
+        '; RUN. IN las lee de la cola y OUT las repite en el LCD;'
+        '; la ALU suma (flags SF y OF, luego ZF y CF). STORE y'
+        '; LOAD pasan por la MMU (fallo de página) y las cachés;'
+        '; la 2a tecla queda en la RAM (página sucia, Byte trace).'
+        '; Tras HLT, RESET la devuelve al swap (write-back).'
+        '; Esperado con AB (README, programa 7): AX = 41h,'
+        '; BX = 42h, CX = 83h, DX = 0, ZF = CF = 1, LCD AB;'
+        '; L1I 16/3, L1D 1/2, L2 1/5; T = 22, 2 fallos'
+        'espera: IN AX, [KBD]   ; 00h si la cola está vacía'
+        '        CMP AX, 0'
+        '        JZ espera      ; vacía: seguir esperando'
+        '        OUT [LCD], AX  ; eco de la 1a tecla'
+        '        IN BX, [KBD]   ; la 2a tecla (la sigue el Byte trace)'
+        '        OUT [LCD], BX'
+        '        MOV CX, AX'
+        '        ADD CX, BX     ; 41h + 42h = 83h: SF = 1, OF = 1'
+        '        STORE [SUMA], CX  ; página 2: fallo; solo RAM'
+        '        LOAD DX, [SUMA]   ; RAM -> L2 -> L1D'
+        '        STORE [TECLA], BX ; L1D HIT: write-through'
+        '        ADD DX, 7Dh    ; 83h + 7Dh = 00h: ZF = 1, CF = 1'
+        '        HLT'
+        ''
+        '        ORG 040h       ; página 2'
+        'SUMA:   DB 0'
+        'TECLA:  DB 0'
     )
 }
 
