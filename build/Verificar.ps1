@@ -56,6 +56,10 @@
 #   42. Recorrido de una tecla  programa 5: IN, STORE, página sucia y
 #                            write-back al swap, etapa por etapa; con y sin
 #                            animación, RESET pendiente y Power (T55)
+#   43. Recorridos de caché  programa 6: cada acceso a L1I, L1D, L2 y RAM
+#                            frente a la traza razonada, rutas y narración del
+#                            nivel real, con y sin animación, invalidaciones,
+#                            RESET y Power (T56)
 #  -RecargarVba   reemplaza antes el código VBA con el de ..\vba\
 #  -Guardar       al final deja el ejemplo 1 cargado y guarda el libro
 #  -Exhaustiva    en la sección 6 ejecuta los 256 bytes en los dos estados
@@ -104,8 +108,9 @@ function Seccion([string]$titulo) {
 # unos 9 minutos. Ningún corte separa estado compartido: el Log va de la 3 a
 # la 8, la animación de la 19 a la 20 y el editor y el swap de la 23 a la 25
 # (39: las secciones nuevas del lote L09, 39-41, en su propio tramo; 42:
-# el recorrido de T55, que repinta el mapa animado, en otro)
-$reciclarAntes = 9, 19, 21, 23, 28, 34, 37, 39, 42
+# el recorrido de T55, que repinta el mapa animado, en otro; 43: los
+# recorridos animados de la caché de T56, en otro)
+$reciclarAntes = 9, 19, 21, 23, 28, 34, 37, 39, 42, 43
 function Reciclar-Excel {
     try { $script:wb.Close($false) } catch { }
     Cerrar-ExcelPropio $script:ctx
@@ -2284,6 +2289,84 @@ try {
     [void]$xl.Run('TecladoEscribir', 'ABCDEFGH')
     $ecoT55 = ([string]$xl.Run('Test_Correr', 20000)) -replace ' micro=.*$', ''
     Comprobar 'T55 · programa 2: eco y última tecla' ("{0} | «{1}» | {2}" -f $ecoT55, $xl.Run('LcdTexto'), $xl.Run('Test_Recorrido')) 'HALT | «ABCDEFGH» | etapa 3 | 48h | AX | RAM 0 swap 0 | 02h 02h 02h -- -- -- -- --'
+
+    Seccion "43. Recorridos de la caché (T56)"
+    # Programa 6: cada acceso a la caché (CacheEvento) frente a la secuencia
+    # razonada a mano en el README (programa 6) con L1I y L1D de 1 línea, L2
+    # de 4 (LRU, inclusiva) y write-through sin write-allocate, no ajustada a
+    # lo observado. Las rutas del MEMREAD siguen al nivel que atendió el
+    # acceso, y con y sin "Animar datos" todo sale igual. Cada medida
+    # empieza con el Load del catálogo
+    $p6T56 = 'Programa 6 · Recorridos de la caché (L1/L2/RAM)'
+    $cpuT56 = $wb.Worksheets.Item('_CPU')
+    # los 18 accesos que no son un acierto en L1I (los 31 aciertos se cuentan aparte)
+    $eventosT56 = 'I 00h: L1I MISS, L2 MISS -> RAM l0 / D 20h: L1D MISS, L2 MISS -> RAM l1 / D 21h: L1D HIT / W 21h: L1D HIT, L2 HIT l1 -> RAM / D 28h: L1D MISS, L2 MISS -> RAM l2 / I 08h: L1I MISS, L2 MISS -> RAM l3 / W 21h: L1D MISS, L2 HIT l1 -> RAM / I 00h: L1I MISS, L2 HIT l0 / D 20h: L1D MISS, L2 HIT l1 / D 21h: L1D HIT / W 21h: L1D HIT, L2 HIT l1 -> RAM / D 28h: L1D MISS, L2 HIT l2 / I 08h: L1I MISS, L2 HIT l3 / W 21h: L1D MISS, L2 HIT l1 -> RAM / I 10h: L1I MISS, L2 MISS -> RAM l0, vict 00h / W 30h: L1D MISS, L2 MISS -> RAM / I 18h: L1I MISS, L2 MISS -> RAM l2, vict 28h L1D / D 28h: L1D MISS, L2 MISS -> RAM l3, vict 08h'
+    function EventosT56([string]$traza) {
+        $ev = @(($traza -replace '^[^|]*\| ', '') -split ' / ')
+        $aciertosI = @($ev | Where-Object { $_ -match '^I ..h: L1I HIT$' }).Count
+        '{0} | {1} accesos, {2} aciertos en L1I | {3}' -f ($traza -replace ' \|.*$', ''), $ev.Count, $aciertosI, (@($ev | Where-Object { $_ -notmatch '^I ..h: L1I HIT$' }) -join ' / ')
+    }
+    # el estado al llegar a HLT: contadores, líneas, registros, memoria,
+    # reglas de los buses, el panel Cache path y el reposo de la animación
+    function FotoT56 {
+        $lineasT56 = @('L1I', 'L1D' | ForEach-Object { $xl.Run('CacheLinea', $_, 0) }) + @(0..3 | ForEach-Object { $xl.Run('CacheLinea', 'L2', $_) })
+        $fondosT56 = @('L1I', 'L1D', 'L2' | ForEach-Object { $ws.Range("CACHE_$($_)_LIN").Interior.Color }) -join ' '
+        "{0} | {1} | {2} | {3} | {4} | {5} | ciclos {6} instr {7} | B {8:X2} D {9:X2} | infracciones {10} colisiones {11} | {12} || {13} || fondos {14} guías {15} {16}" -f $xl.Run('CacheContadores'), $xl.Run('CacheEstado'), $xl.Run('Test_CacheIgualRam'), $xl.Run('Test_Regs'), $xl.Run('Test_Accesos'), $xl.Run('MmuContadores'),
+            $cpuT56.Range('B18').Value2, $cpuT56.Range('B19').Value2, [int]$xl.Run('Test_MemV', 0x41), [int]$xl.Run('Test_MemV', 0x50), $xl.Run('ControlInfracciones'), $xl.Run('TriColisiones'),
+            ($lineasT56 -join ' / '), $xl.Run('Test_CacheRuta'), $fondosT56, $ws.Shapes.Item('G_CACHE_D').Line.DashStyle, $ws.Shapes.Item('G_L2_L1D').Line.DashStyle
+    }
+    function NarraT56 { [string]$ws.Shapes.Item('NARRA_TXT').TextFrame2.TextRange.Text }
+    function RutasT56 { @('E_MAR_SEL', 'E_SEL_MEM', 'E_MEM_MDR' | ForEach-Object { '{0} {1}' -f $_, $(if ($ws.Shapes.Item($_).Line.ForeColor.RGB -eq 3243501) { 'on' } else { 'off' }) }) -join ', ' }
+    [void]$xl.Run('CatalogoCargar', $p6T56)
+    Comprobar 'T56 · en el catálogo; panel vacío' ("{0} | {1}" -f (@(([string]$xl.Run('CatalogoListar')).Split('|')) -contains $p6T56), $xl.Run('Test_CacheRuta')) 'True |  /  /  /  || No access yet: L1I, L1D and L2 start empty'
+    # sin animar, hasta la búsqueda de 018h (micro 245 = 2 × 108 + 14 + 13 +
+    # F1 y F2): la L2 está llena y la línea de C (28h), la de uso más
+    # antiguo, sale de L2 y por inclusión de L1D; la RAM se lee (rutas del
+    # Selector y de la RAM al MDR encendidas)
+    $hastaT56 = [string]$xl.Run('Test_CacheTraza', 245, $false)
+    Comprobar 'T56 · 018h: víctima e inclusión' ("{0} | {1} | {2} | {3}" -f ($hastaT56 -replace ' \|.*$', ''), $xl.Run('CacheEstado'), $xl.Run('CacheEvento'), (RutasT56)) 'CORRIENDO micro=245 | L1I 18h | L1D -- | L2 10h@42 20h@35 18h@46 08h@33 | I 18h: L1I MISS, L2 MISS -> RAM l2, vict 28h L1D | E_MAR_SEL on, E_SEL_MEM on, E_MEM_MDR on'
+    Comprobar 'T56 · 018h: panel y narración' ("{0} || {1}" -f $xl.Run('Test_CacheRuta'), (NarraT56)) 'I 18h: L1I MISS → L2 MISS → RAM 18h–1Fh → L2 line 2 → L1I → MDR / I 12h: L1I HIT → MDR / I 11h: L1I HIT → MDR / W 30h: MDR → L1D MISS, L2 MISS → RAM 30h only (no write-allocate) || Last access: L2 was full: line 28h–2Fh (LRU) left L2 and L1D (inclusion); the new line took L2 line 2 || *Read(18h): L1I MISS y L2 MISS: el Selector lee de la RAM la línea 18h-1Fh, que pasa a la L2 (línea 2) y a la L1I. La L2 estaba llena: sale la línea 28h-2Fh, la de uso más antiguo, y por inclusión también de la L1D. El byte (20h) llega al MDR*'
+    # D3 de LOAD AX, [C] (micro 251): acierto en L1I; la RAM no se lee y sus
+    # rutas no se encienden
+    [void]$xl.Run('Test_CacheTraza', 6, $false)
+    Comprobar 'T56 · 019h: L1I HIT sin la RAM' ("{0} | {1} || {2}" -f $xl.Run('CacheEvento'), (RutasT56), (NarraT56)) 'I 19h: L1I HIT | E_MAR_SEL on, E_SEL_MEM off, E_MEM_MDR off || *Read(19h): L1I HIT: el byte sale de la L1I; ni la L2 ni la RAM se usan. El byte (48h) llega al MDR*'
+    # el programa entero, sin animar: la secuencia de los 49 accesos
+    [void]$xl.Run('CatalogoCargar', $p6T56)
+    $trazaT56 = [string]$xl.Run('Test_CacheTraza', 20000, $false)
+    Comprobar 'T56 · secuencia de accesos' (EventosT56 $trazaT56) "HALT micro=264 | 49 accesos, 31 aciertos en L1I | $eventosT56"
+    $fotoT56 = FotoT56
+    Comprobar 'T56 · al llegar a HLT' ($fotoT56 -replace ' \| [0-9A-F]{2}h: .*$', '') 'L1I 31/6 L1D 4/8 L2 8/8 RAM 7/5 E/S 0 | L1I 18h | L1D 28h | L2 10h@42 20h@35 18h@46 28h@48 | OK 6 lineas | AX=51 BX=51 CX=2 DX=51 | I=37 D=7 W=5 | T=49 F=2 | ciclos 264 instr 20 | B 33 D 33 | infracciones 0 colisiones 0'
+    Comprobar 'T56 · panel Cache path en HLT' ($xl.Run('Test_CacheRuta')) "I 1Ah: L1I HIT → MDR / D 28h: L1D MISS → L2 MISS → RAM 28h–2Fh → L2 line 3 → L1D → MDR / I 19h: L1I HIT → MDR / I 18h: L1I MISS → L2 MISS → RAM 18h–1Fh → L2 line 2 → L1I → MDR || Last access: L1 hit: neither L2 nor RAM is used, and L2's LRU order does not change"
+    # con "Animar datos" a velocidad 10: la misma secuencia y el mismo estado,
+    # y la animación vuelve al reposo (fondos blancos, guías discontinuas)
+    $velocidadT56 = $cpuT56.Range('B23').Value2; $animabaT56 = $cpuT56.Range('B24').Value2
+    Set-Valor $cpuT56.Range('B23') 10
+    [void]$xl.Run('CatalogoCargar', $p6T56)
+    $relojT56 = [Diagnostics.Stopwatch]::StartNew()
+    $animadoT56 = [string]$xl.Run('Test_CacheTraza', 20000, $true)
+    $sT56 = $relojT56.Elapsed.TotalSeconds
+    Set-Valor $cpuT56.Range('B23') $velocidadT56
+    $cpuT56.Range('B24').Value2 = [bool]$animabaT56
+    Comprobar 'T56 · animado = sin animar' ("secuencia {0} | estado {1} | {2}" -f ($animadoT56 -ceq $trazaT56), ((FotoT56) -ceq $fotoT56), ($fotoT56 -replace '^.*\|\| fondos ', 'fondos ')) 'secuencia True | estado True | fondos 16777215 16777215 16777215 guías 4 4'
+    Write-Host ("  INFO  Programa 6 animado (velocidad 10): {0:N0} s" -f $sT56)
+    # editar la RAM en la matriz invalida la línea en cada nivel que la tiene
+    # (L1D y L2 tienen 28h-2Fh), y entra en el panel
+    $ws.Range('MEM_GRID').Cells(3, 11).Value2 = '55'
+    Comprobar 'T56 · editar 2Ah invalida su línea' ("{0} | {1}" -f $xl.Run('CacheEstado'), (([string]$xl.Run('Test_CacheRuta')) -replace ' / .*$', '')) 'L1I 18h | L1D -- | L2 10h@42 20h@35 18h@46 -- | RAM 2Ah edited: 2 line(s) invalidated in L1D, L2'
+    # un fallo de página que reutiliza un marco con líneas en caché: en el
+    # programa 5 (T55) con FIFO, STORE [100h] lleva la página 8 al marco 0 y
+    # sus tres líneas de código salen de L2 y de L1I; después la búsqueda de
+    # 015h trae la página 0 al marco 1 (sin líneas en caché)
+    [void]$xl.Run('CatalogoCargar', 'Programa 5 · Del teclado al swap (write-back)')
+    [void]$xl.Run('MmuFijarPolitica', 'FIFO')
+    [void]$xl.Run('TecladoEscribir', 'A')
+    [void]$xl.Run('Test_RecorridoHasta', 7, 500, $false)
+    Comprobar 'T56 · marco reutilizado: líneas fuera' ("{0} || {1}" -f $xl.Run('Test_CacheRuta'), $xl.Run('Test_Recorrido')) 'I 35h: L1I MISS → L2 MISS → RAM 30h–37h → L2 line 0 → L1I → MDR / W 00h: MDR → L1D MISS, L2 MISS → RAM 00h only (no write-allocate) / Frame 0 reused by a page fault: 4 line(s) invalidated in L1I, L2 / I 14h: L1I HIT → MDR || Last access: Line filled from RAM into free L2 line 0 and L1I || etapa 7 | 41h | AX REN1 | RAM 0 swap 1 | 00h 00h 00h 05h 05h 05h 15h --'
+    # RESET y Power vacían las cachés y el panel; el programa sigue en el swap
+    [void]$xl.Run('Btn_Reset')
+    $resetT56 = '{0} | {1}' -f $xl.Run('CacheContadores'), $xl.Run('Test_CacheRuta')
+    [void]$xl.Run('Btn_Power'); [void]$xl.Run('Btn_Power')
+    Comprobar 'T56 · RESET y Power: cachés vacías' ("{0} || {1} | {2} | {3}" -f $resetT56, $xl.Run('SimEncendido'), $xl.Run('CacheEstado'), $xl.Run('Test_CacheRuta')) 'L1I 0/0 L1D 0/0 L2 0/0 RAM 0/0 E/S 0 |  /  /  /  || No access yet: L1I, L1D and L2 start empty || True | L1I -- | L1D -- | L2 -- -- -- -- |  /  /  /  || No access yet: L1I, L1D and L2 start empty'
 
     if ($Guardar) {
         [void]$xl.Run('Test_Cargar', '1. Multiplicación por sumas sucesivas')
