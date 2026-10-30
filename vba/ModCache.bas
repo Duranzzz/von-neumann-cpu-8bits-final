@@ -56,6 +56,26 @@ Option Explicit
 '  guias de la cache. Se repinta solo lo que cambia: un acierto en L1 solo
 '  toca los indicadores y los contadores. CachePanelPintar repinta todo y
 '  Test_CachePanel(nivel) devuelve lo que muestra un panel.
+'
+'  Recorridos reales (T56). Cada acceso anota, ademas, la linea de L2 que
+'  uso, la victima que salio de L2 y los L1 que la perdieron por inclusion
+'  (fila 14 de _Cache). De ahi salen:
+'    CacheRuta        el camino del ultimo acceso, en el panel Cache path
+'                     ("I 10h: L1I MISS -> L2 MISS -> RAM 10h-17h -> ...")
+'    CacheNarracion   la misma explicacion para la narracion de MEMREAD y
+'                     MEMWRITE (ModSecuenciador)
+'    CacheEvento      una linea compacta para las pruebas
+'  El panel Cache path (CACHE_RUTA, CACHE_RUTA_DETALLE), bajo L2, lista los
+'  ultimos cuatro sucesos (accesos e invalidaciones, filas 15-18 de _Cache)
+'  y el detalle del ultimo acceso. Con "Animar datos" cada acceso de la CPU
+'  se ve por el camino que hizo de verdad: un acierto sale de L1 por la
+'  guia de datos de la cache; un fallo en L1 trae la linea de L2, o de la
+'  RAM a L2 y a L1, y antes se ve la victima de L2 (y el L1 que la pierde);
+'  una escritura actualiza los niveles que tienen la linea; una
+'  invalidacion marca las lineas que salen. MicroEjecutar llama a
+'  CacheAnimarDespues antes del acceso y a CacheMostrar despues de poner la
+'  direccion en el bus, asi el panel y el viaje van en ese orden; sin
+'  animar, todo se pinta en el momento y sin pausas, y el estado es el mismo.
 ' =====================================================================
 
 Private Const HOJA_CACHE As String = "_Cache"
@@ -71,6 +91,13 @@ Private Const F_CUENTA As Long = 8           ' 8 L1I, 9 L1D, 10 L2
 Private Const F_RAM As Long = 11
 Private Const F_RELOJ As Long = 12
 Private Const F_ULTIMO As Long = 13
+' T56: fila 14 = el recorrido del ultimo acceso: B linea de L2 que uso (0-3,
+' -1 ninguna), C etiqueta de la victima que salio de L2 (-1 ninguna), D los
+' L1 que la perdieron por inclusion, E 1 si una escritura actualizo tambien
+' la L1I. Filas 15-18 (B): los ultimos sucesos, el mas reciente arriba
+Private Const F_RUTA As Long = 14
+Private Const F_HIST As Long = 15
+Private Const N_HIST As Long = 4
 
 ' paneles (T24): colores de HIT, MISS y "-", y de la linea que se carga
 Private Const C_HIT_FONDO As Long = 13561798     ' C6EFCE
@@ -81,12 +108,24 @@ Private Const C_NADA_FONDO As Long = 15921906    ' F2F2F2
 Private Const C_GRIS As Long = 8355711           ' 7F7F7F
 Private Const C_VIAJE As Long = 10086143         ' FFE699: la linea que viaja
 
+' el acceso en curso (T56): lo que decide CacheLeer o CacheEscribir y Anotar
+' guarda en la fila 14
+Private mLineaL2 As Long                          ' linea de L2 usada (0-3) o -1
+Private mVictima As Long                          ' etiqueta que salio de L2, o -1
+Private mInclusion As String                      ' "L1I", "L1D" o "L1I L1D"
+Private mTambienL1I As Boolean                    ' una escritura toco tambien la L1I
+' panel y viaje aplazados hasta CacheMostrar (solo con "Animar datos")
+Private mDiferir As Boolean
+Private mPendiente As Boolean
+Private mPendienteArgs As Variant
+
 ' =====================================================================
 '  ETAPAS DE LA INTERFAZ DE ACCESO
 ' =====================================================================
 Public Function CacheLeer(ByVal pa As Long, ByVal tipo As String) As Long
     Dim l1 As Long, k As Long, etq As Long, r2 As String, fuente As String
     pa = pa And &HFF
+    EmpezarAcceso
     Contar F_RELOJ, 2
     If pa >= PA_ES Then
         Contar F_RELOJ, 3
@@ -111,6 +150,7 @@ Public Function CacheLeer(ByVal pa As Long, ByVal tipo As String) As Long
             k = VictimaL2()
             CargarDeRam k, etq
         End If
+        mLineaL2 = k - F_L2
         UsarL2 k
         Copiar k, l1
         Anotar tipo, pa, "MISS", r2, fuente
@@ -122,6 +162,7 @@ Public Sub CacheEscribir(ByVal pa As Long, ByVal v As Long)
     Dim k As Long, etq As Long, r1 As String, r2 As String
     pa = pa And &HFF
     v = v And &HFF
+    EmpezarAcceso
     Contar F_RELOJ, 2
     If pa >= PA_ES Then
         Contar F_RELOJ, 3
@@ -138,10 +179,11 @@ Public Sub CacheEscribir(ByVal pa As Long, ByVal v As Long)
         Contar F_CUENTA + 1, 3
         r1 = "MISS"
     End If
-    If Tiene(F_L1I, etq) Then EscribirByte F_L1I, pa Mod LIN_TAM, v
+    If Tiene(F_L1I, etq) Then EscribirByte F_L1I, pa Mod LIN_TAM, v: mTambienL1I = True
     k = BuscarL2(etq)
     If k > 0 Then
         EscribirByte k, pa Mod LIN_TAM, v
+        mLineaL2 = k - F_L2
         UsarL2 k
         Contar F_CUENTA + 2, 2
         r2 = "HIT"
@@ -157,22 +199,49 @@ End Sub
 ' Gancho de reemplazo de marco (T20): las lineas del marco pfn, etiquetas
 ' pfn * 4 a pfn * 4 + 3, salen de L1I, L1D y L2
 Public Sub CacheInvalidarMarco(ByVal pfn As Long)
-    Dim f As Long
+    Dim f As Long, filas As String
     For f = F_L1I To F_L2 + L2_LINEAS - 1
         If Valida(f) Then
-            If Etiqueta(f) \ 4 = (pfn And 7) Then Hoja(HOJA_CACHE).Cells(f, 2).Value = 0
+            If Etiqueta(f) \ 4 = (pfn And 7) Then filas = filas & " " & f
         End If
     Next f
-    PanelLineas
+    Invalidar filas, "Frame " & (pfn And 7) & " reused by a page fault"
 End Sub
 
 ' La RAM cambio sin pasar por la CPU: la linea de pa sale de las tres caches
 Public Sub CacheInvalidarDireccion(ByVal pa As Long)
-    Dim f As Long
+    Dim f As Long, filas As String
     For f = F_L1I To F_L2 + L2_LINEAS - 1
-        If Tiene(f, (pa And &HFF) \ LIN_TAM) Then Hoja(HOJA_CACHE).Cells(f, 2).Value = 0
+        If Tiene(f, (pa And &HFF) \ LIN_TAM) Then filas = filas & " " & f
     Next f
+    Invalidar filas, "RAM " & HexH(pa And &HFF) & " edited"
+End Sub
+
+' Las filas (" 1 3 ...") quedan invalidas; con "Animar datos" se ven antes
+' en salmon. El suceso entra en el panel Cache path (T56) si saco alguna
+Private Sub Invalidar(ByVal filas As String, ByVal causa As String)
+    Dim lista As Variant, k As Long, f As Long, quien As String, eventos As Boolean
+    filas = Trim$(filas)
+    If Len(filas) = 0 Then PanelLineas: Exit Sub
+    lista = Split(filas, " ")
+    If Animando() Then
+        For k = LBound(lista) To UBound(lista)
+            PintarFondo RangoFila(CLng(lista(k))), C_MISS_FONDO
+        Next k
+        Pausa 0.35
+    End If
+    For k = LBound(lista) To UBound(lista)
+        f = CLng(lista(k))
+        If InStr(quien, NombreNivel(f)) = 0 Then quien = quien & IIf(Len(quien) > 0, ", ", "") & NombreNivel(f)
+        Hoja(HOJA_CACHE).Cells(f, 2).Value = 0
+        If Animando() Then PintarFondo RangoFila(f), vbWhite
+    Next k
+    eventos = Application.EnableEvents
+    Application.EnableEvents = False
     PanelLineas
+    Historia causa & ": " & (UBound(lista) - LBound(lista) + 1) & " line(s) invalidated in " & quien
+    PanelRuta
+    Application.EnableEvents = eventos
 End Sub
 
 ' LOAD y RESET: las tres caches invalidas y vacias, contadores a cero
@@ -181,8 +250,31 @@ Public Sub CacheReiniciar()
         .Range("B1:L6").Value = 0
         .Range("B8:C12").Value = 0
         .Range("B13:F13").Value = "-"
+        .Range("B14:E14").Value = Array(-1, -1, "", 0)
+        .Range("B15:B18").Value = ""
     End With
+    mDiferir = False
+    mPendiente = False
     CachePanelPintar
+End Sub
+
+' T56: MicroEjecutar avisa de que el proximo acceso es de la CPU; con
+' "Animar datos", su panel y su viaje esperan a CacheMostrar
+Public Sub CacheAnimarDespues()
+    mDiferir = True
+End Sub
+
+' Muestra el acceso aplazado (si lo hay): indicadores, lineas, el panel
+' Cache path y, con "Animar datos", el recorrido
+Public Sub CacheMostrar()
+    mDiferir = False
+    MostrarPendiente
+End Sub
+
+Private Sub MostrarPendiente()
+    If Not mPendiente Then Exit Sub
+    mPendiente = False
+    PanelAcceso CStr(mPendienteArgs(0)), CLng(mPendienteArgs(1)), CStr(mPendienteArgs(2)), CStr(mPendienteArgs(3)), CStr(mPendienteArgs(4))
 End Sub
 
 ' =====================================================================
@@ -270,6 +362,134 @@ Public Function CacheEstado() As String
     CacheEstado = s
 End Function
 
+' --- recorrido del ultimo acceso (T56): filas 13 y 14 de _Cache ---
+' "I 10h: L1I MISS -> L2 MISS -> RAM 10h-17h -> L2 line 0 -> L1I -> MDR"
+' (con flechas y raya de verdad), o "-" antes del primer acceso
+Public Function CacheRuta() As String
+    Dim a As Variant, ar As String, l1 As String, s As String, base As Long, k As Long
+    a = UltimoAcceso()
+    If a(0) = "-" Then CacheRuta = "-": Exit Function
+    ar = " " & ChrW(8594) & " "
+    l1 = IIf(a(0) = ACC_INSTR, "L1I", "L1D")
+    base = (a(1) \ LIN_TAM) * LIN_TAM
+    k = a(5)
+    s = a(0) & " " & HexH(a(1)) & ": "
+    If a(4) = "E/S" Then
+        s = s & "I/O frame" & ar & "RAM (not cached)"
+    ElseIf a(0) = "W" Then
+        s = s & "MDR" & ar & "L1D " & a(2) & IIf(a(8), ", L1I", "") & ", L2 " & a(3) & IIf(k >= 0, " (line " & k & ")", "") & _
+            ar & "RAM " & HexH(a(1)) & IIf(a(2) = "MISS" And a(3) = "MISS" And Not a(8), " only (no write-allocate)", " (write-through)")
+    ElseIf a(2) = "HIT" Then
+        s = s & l1 & " HIT" & ar & "MDR"
+    ElseIf a(3) = "HIT" Then
+        s = s & l1 & " MISS" & ar & "L2 HIT (line " & k & ")" & ar & l1 & ar & "MDR"
+    Else
+        s = s & l1 & " MISS" & ar & "L2 MISS" & ar & "RAM " & HexH(base) & ChrW(8211) & HexH(base + LIN_TAM - 1) & _
+            ar & "L2 line " & k & ar & l1 & ar & "MDR"
+    End If
+    CacheRuta = s
+End Function
+
+' Lo que el ultimo acceso tiene de particular: victima e inclusion,
+' write-through o no-write-allocate, o que nivel no se uso
+Public Function CacheDetalle() As String
+    Dim a As Variant, l1 As String
+    a = UltimoAcceso()
+    l1 = IIf(a(0) = ACC_INSTR, "L1I", "L1D")
+    If a(0) = "-" Then
+        CacheDetalle = "No access yet: L1I, L1D and L2 start empty"
+    ElseIf a(4) = "E/S" Then
+        CacheDetalle = "I/O frame E0h" & ChrW(8211) & "FFh: no level is used"
+    ElseIf a(0) = "W" Then
+        If a(2) = "MISS" And a(3) = "MISS" And Not a(8) Then
+            CacheDetalle = "No write-allocate: the line is not loaded; only RAM changes"
+        Else
+            CacheDetalle = "Write-through: every level with the line and RAM get the byte; no line is dirty"
+        End If
+    ElseIf a(2) = "HIT" Then
+        CacheDetalle = "L1 hit: neither L2 nor RAM is used, and L2's LRU order does not change"
+    ElseIf a(3) = "HIT" Then
+        CacheDetalle = "L2 hit: line " & a(5) & " is copied to " & l1 & "; RAM is not read"
+    ElseIf a(6) >= 0 Then
+        CacheDetalle = "L2 was full: line " & HexH(a(6) * LIN_TAM) & ChrW(8211) & HexH(a(6) * LIN_TAM + LIN_TAM - 1) & _
+                       " (LRU) left L2" & IIf(Len(a(7)) > 0, " and " & a(7) & " (inclusion)", "") & "; the new line took L2 line " & a(5)
+    Else
+        CacheDetalle = "Line filled from RAM into free L2 line " & a(5) & " and " & l1
+    End If
+End Function
+
+' La misma explicacion, en castellano, para la narracion de la CPU
+Public Function CacheNarracion() As String
+    Dim a As Variant, l1 As String, s As String, base As Long, lista As String
+    a = UltimoAcceso()
+    If a(0) = "-" Then Exit Function
+    l1 = IIf(a(0) = ACC_INSTR, "L1I", "L1D")
+    base = (a(1) \ LIN_TAM) * LIN_TAM
+    If a(4) = "E/S" Then
+        s = T("el marco de E/S no pasa por la cach~e: va directo a la RAM.")
+    ElseIf a(0) = "W" Then
+        If a(2) = "MISS" And a(3) = "MISS" And Not a(8) Then
+            s = T("L1D MISS y L2 MISS: sin write-allocate la l~inea no se carga, solo se escribe la RAM.")
+        Else
+            If a(2) = "HIT" Then lista = "la L1D"
+            If a(8) Then lista = lista & IIf(Len(lista) > 0, ", ", "") & "la L1I"
+            If a(5) >= 0 Then lista = lista & IIf(Len(lista) > 0, ", ", "") & T("la l~inea ") & a(5) & " de la L2"
+            s = T("write-through: se actualiza ") & lista & T(" y siempre la RAM.")
+        End If
+    ElseIf a(2) = "HIT" Then
+        s = l1 & T(" HIT: el byte sale de la ") & l1 & T("; ni la L2 ni la RAM se usan.")
+    ElseIf a(3) = "HIT" Then
+        s = l1 & T(" MISS y L2 HIT: la l~inea ") & HexH(base) & "-" & HexH(base + LIN_TAM - 1) & T(" pasa de la L2 (l~inea ") & _
+            a(5) & T(") a la ") & l1 & T(", que da el byte; la RAM no se lee.")
+    Else
+        s = l1 & T(" MISS y L2 MISS: el Selector lee de la RAM la l~inea ") & HexH(base) & "-" & HexH(base + LIN_TAM - 1) & _
+            T(", que pasa a la L2 (l~inea ") & a(5) & T(") y a la ") & l1 & "."
+        If a(6) >= 0 Then
+            s = s & T(" La L2 estaba llena: sale la l~inea ") & HexH(a(6) * LIN_TAM) & "-" & HexH(a(6) * LIN_TAM + LIN_TAM - 1) & _
+                T(", la de uso m~as antiguo") & IIf(Len(a(7)) > 0, T(", y por inclusi~on tambi~en de la ") & Replace(a(7), " ", " y la "), "") & "."
+        End If
+    End If
+    CacheNarracion = s
+End Function
+
+' Para las pruebas: "I 00h: L1I MISS, L2 MISS -> RAM l0", "D 21h: L1D HIT",
+' "I 00h: L1I MISS, L2 HIT l0", "W 21h: L1D HIT, L2 HIT l1 -> RAM",
+' ", vict 28h L1D" tras una victima y " +L1I" si una escritura toca la L1I
+Public Function CacheEvento() As String
+    Dim a As Variant, l1 As String, s As String
+    a = UltimoAcceso()
+    If a(0) = "-" Then CacheEvento = "-": Exit Function
+    l1 = IIf(a(0) = ACC_INSTR, "L1I", "L1D")
+    s = a(0) & " " & HexH(a(1)) & ": "
+    If a(4) = "E/S" Then
+        s = s & "E/S"
+    ElseIf a(0) = "W" Then
+        s = s & "L1D " & a(2) & ", L2 " & a(3) & IIf(a(5) >= 0, " l" & a(5), "") & " -> RAM" & IIf(a(8), " +L1I", "")
+    ElseIf a(2) = "HIT" Then
+        s = s & l1 & " HIT"
+    ElseIf a(3) = "HIT" Then
+        s = s & l1 & " MISS, L2 HIT l" & a(5)
+    Else
+        s = s & l1 & " MISS, L2 MISS -> RAM l" & a(5)
+        If a(6) >= 0 Then s = s & ", vict " & HexH(a(6) * LIN_TAM) & IIf(Len(a(7)) > 0, " " & a(7), "")
+    End If
+    CacheEvento = s
+End Function
+
+' Filas 13 y 14: tipo, PA, L1, L2, fuente, linea de L2, victima, inclusion
+' y si la escritura toco la L1I (indices 0-8)
+Private Function UltimoAcceso() As Variant
+    Dim r As Range
+    Set r = Hoja(HOJA_CACHE).Range("B13:F14")
+    If CStr(r.Cells(1, 1).Value) = "-" Or Len(CStr(r.Cells(1, 1).Value)) = 0 Then
+        UltimoAcceso = Array("-", 0, "-", "-", "-", -1, -1, "", False)
+    Else
+        UltimoAcceso = Array(CStr(r.Cells(1, 1).Value), CLng(Val(CStr(r.Cells(1, 2).Value))), CStr(r.Cells(1, 3).Value), _
+                             CStr(r.Cells(1, 4).Value), CStr(r.Cells(1, 5).Value), CLng(Val(CStr(r.Cells(2, 1).Value))), _
+                             CLng(Val(CStr(r.Cells(2, 2).Value))), CStr(r.Cells(2, 3).Value), (CLng(Val(CStr(r.Cells(2, 4).Value))) = 1))
+    End If
+End Function
+
 ' Prueba: cada linea valida es igual, byte a byte, a la RAM.
 ' "OK n lineas" o la primera diferencia
 Public Function Test_CacheIgualRam() As String
@@ -304,6 +524,7 @@ Public Sub CachePanelPintar()
         Sim().Range("CACHE_" & nivel & "_NOTA").Value = ""
     Next nivel
     PanelRam
+    PanelRuta
     Application.EnableEvents = eventos
 End Sub
 
@@ -344,12 +565,126 @@ Private Sub PanelAcceso(ByVal tipo As String, ByVal pa As Long, ByVal r1 As Stri
         Sim().Range("CACHE_L2_NOTA").Value = CacheUltimo()
     End If
     If r1 = "MISS" Or tipo = "W" Then
+        If Animando() Then AnimarVictima            ' antes de repintar: la victima aun se ve (T56)
         PanelLineas
         PanelRam
-        If tipo <> "W" And Animando() Then PanelViaje l1, pa, fuente
     End If
+    PanelRuta
+    If Animando() Then AnimarAcceso tipo, pa, r1, r2, fuente
     Application.EnableEvents = eventos
 End Sub
+
+' T56: el camino real del acceso. Lectura: la linea llega a L1 (de L2, o de
+' la RAM a L2) y, si la atendio una cache, el byte sale de L1 al bus de
+' datos; si fallo en todo, el byte lo pone la RAM (la ruta de la RAM al MDR
+' es de MicroEjecutar). Escritura: los niveles que tienen la linea
+Private Sub AnimarAcceso(ByVal tipo As String, ByVal pa As Long, ByVal r1 As String, ByVal r2 As String, ByVal fuente As String)
+    Dim l1 As String
+    If fuente = "E/S" Then Exit Sub
+    If tipo = "W" Then AnimarEscritura pa: Exit Sub
+    If tipo = ACC_INSTR Then l1 = "L1I" Else l1 = "L1D"
+    If r1 = "MISS" Then PanelViaje l1, pa, fuente
+    If fuente <> "RAM" Then
+        GuiaEncender "G_CACHE_D", True
+        PintarFondo Sim().Range("CACHE_" & l1 & "_LIN"), C_VIAJE
+        Pausa 0.3
+        GuiaEncender "G_CACHE_D", False
+        PintarFondo Sim().Range("CACHE_" & l1 & "_LIN"), vbWhite
+    End If
+End Sub
+
+' Write-through: el byte entra por la guia de datos en cada nivel que tiene
+' la linea; sin ninguno (no-write-allocate) solo va a la RAM y aqui no se ve
+' nada
+Private Sub AnimarEscritura(ByVal pa As Long)
+    Dim etq As Long, filas As Collection, f As Variant
+    etq = (pa And &HFF) \ LIN_TAM
+    Set filas = New Collection
+    If Tiene(F_L1D, etq) Then filas.Add F_L1D
+    If Tiene(F_L1I, etq) Then filas.Add F_L1I
+    If BuscarL2(etq) > 0 Then filas.Add BuscarL2(etq)
+    If filas.Count = 0 Then Exit Sub
+    GuiaEncender "G_CACHE_D", True
+    For Each f In filas
+        PintarFondo RangoFila(CLng(f)), C_VIAJE
+    Next f
+    Pausa 0.3
+    GuiaEncender "G_CACHE_D", False
+    For Each f In filas
+        PintarFondo RangoFila(CLng(f)), vbWhite
+    Next f
+End Sub
+
+' La victima de L2 y los L1 que la pierden por inclusion, en salmon, antes
+' de que el panel muestre la linea nueva en su lugar
+Private Sub AnimarVictima()
+    Dim a As Variant, nivel As Variant
+    a = UltimoAcceso()
+    If a(6) < 0 Or a(5) < 0 Then Exit Sub
+    PintarFondo Sim().Range("CACHE_L2_LIN").Rows(a(5) + 1), C_MISS_FONDO
+    For Each nivel In Split(a(7), " ")
+        PintarFondo Sim().Range("CACHE_" & nivel & "_LIN"), C_MISS_FONDO
+    Next nivel
+    Pausa 0.35
+    PintarFondo Sim().Range("CACHE_L2_LIN").Rows(a(5) + 1), vbWhite
+    For Each nivel In Split(a(7), " ")
+        PintarFondo Sim().Range("CACHE_" & nivel & "_LIN"), vbWhite
+    Next nivel
+End Sub
+
+' Panel Cache path (T56): los ultimos sucesos y el detalle del ultimo acceso
+Private Sub PanelRuta()
+    Dim r As Range, k As Long
+    Set r = Sim().Range("CACHE_RUTA")
+    For k = 1 To N_HIST
+        r.Cells(k, 1).Value = CStr(Hoja(HOJA_CACHE).Cells(F_HIST + k - 1, 2).Value)
+    Next k
+    If CacheRuta() = "-" Then
+        Sim().Range("CACHE_RUTA_DETALLE").Value = CacheDetalle()
+    Else
+        Sim().Range("CACHE_RUTA_DETALLE").Value = "Last access: " & CacheDetalle()
+    End If
+End Sub
+
+' Un suceso mas arriba de la lista; el mas antiguo sale
+Private Sub Historia(ByVal texto As String)
+    With Hoja(HOJA_CACHE)
+        .Range(.Cells(F_HIST + 1, 2), .Cells(F_HIST + N_HIST - 1, 2)).Value = .Range(.Cells(F_HIST, 2), .Cells(F_HIST + N_HIST - 2, 2)).Value
+        .Cells(F_HIST, 2).Value = texto
+    End With
+End Sub
+
+' Lo que muestra el panel Cache path: los sucesos " / " y el detalle
+Public Function Test_CacheRuta() As String
+    Dim r As Range, k As Long, s As String
+    Set r = Sim().Range("CACHE_RUTA")
+    For k = 1 To N_HIST
+        s = s & IIf(k > 1, " / ", "") & r.Cells(k, 1).Text
+    Next k
+    Test_CacheRuta = s & " || " & Sim().Range("CACHE_RUTA_DETALLE").Text
+End Function
+
+' Ejecuta micro-operaciones (con o sin "Animar datos") hasta HLT o maxMicro
+' y devuelve cada acceso a la cache con CacheEvento, " / " entre ellos
+Public Function Test_CacheTraza(ByVal maxMicro As Long, ByVal animar As Boolean) As String
+    Dim n As Long, antes As Long, s As String, animaba As Variant
+    On Error GoTo fallo
+    animaba = CpuGet(R_ANIMAR)
+    CpuSet R_ANIMAR, animar
+    Do While n < maxMicro
+        antes = Campo(F_RELOJ, 2)
+        If Not MicroPaso() Then Exit Do
+        n = n + 1
+        If Campo(F_RELOJ, 2) <> antes Then s = s & IIf(Len(s) > 0, " / ", "") & CacheEvento()
+        If CpuNum(R_HALT) = 1 Then Exit Do
+    Loop
+    CpuSet R_ANIMAR, animaba
+    Test_CacheTraza = IIf(CpuNum(R_HALT) = 1, "HALT", "CORRIENDO") & " micro=" & n & " | " & s
+    Exit Function
+fallo:
+    CpuSet R_ANIMAR, animaba
+    Test_CacheTraza = "ERR " & Err.Number & " (" & Err.Source & "): " & Err.Description
+End Function
 
 ' HIT en verde, MISS en rojo y "-" en gris
 Private Sub PanelIndicador(ByVal nivel As String, ByVal r As String)
@@ -392,13 +727,7 @@ End Sub
 Private Sub PanelLineas()
     Dim f As Long, r As Range, d(1 To 1, 1 To 12) As Variant, i As Long, k As Long, orden As Long
     For f = F_L1I To F_L2 + L2_LINEAS - 1
-        If f = F_L1I Then
-            Set r = Sim().Range("CACHE_L1I_LIN")
-        ElseIf f = F_L1D Then
-            Set r = Sim().Range("CACHE_L1D_LIN")
-        Else
-            Set r = Sim().Range("CACHE_L2_LIN").Rows(f - F_L2 + 1)
-        End If
+        Set r = RangoFila(f)
         d(1, 1) = IIf(Valida(f), 1, 0)
         d(1, 2) = "'" & Hex2(Etiqueta(f))
         d(1, 3) = "'" & Hex2(Etiqueta(f) * LIN_TAM)
@@ -485,6 +814,17 @@ Private Sub PintarFondo(ByVal rango As Range, ByVal tono As Long)
     rango.Interior.Color = tono
 End Sub
 
+' La fila del panel que muestra la fila f de _Cache
+Private Function RangoFila(ByVal f As Long) As Range
+    If f = F_L1I Then
+        Set RangoFila = Sim().Range("CACHE_L1I_LIN")
+    ElseIf f = F_L1D Then
+        Set RangoFila = Sim().Range("CACHE_L1D_LIN")
+    Else
+        Set RangoFila = Sim().Range("CACHE_L2_LIN").Rows(f - F_L2 + 1)
+    End If
+End Function
+
 ' Una guia de la cache en naranja y continua mientras pasa la linea; luego,
 ' su verde discontinuo de reposo (como la dibuja el generador)
 Private Sub GuiaEncender(ByVal guia As String, ByVal activa As Boolean)
@@ -543,8 +883,9 @@ Private Function VictimaL2() As Long
             v = f
         End If
     Next f
-    If Tiene(F_L1I, Etiqueta(v)) Then Hoja(HOJA_CACHE).Cells(F_L1I, 2).Value = 0
-    If Tiene(F_L1D, Etiqueta(v)) Then Hoja(HOJA_CACHE).Cells(F_L1D, 2).Value = 0
+    mVictima = Etiqueta(v)                       ' T56: el panel y la narracion la nombran
+    If Tiene(F_L1I, mVictima) Then Hoja(HOJA_CACHE).Cells(F_L1I, 2).Value = 0: mInclusion = "L1I"
+    If Tiene(F_L1D, mVictima) Then Hoja(HOJA_CACHE).Cells(F_L1D, 2).Value = 0: mInclusion = Trim$(mInclusion & " L1D")
     VictimaL2 = v
 End Function
 
@@ -574,10 +915,34 @@ Private Sub UsarL2(ByVal f As Long)
     Hoja(HOJA_CACHE).Cells(f, 4).Value = Campo(F_RELOJ, 2)
 End Sub
 
-' Anota el acceso y el panel lo muestra (T24)
+' Anota el acceso y el panel lo muestra (T24). T56: tambien su recorrido
+' (fila 14 y la lista de sucesos); con "Animar datos", un acceso de la CPU
+' espera a CacheMostrar
 Private Sub Anotar(ByVal tipo As String, ByVal pa As Long, ByVal r1 As String, ByVal r2 As String, ByVal fuente As String)
-    Hoja(HOJA_CACHE).Range("B13:F13").Value = Array(tipo, pa, r1, r2, fuente)
-    PanelAcceso tipo, pa, r1, r2, fuente
+    Dim diferir As Boolean
+    With Hoja(HOJA_CACHE)
+        .Range("B13:F13").Value = Array(tipo, pa, r1, r2, fuente)
+        .Range("B14:E14").Value = Array(mLineaL2, mVictima, mInclusion, IIf(mTambienL1I, 1, 0))
+    End With
+    Historia CacheRuta()
+    diferir = mDiferir
+    mDiferir = False
+    If diferir And Animando() Then
+        mPendiente = True
+        mPendienteArgs = Array(tipo, pa, r1, r2, fuente)
+    Else
+        PanelAcceso tipo, pa, r1, r2, fuente
+    End If
+End Sub
+
+' Al empezar cada acceso: un acceso aplazado que nadie mostro se muestra ya
+' (sin tocar el aviso de CacheAnimarDespues) y el recorrido vuelve a cero
+Private Sub EmpezarAcceso()
+    MostrarPendiente
+    mLineaL2 = -1
+    mVictima = -1
+    mInclusion = ""
+    mTambienL1I = False
 End Sub
 
 Private Sub Contar(ByVal f As Long, ByVal col As Long)

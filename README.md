@@ -133,7 +133,8 @@ detalle.
   el swap: registro, `STORE`, RAM, página sucia y write-back (programa 5,
   [sección 11](#11-programas-del-catálogo-y-trazas)).
 - Los paneles **L1I**, **L1D** y **L2** muestran `HIT` o `MISS`, sus líneas y
-  la tasa de aciertos.
+  la tasa de aciertos; debajo, **Cache path** da el camino real de cada
+  acceso (programa 6, [sección 11](#11-programas-del-catálogo-y-trazas)).
 - La **matriz de la RAM** (8 marcos de 32 bytes): borde azul grueso = PC,
   amarillo = última celda leída, salmón = última escrita.
 - El **log** (junto a la CPU, y completo en la hoja `Log`) lista cada
@@ -605,6 +606,28 @@ cada acceso muestran `HIT`, `MISS` o `-`, aciertos, fallos, tasa de aciertos
 y la nota del último acceso (`D 81h: L1D MISS, L2 HIT → L2`); bajo L2, el
 tráfico con la RAM.
 
+**Recorridos reales (#114).** Bajo L2, el panel **Cache path** lista los
+cuatro últimos sucesos, el más reciente arriba. Son los accesos con su
+camino y las invalidaciones, por ejemplo
+`I 18h: L1I MISS → L2 MISS → RAM 18h–1Fh → L2 line 2 → L1I → MDR` o
+`Frame 0 reused by a page fault: 4 line(s) invalidated in L1I, L2`. Debajo,
+el detalle del último acceso: la víctima de L2 y el L1 que la pierde por
+inclusión, el write-through o la escritura sin write-allocate. La narración
+de cada lectura y escritura dice qué nivel la atendió. En una lectura que
+atiende una caché, la RAM no se lee: no se encienden las rutas del Selector
+a la memoria y de la memoria al MDR, y el byte sale de la caché por su guía
+de datos. Con *Animar datos*, cada acceso se ve por el camino que hizo:
+
+- un acierto sale de L1;
+- un fallo trae la línea de L2, o de la RAM a L2 y a L1, y antes se ve en
+  salmón la víctima de L2 y el L1 que la pierde;
+- una escritura entra en los niveles que tienen la línea;
+- una invalidación marca las líneas que salen.
+
+El panel y el viaje van después de la dirección en el bus. Sin animar se
+anota lo mismo, sin pausas: las cachés, la memoria, los contadores y las
+reglas de los buses quedan iguales.
+
 **Traza a mano** (empieza en frío; `I` = búsqueda, `D` = lectura de dato,
 `W` = escritura; el número tras `@` es el paso de último uso en L2):
 
@@ -1038,6 +1061,7 @@ El **catálogo** del disco guarda los programas del libro y los del usuario
 | Programa 3 · Fallos de página y caché (FIFO/LRU) | Más páginas que marcos: reemplazo, write-back y cachés |
 | Programa 4 · Presión del swap (16 páginas) | Las 16 páginas del swap con 7 marcos: write-back y swap lleno |
 | Programa 5 · Del teclado al swap (write-back) | Una tecla leída por `IN` hasta el swap, etapa por etapa: página sucia y write-back |
+| Programa 6 · Recorridos de la caché (L1/L2/RAM) | Cada caso alcanzable de L1I, L1D, L2 y RAM: llenados, aciertos, write-through, LRU e inclusión |
 
 Los tres últimos son los programas que pide el enunciado. Las pruebas
 automáticas los cargan por su nombre y comprueban sus resultados y que en
@@ -1401,6 +1425,86 @@ panel, los contadores con las dos políticas, la misma ejecución con y sin
 animación (y partida en dos, como tras PAUSE), un RESET pulsado durante RUN
 y Power. La sección 37 lo ejecuta con RUN.
 
+### Programa 6 · Recorridos de la caché (L1/L2/RAM) (#114)
+
+Del catálogo: *Programa 6 · Recorridos de la caché (L1/L2/RAM)*. Es una
+traza finita con los casos que permite la geometría real (L1I y L1D de una
+línea, L2 de cuatro), sin cambiar ninguna política.
+
+```asm
+vuelta: LOAD AX, [A]   ; RAM -> L2 -> L1D; luego L2 HIT
+        LOAD BX, [B]   ; misma línea: L1D HIT
+        STORE [B], AX  ; write-through: L1D, L2 y RAM
+        LOAD DX, [C]   ; otra línea: L1D pasa a C
+        STORE [B], DX  ; L1D MISS, L2 HIT: L2 y RAM
+        INC CX
+        CMP CX, 2
+        JNZ vuelta     ; 2a vuelta: L1 MISS, L2 HIT
+        STORE [D], DX  ; L2 MISS: solo la RAM
+        JMP fin        ; salta a otra línea de código
+        ORG 018h
+fin:    LOAD AX, [C]   ; 018h saca a C de L2 y de L1D
+        HLT
+```
+
+El código está en la página 0 (marco 0: líneas `00h`, `08h`, `10h` y
+`18h`). `A` y `B` (`040h`–`041h`), `C` (`048h`) y `D` (`050h`) están en la
+página 2, que va al marco 1: líneas `20h`, `28h` y `30h`. Para verlo:
+**Load** del programa 6 y RUN o STEP INSTR, con el panel **Cache path**
+bajo L2.
+
+**Traza razonada.** Son 49 accesos: 37 búsquedas, 7 lecturas de dato y 5
+escrituras. Estos son los 18 que no son un acierto en L1I; los otros 31 sí
+lo son.
+
+| # | Acceso | Resultado | Por qué |
+|---:|---|---|---|
+| 1 | `I 00h` | L1I MISS, L2 MISS → RAM a la línea 0 de L2 | arranque en frío |
+| 3 | `D 20h` | L1D MISS, L2 MISS → RAM a la línea 1 | primer `LOAD [A]` |
+| 6 | `D 21h` | L1D HIT | `B` está en la línea de `A` |
+| 9 | `W 21h` | L1D HIT, L2 HIT → RAM | write-through: L1D, L2 y RAM |
+| 12 | `D 28h` | L1D MISS, L2 MISS → RAM a la línea 2 | `C` está en otra línea: L1D pasa a `C` |
+| 13 | `I 08h` | L1I MISS, L2 MISS → RAM a la línea 3 | segunda línea de código; L2 queda llena |
+| 15 | `W 21h` | L1D MISS, L2 HIT → RAM | L1D tiene `C`: cambian L2 y la RAM, L1D no |
+| 21 | `I 00h` | L1I MISS, L2 HIT (línea 0) | segunda vuelta: el código vuelve de L2 |
+| 23 | `D 20h` | L1D MISS, L2 HIT (línea 1) | `A` vuelve de L2; la RAM no se lee |
+| 26, 29 | `D 21h`, `W 21h` | L1D HIT; L1D y L2 HIT | como 6 y 9 |
+| 32, 33, 35 | `D 28h`, `I 08h`, `W 21h` | L1 MISS, L2 HIT | la L2 sigue sirviendo la vuelta |
+| 42 | `I 10h` | L1I MISS, L2 MISS → RAM; sale `00h` (LRU) | el operando de `STORE [D]` está en otra línea |
+| 43 | `W 30h` | L1D MISS, L2 MISS → solo la RAM | sin write-allocate: la línea no se carga |
+| 46 | `I 18h` | L1I MISS, L2 MISS → RAM; sale `28h`, **también de L1D** | inclusión |
+| 48 | `D 28h` | L1D MISS, L2 MISS → RAM; sale `08h` | `C` hay que volver a leerlo de la RAM |
+
+**Por qué sale `C` en el acceso 46.** Los aciertos en L1 no pasan por L2 ni
+renuevan su LRU. En la segunda vuelta, después de leer `C` (32), se usan la
+línea `08h` (33) y la de `A` (35, la escritura). Al salir del bucle, `10h`
+saca `00h`, la más antigua, y `18h` saca `28h`. Esa es la línea de `C`, que
+seguía en L1D: por inclusión sale también de L1D, y `LOAD AX, [C]` tiene
+que volver a la RAM.
+
+| Tras LOAD | Aciertos / fallos | Al llegar a `HLT` |
+|---|---|---|
+| L1I | 31 / 6 | `18h` |
+| L1D | 4 / 8 | `28h` |
+| L2 | 8 / 8 | `10h`, `20h`, `18h` y `28h` |
+| RAM | 7 líneas leídas (56 B) y 5 bytes escritos | `B` = `D` = `33h` |
+
+Además: 264 micro-operaciones, 2 fallos de página (páginas 0 y 2) y ninguna
+expulsión de página; `AX = BX = DX = 33h` y `CX = 2`. Los casos que no caben
+en este programa están en otros:
+
+- la E/S no pasa por la caché: `IN` y `OUT` usan el marco 7, que no se
+  cachea;
+- la invalidación por un marco reutilizado se ve en el programa 5 con FIFO:
+  `STORE [100h]` lleva la página 8 al marco 0, y sus tres líneas de código
+  salen de L2 y de L1I;
+- editar un byte en la matriz invalida su línea.
+
+La sección 43 de `Verificar.ps1` comprueba los 49 accesos uno por uno, el
+panel, la narración y las rutas, y el estado final. También compara la
+ejecución con y sin animación y prueba las invalidaciones, RESET y Power.
+La sección 37 lo ejecuta con RUN.
+
 ---
 
 ## 12. Consola del sistema
@@ -1515,7 +1619,7 @@ vba/
 ├── ModBus.bas             Bus externo y buffers tri-estado
 ├── ModAcceso.bas          Interfaz de acceso: MMU, caché y RAM
 ├── ModVirtual.bas         Swap, tabla de marcos, MMU y fallos de página
-├── ModCache.bas           Cachés L1I, L1D y L2 y sus paneles
+├── ModCache.bas           Cachés L1I, L1D y L2, sus paneles y sus recorridos
 ├── ModMemoria.bas         RAM en 8 marcos: matriz, formatos e inspector
 ├── ModES.bas              Teclado y LCD
 ├── ModEnsamblador.bas     Ensamblador de dos pasadas

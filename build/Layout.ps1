@@ -162,6 +162,7 @@ $Global:PanelesCeldas = @(
     @{ n = 'CELDAS_L1I';       col = 52; fila = 39; cols = 14; filas = 4 }    # caché L1I (T24): título, cabecera, 1 línea y último acceso
     @{ n = 'CELDAS_L1D';       col = 52; fila = 44; cols = 14; filas = 4 }    # caché L1D (T24): lo mismo
     @{ n = 'CELDAS_L2';        col = 52; fila = 49; cols = 14; filas = 10 }   # caché L2 (T24): título, cabecera, 4 líneas, último acceso, RAM y leyenda
+    @{ n = 'CELDAS_CACHE_RUTA'; col = 52; fila = 59; cols = 14; filas = 6 }   # recorridos de la caché (T56): título, 4 últimos sucesos y detalle del último acceso
     @{ n = 'CELDAS_EJEMPLO';   col = 2;  fila = 2;  cols = 18; filas = 1 }    # programa elegido del catálogo (EJEMPLO_SEL) y Load
     @{ n = 'CELDAS_CATALOGO';  col = 2;  fila = 4;  cols = 18; filas = 12 }   # catálogo (T28): título, cabecera, 7 programas, Open/Verify/Load, Save as y resultado
     @{ n = 'CELDAS_SWAP';      col = 2;  fila = 17; cols = 18; filas = 34 }   # swap (T16): título, cabecera y 16 páginas × 2 filas

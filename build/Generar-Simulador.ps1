@@ -348,6 +348,41 @@ $Ejemplos = [ordered]@{
         '        LOAD CX, [040h]   ; página 2: vuelve del swap'
         '        HLT'
     )
+    # recorridos reales de la caché (T56): una traza finita con los casos
+    # alcanzables con L1I/L1D de 1 línea y L2 de 4; la secuencia esperada,
+    # razonada a mano, está en el README (programa 6)
+    'Programa 6 · Recorridos de la caché (L1/L2/RAM)' = @(
+        '; Dos vueltas por A, B y C y después dos líneas nuevas'
+        '; de código. Se ven el llenado desde la RAM, aciertos'
+        '; en L1, la L2 reutilizada (L1 MISS, L2 HIT), el'
+        '; write-through, la escritura sin write-allocate, la'
+        '; expulsión LRU de L2 y la inclusión: la búsqueda de'
+        '; 018h saca la línea de C de L2 y también de L1D.'
+        '; Esperado tras LOAD (README, programa 6):'
+        '; L1I 31/6, L1D 4/8, L2 8/8, RAM 7 líneas y 5 bytes'
+        '; AX = BX = DX = 33h, CX = 2, B = D = 33h'
+        'vuelta: LOAD AX, [A]   ; RAM -> L2 -> L1D; luego L2 HIT'
+        '        LOAD BX, [B]   ; misma línea: L1D HIT'
+        '        STORE [B], AX  ; write-through: L1D, L2 y RAM'
+        '        LOAD DX, [C]   ; otra línea: L1D pasa a C'
+        '        STORE [B], DX  ; L1D MISS, L2 HIT: L2 y RAM'
+        '        INC CX'
+        '        CMP CX, 2'
+        '        JNZ vuelta     ; 2a vuelta: L1 MISS, L2 HIT'
+        '        STORE [D], DX  ; L2 MISS: solo la RAM'
+        '        JMP fin        ; salta a otra línea de código'
+        '        ORG 018h'
+        'fin:    LOAD AX, [C]   ; 018h saca a C de L2 y de L1D'
+        '        HLT'
+        ''
+        '        ORG 040h       ; página 2'
+        'A:      DB 11h'
+        'B:      DB 22h'
+        '        ORG 048h'
+        'C:      DB 33h'
+        '        ORG 050h'
+        'D:      DB 0'
+    )
 }
 
 # =====================================================================
@@ -780,6 +815,24 @@ try {
     $r = RangoMapa $c0 ($f0 + 8) ($c0 + 13) ($f0 + 9); $r.Merge(); $r.WrapText = $true; $r.VerticalAlignment = -4160
     $r.Value2 = 'HIT green · MISS red · «-» level not used · V valid · Tag = PA \ 8 · LRU 1 = most recent, 4 = next victim · a line travels RAM → L2 → L1 (8 B) · write-through, no write-allocate · I/O frame E0h–FFh not cached'
     $r.Font.Size = 7.5; $r.Font.Italic = $true; $r.Font.Color = (Hex2Rgb '595959')
+
+    # --- recorridos de la caché (T56), bajo L2: los cuatro últimos sucesos
+    #     (accesos e invalidaciones, el más reciente arriba: CACHE_RUTA) y el
+    #     detalle del último acceso (CACHE_RUTA_DETALLE). ModCache los pinta ---
+    $p = $pc['CELDAS_CACHE_RUTA']; $c0 = $p.col; $f0 = $p.fila
+    $r = RangoMapa $c0 $f0 ($c0 + 13) $f0; $r.Merge(); $r.Value2 = 'Cache path · each access as it really happened (newest first)'
+    $r.Font.Size = 9.5; $r.Font.Bold = $true; $r.Font.Color = (Hex2Rgb '7F6000'); $r.ShrinkToFit = $true
+    $bb = $r.Borders.Item(9); $bb.LineStyle = 1; $bb.Weight = -4138; $bb.Color = (Hex2Rgb '7F6000')
+    for ($k = 1; $k -le 4; $k++) {
+        $m = RangoMapa $c0 ($f0 + $k) ($c0 + 13) ($f0 + $k); $m.Merge()
+        $m.Font.Name = 'Consolas'; $m.Font.Size = 8; $m.ShrinkToFit = $true
+        $m.Interior.Color = (Hex2Rgb 'FFFFFF'); $m.Borders.Item(9).LineStyle = 1; $m.Borders.Item(9).Color = (Hex2Rgb 'E6C35C')
+        if ($k -gt 1) { $m.Font.Color = (Hex2Rgb '595959') } else { $m.Font.Bold = $true }
+    }
+    [void]$wb.Names.Add('CACHE_RUTA', "='Simulador'!" + (RangoMapa $c0 ($f0 + 1) ($c0 + 13) ($f0 + 4)).Address(), $false)
+    $r = RangoMapa $c0 ($f0 + 5) ($c0 + 13) ($f0 + 5); $r.Merge()
+    $r.Font.Size = 8; $r.Font.Italic = $true; $r.Font.Color = (Hex2Rgb '7F6000'); $r.ShrinkToFit = $true
+    [void]$wb.Names.Add('CACHE_RUTA_DETALLE', "='Simulador'!" + $r.Cells(1, 1).Address(), $false)
 
     # --- área de swap, en el disco: 16 páginas × 32 B, dos filas por página ---
     #   columna c0 = dirección virtual de la fila, c0+1..c0+16 = bytes,

@@ -354,6 +354,7 @@ The row below shows the result of the last action, in red if it is an error.
 | **Programa 3** · Fallos de página y caché (FIFO/LRU) | 8 pages with 7 frames: replacement, write-back and caches | See the table below |
 | **Programa 4** · Presión del swap (16 páginas) | All 16 swap pages with 7 frames: write-back and a full swap | See below |
 | **Programa 5** · Del teclado al swap (write-back) (keyboard to swap) | A key read by `IN` up to the swap: dirty page and write-back | See below |
+| **Programa 6** · Recorridos de la caché (L1/L2/RAM) (cache paths) | Fills, hits, write-through, LRU and inclusion in L1I, L1D and L2 | See below |
 
 **Program 1, second input (overflow):** press **Open**, change `A: DB 12`
 to `A: DB 30` in the editor and press **LOAD**. The ninth addition passes
@@ -432,6 +433,37 @@ With *Animar datos* each stage is highlighted in the panel, the queue and
 the swap; without animation the same is recorded, without pauses. RESET or
 Power before the write-back also send the page back to the swap (stage 7,
 *RESET/Power*).
+
+**Programa 6:** it shows the real cache paths.
+
+1. **Load** program 6 and press the **Todo** view or zoom in on the *Cache
+   hierarchy* zone. Under L2, the **Cache path** panel lists the latest
+   events, newest first, and the detail of the last access.
+2. Press STEP INSTR, or RUN with *Animar datos*, and follow each access:
+   - the first pass fills L1I, L1D and L2 from the RAM;
+   - `LOAD BX, [B]` hits in L1D;
+   - each `STORE [B]` is write-through: L1D if it holds the line, L2 and
+     always the RAM;
+   - the second pass reuses L2 (L1 MISS, L2 HIT) and the RAM is not read.
+3. `STORE [D]` does not load the line (no write-allocate): only the RAM
+   changes.
+4. The fetch at `018h` fills L2 and evicts `C`'s line, the least recently
+   used, which **also leaves L1D** (inclusion): `LOAD AX, [C]` goes back to
+   the RAM.
+
+| After LOAD | L1I | L1D | L2 | RAM | At `HLT` |
+|---|:---:|:---:|:---:|---|---|
+| Hits / misses | 31 / 6 | 4 / 8 | 8 / 8 | 7 lines read and 5 bytes written | `AX = BX = DX = 33h`, `CX = 2` |
+
+With *Animar datos* each access shows its path:
+
+- a hit leaves L1 through the cache's data guide;
+- a miss brings the line from L2, or from the RAM to L2 and L1;
+- the L2 victim (and the L1 that loses it) is marked in salmon.
+
+In a read served by the cache, the RAM paths do not light up. Without
+animation the result is the same. Editing a byte of the matrix during a
+pause invalidates its line, and the panel records it.
 
 ---
 

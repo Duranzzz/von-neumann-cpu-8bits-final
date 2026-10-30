@@ -136,7 +136,8 @@ explains every control in more detail.
   to the swap: register, `STORE`, RAM, dirty page and write-back (program 5,
   [section 11](#11-catalog-programs-and-traces)).
 - The **L1I**, **L1D** and **L2** panels show `HIT` or `MISS`, their lines and
-  the hit rate.
+  the hit rate; below them, **Cache path** gives the real path of each access
+  (program 6, [section 11](#11-catalog-programs-and-traces)).
 - The **RAM matrix** (8 frames of 32 bytes): thick blue border = PC,
   yellow = last cell read, salmon = last cell written.
 - The **log** (next to the CPU, and complete in the `Log` sheet) lists every
@@ -608,6 +609,29 @@ address, 8 bytes and, in L2, the LRU order and last use). On every access
 they show `HIT`, `MISS` or `-`, hits, misses, hit rate and a note on the last
 access (`D 81h: L1D MISS, L2 HIT → L2`); under L2, the traffic with the RAM.
 
+**Real paths (#114).** Under L2, the **Cache path** panel lists the four
+latest events, newest first. They are the accesses with their path and the
+invalidations, for example
+`I 18h: L1I MISS → L2 MISS → RAM 18h–1Fh → L2 line 2 → L1I → MDR` or
+`Frame 0 reused by a page fault: 4 line(s) invalidated in L1I, L2`. Below
+them, the detail of the last access: the L2 victim and the L1 that loses it
+through inclusion, the write-through, or the write with no write-allocate.
+The narration of every read and write says which level served it. In a read
+served by a cache the RAM is not read: the Selector-to-memory and
+memory-to-MDR paths do not light up, and the byte leaves the cache through
+its data guide. With *Animar datos*, each access is shown along the path it
+took:
+
+- a hit leaves L1;
+- a miss brings the line from L2, or from the RAM to L2 and L1, and first
+  shows in salmon the L2 victim and the L1 that loses it;
+- a write enters the levels that hold the line;
+- an invalidation marks the lines that leave.
+
+The panel and the travel come after the address is on the bus. Without
+animation the same is recorded with no pauses: caches, memory, counters and
+bus rules end up the same.
+
 **Hand trace** (cold start; `I` = fetch, `D` = data read, `W` = write; the
 number after `@` is the step of last use in L2):
 
@@ -1045,6 +1069,7 @@ The disk **catalog** stores the workbook's programs and the user's own
 | Programa 3 · Fallos de página y caché (FIFO/LRU) | More pages than frames: replacement, write-back and caches |
 | Programa 4 · Presión del swap (16 páginas) | All 16 swap pages with 7 frames: write-back and a full swap |
 | Programa 5 · Del teclado al swap (write-back) | A key read by `IN` up to the swap, stage by stage: dirty page and write-back |
+| Programa 6 · Recorridos de la caché (L1/L2/RAM) | Every reachable L1I, L1D, L2 and RAM case: fills, hits, write-through, LRU and inclusion |
 
 The last three are the programs required by the assignment. The automated
 tests load them by name and check their results and that the bus rules hold
@@ -1403,6 +1428,85 @@ panel, the counters with both policies, the same run with and without
 animation (and split in two, as after PAUSE), a RESET pressed during RUN and
 Power. Section 37 runs it with RUN.
 
+### Program 6 · Cache paths (L1/L2/RAM) (#114)
+
+From the catalog: *Programa 6 · Recorridos de la caché (L1/L2/RAM)*. It is a
+finite trace with the cases the real geometry allows (one-line L1I and L1D,
+four-line L2), without changing any policy.
+
+```asm
+vuelta: LOAD AX, [A]   ; RAM -> L2 -> L1D; luego L2 HIT
+        LOAD BX, [B]   ; misma línea: L1D HIT
+        STORE [B], AX  ; write-through: L1D, L2 y RAM
+        LOAD DX, [C]   ; otra línea: L1D pasa a C
+        STORE [B], DX  ; L1D MISS, L2 HIT: L2 y RAM
+        INC CX
+        CMP CX, 2
+        JNZ vuelta     ; 2a vuelta: L1 MISS, L2 HIT
+        STORE [D], DX  ; L2 MISS: solo la RAM
+        JMP fin        ; salta a otra línea de código
+        ORG 018h
+fin:    LOAD AX, [C]   ; 018h saca a C de L2 y de L1D
+        HLT
+```
+
+The code is in page 0 (frame 0: lines `00h`, `08h`, `10h` and `18h`). `A`
+and `B` (`040h`–`041h`), `C` (`048h`) and `D` (`050h`) are in page 2, which
+goes to frame 1: lines `20h`, `28h` and `30h`. To watch it: **Load**
+program 6 and press RUN or STEP INSTR, with the **Cache path** panel under
+L2.
+
+**Reasoned trace.** There are 49 accesses: 37 fetches, 7 data reads and 5
+writes. These are the 18 that are not an L1I hit; the other 31 are.
+
+| # | Access | Result | Why |
+|---:|---|---|---|
+| 1 | `I 00h` | L1I MISS, L2 MISS → RAM into L2 line 0 | cold start |
+| 3 | `D 20h` | L1D MISS, L2 MISS → RAM into line 1 | first `LOAD [A]` |
+| 6 | `D 21h` | L1D HIT | `B` is in `A`'s line |
+| 9 | `W 21h` | L1D HIT, L2 HIT → RAM | write-through: L1D, L2 and RAM |
+| 12 | `D 28h` | L1D MISS, L2 MISS → RAM into line 2 | `C` is in another line: L1D switches to `C` |
+| 13 | `I 08h` | L1I MISS, L2 MISS → RAM into line 3 | second code line; L2 is now full |
+| 15 | `W 21h` | L1D MISS, L2 HIT → RAM | L1D holds `C`: L2 and RAM change, L1D does not |
+| 21 | `I 00h` | L1I MISS, L2 HIT (line 0) | second pass: the code comes back from L2 |
+| 23 | `D 20h` | L1D MISS, L2 HIT (line 1) | `A` comes back from L2; the RAM is not read |
+| 26, 29 | `D 21h`, `W 21h` | L1D HIT; L1D and L2 HIT | as 6 and 9 |
+| 32, 33, 35 | `D 28h`, `I 08h`, `W 21h` | L1 MISS, L2 HIT | L2 keeps serving the pass |
+| 42 | `I 10h` | L1I MISS, L2 MISS → RAM; `00h` leaves (LRU) | the operand of `STORE [D]` is in another line |
+| 43 | `W 30h` | L1D MISS, L2 MISS → RAM only | no write-allocate: the line is not loaded |
+| 46 | `I 18h` | L1I MISS, L2 MISS → RAM; `28h` leaves, **from L1D too** | inclusion |
+| 48 | `D 28h` | L1D MISS, L2 MISS → RAM; `08h` leaves | `C` has to be read from the RAM again |
+
+**Why `C` leaves at access 46.** L1 hits do not go through L2 and do not
+renew its LRU. In the second pass, after `C` is read (32), line `08h` (33)
+and `A`'s line (35, the write) are used. After the loop, `10h` evicts `00h`,
+the oldest, and `18h` evicts `28h`. That is `C`'s line, which was still in
+L1D: through inclusion it leaves L1D too, and `LOAD AX, [C]` has to go back
+to the RAM.
+
+| After LOAD | Hits / misses | At `HLT` |
+|---|---|---|
+| L1I | 31 / 6 | `18h` |
+| L1D | 4 / 8 | `28h` |
+| L2 | 8 / 8 | `10h`, `20h`, `18h` and `28h` |
+| RAM | 7 lines read (56 B) and 5 bytes written | `B` = `D` = `33h` |
+
+Also: 264 micro-operations, 2 page faults (pages 0 and 2) and no page
+eviction; `AX = BX = DX = 33h` and `CX = 2`. The cases that do not fit in
+this program are in others:
+
+- I/O does not go through the cache: `IN` and `OUT` use frame 7, which is
+  not cached;
+- the invalidation of a reused frame shows in program 5 with FIFO:
+  `STORE [100h]` takes page 8 to frame 0, and its three code lines leave L2
+  and L1I;
+- editing a byte in the matrix invalidates its line.
+
+Section 43 of `Verificar.ps1` checks the 49 accesses one by one, the panel,
+the narration and the paths, and the final state. It also compares the run
+with and without animation and tests the invalidations, RESET and Power.
+Section 37 runs it with RUN.
+
 ---
 
 ## 12. System console
@@ -1517,7 +1621,7 @@ vba/
 ├── ModBus.bas             External bus and tri-state buffers
 ├── ModAcceso.bas          Access interface: MMU, cache and RAM
 ├── ModVirtual.bas         Swap, frame table, MMU and page faults
-├── ModCache.bas           L1I, L1D and L2 caches and their panels
+├── ModCache.bas           L1I, L1D and L2 caches, their panels and paths
 ├── ModMemoria.bas         RAM in 8 frames: matrix, formats and inspector
 ├── ModES.bas              Keyboard and LCD
 ├── ModEnsamblador.bas     Two-pass assembler

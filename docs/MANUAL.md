@@ -350,6 +350,7 @@ error.
 | **Programa 3** · Fallos de página y caché (FIFO/LRU) | 8 páginas con 7 marcos: reemplazo, write-back y cachés | Ver la tabla de abajo |
 | **Programa 4** · Presión del swap (16 páginas) | Las 16 páginas del swap con 7 marcos: write-back y swap lleno | Ver abajo |
 | **Programa 5** · Del teclado al swap (write-back) | Una tecla leída por `IN` hasta el swap: página sucia y write-back | Ver abajo |
+| **Programa 6** · Recorridos de la caché (L1/L2/RAM) | Llenados, aciertos, write-through, LRU e inclusión en L1I, L1D y L2 | Ver abajo |
 
 **Programa 1, segunda entrada (desborde):** pulsa **Open**, cambia en el
 editor `A: DB 12` por `A: DB 30` y pulsa **LOAD**. La novena suma pasa de
@@ -426,6 +427,36 @@ deja ningún programa cargado.
 Con *Animar datos* cada etapa se resalta en el panel, en la cola y en el
 swap; sin animar se anota lo mismo, sin pausas. RESET o Power antes del
 write-back también devuelven la página al swap (etapa 7, *RESET/Power*).
+
+**Programa 6:** muestra los recorridos reales de las cachés.
+
+1. **Load** del programa 6 y pulsa la vista **Todo** o acerca el zoom a la
+   zona *Cache hierarchy*. Bajo L2, el panel **Cache path** lista los últimos
+   sucesos, el más reciente arriba, y el detalle del último acceso.
+2. Pulsa STEP INSTR, o RUN con *Animar datos*, y sigue cada acceso:
+   - la primera vuelta llena L1I, L1D y L2 desde la RAM;
+   - `LOAD BX, [B]` acierta en L1D;
+   - cada `STORE [B]` es write-through: la L1D si tiene la línea, la L2 y
+     siempre la RAM;
+   - la segunda vuelta reutiliza la L2 (L1 MISS, L2 HIT) y la RAM no se lee.
+3. `STORE [D]` no carga la línea (sin write-allocate): solo cambia la RAM.
+4. La búsqueda de `018h` llena la L2 y saca la línea de `C`, la de uso más
+   antiguo, que **sale también de L1D** (inclusión): `LOAD AX, [C]` vuelve a
+   la RAM.
+
+| Tras LOAD | L1I | L1D | L2 | RAM | Al llegar a `HLT` |
+|---|:---:|:---:|:---:|---|---|
+| Aciertos / fallos | 31 / 6 | 4 / 8 | 8 / 8 | 7 líneas leídas y 5 bytes escritos | `AX = BX = DX = 33h`, `CX = 2` |
+
+Con *Animar datos* se ve el camino de cada acceso:
+
+- un acierto sale de L1 por la guía de datos de la caché;
+- un fallo trae la línea de L2, o de la RAM a L2 y a L1;
+- la víctima de L2 (y el L1 que la pierde) se marca en salmón.
+
+En una lectura que atiende la caché no se encienden las rutas de la RAM.
+Sin animar, el resultado es el mismo. Editar un byte de la matriz durante
+una pausa invalida su línea, y el panel lo anota.
 
 ---
 
