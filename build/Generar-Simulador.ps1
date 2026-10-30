@@ -321,6 +321,33 @@ $Ejemplos = [ordered]@{
         '        LOAD CX, [100h]   ; página 8 otra vez'
         '        HLT'
     )
+    # recorrido de una tecla hasta el swap (T55): la presión de T54 con un
+    # byte que entra por IN; la traza esperada, calculada a mano, está en el
+    # README (programa 5)
+    'Programa 5 · Del teclado al swap (write-back)' = @(
+        '; Tras LOAD teclea una tecla y pulsa RUN: IN la saca de'
+        '; la cola (E0h-E7h) y STORE la deja en la página 2.'
+        '; Cambia la RAM, no el swap: la página queda sucia'
+        '; (D = 1). Con los 7 marcos llenos la página sale y su'
+        '; write-back lleva la tecla al swap; LOAD CX la trae.'
+        '; Esperado tras LOAD (README, programa 5):'
+        '; FIFO: 10 fallos, 3 expulsiones, 2 write-back'
+        '; LRU:   9 fallos, 2 expulsiones, 2 write-back'
+        '; AX = CX = la tecla, BX = 33h, swap 040h = la tecla'
+        'espera: IN AX, [KBD]   ; 00h si la cola está vacía'
+        '        CMP AX, 0'
+        '        JZ espera      ; vacía: seguir esperando'
+        '        STORE [040h], AX  ; página 2: la tecla, solo en RAM'
+        '        MOV BX, 33h'
+        '        STORE [060h], BX  ; página 3'
+        '        STORE [080h], BX  ; página 4'
+        '        STORE [0A0h], BX  ; página 5'
+        '        STORE [0C0h], BX  ; página 6'
+        '        STORE [0E0h], BX  ; página 7: los 7 marcos llenos'
+        '        STORE [100h], BX  ; página 8: hay que sustituir'
+        '        LOAD CX, [040h]   ; página 2: vuelve del swap'
+        '        HLT'
+    )
 }
 
 # =====================================================================
@@ -865,6 +892,48 @@ try {
     $r = RangoMapa ($c0 + 4) $f0 ($c0 + $p.cols - 1) $f0; $r.Merge()
     $r.Font.Size = 8; $r.Font.Color = (Hex2Rgb '595959'); $r.ShrinkToFit = $true
     [void]$wb.Names.Add('MMU_REEMPLAZOS', "='Simulador'!" + $r.Cells(1, 1).Address(), $false)
+
+    # --- recorrido de un byte (T55), bajo el disco: la tecla que lee IN,
+    #     etapa por etapa, hasta el swap. Columnas: 0 # | 1-7 etapa | 8-13
+    #     dónde | 14-15 byte | 16-17 estado (RASTRO_ETAPAS, 8 filas); debajo,
+    #     quién lo tiene, RAM frente a swap y el último paso. ModRecorrido
+    #     pinta los valores ---
+    $p = $pc['CELDAS_RASTRO']; $c0 = $p.col; $f0 = $p.fila
+    $r = RangoMapa $c0 $f0 ($c0 + 11) $f0; $r.Merge(); $r.Value2 = 'Byte trace · the key read by IN'
+    $r.Font.Bold = $true; $r.Font.Size = 10.5; $r.Font.Color = (Hex2Rgb '1F3864')
+    $r = RangoMapa ($c0 + 12) $f0 ($c0 + 17) $f0; $r.Merge()
+    $r.Font.Name = 'Consolas'; $r.Font.Bold = $true; $r.HorizontalAlignment = -4108
+    $r.Interior.Color = (Hex2Rgb 'FFFFFF'); $r.Borders.LineStyle = 1; $r.Borders.Color = (Hex2Rgb 'B8C4D9')
+    [void]$wb.Names.Add('RASTRO_BYTE', "='Simulador'!" + $r.Cells(1, 1).Address(), $false)
+    $bb = (RangoMapa $c0 $f0 ($c0 + 17) $f0).Borders.Item(9); $bb.LineStyle = 1; $bb.Weight = 2; $bb.Color = (Hex2Rgb '1F3864')
+    $columnasRastro = @(@(0, 0, '#'), @(1, 7, 'Stage'), @(8, 13, 'Where'), @(14, 15, 'Byte'), @(16, 17, 'State'))
+    $etapasRastro = @('Keyboard queue (E0h–E7h)', 'IN: En_KBD → data bus → MDR', 'CPU register', 'STORE: MDR → MMU (VA → PA)',
+        'L1D write-through → RAM cell', 'Dirty page (D = 1), swap still old', 'Dirty page evicted → write-back', 'Page-in again → read back')
+    for ($k = 1; $k -le 9; $k++) {
+        foreach ($cc in $columnasRastro) {
+            $m = RangoMapa ($c0 + $cc[0]) ($f0 + $k) ($c0 + $cc[1]) ($f0 + $k)
+            if ($cc[1] -gt $cc[0]) { $m.Merge() }
+            if ($k -eq 1) { $m.Value2 = $cc[2] }
+            elseif ($cc[0] -eq 0) { $m.Value2 = [double]($k - 1) }
+            elseif ($cc[0] -eq 1) { $m.Value2 = $etapasRastro[$k - 2] }
+            if ($cc[0] -ne 1) { $m.HorizontalAlignment = -4108 }
+        }
+    }
+    $h = RangoMapa $c0 ($f0 + 1) ($c0 + 17) ($f0 + 1); $h.Font.Bold = $true; $h.Font.Size = 8.5; $h.Interior.Color = (Hex2Rgb '1F3864'); $h.Font.Color = (Hex2Rgb 'FFFFFF')
+    $g = RangoMapa $c0 ($f0 + 2) ($c0 + 17) ($f0 + 9)
+    $g.Font.Size = 8.5; $g.ShrinkToFit = $true; $g.Interior.Color = (Hex2Rgb 'FFFFFF'); $g.Font.Color = (Hex2Rgb '7F7F7F')
+    $g.Borders.Item(12).LineStyle = 1; $g.Borders.Item(12).Color = (Hex2Rgb 'D9D9D9')
+    (RangoMapa ($c0 + 14) ($f0 + 2) ($c0 + 15) ($f0 + 9)).Font.Name = 'Consolas'
+    [void]$wb.Names.Add('RASTRO_ETAPAS', "='Simulador'!" + $g.Address(), $false)
+    foreach ($fi in @(@(10, 'Held by', 'RASTRO_DUENOS'), @(11, 'RAM / swap', 'RASTRO_COMPARA'), @(12, 'Now', 'RASTRO_AHORA'))) {
+        $r = RangoMapa $c0 ($f0 + $fi[0]) ($c0 + 2) ($f0 + $fi[0]); $r.Merge(); $r.Value2 = $fi[1]; $r.Font.Bold = $true; $r.Font.Size = 8.5
+        $r = RangoMapa ($c0 + 3) ($f0 + $fi[0]) ($c0 + 17) ($f0 + $fi[0]); $r.Merge(); $r.Font.Size = 8.5; $r.ShrinkToFit = $true
+        [void]$wb.Names.Add($fi[2], "='Simulador'!" + $r.Cells(1, 1).Address(), $false)
+    }
+    (Celda ($c0 + 3) ($f0 + 11)).Font.Name = 'Consolas'
+    $r = RangoMapa $c0 ($f0 + 13) ($c0 + 17) ($f0 + 13); $r.Merge()
+    $r.Value2 = 'STORE changes RAM only: the swap keeps the old byte until the dirty page is evicted (or RESET/Power write it back)'
+    $r.Font.Size = 7.5; $r.Font.Italic = $true; $r.Font.Color = (Hex2Rgb '595959'); $r.ShrinkToFit = $true
 
     # --- log de micro-operaciones, junto a la CPU (fórmulas sobre la hoja
     #     Log: lo más reciente arriba) ---

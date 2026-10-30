@@ -349,6 +349,7 @@ error.
 | **Programa 2** · Eco del teclado en el LCD | Sondeo con `IN`, eco con `OUT` | Las 8 teclas aparecen en el LCD |
 | **Programa 3** · Fallos de página y caché (FIFO/LRU) | 8 páginas con 7 marcos: reemplazo, write-back y cachés | Ver la tabla de abajo |
 | **Programa 4** · Presión del swap (16 páginas) | Las 16 páginas del swap con 7 marcos: write-back y swap lleno | Ver abajo |
+| **Programa 5** · Del teclado al swap (write-back) | Una tecla leída por `IN` hasta el swap: página sucia y write-back | Ver abajo |
 
 **Programa 1, segunda entrada (desborde):** pulsa **Open**, cambia en el
 editor `A: DB 12` por `A: DB 30` y pulsa **LOAD**. La novena suma pasa de
@@ -401,6 +402,30 @@ porque se usa en cada búsqueda.
 No hay página 16. El ensamblador rechaza `STORE [200h], AX` y `ORG 200h`
 (*máxima 1FFh*) y el código fuera de `000h`–`0FFh`, y un LOAD que falla no
 deja ningún programa cargado.
+
+**Programa 5:** sigue una tecla real desde la cola del teclado hasta el swap.
+
+1. **Load** del programa 5 y elige la política en *Policy*.
+2. Teclea una tecla (celda *Type* o teclado en pantalla), por ejemplo `A`.
+   Si pulsas RUN antes, el programa espera la tecla.
+3. Pulsa RUN, o STEP INSTR para ir instrucción a instrucción, y mira el
+   panel **Byte trace**, bajo el disco (vista **Todo**). Marca en orden:
+   cola (`E0h`) → `IN` y MDR → `AX` → `STORE [040h]`: la MMU traduce y la
+   tecla llega a la RAM → página 2 sucia (`D = 1`).
+4. Tras ese `STORE`, la fila **RAM / swap** sale en rojo: la RAM tiene la
+   tecla y el swap aún `00h` en `040h`. Un `STORE` no escribe en el swap.
+5. Cuando la página 2 sale de la RAM, su write-back lleva la tecla al swap
+   (etapa 7) y la fila pasa a verde; `LOAD CX, [040h]` la trae de vuelta
+   (etapa 8).
+
+| Tras LOAD | Fallos | Expulsiones | Write-back | Write-back de la tecla | Al llegar a `HLT` |
+|---|:---:|:---:|:---:|---|---|
+| FIFO | 10 | 3 | 2 | En la búsqueda de `LOAD CX` (`015h`) | `AX = CX` = la tecla, `BX = 33h`; swap `040h` = la tecla |
+| LRU | 9 | 2 | 2 | En `STORE [100h]` (`013h`) | Lo mismo |
+
+Con *Animar datos* cada etapa se resalta en el panel, en la cola y en el
+swap; sin animar se anota lo mismo, sin pausas. RESET o Power antes del
+write-back también devuelven la página al swap (etapa 7, *RESET/Power*).
 
 ---
 

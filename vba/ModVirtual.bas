@@ -81,7 +81,9 @@ Option Explicit
 '    4. los 32 bytes pasan del swap al marco
 '    5. la tabla se actualiza y la cache invalida el marco
 '       (AccesoMarcoReemplazado)
-'  Con "Animar datos" cada paso se ve y se narra por separado.
+'  Con "Animar datos" cada paso se ve y se narra por separado. Cada
+'  write-back (aqui y en SwapOlvidarResidentes) avisa a RecorridoWriteBack
+'  (T55), que sigue la tecla leida por IN hasta el swap.
 '  La politica se elige en el panel (MMU_POLITICA): MmuPolitica y
 '  MmuFijarPolitica. _Swap I5 cuenta las expulsiones e I6 los write-back;
 '  MmuPaginacion da "F=3 E=1 W=1" (fallos, expulsiones y write-back).
@@ -136,6 +138,7 @@ Public Sub SwapVaciar()
     SwapPintarTodo
     MemPintarMarcos
     TablaPintarTodo
+    RecorridoOlvidar                      ' ya no hay tecla que seguir (T55)
 End Sub
 
 ' Origen de un byte del programa: la fila del editor que lo escribio y su
@@ -170,7 +173,10 @@ End Function
 Public Sub SwapOlvidarResidentes()
     Dim vpn As Long
     For vpn = 0 To PAG_NUM - 1
-        If TablaPresente(vpn) And TablaSucia(vpn) Then SwapMarcoAPagina TablaMarco(vpn), vpn
+        If TablaPresente(vpn) And TablaSucia(vpn) Then
+            SwapMarcoAPagina TablaMarco(vpn), vpn
+            RecorridoWriteBack vpn, TablaMarco(vpn), False  ' si lleva la tecla que se sigue (T55)
+        End If
     Next vpn
     Hoja(HOJA_SWAP).Range("C1:C16").Value = -1
     TablaLimpiarCampos
@@ -448,6 +454,7 @@ Private Function MmuPaginaAusente(ByVal vpn As Long) As String
             SumarCampoSwap "I6"
             SwapMarcoAPagina pfn, victima
             PaginacionPaso T("La p~agina ") & victima & T(" tiene D = 1: sus 32 bytes vuelven antes al swap (write-back).")
+            RecorridoWriteBack victima, pfn, True          ' si lleva la tecla que se sigue (T55)
         End If
         TablaQuitar victima
         aviso = "Page fault: page " & vpn & " -> frame " & pfn & ", evicts page " & victima & _

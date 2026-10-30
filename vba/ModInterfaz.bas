@@ -373,6 +373,7 @@ Public Sub VistaInicial()
     RelojMostrar
     Btn_Velocidad
     MemInspeccionar 0
+    RecorridoPintar                    ' panel del recorrido de la tecla (T55)
     Narrar T("Listo. STEP ejecuta una micro-operaci~on; STEP INSTR, una instrucci~on completa; RUN, el programa entero. ") & _
            T("La l~inea amarilla del editor es la instrucci~on que va a ejecutarse.")
     PowerPintar                        ' apagado: OFF en el Sequencer y el reloj (T53)

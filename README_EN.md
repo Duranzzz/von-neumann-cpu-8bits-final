@@ -132,6 +132,9 @@ explains every control in more detail.
   disconnected.
 - The **MMU** panel shows every translation; the **frame table** and the
   **swap** show which page is in which frame.
+- The **Byte trace** panel, below the disk, follows the key read by `IN` up
+  to the swap: register, `STORE`, RAM, dirty page and write-back (program 5,
+  [section 11](#11-catalog-programs-and-traces)).
 - The **L1I**, **L1D** and **L2** panels show `HIT` or `MISS`, their lines and
   the hit rate.
 - The **RAM matrix** (8 frames of 32 bytes): thick blue border = PC,
@@ -1041,6 +1044,7 @@ The disk **catalog** stores the workbook's programs and the user's own
 | Programa 2 · Eco del teclado en el LCD | Polling with `IN`, echo with `OUT` and the 8-byte queue |
 | Programa 3 · Fallos de página y caché (FIFO/LRU) | More pages than frames: replacement, write-back and caches |
 | Programa 4 · Presión del swap (16 páginas) | All 16 swap pages with 7 frames: write-back and a full swap |
+| Programa 5 · Del teclado al swap (write-back) | A key read by `IN` up to the swap, stage by stage: dirty page and write-back |
 
 The last three are the programs required by the assignment. The automated
 tests load them by name and check their results and that the bus rules hold
@@ -1325,6 +1329,80 @@ Section 41 of `Verificar.ps1` checks the counters, the pages in RAM, the swap
 bytes before and after RESET, and the limits. Section 37 runs it with RUN:
 413 micro-operations.
 
+### Program 5 · From the keyboard to the swap (write-back) (#113)
+
+From the catalog: *Programa 5 · Del teclado al swap (write-back)*. It
+follows **one real key** from the keyboard queue to the swap along the path
+that exists in the simulator; there is no shortcut from the keyboard to the
+disk. It reuses program 4's pressure with a byte that comes in through `IN`.
+
+```asm
+espera: IN AX, [KBD]      ; 00h si la cola está vacía
+        CMP AX, 0
+        JZ espera         ; vacía: seguir esperando
+        STORE [040h], AX  ; página 2: la tecla, solo en RAM
+        MOV BX, 33h
+        STORE [060h], BX  ; página 3
+        ...               ; one STORE per page, up to page 7
+        STORE [100h], BX  ; página 8: hay que sustituir
+        LOAD CX, [040h]   ; página 2: vuelve del swap
+        HLT
+```
+
+To watch it: **Load** program 5, type a key (in the *Type* cell or on the
+on-screen keyboard), choose the *Policy* and press RUN (or STEP INSTR). The
+**Byte trace** panel, below the disk (**Todo** view), marks each stage with
+the place, the byte and the instruction where it happens:
+
+| Stage | What really happens |
+|---|---|
+| 1. Keyboard queue | The key waits at the head of the queue (`E0h`, in I/O frame 7). |
+| 2. IN | `En_KBD` puts the head on the data bus and the MDR loads it. |
+| 3. Register | S1 of `IN` copies it into `AX`. |
+| 4. STORE | With the MDR carrying the key, the MMU translates `040h` (page 2). |
+| 5. RAM | The L1D is write-through with no write-allocate: the byte reaches the RAM cell. |
+| 6. Dirty page | Page 2 is left with `D = 1`: **the swap still holds `00h` at `040h`**. |
+| 7. Write-back | Page 2 leaves the RAM and its 32 bytes go back to the swap: now `040h` holds the key. |
+| 8. Page-in | `LOAD CX, [040h]` brings page 2 back from the swap: `CX` = the key. |
+
+Below them, **Held by** says who has the byte (registers, RAM cell, swap) and
+**RAM / swap** compares both: red while they differ and green once the
+write-back makes them equal. With *Animar datos*, each new stage is
+highlighted for a moment in the panel and in its map cell (the queue, the
+swap), and *Seguir la acción* takes the view there. Without animation the
+same is recorded, without pauses: results and counters do not change.
+
+**Calculation** (with `A`, `41h`, in the queue before RUN). The code fits in
+page 0 (`000h`–`017h`): 24 instruction-byte fetches, 1 read and 7 writes,
+**32 translations** and 170 micro-operations. The first seven faults fill
+frames 0–6 with pages 0 and 2–7, and page 8 needs a victim:
+
+- **FIFO** first evicts page 0 (clean) at `STORE [100h]`. The fetch of
+  `LOAD CX` (`015h`) asks for it again, and then page 2 leaves, dirty:
+  **that write-back takes the key to the swap**. The data access of `LOAD`
+  brings page 2 into frame 2 in place of page 3, also dirty (`33h` to the
+  swap).
+- **LRU** keeps page 0, which every fetch uses, and evicts page 2 at the same
+  `STORE [100h]` (`013h`); then `LOAD` evicts page 3.
+
+| After LOAD | Faults | Evictions | Write-backs | Write-back of the key | At `HLT` |
+|---|:---:|:---:|:---:|---|---|
+| FIFO | 10 | 3 | 2 | At the fetch of `LOAD CX` (`015h`) | `AX = CX = 41h`, `BX = 33h`; swap `040h = 41h` and `060h = 33h`; in RAM 0, 2 and 4–8 (4–8 with `D = 1`) |
+| LRU | 9 | 2 | 2 | At `STORE [100h]` (`013h`) | The same |
+
+**Before the write-back the difference is visible.** After `STORE [040h]`
+the RAM holds `41h` at `020h` (page 2, frame 1) and the swap holds `00h` at
+`040h`. RESET or Power at that moment also send the page back to the swap
+before clearing the RAM (stage 7, *RESET/Power*). A later `IN` with another
+key starts a new trace, unless the traced key is in RAM waiting for its
+write-back. With program 2 (echo), the panel follows each key up to `AX`:
+`OUT` does not write to memory.
+
+Section 42 of `Verificar.ps1` checks the stages and their instruction, the
+panel, the counters with both policies, the same run with and without
+animation (and split in two, as after PAUSE), a RESET pressed during RUN and
+Power. Section 37 runs it with RUN.
+
 ---
 
 ## 12. System console
@@ -1448,6 +1526,7 @@ vba/
 ├── ModConsola.bas         System console
 ├── ModEditor.bas          Editor colors
 ├── ModAnimacion.bas       Buses, travelling data and speed
+├── ModRecorrido.bas       Trace of the IN key up to the swap
 ├── ModVista.bas           Map views and follow-the-action
 ├── ModInterfaz.bas        Buttons, Teoria sheet and test API
 ├── ModUtil.bas            Formats and text

@@ -92,6 +92,7 @@ $Global:Zonas = @(
     @{ n = 'ZONA_RAM';   x = 660;  y = 740; w = 840;  h = 560;  fill = $PAL.RAM_FILL;   line = $PAL.MEM_LINE;   titulo = 'Main memory (RAM)'; tc = '8C4526' }
     @{ n = 'ZONA_CACHE'; x = 1530; y = 740; w = 480;  h = 560;  fill = $PAL.CACHE_FILL; line = $PAL.CACHE_LINE; titulo = 'Cache hierarchy'; tc = '7F6000' }
     @{ n = 'ZONA_ES';    x = 2040; y = 740; w = 930;  h = 700;  fill = $PAL.IO_FILL;    line = $PAL.IO_LINE;    titulo = 'Input / Output'; tc = '3F6B2A'; tx = 2120 }   # T51: 7 filas más para el teclado en pantalla
+    @{ n = 'ZONA_RASTRO'; x = 0;   y = 1100; w = 630; h = 320;  fill = $PAL.TRAZA_FILL; line = $PAL.TRAZA_LINE; titulo = 'Byte path · keyboard → CPU → RAM → swap'; tc = '1F3864' }   # T55: bajo el disco, fuera de las vistas Disco y Memoria
 )
 
 # --- unidades dentro de la CPU (formas con relleno, encima de la zona) ---
@@ -167,6 +168,7 @@ $Global:PanelesCeldas = @(
     @{ n = 'CELDAS_TABLA';     col = 23; fila = 2;  cols = 12; filas = 19 }   # tabla de marcos (T18): título, cabecera, 16 entradas y nota
     @{ n = 'CELDAS_MMU';       col = 23; fila = 22; cols = 12; filas = 6 }    # MMU (T19): título y cuenta, cabecera, VA/VPN/offset/PFN/PA en hex y binario, cálculo y aviso
     @{ n = 'CELDAS_POLITICA';  col = 23; fila = 28; cols = 9;  filas = 1 }    # fallos de página (T20): política FIFO/LRU, expulsiones y write-back
+    @{ n = 'CELDAS_RASTRO';    col = 2;  fila = 56; cols = 18; filas = 14 }   # recorrido de un byte (T55): título, cabecera, 8 etapas, quién lo tiene, RAM frente a swap, ahora y nota
 )
 function Global:RectCeldas($p) {
     return @{ x = $p.col * $Global:GRID_X; y = $p.fila * $Global:GRID_Y; w = $p.cols * $Global:GRID_X; h = $p.filas * $Global:GRID_Y }

@@ -129,6 +129,9 @@ detalle.
   en el bus, `Ld` si lo carga y `Z` si está desconectado.
 - El panel de la **MMU** muestra cada traducción; la **tabla de marcos** y el
   **swap**, qué página está en qué marco.
+- El panel **Byte trace**, bajo el disco, sigue la tecla que lee `IN` hasta
+  el swap: registro, `STORE`, RAM, página sucia y write-back (programa 5,
+  [sección 11](#11-programas-del-catálogo-y-trazas)).
 - Los paneles **L1I**, **L1D** y **L2** muestran `HIT` o `MISS`, sus líneas y
   la tasa de aciertos.
 - La **matriz de la RAM** (8 marcos de 32 bytes): borde azul grueso = PC,
@@ -1034,6 +1037,7 @@ El **catálogo** del disco guarda los programas del libro y los del usuario
 | Programa 2 · Eco del teclado en el LCD | Sondeo con `IN`, eco con `OUT` y la cola de 8 bytes |
 | Programa 3 · Fallos de página y caché (FIFO/LRU) | Más páginas que marcos: reemplazo, write-back y cachés |
 | Programa 4 · Presión del swap (16 páginas) | Las 16 páginas del swap con 7 marcos: write-back y swap lleno |
+| Programa 5 · Del teclado al swap (write-back) | Una tecla leída por `IN` hasta el swap, etapa por etapa: página sucia y write-back |
 
 Los tres últimos son los programas que pide el enunciado. Las pruebas
 automáticas los cargan por su nombre y comprueban sus resultados y que en
@@ -1323,6 +1327,80 @@ La sección 41 de `Verificar.ps1` comprueba los contadores, las páginas en
 RAM, los bytes del swap antes y después de RESET y los límites. La sección
 37 lo ejecuta con RUN: 413 micro-operaciones.
 
+### Programa 5 · Del teclado al swap (write-back) (#113)
+
+Del catálogo: *Programa 5 · Del teclado al swap (write-back)*. Sigue **una
+tecla real** desde la cola del teclado hasta el swap por el camino que
+existe en el simulador; no hay ningún atajo del teclado al disco. Reutiliza
+la presión del programa 4 con un byte que entra por `IN`.
+
+```asm
+espera: IN AX, [KBD]      ; 00h si la cola está vacía
+        CMP AX, 0
+        JZ espera         ; vacía: seguir esperando
+        STORE [040h], AX  ; página 2: la tecla, solo en RAM
+        MOV BX, 33h
+        STORE [060h], BX  ; página 3
+        ...               ; un STORE por página, hasta la 7
+        STORE [100h], BX  ; página 8: hay que sustituir
+        LOAD CX, [040h]   ; página 2: vuelve del swap
+        HLT
+```
+
+Para verlo: **Load** del programa 5, teclea una tecla (en la celda *Type* o
+en el teclado en pantalla), elige *Policy* y pulsa RUN (o STEP INSTR). El
+panel **Byte trace**, bajo el disco (vista **Todo**), marca cada etapa con
+el sitio, el byte y la instrucción en que ocurre:
+
+| Etapa | Qué pasa de verdad |
+|---|---|
+| 1. Cola del teclado | La tecla espera en la cabeza de la cola (`E0h`, en el marco 7 de E/S). |
+| 2. IN | `En_KBD` pone la cabeza en el bus de datos y el MDR la carga. |
+| 3. Registro | El S1 de `IN` la copia en `AX`. |
+| 4. STORE | Con el MDR que lleva la tecla, la MMU traduce `040h` (página 2). |
+| 5. RAM | La L1D es write-through sin write-allocate: el byte llega a la celda de la RAM. |
+| 6. Página sucia | La página 2 queda con `D = 1`: **el swap sigue con `00h` en `040h`**. |
+| 7. Write-back | La página 2 sale de la RAM y sus 32 bytes vuelven al swap: ahora `040h` tiene la tecla. |
+| 8. Page-in | `LOAD CX, [040h]` trae otra vez la página 2 del swap: `CX` = la tecla. |
+
+Debajo, **Held by** dice quién tiene el byte (registros, celda de la RAM,
+swap) y **RAM / swap** compara los dos: en rojo mientras son distintos y en
+verde cuando el write-back los iguala. Con *Animar datos*, cada etapa nueva
+se resalta un momento en el panel y en su celda del mapa (la cola, el swap),
+y *Seguir la acción* lleva la vista allí. Sin animar se anota lo mismo, sin
+pausas: los resultados y los contadores no cambian.
+
+**Cálculo** (con `A`, `41h`, en la cola antes de RUN). El código cabe en la
+página 0 (`000h`–`017h`): 24 búsquedas de bytes de instrucción, 1 lectura y
+7 escrituras, **32 traducciones** y 170 micro-operaciones. Los siete
+primeros fallos llenan los marcos 0–6 con las páginas 0 y 2–7, y la página
+8 necesita una víctima:
+
+- **FIFO** saca primero la página 0 (limpia) en `STORE [100h]`. La búsqueda
+  de `LOAD CX` (`015h`) la vuelve a pedir y entonces sale la página 2,
+  sucia: **ese write-back lleva la tecla al swap**. El dato de `LOAD` trae
+  la página 2 al marco 2 en lugar de la 3, también sucia (`33h` al swap).
+- **LRU** conserva la página 0, que usa cada búsqueda, y saca la 2 en el
+  mismo `STORE [100h]` (`013h`); después `LOAD` saca la 3.
+
+| Tras LOAD | Fallos | Expulsiones | Write-back | Write-back de la tecla | Al llegar a `HLT` |
+|---|:---:|:---:|:---:|---|---|
+| FIFO | 10 | 3 | 2 | En la búsqueda de `LOAD CX` (`015h`) | `AX = CX = 41h`, `BX = 33h`; swap `040h = 41h` y `060h = 33h`; en RAM 0, 2 y 4–8 (4–8 con `D = 1`) |
+| LRU | 9 | 2 | 2 | En `STORE [100h]` (`013h`) | Lo mismo |
+
+**Antes del write-back la diferencia se ve.** Tras `STORE [040h]` la RAM
+tiene `41h` en `020h` (página 2, marco 1) y el swap, `00h` en `040h`.
+RESET o Power en ese momento también devuelven la página al swap antes de
+vaciar la RAM (etapa 7, *RESET/Power*). Una `IN` posterior con otra tecla
+empieza un recorrido nuevo, salvo que la tecla seguida esté en la RAM
+esperando su write-back. Con el programa 2 (eco), el panel sigue cada tecla
+hasta `AX`: `OUT` no escribe en la memoria.
+
+La sección 42 de `Verificar.ps1` comprueba las etapas y su instrucción, el
+panel, los contadores con las dos políticas, la misma ejecución con y sin
+animación (y partida en dos, como tras PAUSE), un RESET pulsado durante RUN
+y Power. La sección 37 lo ejecuta con RUN.
+
 ---
 
 ## 12. Consola del sistema
@@ -1446,6 +1524,7 @@ vba/
 ├── ModConsola.bas         Consola del sistema
 ├── ModEditor.bas          Colores del editor
 ├── ModAnimacion.bas       Buses, dato viajero y velocidad
+├── ModRecorrido.bas       Recorrido de la tecla de IN hasta el swap
 ├── ModVista.bas           Vistas del mapa y seguimiento de la acción
 ├── ModInterfaz.bas        Botones, hoja Teoria y API de pruebas
 ├── ModUtil.bas            Formatos y textos

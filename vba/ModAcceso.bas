@@ -29,7 +29,8 @@ Option Explicit
 '  Arranque en frio: LOAD y RESET llaman a AccesoReiniciar, que pone a cero
 '  los contadores, vacia la cache, devuelve al swap las paginas con D = 1,
 '  deja todas fuera de la RAM y despues pone a 00h los marcos 0-6 (T46; el
-'  swap se conserva), y reinicia la MMU y los dispositivos de E/S.
+'  swap se conserva), y reinicia la MMU y los dispositivos de E/S. Al final
+'  avisa al recorrido de la tecla (RecorridoReinicio, T55).
 '
 '  La pantalla (matriz, ventana de memoria, inspector) y el ensamblador
 '  siguen usando MemRead y MemWrite directamente: no pasan por aqui y no
@@ -79,6 +80,7 @@ Public Sub AccesoReiniciar()
     MmuReiniciar                       ' panel MMU y sus contadores (ModVirtual)
     TecladoVaciar                      ' cola de teclado vacia (ModES)
     LcdVaciar                          ' bufer de video y cursor del LCD (ModES)
+    RecorridoReinicio                  ' la tecla seguida: solo queda la del swap (T55, ModRecorrido)
 End Sub
 
 ' "I=n D=n W=n": lecturas de instruccion, lecturas de dato y escrituras

@@ -459,6 +459,7 @@ Private Sub MicroEjecutar(ByVal k As Long)
             detalle = "IO_W port=" & Hex0x(d) & " Ld_LCD=1 <- MDR=" & Hex0x(v)
     End Select
 
+    RecorridoPaso accion, a1, a2, v, d     ' por donde va la tecla que leyo IN (T55, ModRecorrido)
     ControlEmitir accion, a1, a2           ' micro-palabra de este pulso (ModControl)
     LogAgregar fase, codigo, texto, detalle
 End Sub
