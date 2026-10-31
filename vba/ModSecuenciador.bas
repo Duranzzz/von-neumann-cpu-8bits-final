@@ -247,7 +247,7 @@ Private Sub MicroEjecutar(ByVal k As Long)
     Dim accion As String, a1 As String, a2 As String
     Dim v As Long, d As Long, r As Long, op As Long, b As Long, detalle As String, narr As String
     Dim pa As Long, txt As String
-    Dim enCola As Long
+    Dim enCola As Long, enRam As Boolean
 
     Set ws = Hoja(HOJA_MICRO)
     fase = ws.Cells(k + 1, 1).Value
@@ -293,22 +293,28 @@ Private Sub MicroEjecutar(ByVal k As Long)
         ' Write son las primitivas de la RAM, asi que llevan la direccion
         ' fisica. El ciclo del bus externo (ModBus): direccion y MEM_R o
         ' MEM_W, y luego el dato.
+        ' T56: la narracion dice que nivel atendio el acceso (CacheNarracion) y
+        ' la RAM solo se dibuja leyendo si ninguna cache tenia la linea; con
+        ' "Animar datos", el panel de cache y su recorrido van despues de la
+        ' direccion en el bus (CacheAnimarDespues / CacheMostrar)
         Case "MEMREAD"
             d = CpuNum(R_MAR)
+            CacheAnimarDespues
             v = AccesoLeer(d, a1)
             pa = AccesoDireccionFisica(d)
+            enRam = (CacheFuente() = "RAM" Or CacheFuente() = "E/S")
             PrimitivaMostrar "Read(" & HexH(pa) & T(") -> ") & HexH(v), "R"
             Narrar fase & " | " & texto & T(": direcci~on virtual ") & HexV(d) & T(" -> celda ") & HexH(pa) & _
-                   ". Read(" & HexH(pa) & T("): el Selector localiza la celda y su contenido (") & HexH(v) & _
-                   T(") llega al MDR por el bus de datos.")
+                   ". Read(" & HexH(pa) & "): " & CacheNarracion() & T(" El byte (") & HexH(v) & T(") llega al MDR por el bus de datos.")
             BusCiclo "MEM_R", pa, d
             Transferir "MAR>SEL", HexH(pa)
             RegEscribir "SEL", pa
-            Transferir "SEL>MEM", HexH(pa)
+            If enRam Then Transferir "SEL>MEM", HexH(pa)
+            CacheMostrar
             MemMarcarAcceso pa, "R"
             MemVentanaResaltar "R"
             BusDato v
-            Transferir "MEM>MDR", HexH(v)
+            If enRam Then Transferir "MEM>MDR", HexH(v)
             RegEscribir "MDR", v
             Destello "VAL_MDR"
             detalle = "MAR=" & Hex0xV(d) & ", MDR=" & Hex0x(v) & "  Read(" & Hex0x(pa) & ")"
@@ -317,16 +323,20 @@ Private Sub MicroEjecutar(ByVal k As Long)
             d = CpuNum(R_MAR)
             v = CpuNum(R_MDR)
             ' primero el acceso (la MMU traduce y atiende un fallo de pagina):
-            ' la celda que se muestra es la de despues de traducir (T20)
+            ' la celda que se muestra es la de despues de traducir (T20). La
+            ' escritura siempre llega a la RAM (write-through); antes, las
+            ' caches que tienen la linea (T56)
+            CacheAnimarDespues
             AccesoEscribir d, v
             pa = AccesoDireccionFisica(d)
             Narrar fase & " | " & texto & T(": direcci~on virtual ") & HexV(d) & T(" -> celda ") & HexH(pa) & _
-                   ". Write(" & HexH(pa) & ", " & HexH(v) & T("): el dato del MDR se escribe en la celda.")
+                   ". Write(" & HexH(pa) & ", " & HexH(v) & "): " & CacheNarracion()
             BusCiclo "MEM_W", pa, d
             Transferir "MAR>SEL", HexH(pa)
             RegEscribir "SEL", pa
             Transferir "SEL>MEM", HexH(pa)
             BusDato v
+            CacheMostrar
             Transferir "MDR>MEM", HexH(v)
             PrimitivaMostrar "Write(" & HexH(pa) & ", " & HexH(v) & ")", "W"
             MemMarcarAcceso pa, "W"
@@ -459,6 +469,7 @@ Private Sub MicroEjecutar(ByVal k As Long)
             detalle = "IO_W port=" & Hex0x(d) & " Ld_LCD=1 <- MDR=" & Hex0x(v)
     End Select
 
+    RecorridoPaso accion, a1, a2, v, d     ' por donde va la tecla que leyo IN (T55, ModRecorrido)
     ControlEmitir accion, a1, a2           ' micro-palabra de este pulso (ModControl)
     LogAgregar fase, codigo, texto, detalle
 End Sub

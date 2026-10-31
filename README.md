@@ -46,7 +46,11 @@ describe aquí.
 
 ## 1. Equipo y responsabilidades
 
-<p align="center"><img src="imgs/logo.jpeg" alt="Logo de «En mi compu sí le daba»: un chip de 8 × 8 celdas con una marca de verificación verde" width="200"></p>
+<p align="center"><img src="assets/branding/team-logo.jpeg" alt="Logo de «En mi compu sí le daba»: un chip de 8 × 8 celdas con una marca de verificación verde" width="200"></p>
+
+<p align="center"><a href="https://www.ucb.edu.bo/"><picture><source media="(prefers-color-scheme: dark)" srcset="assets/branding/ucb-white.png"><img src="assets/branding/ucb-60-blue.png" alt="Universidad Católica Boliviana San Pablo" width="239"></picture></a></p>
+
+Identidad institucional UCB: variante oficial del 60 aniversario sobre claro y logo blanco sobre oscuro. [Fuentes y normas de uso](assets/branding/README.md).
 
 | Integrante | GitHub | Responsabilidades (tareas asignadas en el tablero) |
 |---|---|---|
@@ -107,6 +111,7 @@ detalle.
 | **RUN ▶** | Ejecución continua hasta `HLT` (o hasta PAUSE). |
 | **PAUSE ‖** | Detiene RUN al acabar la micro-operación en curso. |
 | **↺ RESET** | Registros y PC a cero; las páginas modificadas vuelven al swap y los marcos 0–6 quedan a `00h` (ver [LOAD y RESET](#load-y-reset)). |
+| **Power** | Junto al título: enciende o apaga el simulador (verde *ON*, gris *OFF*). Apagado, los mandos que cambian la CPU no hacen nada (ver [LOAD y RESET](#load-y-reset)). |
 
 4. **Velocidad y animación:** el deslizador va de 1 (lento) a 10 (máximo).
    Con **Animar datos** el dato viaja por los buses; sin animar, RUN solo
@@ -124,8 +129,12 @@ detalle.
   en el bus, `Ld` si lo carga y `Z` si está desconectado.
 - El panel de la **MMU** muestra cada traducción; la **tabla de marcos** y el
   **swap**, qué página está en qué marco.
+- El panel **Byte trace**, bajo el disco, sigue la tecla que lee `IN` hasta
+  el swap: registro, `STORE`, RAM, página sucia y write-back (programa 5,
+  [sección 11](#11-programas-del-catálogo-y-trazas)).
 - Los paneles **L1I**, **L1D** y **L2** muestran `HIT` o `MISS`, sus líneas y
-  la tasa de aciertos.
+  la tasa de aciertos; debajo, **Cache path** da el camino real de cada
+  acceso (programa 6, [sección 11](#11-programas-del-catálogo-y-trazas)).
 - La **matriz de la RAM** (8 marcos de 32 bytes): borde azul grueso = PC,
   amarillo = última celda leída, salmón = última escrita.
 - El **log** (junto a la CPU, y completo en la hoja `Log`) lista cada
@@ -517,11 +526,28 @@ instrucción, operando o dato). La RAM queda a `00h` y todas las páginas con
 |---|---|---|---|---|---|
 | **LOAD** | Registros y PC a 0 | Se vacía y recibe el programa ensamblado | Todas las páginas con P = 0, D = 0, R = 0; marcos a `00h` | Inválidas y a 0 | Vacíos |
 | **RESET** | Registros y PC a 0 | Se conserva; antes recibe las páginas residentes con D = 1 | Todas las páginas con P = 0, D = 0, R = 0; marcos a `00h` | Inválidas y a 0 | Vacíos |
+| **Power: apagar** | Registros y PC a 0; un RUN en marcha se detiene antes, al acabar la micro-operación | Se conserva; antes recibe las páginas residentes con D = 1 | Todas las páginas con P = 0, D = 0, R = 0; marcos a `00h` | Inválidas y a 0 | Vacíos; no aceptan teclas |
+| **Power: encender** | Registros y PC a 0 | Se conserva | Todas las páginas con P = 0, D = 0, R = 0; marcos a `00h` | Inválidas y a 0 | Vacíos |
 
 Tras LOAD o RESET la ejecución arranca en frío. RESET conserva en el swap los
 datos que modificó la ejecución anterior, así que **no garantiza repetir los
 mismos conteos** de fallos y aciertos; para repetir una ejecución
 exactamente, se usa LOAD.
+
+**Power.** El libro se abre encendido.
+
+- **Apagar** es un apagado ordenado. Si RUN o STEP INSTR están en marcha, la
+  CPU se detiene al acabar la micro-operación en curso y entonces se apaga.
+  El apagado sustituye a un botón que estuviera pendiente, y ningún otro
+  botón lo sustituye a él.
+- **Encender** es un arranque en frío, como RESET: el programa sigue en el
+  swap, y STEP o RUN lo ejecutan desde el PC 0.
+- **Apagado no funcionan** LOAD, STEP, STEP INSTR, RUN, RESET, los **Load**
+  del catálogo, el teclado, la edición de la matriz ni sus órdenes de
+  consola: avisan de que hay que encender.
+- **Apagado sí funcionan** Power, las vistas, el editor, Open, Verify,
+  Save as, los formatos y las órdenes de consulta.
+- El catálogo y el swap están en el disco, así que apagar no los cambia.
 
 ---
 
@@ -579,6 +605,28 @@ dirección de la línea, 8 bytes y, en L2, el orden LRU y el último uso). En
 cada acceso muestran `HIT`, `MISS` o `-`, aciertos, fallos, tasa de aciertos
 y la nota del último acceso (`D 81h: L1D MISS, L2 HIT → L2`); bajo L2, el
 tráfico con la RAM.
+
+**Recorridos reales (#114).** Bajo L2, el panel **Cache path** lista los
+cuatro últimos sucesos, el más reciente arriba. Son los accesos con su
+camino y las invalidaciones, por ejemplo
+`I 18h: L1I MISS → L2 MISS → RAM 18h–1Fh → L2 line 2 → L1I → MDR` o
+`Frame 0 reused by a page fault: 4 line(s) invalidated in L1I, L2`. Debajo,
+el detalle del último acceso: la víctima de L2 y el L1 que la pierde por
+inclusión, el write-through o la escritura sin write-allocate. La narración
+de cada lectura y escritura dice qué nivel la atendió. En una lectura que
+atiende una caché, la RAM no se lee: no se encienden las rutas del Selector
+a la memoria y de la memoria al MDR, y el byte sale de la caché por su guía
+de datos. Con *Animar datos*, cada acceso se ve por el camino que hizo:
+
+- un acierto sale de L1;
+- un fallo trae la línea de L2, o de la RAM a L2 y a L1, y antes se ve en
+  salmón la víctima de L2 y el L1 que la pierde;
+- una escritura entra en los niveles que tienen la línea;
+- una invalidación marca las líneas que salen.
+
+El panel y el viaje van después de la dirección en el bus. Sin animar se
+anota lo mismo, sin pausas: las cachés, la memoria, los contadores y las
+reglas de los buses quedan iguales.
 
 **Traza a mano** (empieza en frío; `I` = búsqueda, `D` = lectura de dato,
 `W` = escritura; el número tras `@` es el paso de último uso en L2):
@@ -906,6 +954,94 @@ repetida o no definida (las etiquetas no distinguen mayúsculas),
 solapamiento de bytes, dirección fuera de `000h`–`1FFh` y código o salto
 fuera de `000h`–`0FFh`.
 
+### Subconjunto didáctico de C/C++
+
+La hoja **C++ (subconjunto)** traduce un **subconjunto pequeño de C/C++** a
+ASM de esta ISA. **No es un compilador de C++** ni usa programas externos:
+el traductor está en el propio libro (`ModCSubset`). El ASM que genera entra
+por el camino de siempre: se copia al editor del simulador y LOAD lo
+ensambla y lo carga en las páginas virtuales.
+
+| Admite | Cómo |
+|---|---|
+| Tipos | `int`, `char`, `unsigned char` y `uint8_t`, todos de **8 bits sin signo** (0–255) |
+| Declaraciones | `int x;` o `int x = expr;`, una por línea y fuera de `if` y `while`. Se inicializan al ejecutarse (sin valor, a 0) |
+| Asignaciones | `x = expr;` · `x += expr;` · `x -= expr;` · `x++;` · `x--;` · `++x;` · `--x;` |
+| Expresiones | Valores unidos con `+` y `-`. Un valor es una variable o un número de 0 a 255 (decimal o `0x..`) |
+| Condiciones | `a == b`, `a != b`, `a < b`, `a > b`, `a <= b`, `a >= b`: sin signo y una sola por condición |
+| Control | `if (…) { … } else { … }` y `while (…) { … }`, con la `{` en la misma línea |
+| Programa | `int main() { … }` es opcional; `return 0;` termina (`HLT`); comentarios con `//` |
+
+No admite `for`, `do`, `switch`, `break`, funciones, punteros, arrays, `*`,
+`/`, `%`, `&&`, `||`, textos ni entrada/salida (`cin`, `cout`, `printf`).
+Cada uno da un error con su línea, que se marca en rojo.
+
+**Cómo traduce.**
+
+- La aritmética es módulo 256: `255 + 1 = 0` y `0 - 1 = 255`.
+- Las variables son globales y viven en `100h`, `101h`… (página 8), hasta 32.
+- `AX` acumula el resultado y `BX` lleva el segundo operando; `CX` y `DX` no
+  se usan.
+- Cada condición es un `CMP` seguido de un salto sin signo, que va al final
+  del bloque (o al `else`) cuando la condición es falsa:
+
+  | Condición | Instrucciones |
+  |---|---|
+  | `a == b` | `CMP a, b` · `JNZ` |
+  | `a != b` | `CMP a, b` · `JZ` |
+  | `a < b` | `CMP a, b` · `JNC` |
+  | `a >= b` | `CMP a, b` · `JC` |
+  | `a > b` | `CMP b, a` · `JNC` |
+  | `a <= b` | `CMP b, a` · `JC` |
+
+- El ASM generado tiene que caber en las **40 líneas** del editor del
+  simulador (unas 15 a 20 sentencias). Si no cabe, el error lo dice.
+
+Ejemplo *while: suma de 1 a n*, uno de los tres de la hoja:
+
+```c
+int main() {
+    int n = 5;
+    int i = 1;
+    int suma = 0;
+    while (i <= n) {
+        suma += i;
+        i++;
+    }
+    return 0;
+}
+```
+
+Lo traduce a 19 instrucciones (34 bytes). Cada comentario lleva la línea de C
+de la que sale:
+
+```asm
+MOV AX, 5    ; 3: int n = 5;
+STORE [100h], AX
+MOV AX, 1    ; 4: int i = 1;
+STORE [101h], AX
+MOV AX, 0    ; 5: int suma = 0;
+STORE [102h], AX
+L1: LOAD AX, [100h]    ; 6: while (i <= n) {
+LOAD BX, [101h]
+CMP AX, BX
+JC L2
+LOAD AX, [102h]    ; 7: suma += i;
+LOAD BX, [101h]
+ADD AX, BX
+STORE [102h], AX
+LOAD AX, [101h]    ; 8: i++;
+INC AX
+STORE [101h], AX
+JMP L1    ; 9: }
+L2: HLT    ; fin del programa
+```
+
+Al llegar a `HLT`, `suma` (`102h`) vale 15 e `i` (`101h`), 6. Los botones de
+la hoja son **Abrir** (un ejemplo), **Compilar** (solo traduce), **Compilar y
+cargar** (traduce, copia el ASM al editor y pulsa LOAD) y **Variables** (lee
+los valores en memoria sin contar accesos).
+
 ---
 
 ## 11. Programas del catálogo y trazas
@@ -918,15 +1054,44 @@ El **catálogo** del disco guarda los programas del libro y los del usuario
 | 1. Multiplicación por sumas sucesivas | Bucle con `CMP` + `JZ` (traza abajo) |
 | 2. c = a + b | El ejemplo de la diapositiva *Conexión con C++ y ASM* |
 | 3. Mayor de dos números | `CMP` + `JC` |
-| 4. Cuenta regresiva | Bucle con `JNZ` |
-| 5. Fibonacci hasta desbordar 8 bits | `JC`; termina en 233 |
 | Programa 1 · A x B con CX y DX (desborde) | Los cuatro registros, un bucle y el desborde (`CF`) |
 | Programa 2 · Eco del teclado en el LCD | Sondeo con `IN`, eco con `OUT` y la cola de 8 bytes |
 | Programa 3 · Fallos de página y caché (FIFO/LRU) | Más páginas que marcos: reemplazo, write-back y cachés |
+| Programa 4 · Presión del swap (16 páginas) | Las 16 páginas del swap con 7 marcos: write-back y swap lleno |
+| Programa 5 · Del teclado al swap (write-back) | Una tecla leída por `IN` hasta el swap, etapa por etapa: página sucia y write-back |
+| Programa 6 · Recorridos de la caché (L1/L2/RAM) | Cada caso alcanzable de L1I, L1D, L2 y RAM: llenados, aciertos, write-through, LRU e inclusión |
+| Programa 7 · Demostración de todos los componentes | Una pasada corta por cada bloque del simulador, con su matriz de cobertura |
 
-Los tres últimos son los programas que pide el enunciado. Las pruebas
-automáticas los cargan por su nombre y comprueban sus resultados y que en
-cada ejecución se cumplen las reglas de los buses.
+**Los que pide el enunciado** (apartado 3.2) son tres:
+
+- *Programa 1 · A x B con CX y DX (desborde)*;
+- *Programa 2 · Eco del teclado en el LCD*;
+- *Programa 3 · Fallos de página y caché (FIFO/LRU)*.
+
+Los programas 4 a 7 son demostraciones extra (#112–#115) y los ejemplos 1
+a 3, ejemplos de clase. Las pruebas automáticas cargan cada programa por su
+nombre y comprueban sus resultados y que en cada ejecución se cumplen las
+reglas de los buses.
+
+**Qué se conservó y qué se retiró (#115).** La revisión del catálogo
+retiró dos ejemplos que no añadían nada:
+
+- *4. Cuenta regresiva*: el bucle con `DEC` y `JNZ` ya está en los
+  programas 1 y 2;
+- *5. Fibonacci hasta desbordar 8 bits*: el desborde con `ADD` y `JC` ya
+  está en el programa 1.
+
+Su código sigue en la versión v2.1.0 y en el historial. Se conservaron:
+
+- **el ejemplo 1**, aunque el programa 1 también multiplica: es el programa
+  por omisión, tiene la traza a mano de abajo y la del documento, y muchas
+  pruebas lo usan;
+- **el ejemplo 2**: es el de la diapositiva *Conexión con C++ y ASM*;
+- **el ejemplo 3**: es el único en ensamblador con `CMP` y `JC`;
+- los tres de la rúbrica y las demostraciones 4 a 7.
+
+Los programas que guarda el usuario con *Save as* son de su libro y no se
+tocan.
 
 ### Multiplicación por sumas sucesivas (ejemplo 1)
 
@@ -1133,6 +1298,316 @@ vuelta anterior y no repite los mismos datos de partida. La sección 30 de
 estos contadores, además de comprobar las reglas de los buses de #15 (0
 infracciones).
 
+### Programa 4 · Presión del swap (16 páginas) (#112)
+
+Del catálogo: *Programa 4 · Presión del swap (16 páginas)*.
+
+- El código ocupa las páginas 0 y 1 (`000h`–`03Ch`).
+- Escribe un byte en la primera dirección de cada página de la 2 a la 15:
+  la página *k* recibe *k*·11h, de `22h` en `040h` a `FFh` en `1E0h`.
+- Son las **16 páginas del swap para 7 marcos paginables**: el marco 7 es de
+  E/S y no aloja páginas.
+- Al final lee otra vez las páginas 2 y 8, que ya habían salido de la RAM.
+
+```asm
+        MOV AX, 22h
+        STORE [040h], AX  ; página 2
+        MOV AX, 33h
+        STORE [060h], AX  ; página 3
+        ...               ; una pareja MOV / STORE por página, hasta la 15
+        MOV AX, 0FFh
+        STORE [1E0h], AX  ; página 15: la última del swap
+        LOAD BX, [040h]   ; página 2 otra vez: vuelve del swap
+        LOAD CX, [100h]   ; página 8 otra vez
+        HLT
+```
+
+**Accesos.** Cada `MOV` hace 2 (opcode y operando), cada `STORE` y cada
+`LOAD` 3 y `HLT` 1. En total, 14 × 2 + 14 × 3 + 2 × 3 + 1 = **77
+traducciones**.
+
+**Fallos de página** (marco libre de número más bajo; si no queda ninguno,
+la víctima de la política):
+
+- **Los siete primeros llenan los marcos 0–6:** la página 0 (código) y las
+  2–7.
+- **Desde la página 8, cada página nueva necesita una víctima.** Las páginas
+  2–11 se escribieron (`D = 1`) y salen antes del final, así que cada una
+  vuelve al swap con un write-back. Son **10 write-back con las dos
+  políticas**.
+- **FIFO saca también el código.** Saca la página 0 dos veces: la primera,
+  cuando el código aún corre en ella, y su búsqueda de `01Ch` falla. Y saca
+  la página 1 cuando `LOAD BX` trae la 2, así que la búsqueda siguiente
+  falla. Total: **20 fallos y 13 expulsiones**.
+- **LRU conserva la página del código en uso.** La 0 solo sale cuando ya no
+  se usa, y la 1 nunca. Total: **18 fallos y 11 expulsiones**.
+- **`LOAD BX, [040h]` demuestra el write-back:** la página 2 ya no está en la
+  RAM y vuelve del swap con el `22h` escrito. Las dos políticas terminan con
+  `BX = 22h`, `CX = 88h` y `AX = FFh`.
+
+| Tras LOAD | Fallos | Expulsiones | Write-back | Traducciones | Páginas en RAM al llegar a `HLT` |
+|---|:---:|:---:|:---:|:---:|---|
+| FIFO | 20 | 13 | 10 | 77 | 1, 2, 8 y 12–15 (12–15 con `D = 1`) |
+| LRU | 18 | 11 | 10 | 77 | 1, 2, 8 y 12–15 (12–15 con `D = 1`) |
+
+**El swap solo recibe una página cuando sale de la RAM.** Al llegar a `HLT`,
+el primer byte de las páginas 2–15 en el swap es
+`22 33 44 55 66 77 88 99 AA BB 00 00 00 00`: las páginas 12–15 siguen
+modificadas en la RAM (`CC DD EE FF`). RESET devuelve antes al swap las
+páginas con `D = 1`, y entonces el swap queda lleno: el código en las
+páginas 0 y 1 y `22 … BB CC DD EE FF` en las demás. La RAM queda vacía.
+
+**Límites.** El swap tiene 512 B, que son 16 páginas: **no existe una página
+16** y nada lo amplía.
+
+- El ensamblador rechaza `STORE [200h], AX` (*Dirección fuera del espacio
+  virtual (máxima 1FFh)*) y `ORG 200h`.
+- También rechaza el código fuera de `000h`–`0FFh` (*El código debe ir en
+  000h-0FFh*).
+- Un LOAD que falla no deja ningún programa cargado.
+- Durante la ejecución tampoco se puede pedir una dirección más allá: una
+  instrucción solo lleva 8 bits de dirección más el bit A8, así que la
+  dirección más alta es `1FFh`.
+
+Para verlo: **Load** del programa 4, elegir *Policy* y pulsar RUN (o STEP
+INSTR) con la vista **Disco**, que muestra el swap y la tabla de marcos.
+Al llegar a `HLT`, comparar el swap con la tabla y pulsar RESET.
+
+La sección 41 de `Verificar.ps1` comprueba los contadores, las páginas en
+RAM, los bytes del swap antes y después de RESET y los límites. La sección
+37 lo ejecuta con RUN: 413 micro-operaciones.
+
+### Programa 5 · Del teclado al swap (write-back) (#113)
+
+Del catálogo: *Programa 5 · Del teclado al swap (write-back)*. Sigue **una
+tecla real** desde la cola del teclado hasta el swap por el camino que
+existe en el simulador; no hay ningún atajo del teclado al disco. Reutiliza
+la presión del programa 4 con un byte que entra por `IN`.
+
+```asm
+espera: IN AX, [KBD]      ; 00h si la cola está vacía
+        CMP AX, 0
+        JZ espera         ; vacía: seguir esperando
+        STORE [040h], AX  ; página 2: la tecla, solo en RAM
+        MOV BX, 33h
+        STORE [060h], BX  ; página 3
+        ...               ; un STORE por página, hasta la 7
+        STORE [100h], BX  ; página 8: hay que sustituir
+        LOAD CX, [040h]   ; página 2: vuelve del swap
+        HLT
+```
+
+Para verlo: **Load** del programa 5, teclea una tecla (en la celda *Type* o
+en el teclado en pantalla), elige *Policy* y pulsa RUN (o STEP INSTR). El
+panel **Byte trace**, bajo el disco (vista **Todo**), marca cada etapa con
+el sitio, el byte y la instrucción en que ocurre:
+
+| Etapa | Qué pasa de verdad |
+|---|---|
+| 1. Cola del teclado | La tecla espera en la cabeza de la cola (`E0h`, en el marco 7 de E/S). |
+| 2. IN | `En_KBD` pone la cabeza en el bus de datos y el MDR la carga. |
+| 3. Registro | El S1 de `IN` la copia en `AX`. |
+| 4. STORE | Con el MDR que lleva la tecla, la MMU traduce `040h` (página 2). |
+| 5. RAM | La L1D es write-through sin write-allocate: el byte llega a la celda de la RAM. |
+| 6. Página sucia | La página 2 queda con `D = 1`: **el swap sigue con `00h` en `040h`**. |
+| 7. Write-back | La página 2 sale de la RAM y sus 32 bytes vuelven al swap: ahora `040h` tiene la tecla. |
+| 8. Page-in | `LOAD CX, [040h]` trae otra vez la página 2 del swap: `CX` = la tecla. |
+
+Debajo, **Held by** dice quién tiene el byte (registros, celda de la RAM,
+swap) y **RAM / swap** compara los dos: en rojo mientras son distintos y en
+verde cuando el write-back los iguala. Con *Animar datos*, cada etapa nueva
+se resalta un momento en el panel y en su celda del mapa (la cola, el swap),
+y *Seguir la acción* lleva la vista allí. Sin animar se anota lo mismo, sin
+pausas: los resultados y los contadores no cambian.
+
+**Cálculo** (con `A`, `41h`, en la cola antes de RUN). El código cabe en la
+página 0 (`000h`–`017h`): 24 búsquedas de bytes de instrucción, 1 lectura y
+7 escrituras, **32 traducciones** y 170 micro-operaciones. Los siete
+primeros fallos llenan los marcos 0–6 con las páginas 0 y 2–7, y la página
+8 necesita una víctima:
+
+- **FIFO** saca primero la página 0 (limpia) en `STORE [100h]`. La búsqueda
+  de `LOAD CX` (`015h`) la vuelve a pedir y entonces sale la página 2,
+  sucia: **ese write-back lleva la tecla al swap**. El dato de `LOAD` trae
+  la página 2 al marco 2 en lugar de la 3, también sucia (`33h` al swap).
+- **LRU** conserva la página 0, que usa cada búsqueda, y saca la 2 en el
+  mismo `STORE [100h]` (`013h`); después `LOAD` saca la 3.
+
+| Tras LOAD | Fallos | Expulsiones | Write-back | Write-back de la tecla | Al llegar a `HLT` |
+|---|:---:|:---:|:---:|---|---|
+| FIFO | 10 | 3 | 2 | En la búsqueda de `LOAD CX` (`015h`) | `AX = CX = 41h`, `BX = 33h`; swap `040h = 41h` y `060h = 33h`; en RAM 0, 2 y 4–8 (4–8 con `D = 1`) |
+| LRU | 9 | 2 | 2 | En `STORE [100h]` (`013h`) | Lo mismo |
+
+**Antes del write-back la diferencia se ve.** Tras `STORE [040h]` la RAM
+tiene `41h` en `020h` (página 2, marco 1) y el swap, `00h` en `040h`.
+RESET o Power en ese momento también devuelven la página al swap antes de
+vaciar la RAM (etapa 7, *RESET/Power*). Una `IN` posterior con otra tecla
+empieza un recorrido nuevo, salvo que la tecla seguida esté en la RAM
+esperando su write-back. Con el programa 2 (eco), el panel sigue cada tecla
+hasta `AX`: `OUT` no escribe en la memoria.
+
+La sección 42 de `Verificar.ps1` comprueba las etapas y su instrucción, el
+panel, los contadores con las dos políticas, la misma ejecución con y sin
+animación (y partida en dos, como tras PAUSE), un RESET pulsado durante RUN
+y Power. La sección 37 lo ejecuta con RUN.
+
+### Programa 6 · Recorridos de la caché (L1/L2/RAM) (#114)
+
+Del catálogo: *Programa 6 · Recorridos de la caché (L1/L2/RAM)*. Es una
+traza finita con los casos que permite la geometría real (L1I y L1D de una
+línea, L2 de cuatro), sin cambiar ninguna política.
+
+```asm
+vuelta: LOAD AX, [A]   ; RAM -> L2 -> L1D; luego L2 HIT
+        LOAD BX, [B]   ; misma línea: L1D HIT
+        STORE [B], AX  ; write-through: L1D, L2 y RAM
+        LOAD DX, [C]   ; otra línea: L1D pasa a C
+        STORE [B], DX  ; L1D MISS, L2 HIT: L2 y RAM
+        INC CX
+        CMP CX, 2
+        JNZ vuelta     ; 2a vuelta: L1 MISS, L2 HIT
+        STORE [D], DX  ; L2 MISS: solo la RAM
+        JMP fin        ; salta a otra línea de código
+        ORG 018h
+fin:    LOAD AX, [C]   ; 018h saca a C de L2 y de L1D
+        HLT
+```
+
+El código está en la página 0 (marco 0: líneas `00h`, `08h`, `10h` y
+`18h`). `A` y `B` (`040h`–`041h`), `C` (`048h`) y `D` (`050h`) están en la
+página 2, que va al marco 1: líneas `20h`, `28h` y `30h`. Para verlo:
+**Load** del programa 6 y RUN o STEP INSTR, con el panel **Cache path**
+bajo L2.
+
+**Traza razonada.** Son 49 accesos: 37 búsquedas, 7 lecturas de dato y 5
+escrituras. Estos son los 18 que no son un acierto en L1I; los otros 31 sí
+lo son.
+
+| # | Acceso | Resultado | Por qué |
+|---:|---|---|---|
+| 1 | `I 00h` | L1I MISS, L2 MISS → RAM a la línea 0 de L2 | arranque en frío |
+| 3 | `D 20h` | L1D MISS, L2 MISS → RAM a la línea 1 | primer `LOAD [A]` |
+| 6 | `D 21h` | L1D HIT | `B` está en la línea de `A` |
+| 9 | `W 21h` | L1D HIT, L2 HIT → RAM | write-through: L1D, L2 y RAM |
+| 12 | `D 28h` | L1D MISS, L2 MISS → RAM a la línea 2 | `C` está en otra línea: L1D pasa a `C` |
+| 13 | `I 08h` | L1I MISS, L2 MISS → RAM a la línea 3 | segunda línea de código; L2 queda llena |
+| 15 | `W 21h` | L1D MISS, L2 HIT → RAM | L1D tiene `C`: cambian L2 y la RAM, L1D no |
+| 21 | `I 00h` | L1I MISS, L2 HIT (línea 0) | segunda vuelta: el código vuelve de L2 |
+| 23 | `D 20h` | L1D MISS, L2 HIT (línea 1) | `A` vuelve de L2; la RAM no se lee |
+| 26, 29 | `D 21h`, `W 21h` | L1D HIT; L1D y L2 HIT | como 6 y 9 |
+| 32, 33, 35 | `D 28h`, `I 08h`, `W 21h` | L1 MISS, L2 HIT | la L2 sigue sirviendo la vuelta |
+| 42 | `I 10h` | L1I MISS, L2 MISS → RAM; sale `00h` (LRU) | el operando de `STORE [D]` está en otra línea |
+| 43 | `W 30h` | L1D MISS, L2 MISS → solo la RAM | sin write-allocate: la línea no se carga |
+| 46 | `I 18h` | L1I MISS, L2 MISS → RAM; sale `28h`, **también de L1D** | inclusión |
+| 48 | `D 28h` | L1D MISS, L2 MISS → RAM; sale `08h` | `C` hay que volver a leerlo de la RAM |
+
+**Por qué sale `C` en el acceso 46.** Los aciertos en L1 no pasan por L2 ni
+renuevan su LRU. En la segunda vuelta, después de leer `C` (32), se usan la
+línea `08h` (33) y la de `A` (35, la escritura). Al salir del bucle, `10h`
+saca `00h`, la más antigua, y `18h` saca `28h`. Esa es la línea de `C`, que
+seguía en L1D: por inclusión sale también de L1D, y `LOAD AX, [C]` tiene
+que volver a la RAM.
+
+| Tras LOAD | Aciertos / fallos | Al llegar a `HLT` |
+|---|---|---|
+| L1I | 31 / 6 | `18h` |
+| L1D | 4 / 8 | `28h` |
+| L2 | 8 / 8 | `10h`, `20h`, `18h` y `28h` |
+| RAM | 7 líneas leídas (56 B) y 5 bytes escritos | `B` = `D` = `33h` |
+
+Además: 264 micro-operaciones, 2 fallos de página (páginas 0 y 2) y ninguna
+expulsión de página; `AX = BX = DX = 33h` y `CX = 2`. Los casos que no caben
+en este programa están en otros:
+
+- la E/S no pasa por la caché: `IN` y `OUT` usan el marco 7, que no se
+  cachea;
+- la invalidación por un marco reutilizado se ve en el programa 5 con FIFO:
+  `STORE [100h]` lleva la página 8 al marco 0, y sus tres líneas de código
+  salen de L2 y de L1I;
+- editar un byte en la matriz invalida su línea.
+
+La sección 43 de `Verificar.ps1` comprueba los 49 accesos uno por uno, el
+panel, la narración y las rutas, y el estado final. También compara la
+ejecución con y sin animación y prueba las invalidaciones, RESET y Power.
+La sección 37 lo ejecuta con RUN.
+
+### Programa 7 · Demostración de todos los componentes (#115)
+
+Del catálogo: *Programa 7 · Demostración de todos los componentes*. Es una
+pasada corta, de 13 instrucciones y 147 micro-operaciones, por cada bloque
+del simulador. Lo que no cabe en un programa tan corto está en los pasos
+guiados de la matriz.
+
+```asm
+espera: IN AX, [KBD]   ; 00h si la cola está vacía
+        CMP AX, 0
+        JZ espera      ; vacía: seguir esperando
+        OUT [LCD], AX  ; eco de la 1a tecla
+        IN BX, [KBD]   ; la 2a tecla (la sigue el Byte trace)
+        OUT [LCD], BX
+        MOV CX, AX
+        ADD CX, BX     ; 41h + 42h = 83h: SF = 1, OF = 1
+        STORE [SUMA], CX  ; página 2: fallo; solo RAM
+        LOAD DX, [SUMA]   ; RAM -> L2 -> L1D
+        STORE [TECLA], BX ; L1D HIT: write-through
+        ADD DX, 7Dh    ; 83h + 7Dh = 00h: ZF = 1, CF = 1
+        HLT
+        ORG 040h       ; página 2
+SUMA:   DB 0
+TECLA:  DB 0
+```
+
+**Cómo verlo.**
+
+1. **Load** del programa 7 y vista **Todo**.
+2. Teclea `AB`, en la celda *Type* o en el teclado en pantalla.
+3. Pulsa RUN con *Animar datos*, o STEP INSTR para ir instrucción a
+   instrucción. Sin teclas, el programa espera en el bucle.
+4. Al llegar a `HLT`, pulsa **RESET**: la página 2 vuelve al swap.
+5. Pulsa **Power** dos veces, teclea `CD` y pulsa RUN: el programa sigue en
+   el swap.
+
+**Duración.** En el Excel de pruebas, minimizado, RUN sin animar tardó unos
+29 s (196 ms por micro-operación) y con *Animar datos* a velocidad 10, unos
+2 minutos (115 s). En una ventana visible va más despacio, porque Excel
+repinta el mapa; esa medida aún no se ha hecho.
+
+**Matriz de cobertura.** El programa 7 lo comprueba la sección 44 de
+`Verificar.ps1`; los pasos guiados, las secciones de sus programas. Cada
+evidencia es un valor o un contador que la CPU deja, no un color.
+
+| Componente | Paso | Qué se ve | Resultado esperado | Evidencia |
+|---|---|---|---|---|
+| Catálogo y LOAD | **Load** del programa 7 | el programa en el editor y en las páginas 0 y 2 del swap | 21 bytes: 19 de código en `000h`–`012h` y 2 de datos en `040h`–`041h` | §44 |
+| Teclado y su cola | `AB`; `IN AX` e `IN BX` | la cola `E0h`–`E7h`, `En_KBD`, el MDR | `AX = 41h`, `BX = 42h`; cola vacía (`H=2 T=2 N=0`) | §44 |
+| LCD | `OUT [LCD], AX` y `OUT [LCD], BX` | `Ld_LCD` y el búfer `E8h`–`EFh` | el LCD muestra `AB` | §44 |
+| ALU y flags | `ADD CX, BX` y `ADD DX, 7Dh` | Operand 1 y 2, Operation y los flags | `CX = 83h` con SF = OF = 1; `DX = 00h` con ZF = CF = 1 | §44 |
+| Registros y bus interno | `MOV`, los XFER de cada instrucción | los chips de AX–DX, TMP1 y TMP2 | `AX = 41h`, `BX = 42h`, `CX = 83h`, `DX = 00h` | §44 |
+| Micro-palabra, buses y tri-estado | cada micro-operación | *Control word*, los buses y los buffers | 147 pasos: la palabra derivada coincide con los buses, un solo emisor por bus y 0 infracciones | §44 |
+| MMU y fallos de página | la primera búsqueda y `STORE [SUMA]` | el panel MMU y la tabla de marcos | 22 traducciones; 2 fallos (páginas 0 y 2 a los marcos 0 y 1), sin expulsiones | §44 |
+| Cachés | búsquedas, `LOAD` y `STORE` | L1I, L1D, L2 y *Cache path* | L1I 16/3, L1D 1/2, L2 1/5; `STORE [TECLA]` con L1D HIT y write-through | §44 |
+| Byte trace | `IN BX` y luego `STORE [TECLA], BX` | etapas 1 a 6: la tecla en la RAM, el swap aún con `00h` | etapa 6, `42h` en `021h` | §44 |
+| Swap y write-back | RESET tras `HLT` | el swap en `040h`–`041h` | `83 42` en el swap; etapa 7 *RESET/Power* | §44 |
+| Power | Power dos veces, `CD` y RUN | arranque en frío con el programa en el swap | `AX = 43h`, `BX = 44h`, `CX = 87h`, `DX = 04h` con CF = 1; LCD `CD` | §44 |
+| Animación | RUN con y sin *Animar datos* | los recorridos de #113 y #114 | los mismos accesos y el mismo estado | §44 |
+| Reemplazo y write-back al expulsar | programas 4 y 5 | FIFO y LRU, el swap | sus tablas, más arriba | §41, §42 |
+| L2 reutilizada, LRU e inclusión | programa 6 | *Cache path* | su traza, más arriba | §43 |
+| Fallos de página y caché del enunciado | programa 3 | FIFO y LRU | su tabla, más arriba | §30 |
+| C/C++ | hoja C++: *Aritmética: a + b - c*, **Compilar y cargar** y RUN | **Variables** | `a = 200`, `b = 100`, `c = 50`, `r = 4` | §40, §44 |
+
+**Cálculo** (con `AB`). Son 19 búsquedas de bytes de instrucción, 1 lectura
+y 2 escrituras: 22 traducciones. Las líneas de código `00h`, `08h` y `10h`
+fallan en L1I y en L2 y entran desde la RAM. `STORE [SUMA]` falla en L1D y
+L2, y sin write-allocate solo escribe la RAM. `LOAD DX, [SUMA]` trae la
+línea `20h` a L2 y L1D, y por eso `STORE [TECLA]` acierta en L1D y en L2.
+Total: L1I 16/3, L1D 1/2, L2 1/5 y la RAM, 4 líneas leídas y 2 bytes
+escritos.
+
+La sección 44 comprueba cada fila del programa 7: el estado a mitad y al
+final, los 22 accesos a la caché, la micro-palabra y el tri-estado en los
+147 pasos, RESET, Power, el paso de C/C++ y que con y sin animación todo
+sale igual. La sección 37 lo ejecuta con RUN.
+
 ---
 
 ## 12. Consola del sistema
@@ -1199,8 +1674,9 @@ powershell -ExecutionPolicy Bypass -File build\Exportar-Doc.ps1
 `SimuladorCPU8bits.xlsm` es un archivo **generado y binario**: se construye
 desde `vba/` y `build/`, y Git no puede combinar dos versiones distintas.
 
-1. **Las ramas `feature/` y `bugfix/` solo llevan fuentes de texto**
-   (`vba/`, `build/`, `docs/`, `imgs/` y los README), nunca el `.xlsm`.
+1. **Las ramas `feature/` y `bugfix/` llevan fuentes y recursos de marca**
+   (`vba/`, `build/`, `docs/`, `assets/branding/` y los README), nunca el `.xlsm`.
+   Los recursos de marca requeridos se versionan; `imgs/` queda local e ignorado.
 2. **Para ver o probar una rama se genera una vista previa fuera del
    repositorio**, que no se versiona:
 
@@ -1223,7 +1699,8 @@ desde `vba/` y `build/`, y Git no puede combinar dos versiones distintas.
 SimuladorCPU8bits.xlsm     El simulador (libro generado; ver la regla de integración)
 README.md · README_EN.md   Esta documentación, en español e inglés
 docs/MANUAL.md             Manual de uso
-imgs/                      Logo del equipo
+assets/branding/           Logos del equipo y UCB con su procedencia
+imgs/                      Imágenes/evidencias locales, ignoradas por Git
 build/
 ├── Layout.ps1             Mapa del sistema: zonas, paneles, vistas y cableado
 ├── Generar-Simulador.ps1  Construye el libro completo
@@ -1245,14 +1722,16 @@ vba/
 ├── ModBus.bas             Bus externo y buffers tri-estado
 ├── ModAcceso.bas          Interfaz de acceso: MMU, caché y RAM
 ├── ModVirtual.bas         Swap, tabla de marcos, MMU y fallos de página
-├── ModCache.bas           Cachés L1I, L1D y L2 y sus paneles
+├── ModCache.bas           Cachés L1I, L1D y L2, sus paneles y sus recorridos
 ├── ModMemoria.bas         RAM en 8 marcos: matriz, formatos e inspector
 ├── ModES.bas              Teclado y LCD
 ├── ModEnsamblador.bas     Ensamblador de dos pasadas
+├── ModCSubset.bas         Subconjunto didáctico de C/C++ (hoja C++)
 ├── ModCatalogo.bas        Catálogo de programas del disco
 ├── ModConsola.bas         Consola del sistema
 ├── ModEditor.bas          Colores del editor
 ├── ModAnimacion.bas       Buses, dato viajero y velocidad
+├── ModRecorrido.bas       Recorrido de la tecla de IN hasta el swap
 ├── ModVista.bas           Vistas del mapa y seguimiento de la acción
 ├── ModInterfaz.bas        Botones, hoja Teoria y API de pruebas
 ├── ModUtil.bas            Formatos y textos
@@ -1338,7 +1817,7 @@ y Belén (`belenmejia07`).
 
 - **Nombre:** se escribe siempre así, con tilde en «sí»; dentro de una frase
   va entre comillas latinas.
-- **Logo:** [`imgs/logo.jpeg`](imgs/logo.jpeg), un chip con una matriz de
+- **Logo:** [`assets/branding/team-logo.jpeg`](assets/branding/team-logo.jpeg), un chip con una matriz de
   8 × 8 bits, una marca de verificación en verde y el cursor de memoria en
   ámbar. Se usa entero y sobre su propio fondo oscuro, sin recortarlo,
   deformarlo ni cambiarle los colores, con un margen libre de al menos el

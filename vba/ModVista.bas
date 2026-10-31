@@ -79,7 +79,6 @@ End Function
 Public Sub VistaSeguirRuta(ByVal id As String)
     Dim rt As Worksheet, sh As Worksheet, f As Variant, n As Long, k As Long
     Dim x As Double, y As Double, x0 As Double, y0 As Double, x1 As Double, y1 As Double
-    Dim vr As Range
     On Error GoTo fin
     If Not VistaSiguiendo() Then Exit Sub
     Set sh = Sim()
@@ -99,13 +98,30 @@ Public Sub VistaSeguirRuta(ByVal id As String)
         If y < y0 Then y0 = y
         If y > y1 Then y1 = y
     Next k
+    VistaCentrar sh, x0, y0, x1, y1
+fin:
+End Sub
+
+' Lo mismo para unas celdas del mapa: la cola o el swap por donde pasa la
+' tecla que sigue ModRecorrido (T55)
+Public Sub VistaSeguirRango(ByVal r As Range)
+    On Error GoTo fin
+    If Not VistaSiguiendo() Then Exit Sub
+    If Not ActiveSheet Is Sim() Then Exit Sub
+    VistaCentrar Sim(), r.Left, r.Top, r.Left + r.Width, r.Top + r.Height
+fin:
+End Sub
+
+' Desplaza el mapa para centrar el rectangulo (en puntos de la hoja) si no
+' esta ya entero a la vista; el zoom no cambia
+Private Sub VistaCentrar(ByVal sh As Worksheet, ByVal x0 As Double, ByVal y0 As Double, ByVal x1 As Double, ByVal y1 As Double)
+    Dim vr As Range
     With ActiveWindow
         Set vr = .Panes(.Panes.Count).VisibleRange
         If x0 >= vr.Left And x1 <= vr.Left + vr.Width And y0 >= vr.Top And y1 <= vr.Top + vr.Height Then Exit Sub
         .ScrollColumn = ColumnaEn(sh, (x0 + x1) / 2 - vr.Width / 2, .SplitColumn + 1)
         .ScrollRow = FilaEn(sh, (y0 + y1) / 2 - vr.Height / 2, .SplitRow + 1)
     End With
-fin:
 End Sub
 
 ' Columna de la hoja que contiene la coordenada x, sin bajar de la primera

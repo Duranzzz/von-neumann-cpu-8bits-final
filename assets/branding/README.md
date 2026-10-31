@@ -1,0 +1,19 @@
+# Identidad del equipo y de la universidad / Brand assets
+
+Estos son los únicos recursos gráficos necesarios para construir el libro y mostrar la identidad del proyecto. Las capturas de trabajo permanecen locales en `imgs/`, ignorado por Git. No mover la galería de evidencias a esta carpeta.
+
+| Archivo / File | Procedencia y uso / Source and use |
+|---|---|
+| `team-logo.jpeg` | Logo original del equipo «En mi compu sí le daba», copiado sin modificar de `imgs/logo.jpeg`. Lo usan la cabecera del libro y la comprobación de paleta. / Original team logo, unchanged; used by the workbook header and palette check. |
+| `ucb-60-blue.png` | [Original oficial UCB, 60 aniversario 2026](https://www.ucb.edu.bo/wp-content/uploads/2026/01/Logo-UCB-60-Azul-Horizontal.png), descargado el 2026-10-29; 4167 × 1292, transparente. Usar sobre fondo claro. / Official UCB anniversary logo; use on light backgrounds. |
+| `ucb-white.png` | [Original oficial UCB blanco](https://www.ucb.edu.bo/wp-content/uploads/2019/11/catolica_blanco.png), descargado el 2026-10-29; 239 × 101, transparente. Usar sobre fondo oscuro sin ampliación excesiva. / Official white UCB logo; use on dark backgrounds without excessive enlargement. |
+
+Fuente institucional / Institutional source: [Universidad Católica Boliviana «San Pablo»](https://www.ucb.edu.bo/). [Manual oficial de marca](https://www.ucb.edu.bo/wp-content/uploads/2020/08/Manual-de-Marca-UCB.pdf).
+
+Conservar los colores, las proporciones y los márgenes originales. No recortar ni redibujar los logos institucionales. El logo del equipo mantiene sus reglas de README §12. / Preserve original colors, aspect ratios and clear space; do not crop or redraw institutional logos. See README §12 for team-logo rules.
+
+## Identidad de los archivos / File identity (SHA-256)
+
+- `team-logo.jpeg`: `128741e0ed6329a20cff3883e5a93802629d860497e9b2c5e4e28b5b75652bef`
+- `ucb-60-blue.png`: `bc132ed8a9787e37aaf37599b0ebaf40a943966f8616d98f802ef82f7828479e`
+- `ucb-white.png`: `59fece5c5a7a1d7751e4b2fb981f0b6b5a4e402fd75e429288085ab9d02df954`

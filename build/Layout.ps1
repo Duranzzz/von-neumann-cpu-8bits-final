@@ -68,7 +68,7 @@ $Global:PAL = @{
 #   de banda libre (más del 10 % de su ancho).
 $Global:Cabecera = @{
     alto = 93                      # múltiplo de 0,75 pt: Excel redondea la altura de fila
-    logo = @{ n = 'IMG_LOGO'; x = 10; y = 9; lado = 74; archivo = 'imgs\logo.jpeg' }
+    logo = @{ n = 'IMG_LOGO'; x = 10; y = 9; lado = 74; archivo = 'assets\branding\team-logo.jpeg' }
     textos = @(
         @{ n = 'LBL_EQUIPO';      x = 100; y = 12; w = 460; h = 32; t = 'En mi compu sí le daba'; size = 20; bold = $true; color = $PAL.EQ_CREMA }
         @{ n = 'LBL_INTEGRANTES'; x = 100; y = 46; w = 460; h = 18; t = 'Leonardo Durán · Luna Gallego · Belén Mejía'; size = 10.5; bold = $false; color = $PAL.EQ_GRIS }
@@ -92,6 +92,7 @@ $Global:Zonas = @(
     @{ n = 'ZONA_RAM';   x = 660;  y = 740; w = 840;  h = 560;  fill = $PAL.RAM_FILL;   line = $PAL.MEM_LINE;   titulo = 'Main memory (RAM)'; tc = '8C4526' }
     @{ n = 'ZONA_CACHE'; x = 1530; y = 740; w = 480;  h = 560;  fill = $PAL.CACHE_FILL; line = $PAL.CACHE_LINE; titulo = 'Cache hierarchy'; tc = '7F6000' }
     @{ n = 'ZONA_ES';    x = 2040; y = 740; w = 930;  h = 700;  fill = $PAL.IO_FILL;    line = $PAL.IO_LINE;    titulo = 'Input / Output'; tc = '3F6B2A'; tx = 2120 }   # T51: 7 filas más para el teclado en pantalla
+    @{ n = 'ZONA_RASTRO'; x = 0;   y = 1100; w = 630; h = 320;  fill = $PAL.TRAZA_FILL; line = $PAL.TRAZA_LINE; titulo = 'Byte path · keyboard → CPU → RAM → swap'; tc = '1F3864' }   # T55: bajo el disco, fuera de las vistas Disco y Memoria
 )
 
 # --- unidades dentro de la CPU (formas con relleno, encima de la zona) ---
@@ -161,12 +162,14 @@ $Global:PanelesCeldas = @(
     @{ n = 'CELDAS_L1I';       col = 52; fila = 39; cols = 14; filas = 4 }    # caché L1I (T24): título, cabecera, 1 línea y último acceso
     @{ n = 'CELDAS_L1D';       col = 52; fila = 44; cols = 14; filas = 4 }    # caché L1D (T24): lo mismo
     @{ n = 'CELDAS_L2';        col = 52; fila = 49; cols = 14; filas = 10 }   # caché L2 (T24): título, cabecera, 4 líneas, último acceso, RAM y leyenda
+    @{ n = 'CELDAS_CACHE_RUTA'; col = 52; fila = 59; cols = 14; filas = 6 }   # recorridos de la caché (T56): título, 4 últimos sucesos y detalle del último acceso
     @{ n = 'CELDAS_EJEMPLO';   col = 2;  fila = 2;  cols = 18; filas = 1 }    # programa elegido del catálogo (EJEMPLO_SEL) y Load
     @{ n = 'CELDAS_CATALOGO';  col = 2;  fila = 4;  cols = 18; filas = 12 }   # catálogo (T28): título, cabecera, 7 programas, Open/Verify/Load, Save as y resultado
     @{ n = 'CELDAS_SWAP';      col = 2;  fila = 17; cols = 18; filas = 34 }   # swap (T16): título, cabecera y 16 páginas × 2 filas
     @{ n = 'CELDAS_TABLA';     col = 23; fila = 2;  cols = 12; filas = 19 }   # tabla de marcos (T18): título, cabecera, 16 entradas y nota
     @{ n = 'CELDAS_MMU';       col = 23; fila = 22; cols = 12; filas = 6 }    # MMU (T19): título y cuenta, cabecera, VA/VPN/offset/PFN/PA en hex y binario, cálculo y aviso
     @{ n = 'CELDAS_POLITICA';  col = 23; fila = 28; cols = 9;  filas = 1 }    # fallos de página (T20): política FIFO/LRU, expulsiones y write-back
+    @{ n = 'CELDAS_RASTRO';    col = 2;  fila = 56; cols = 18; filas = 14 }   # recorrido de un byte (T55): título, cabecera, 8 etapas, quién lo tiene, RAM frente a swap, ahora y nota
 )
 function Global:RectCeldas($p) {
     return @{ x = $p.col * $Global:GRID_X; y = $p.fila * $Global:GRID_Y; w = $p.cols * $Global:GRID_X; h = $p.filas * $Global:GRID_Y }

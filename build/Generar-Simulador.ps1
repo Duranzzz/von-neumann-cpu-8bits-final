@@ -160,35 +160,9 @@ $Ejemplos = [ordered]@{
         'NUM2:   DB 42'
         'MAYOR:  DB 0'
     )
-    '4. Cuenta regresiva (bucle con JNZ)' = @(
-        '; Cuenta de 5 a 0 en CUENTA'
-        '        MOV AX, 5'
-        'bucle:  STORE [CUENTA], AX'
-        '        DEC AX         ; ZF=1 en 0'
-        '        JNZ bucle'
-        '        STORE [CUENTA], AX  ; el 0 final'
-        '        HLT'
-        ''
-        '        ORG 80h'
-        'CUENTA: DB 0'
-    )
-    '5. Fibonacci hasta desbordar 8 bits (CF)' = @(
-        '; ULTIMO = mayor Fibonacci de 8 bits'
-        '        MOV AX, 0          ; a = 0'
-        '        MOV BX, 1          ; b = 1'
-        'bucle:  STORE [ULTIMO], BX'
-        '        STORE [TMP], BX ; tmp = b'
-        '        ADD AX, BX     ; CF=1 si >255'
-        '        JC fin'
-        '        MOV BX, AX     ; b = a+b'
-        '        LOAD AX, [TMP] ; a = b previo'
-        '        JMP bucle'
-        'fin:    HLT'
-        ''
-        '        ORG 80h'
-        'ULTIMO: DB 0'
-        'TMP:    DB 0'
-    )
+    # T57: los ejemplos 4 (cuenta regresiva, DEC + JNZ) y 5 (Fibonacci, ADD
+    # + JC) salieron del catálogo: los programas 1 y 2 hacen lo mismo. Su
+    # código sigue en v2.1.0 y en el historial
     # programas 1 y 2 del catálogo (enunciado 3.2, T29); los resultados
     # esperados van en sus comentarios
     'Programa 1 · A x B con CX y DX (desborde)' = @(
@@ -278,6 +252,143 @@ $Ejemplos = [ordered]@{
         '        ORG 100h'
         'P8:     DB 77h'
     )
+    # presión del swap (T54): las 16 páginas del swap usadas, con 7 marcos;
+    # la traza esperada, calculada a mano, está en el README (programa 4)
+    'Programa 4 · Presión del swap (16 páginas)' = @(
+        '; Escribe un byte en cada página 2-15 (el código ocupa'
+        '; la 0 y la 1): 16 páginas para solo 7 marcos.'
+        '; La página k recibe k·11h (2 -> 22h ... 15 -> FFh).'
+        '; Las sucias que salen vuelven al swap (write-back);'
+        '; 12-15 siguen en RAM hasta RESET. Esperado tras LOAD:'
+        '; FIFO: 20 fallos, 13 expulsiones, 10 write-back'
+        '; LRU:  18 fallos, 11 expulsiones, 10 write-back'
+        '; BX = 22h (la página 2 vuelve del swap), CX = 88h'
+        '        MOV AX, 22h'
+        '        STORE [040h], AX  ; página 2'
+        '        MOV AX, 33h'
+        '        STORE [060h], AX  ; página 3'
+        '        MOV AX, 44h'
+        '        STORE [080h], AX  ; página 4'
+        '        MOV AX, 55h'
+        '        STORE [0A0h], AX  ; página 5'
+        '        MOV AX, 66h'
+        '        STORE [0C0h], AX  ; página 6'
+        '        MOV AX, 77h'
+        '        STORE [0E0h], AX  ; página 7: los 7 marcos llenos'
+        '        MOV AX, 88h'
+        '        STORE [100h], AX  ; página 8: hay que sustituir'
+        '        MOV AX, 99h'
+        '        STORE [120h], AX  ; página 9'
+        '        MOV AX, 0AAh'
+        '        STORE [140h], AX  ; página 10'
+        '        MOV AX, 0BBh'
+        '        STORE [160h], AX  ; página 11'
+        '        MOV AX, 0CCh'
+        '        STORE [180h], AX  ; página 12'
+        '        MOV AX, 0DDh'
+        '        STORE [1A0h], AX  ; página 13'
+        '        MOV AX, 0EEh'
+        '        STORE [1C0h], AX  ; página 14'
+        '        MOV AX, 0FFh'
+        '        STORE [1E0h], AX  ; página 15: la última del swap'
+        '        LOAD BX, [040h]   ; página 2 otra vez: vuelve del swap'
+        '        LOAD CX, [100h]   ; página 8 otra vez'
+        '        HLT'
+    )
+    # recorrido de una tecla hasta el swap (T55): la presión de T54 con un
+    # byte que entra por IN; la traza esperada, calculada a mano, está en el
+    # README (programa 5)
+    'Programa 5 · Del teclado al swap (write-back)' = @(
+        '; Tras LOAD teclea una tecla y pulsa RUN: IN la saca de'
+        '; la cola (E0h-E7h) y STORE la deja en la página 2.'
+        '; Cambia la RAM, no el swap: la página queda sucia'
+        '; (D = 1). Con los 7 marcos llenos la página sale y su'
+        '; write-back lleva la tecla al swap; LOAD CX la trae.'
+        '; Esperado tras LOAD (README, programa 5):'
+        '; FIFO: 10 fallos, 3 expulsiones, 2 write-back'
+        '; LRU:   9 fallos, 2 expulsiones, 2 write-back'
+        '; AX = CX = la tecla, BX = 33h, swap 040h = la tecla'
+        'espera: IN AX, [KBD]   ; 00h si la cola está vacía'
+        '        CMP AX, 0'
+        '        JZ espera      ; vacía: seguir esperando'
+        '        STORE [040h], AX  ; página 2: la tecla, solo en RAM'
+        '        MOV BX, 33h'
+        '        STORE [060h], BX  ; página 3'
+        '        STORE [080h], BX  ; página 4'
+        '        STORE [0A0h], BX  ; página 5'
+        '        STORE [0C0h], BX  ; página 6'
+        '        STORE [0E0h], BX  ; página 7: los 7 marcos llenos'
+        '        STORE [100h], BX  ; página 8: hay que sustituir'
+        '        LOAD CX, [040h]   ; página 2: vuelve del swap'
+        '        HLT'
+    )
+    # recorridos reales de la caché (T56): una traza finita con los casos
+    # alcanzables con L1I/L1D de 1 línea y L2 de 4; la secuencia esperada,
+    # razonada a mano, está en el README (programa 6)
+    'Programa 6 · Recorridos de la caché (L1/L2/RAM)' = @(
+        '; Dos vueltas por A, B y C y después dos líneas nuevas'
+        '; de código. Se ven el llenado desde la RAM, aciertos'
+        '; en L1, la L2 reutilizada (L1 MISS, L2 HIT), el'
+        '; write-through, la escritura sin write-allocate, la'
+        '; expulsión LRU de L2 y la inclusión: la búsqueda de'
+        '; 018h saca la línea de C de L2 y también de L1D.'
+        '; Esperado tras LOAD (README, programa 6):'
+        '; L1I 31/6, L1D 4/8, L2 8/8, RAM 7 líneas y 5 bytes'
+        '; AX = BX = DX = 33h, CX = 2, B = D = 33h'
+        'vuelta: LOAD AX, [A]   ; RAM -> L2 -> L1D; luego L2 HIT'
+        '        LOAD BX, [B]   ; misma línea: L1D HIT'
+        '        STORE [B], AX  ; write-through: L1D, L2 y RAM'
+        '        LOAD DX, [C]   ; otra línea: L1D pasa a C'
+        '        STORE [B], DX  ; L1D MISS, L2 HIT: L2 y RAM'
+        '        INC CX'
+        '        CMP CX, 2'
+        '        JNZ vuelta     ; 2a vuelta: L1 MISS, L2 HIT'
+        '        STORE [D], DX  ; L2 MISS: solo la RAM'
+        '        JMP fin        ; salta a otra línea de código'
+        '        ORG 018h'
+        'fin:    LOAD AX, [C]   ; 018h saca a C de L2 y de L1D'
+        '        HLT'
+        ''
+        '        ORG 040h       ; página 2'
+        'A:      DB 11h'
+        'B:      DB 22h'
+        '        ORG 048h'
+        'C:      DB 33h'
+        '        ORG 050h'
+        'D:      DB 0'
+    )
+    # demostración de todos los componentes (T57): una pasada corta por el
+    # teclado, el LCD, la ALU y sus flags, la MMU, las cachés y el swap; la
+    # guía, la matriz de cobertura y lo esperado, calculado a mano, están en
+    # el README (programa 7)
+    'Programa 7 · Demostración de todos los componentes' = @(
+        '; Tras LOAD teclea dos teclas (por ejemplo AB) y pulsa'
+        '; RUN. IN las lee de la cola y OUT las repite en el LCD;'
+        '; la ALU suma (flags SF y OF, luego ZF y CF). STORE y'
+        '; LOAD pasan por la MMU (fallo de página) y las cachés;'
+        '; la 2a tecla queda en la RAM (página sucia, Byte trace).'
+        '; Tras HLT, RESET la devuelve al swap (write-back).'
+        '; Esperado con AB (README, programa 7): AX = 41h,'
+        '; BX = 42h, CX = 83h, DX = 0, ZF = CF = 1, LCD AB;'
+        '; L1I 16/3, L1D 1/2, L2 1/5; T = 22, 2 fallos'
+        'espera: IN AX, [KBD]   ; 00h si la cola está vacía'
+        '        CMP AX, 0'
+        '        JZ espera      ; vacía: seguir esperando'
+        '        OUT [LCD], AX  ; eco de la 1a tecla'
+        '        IN BX, [KBD]   ; la 2a tecla (la sigue el Byte trace)'
+        '        OUT [LCD], BX'
+        '        MOV CX, AX'
+        '        ADD CX, BX     ; 41h + 42h = 83h: SF = 1, OF = 1'
+        '        STORE [SUMA], CX  ; página 2: fallo; solo RAM'
+        '        LOAD DX, [SUMA]   ; RAM -> L2 -> L1D'
+        '        STORE [TECLA], BX ; L1D HIT: write-through'
+        '        ADD DX, 7Dh    ; 83h + 7Dh = 00h: ZF = 1, CF = 1'
+        '        HLT'
+        ''
+        '        ORG 040h       ; página 2'
+        'SUMA:   DB 0'
+        'TECLA:  DB 0'
+    )
 }
 
 # =====================================================================
@@ -292,7 +403,7 @@ try {
     while ($wb.Worksheets.Count -gt 1) { $wb.Worksheets.Item($wb.Worksheets.Count).Delete() }
     $ws = $wb.Worksheets.Item(1)
     $ws.Name = 'Simulador'
-    foreach ($n in @('Log', 'Teoria', '_CPU', '_RAM', '_Swap', '_Micro', '_Rutas', '_Aristas', '_Ejemplos', '_ES', '_Cache', '_Consola')) {
+    foreach ($n in @('Log', 'Teoria', 'C++ (subconjunto)', '_CPU', '_RAM', '_Swap', '_Micro', '_Rutas', '_Aristas', '_Ejemplos', '_ES', '_Cache', '_Consola', '_EjemplosC')) {
         $nueva = $wb.Worksheets.Add([System.Reflection.Missing]::Value, $wb.Worksheets.Item($wb.Worksheets.Count))
         $nueva.Name = $n
     }
@@ -711,6 +822,24 @@ try {
     $r.Value2 = 'HIT green · MISS red · «-» level not used · V valid · Tag = PA \ 8 · LRU 1 = most recent, 4 = next victim · a line travels RAM → L2 → L1 (8 B) · write-through, no write-allocate · I/O frame E0h–FFh not cached'
     $r.Font.Size = 7.5; $r.Font.Italic = $true; $r.Font.Color = (Hex2Rgb '595959')
 
+    # --- recorridos de la caché (T56), bajo L2: los cuatro últimos sucesos
+    #     (accesos e invalidaciones, el más reciente arriba: CACHE_RUTA) y el
+    #     detalle del último acceso (CACHE_RUTA_DETALLE). ModCache los pinta ---
+    $p = $pc['CELDAS_CACHE_RUTA']; $c0 = $p.col; $f0 = $p.fila
+    $r = RangoMapa $c0 $f0 ($c0 + 13) $f0; $r.Merge(); $r.Value2 = 'Cache path · each access as it really happened (newest first)'
+    $r.Font.Size = 9.5; $r.Font.Bold = $true; $r.Font.Color = (Hex2Rgb '7F6000'); $r.ShrinkToFit = $true
+    $bb = $r.Borders.Item(9); $bb.LineStyle = 1; $bb.Weight = -4138; $bb.Color = (Hex2Rgb '7F6000')
+    for ($k = 1; $k -le 4; $k++) {
+        $m = RangoMapa $c0 ($f0 + $k) ($c0 + 13) ($f0 + $k); $m.Merge()
+        $m.Font.Name = 'Consolas'; $m.Font.Size = 8; $m.ShrinkToFit = $true
+        $m.Interior.Color = (Hex2Rgb 'FFFFFF'); $m.Borders.Item(9).LineStyle = 1; $m.Borders.Item(9).Color = (Hex2Rgb 'E6C35C')
+        if ($k -gt 1) { $m.Font.Color = (Hex2Rgb '595959') } else { $m.Font.Bold = $true }
+    }
+    [void]$wb.Names.Add('CACHE_RUTA', "='Simulador'!" + (RangoMapa $c0 ($f0 + 1) ($c0 + 13) ($f0 + 4)).Address(), $false)
+    $r = RangoMapa $c0 ($f0 + 5) ($c0 + 13) ($f0 + 5); $r.Merge()
+    $r.Font.Size = 8; $r.Font.Italic = $true; $r.Font.Color = (Hex2Rgb '7F6000'); $r.ShrinkToFit = $true
+    [void]$wb.Names.Add('CACHE_RUTA_DETALLE', "='Simulador'!" + $r.Cells(1, 1).Address(), $false)
+
     # --- área de swap, en el disco: 16 páginas × 32 B, dos filas por página ---
     #   columna c0 = dirección virtual de la fila, c0+1..c0+16 = bytes,
     #   c0+17 = página y marco de RAM (dos celdas combinadas por página).
@@ -823,6 +952,48 @@ try {
     $r.Font.Size = 8; $r.Font.Color = (Hex2Rgb '595959'); $r.ShrinkToFit = $true
     [void]$wb.Names.Add('MMU_REEMPLAZOS', "='Simulador'!" + $r.Cells(1, 1).Address(), $false)
 
+    # --- recorrido de un byte (T55), bajo el disco: la tecla que lee IN,
+    #     etapa por etapa, hasta el swap. Columnas: 0 # | 1-7 etapa | 8-13
+    #     dónde | 14-15 byte | 16-17 estado (RASTRO_ETAPAS, 8 filas); debajo,
+    #     quién lo tiene, RAM frente a swap y el último paso. ModRecorrido
+    #     pinta los valores ---
+    $p = $pc['CELDAS_RASTRO']; $c0 = $p.col; $f0 = $p.fila
+    $r = RangoMapa $c0 $f0 ($c0 + 11) $f0; $r.Merge(); $r.Value2 = 'Byte trace · the key read by IN'
+    $r.Font.Bold = $true; $r.Font.Size = 10.5; $r.Font.Color = (Hex2Rgb '1F3864')
+    $r = RangoMapa ($c0 + 12) $f0 ($c0 + 17) $f0; $r.Merge()
+    $r.Font.Name = 'Consolas'; $r.Font.Bold = $true; $r.HorizontalAlignment = -4108
+    $r.Interior.Color = (Hex2Rgb 'FFFFFF'); $r.Borders.LineStyle = 1; $r.Borders.Color = (Hex2Rgb 'B8C4D9')
+    [void]$wb.Names.Add('RASTRO_BYTE', "='Simulador'!" + $r.Cells(1, 1).Address(), $false)
+    $bb = (RangoMapa $c0 $f0 ($c0 + 17) $f0).Borders.Item(9); $bb.LineStyle = 1; $bb.Weight = 2; $bb.Color = (Hex2Rgb '1F3864')
+    $columnasRastro = @(@(0, 0, '#'), @(1, 7, 'Stage'), @(8, 13, 'Where'), @(14, 15, 'Byte'), @(16, 17, 'State'))
+    $etapasRastro = @('Keyboard queue (E0h–E7h)', 'IN: En_KBD → data bus → MDR', 'CPU register', 'STORE: MDR → MMU (VA → PA)',
+        'L1D write-through → RAM cell', 'Dirty page (D = 1), swap still old', 'Dirty page evicted → write-back', 'Page-in again → read back')
+    for ($k = 1; $k -le 9; $k++) {
+        foreach ($cc in $columnasRastro) {
+            $m = RangoMapa ($c0 + $cc[0]) ($f0 + $k) ($c0 + $cc[1]) ($f0 + $k)
+            if ($cc[1] -gt $cc[0]) { $m.Merge() }
+            if ($k -eq 1) { $m.Value2 = $cc[2] }
+            elseif ($cc[0] -eq 0) { $m.Value2 = [double]($k - 1) }
+            elseif ($cc[0] -eq 1) { $m.Value2 = $etapasRastro[$k - 2] }
+            if ($cc[0] -ne 1) { $m.HorizontalAlignment = -4108 }
+        }
+    }
+    $h = RangoMapa $c0 ($f0 + 1) ($c0 + 17) ($f0 + 1); $h.Font.Bold = $true; $h.Font.Size = 8.5; $h.Interior.Color = (Hex2Rgb '1F3864'); $h.Font.Color = (Hex2Rgb 'FFFFFF')
+    $g = RangoMapa $c0 ($f0 + 2) ($c0 + 17) ($f0 + 9)
+    $g.Font.Size = 8.5; $g.ShrinkToFit = $true; $g.Interior.Color = (Hex2Rgb 'FFFFFF'); $g.Font.Color = (Hex2Rgb '7F7F7F')
+    $g.Borders.Item(12).LineStyle = 1; $g.Borders.Item(12).Color = (Hex2Rgb 'D9D9D9')
+    (RangoMapa ($c0 + 14) ($f0 + 2) ($c0 + 15) ($f0 + 9)).Font.Name = 'Consolas'
+    [void]$wb.Names.Add('RASTRO_ETAPAS', "='Simulador'!" + $g.Address(), $false)
+    foreach ($fi in @(@(10, 'Held by', 'RASTRO_DUENOS'), @(11, 'RAM / swap', 'RASTRO_COMPARA'), @(12, 'Now', 'RASTRO_AHORA'))) {
+        $r = RangoMapa $c0 ($f0 + $fi[0]) ($c0 + 2) ($f0 + $fi[0]); $r.Merge(); $r.Value2 = $fi[1]; $r.Font.Bold = $true; $r.Font.Size = 8.5
+        $r = RangoMapa ($c0 + 3) ($f0 + $fi[0]) ($c0 + 17) ($f0 + $fi[0]); $r.Merge(); $r.Font.Size = 8.5; $r.ShrinkToFit = $true
+        [void]$wb.Names.Add($fi[2], "='Simulador'!" + $r.Cells(1, 1).Address(), $false)
+    }
+    (Celda ($c0 + 3) ($f0 + 11)).Font.Name = 'Consolas'
+    $r = RangoMapa $c0 ($f0 + 13) ($c0 + 17) ($f0 + 13); $r.Merge()
+    $r.Value2 = 'STORE changes RAM only: the swap keeps the old byte until the dirty page is evicted (or RESET/Power write it back)'
+    $r.Font.Size = 7.5; $r.Font.Italic = $true; $r.Font.Color = (Hex2Rgb '595959'); $r.ShrinkToFit = $true
+
     # --- log de micro-operaciones, junto a la CPU (fórmulas sobre la hoja
     #     Log: lo más reciente arriba) ---
     $p = $pc['CELDAS_LOG']; $c0 = $p.col; $f0 = $p.fila
@@ -869,6 +1040,10 @@ try {
         $sh.TextFrame2.TextRange.Font.Size = 8.5
         $bx += $b[4] + 4
     }
+    # Power (T53), junto al título: verde encendido, gris apagado; el libro
+    # se abre encendido y ModInterfaz (PowerPintar) lo repinta al cambiar
+    $sh = Nuevo-Boton $ws 'BTN_POWER' 240 ($y0 + 6) 86 30 'Power: ON' 'Btn_Power' '548235'
+    $sh.TextFrame2.TextRange.Font.Size = 10
     [void](Nueva-Etiqueta $ws 'LBL_VELOC' 4 ($y0 + 68) 86 16 'Velocidad 10/10' 8.5 $true '1F3864' 1)
     $sb = $ws.Shapes.AddFormControl(8, 92, ($y0 + 70), 110, 14)        # xlScrollBar
     $sb.Name = 'CTL_VELOC'
@@ -1160,7 +1335,7 @@ try {
     $cpu = $wb.Worksheets.Item('_CPU')
     $nombresCpu = @('PC', 'IR_OP', 'IR_ARG', 'MAR', 'MDR', 'AX', 'BX', 'REN1', 'REN2', 'ALU', 'ZF', 'CF', 'SF', 'OF',
         'FASE', 'MICRO', 'NMICRO', 'CICLOS', 'INSTR', 'HALT', 'CORRIENDO', 'PAUSA', 'VELOCIDAD', 'ANIMAR',
-        'SALTO', 'PROG_OK', 'LOG_N', 'PC_INSTR', 'ULT_MEM', 'ULT_MEM_T', 'ULT_PC', 'ULT_LINEA', 'SEL', 'CX', 'DX', 'ELEGIDO')
+        'SALTO', 'PROG_OK', 'LOG_N', 'PC_INSTR', 'ULT_MEM', 'ULT_MEM_T', 'ULT_PC', 'ULT_LINEA', 'SEL', 'CX', 'DX', 'ELEGIDO', 'ENCENDIDO')
     for ($k = 0; $k -lt $nombresCpu.Count; $k++) {
         Set-Valor $cpu.Cells(($k + 1), 1) $nombresCpu[$k]
         Set-Valor $cpu.Cells(($k + 1), 2) ([double]0)
@@ -1409,7 +1584,133 @@ try {
     $te.Columns(1).ColumnWidth = [double]12; $te.Columns(2).ColumnWidth = [double]18; $te.Columns(3).ColumnWidth = [double]7
     $te.Columns(4).ColumnWidth = [double]26; $te.Columns(5).ColumnWidth = [double]16; $te.Columns(6).ColumnWidth = [double]18
 
-    foreach ($n in @('_CPU', '_RAM', '_Swap', '_Micro', '_Rutas', '_Aristas', '_Ejemplos', '_ES', '_Cache', '_Consola')) {
+    # =============================================================
+    #  HOJA C++ (SUBCONJUNTO) (T42): el código C, el ASM que genera el
+    #  traductor de ModCSubset, las variables y lo que admite. No es un
+    #  compilador de C++: el ASM entra por el editor y LOAD, como siempre
+    # =============================================================
+    $EjemplosC = [ordered]@{
+        'Aritmética: a + b - c' = @(
+            '// Suma y resta con valores de 8 bits sin signo'
+            'int main() {'
+            '    int a = 200;'
+            '    int b = 100;'
+            '    int c = 50;'
+            '    int r = a + b - c;   // (200 + 100) mod 256 = 44; 44 - 50 = 250'
+            '    r += 10;             // 260 mod 256 = 4'
+            '    return 0;'
+            '}'
+        )
+        'if / else: el mayor de dos' = @(
+            '// El mayor de dos números con if / else'
+            'int main() {'
+            '    int x = 37;'
+            '    int y = 52;'
+            '    int mayor;'
+            '    if (x > y) {'
+            '        mayor = x;'
+            '    } else {'
+            '        mayor = y;'
+            '    }'
+            '    return 0;'
+            '}'
+        )
+        'while: suma de 1 a n' = @(
+            '// Suma de 1 a n con while'
+            'int main() {'
+            '    int n = 5;'
+            '    int i = 1;'
+            '    int suma = 0;'
+            '    while (i <= n) {'
+            '        suma += i;'
+            '        i++;'
+            '    }'
+            '    return 0;'
+            '}'
+        )
+    }
+    $ejc = $wb.Worksheets.Item('_EjemplosC')
+    Set-Valor $ejc.Range('A1') 'ejemplo'; Set-Valor $ejc.Range('B1') 'linea'; Set-Valor $ejc.Range('D1') 'lista'
+    $fe = 2; $fl2 = 2
+    foreach ($nom in $EjemplosC.Keys) {
+        Set-Valor $ejc.Cells($fl2, 4) $nom; $fl2++
+        foreach ($linea in $EjemplosC[$nom]) {
+            Set-Valor $ejc.Cells($fe, 1) $nom
+            Set-Valor $ejc.Cells($fe, 2) ("'" + $linea)
+            $fe++
+        }
+    }
+    $c8 = $wb.Worksheets.Item('C++ (subconjunto)')
+    $c8.Cells.Font.Name = 'Segoe UI'; $c8.Cells.Font.Size = 10
+    foreach ($a in @(@('A', 22), @('B', 300), @('C', 8), @('D', 34), @('E', 270), @('F', 8), @('G', 70), @('H', 56), @('I', 40), @('J', 10), @('K', 520))) { Set-AnchoPts $c8 $a[0] ([double]$a[1]) }
+    $refC8 = "='C++ (subconjunto)'!"
+    Set-Valor $c8.Range('A1') 'Subconjunto didáctico de C/C++ → ISA del simulador (8 bits)'
+    $c8.Range('A1').Font.Size = 15; $c8.Range('A1').Font.Bold = $true; $c8.Range('A1').Font.Color = (Hex2Rgb '1F3864')
+    Set-Valor $c8.Range('A2') 'No es C++ completo: el traductor de este libro (VBA, sin compiladores externos) pasa estas pocas construcciones a ASM real. «Compilar y cargar» copia ese ASM al editor del simulador y LOAD lo carga, como cualquier programa.'
+    $c8.Range('A2').Font.Size = 9.5; $c8.Range('A2').Font.Color = (Hex2Rgb '595959')
+    $c8.Rows(4).RowHeight = [double]22; $c8.Rows(5).RowHeight = [double]22; $c8.Rows(6).RowHeight = [double]30
+    Set-Valor $c8.Range('A4') 'Ejemplo'
+    $c8.Range('A4').Font.Bold = $true
+    [void]$wb.Names.Add('CPP_EJEMPLO', $refC8 + $c8.Range('B4').Address(), $false)
+    [void]$wb.Names.Add('CPP_EJEMPLOS_LISTA', "=OFFSET('_EjemplosC'!`$D`$2,0,0,COUNTA('_EjemplosC'!`$D:`$D)-1,1)", $false)
+    $selC8 = $c8.Range('B4'); $selC8.Interior.Color = (Hex2Rgb 'FFF2CC')
+    $selC8.Validation.Delete(); $selC8.Validation.Add(3, 1, 1, '=CPP_EJEMPLOS_LISTA')
+    Set-Valor $selC8 ([string]@($EjemplosC.Keys)[0])
+    $botonesC8 = @(
+        @('BTN_CPP_ABRIR', 'Abrir', 'Btn_CppAbrir', '1F3864', $c8.Range('D4'), 90),
+        @('BTN_CPP_COMPILAR', 'Compilar', 'Btn_CppCompilar', '2E75B6', $c8.Range('B5'), 90),
+        @('BTN_CPP_CARGAR', 'Compilar y cargar', 'Btn_CppCargar', '548235', $c8.Range('B5'), 130),
+        @('BTN_CPP_VARIABLES', 'Variables', 'Btn_CppVariables', '44546A', $c8.Range('G5'), 90)
+    )
+    $xC8 = 0
+    foreach ($b in $botonesC8) {
+        $x = [double]$b[4].Left + 2
+        if ($b[0] -eq 'BTN_CPP_CARGAR') { $x = $xC8 }
+        $sh = Nuevo-Boton $c8 $b[0] $x ([double]$b[4].Top + 2) $b[5] 18 $b[1] $b[2] $b[3]
+        $sh.TextFrame2.TextRange.Font.Size = 9
+        $xC8 = $x + $b[5] + 6
+    }
+    $msjC8 = $c8.Range('B6:I6'); $msjC8.Merge(); $msjC8.WrapText = $true; $msjC8.VerticalAlignment = -4108
+    [void]$wb.Names.Add('CPP_MENSAJE', $refC8 + $c8.Range('B6').Address(), $false)
+    $encC8 = @(@('A8', '#'), @('B8', 'Código C/C++ (una sentencia por línea)'), @('D8', 'Línea'), @('E8', 'ASM generado (va al editor del simulador)'),
+               @('G8', 'Variable'), @('H8', 'Dirección'), @('I8', 'Valor'), @('K8', 'Qué admite este subconjunto (no es C++ completo)'))
+    foreach ($e in $encC8) {
+        Set-Valor $c8.Range($e[0]) $e[1]
+        $c8.Range($e[0]).Font.Bold = $true; $c8.Range($e[0]).Font.Color = (Hex2Rgb 'FFFFFF'); $c8.Range($e[0]).Interior.Color = (Hex2Rgb '1F3864')
+    }
+    for ($k = 1; $k -le 40; $k++) { Set-Valor $c8.Cells(8 + $k, 1) ([double]$k) }
+    $c8.Range('A9:A48').Font.Color = (Hex2Rgb '7F7F7F'); $c8.Range('A9:A48').HorizontalAlignment = -4152
+    foreach ($r in @('B9:B48', 'D9:D48', 'E9:E48', 'G9:I40')) {
+        $bd = $c8.Range($r).Borders; $bd.LineStyle = 1; $bd.Weight = 2; $bd.Color = (Hex2Rgb 'D3DAE6')
+    }
+    $c8.Range('B9:B48').Font.Name = 'Consolas'; $c8.Range('E9:E48').Font.Name = 'Consolas'; $c8.Range('E9:E48').Font.Size = 9
+    $c8.Range('D9:E48').Interior.Color = (Hex2Rgb 'F3F5F9'); $c8.Range('D9:D48').HorizontalAlignment = -4108
+    [void]$wb.Names.Add('CPP_FUENTE', $refC8 + $c8.Range('B9:B48').Address(), $false)
+    [void]$wb.Names.Add('CPP_ASMLINEA', $refC8 + $c8.Range('D9:D48').Address(), $false)
+    [void]$wb.Names.Add('CPP_ASM', $refC8 + $c8.Range('E9:E48').Address(), $false)
+    [void]$wb.Names.Add('CPP_VARS', $refC8 + $c8.Range('G9:I40').Address(), $false)
+    $admiteC8 = @(
+        'Tipos: int, char, unsigned char y uint8_t; todos son de 8 bits sin signo (0–255).',
+        'Declaración: int x;  o  int x = expr;  una por línea y fuera de if y while. Se inicializa al ejecutarse (sin valor, a 0).',
+        'Asignación: x = expr;   x += expr;   x -= expr;   x++;   x--;   ++x;   --x;',
+        'Expresión: valores unidos con + y −. Un valor es una variable o un número 0–255 (decimal o 0x..). Sin *, /, paréntesis ni negativos.',
+        'Condición: a == b,  a != b,  a < b,  a > b,  a <= b,  a >= b. Compara sin signo; una sola comparación por condición.',
+        'if (cond) { … } else { … }   y   while (cond) { … }, con la { en la misma línea; else va tras la } del if.',
+        'int main() { … } es opcional; return 0; termina el programa (HLT). Comentarios con //.',
+        'Aritmética módulo 256: 255 + 1 = 0 y 0 − 1 = 255 (CF lo marca, pero el programa no lo consulta).',
+        'Traducción: AX acumula y BX lleva el segundo operando; CX y DX no se usan. Las variables viven en 100h, 101h… (página 8), hasta 32.',
+        'Cada condición es un CMP y un salto sin signo: == JNZ · != JZ · < JNC · >= JC; > y <= comparan al revés (CMP b, a).',
+        'Límite: el ASM generado tiene que caber en las 40 líneas del editor del simulador (unas 15 a 20 sentencias).',
+        'No admite: for, do, switch, break, funciones, punteros, arrays, *, /, %, &&, ||, textos ni entrada/salida (cin, cout, printf).',
+        '',
+        'Cómo se usa: Abrir un ejemplo (o escribir el código) → Compilar → Compilar y cargar → en Simulador, RUN o STEP → aquí, Variables.'
+    )
+    for ($k = 0; $k -lt $admiteC8.Count; $k++) { Set-Valor $c8.Cells(9 + $k, 11) $admiteC8[$k] }
+    $c8.Range("K9:K$(8 + $admiteC8.Count)").WrapText = $true
+    $c8.Tab.Color = (Hex2Rgb '548235')
+    $c8.Activate(); $xl.ActiveWindow.DisplayGridlines = $false
+
+    foreach ($n in @('_CPU', '_RAM', '_Swap', '_Micro', '_Rutas', '_Aristas', '_Ejemplos', '_ES', '_Cache', '_Consola', '_EjemplosC')) {
         $wb.Worksheets.Item($n).Visible = 2      # xlSheetVeryHidden
     }
     $ws.Tab.Color = (Hex2Rgb '1F3864'); $te.Tab.Color = (Hex2Rgb '2D6A4A')
@@ -1447,6 +1748,8 @@ try {
     Write-Host "Inicializacion: $res"
     [void]$xl.Run('ConsolaReiniciar')     # consola del sistema vacía con su saludo (T44)
     [void]$xl.Run('TecladoRotular')       # teclado en pantalla: rótulos y Caps encendida (T51)
+    [void]$xl.Run('CppAbrir', [string]@($EjemplosC.Keys)[0])   # hoja C++: el primer ejemplo, traducido (T42)
+    [void]$xl.Run('CppCompilar')
     $wb.Save()
     $wb.Close($false)
     Write-Host "OK -> $Salida"
