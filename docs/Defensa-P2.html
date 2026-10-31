@@ -75,6 +75,7 @@ ol.pasos > li::before { content: counter(paso); font-family: var(--f-titulo); fo
 .tabla td { padding: 14px 18px 14px 0; border-bottom: 1px solid var(--linea); vertical-align: top; }
 .tabla td.n, .tabla th.n { text-align: right; font-variant-numeric: tabular-nums; }
 .tabla tr.dif td { background: #FCEFD6; }
+.tabla.densa td { padding: 9px 18px 9px 0; }
 .tabla.compacta { font-size: 21px; line-height: 1.25; }
 .tabla.compacta th { padding-bottom: 8px; }
 .tabla.compacta td { padding: 4px 14px 4px 0; }
@@ -273,7 +274,7 @@ pre.cod .c { color: var(--gris); }
       <li><p>En el catálogo, elegir <b>Programa 1 · A x B con CX y DX</b> y pulsar <b>Load</b></p></li>
       <li><p>Vista <b>CPU</b></p></li>
       <li><p><b>STEP</b> cinco veces: F1 a F5 en el panel <i>Control word</i></p></li>
-      <li><p>Desmarcar <i>Animar datos</i>, velocidad 10 y <b>RUN</b>: unos 2 min 50 s</p></li>
+      <li><p>Desmarcar <i>Animar datos</i>, velocidad 10 y <b>RUN</b>: unos 2 min 47 s</p></li>
     </ol>
     <div class="panel">
       <h3>Mientras corre, en el mapa</h3>
@@ -434,7 +435,7 @@ fin:    STORE [PROD], DX
       <li><p>Vista <b>Disco</b>: catálogo, swap, tabla de marcos y MMU</p></li>
       <li><p><i>Policy</i> en <b>FIFO</b>, después de Load y antes de RUN</p></li>
       <li><p>Marcar <i>Animar datos</i> y <b>STEP</b> dos veces: la búsqueda F2 falla en la página 0</p></li>
-      <li><p>Desmarcar <i>Animar datos</i> y <b>RUN</b>: unos 1 min 19 s</p></li>
+      <li><p>Desmarcar <i>Animar datos</i> y <b>RUN</b>: unos 1 min 6 s</p></li>
     </ol>
     <div class="panel">
       <h3>Qué recorre</h3>
@@ -519,7 +520,7 @@ fin:    STORE [PROD], DX
     </div>
   </div>
   <div class="panel" style="margin-top:50px">
-    <p>Segunda ejecución: <b>Load</b> otra vez, <i>Policy</i> en <b>LRU</b> y <b>RUN</b> (unos 1 min 19 s).</p>
+    <p>Segunda ejecución: <b>Load</b> otra vez, <i>Policy</i> en <b>LRU</b> y <b>RUN</b> (unos 1 min 6 s).</p>
   </div>
   <div class="nota">Leer en el panel Policy las expulsiones y los write-back, y en el de la MMU los fallos. El único write-back es la página 4, modificada por el STORE. Si vamos tarde, no repetir con LRU y contar la segunda fila desde aquí.</div>
 </section>
@@ -596,7 +597,7 @@ fin:    STORE [PROD], DX
       <li><p>En el catálogo, <b>Programa 2 · Eco del teclado</b> y <b>Load</b></p></li>
       <li><p>Vista <b>E/S</b>: teclado, LCD y consola</p></li>
       <li><p>Pulsar <code>ABCDEFGH</code> en el teclado en pantalla (o escribirlo en <i>Type</i>): la cola queda 8 de 8</p></li>
-      <li><p><b>RUN</b>: unos 2 min 12 s</p></li>
+      <li><p><b>RUN</b>: unos 1 min 54 s</p></li>
     </ol>
     <pre class="cod">        LOAD CX, [CANT]
 espera: IN AX, [KBD]   <span class="c">; 00h si está vacía</span>
@@ -648,21 +649,23 @@ espera: IN AX, [KBD]   <span class="c">; 00h si está vacía</span>
   <h2>Cómo sabemos que funciona</h2>
   <div class="rejilla dos-a">
     <div>
-      <p><code>Verificar.ps1</code> genera el libro desde las fuentes y lo prueba en 37 secciones: <b>491 comprobaciones correctas y 0 fallidas</b> en la ejecución del 26 de octubre de 2026 (29 minutos).</p>
+      <p><code>Verificar.ps1</code> genera el libro desde las fuentes y lo prueba en 43 secciones: <b>554 comprobaciones correctas y 0 fallidas</b> en la ejecución del 30 de octubre de 2026 (39 minutos).</p>
       <p class="bajo" style="margin-top:24px">Los programas 1, 2 y 3 se cargan desde el catálogo y se comparan con estos mismos resultados, sin ninguna infracción de las reglas de los buses.</p>
       
       <p class="bajo" style="margin-top:24px">Tiempos de RUN medidos ese día con un Excel que dibuja el mapa, como en la demo.</p>
     </div>
-    <table class="tabla">
+    <table class="tabla densa">
       <tr><th>RUN sin animación</th><th class="n">micro-op.</th><th class="n">tiempo</th></tr>
-      <tr><td>Ejemplo 1</td><td class="n">470</td><td class="n">1 min 43 s</td></tr>
-      <tr><td>Ejemplo 2</td><td class="n">59</td><td class="n">14 s</td></tr>
-      <tr><td>Ejemplo 3</td><td class="n">73</td><td class="n">16 s</td></tr>
-      <tr><td>Ejemplo 4</td><td class="n">219</td><td class="n">50 s</td></tr>
-      <tr><td>Ejemplo 5</td><td class="n">1129</td><td class="n">4 min 26 s</td></tr>
-      <tr><td>Programa 1</td><td class="n">799</td><td class="n">2 min 50 s</td></tr>
-      <tr><td>Programa 2</td><td class="n">581</td><td class="n">2 min 12 s</td></tr>
-      <tr><td>Programa 3</td><td class="n">290</td><td class="n">1 min 19 s</td></tr>
+      <tr><td>Ejemplo 1</td><td class="n">470</td><td class="n">1 min 45 s</td></tr>
+      <tr><td>Ejemplo 2</td><td class="n">59</td><td class="n">15 s</td></tr>
+      <tr><td>Ejemplo 3</td><td class="n">73</td><td class="n">17 s</td></tr>
+      <tr><td>Programa 1</td><td class="n">799</td><td class="n">2 min 47 s</td></tr>
+      <tr><td>Programa 2</td><td class="n">581</td><td class="n">1 min 54 s</td></tr>
+      <tr><td>Programa 3</td><td class="n">290</td><td class="n">1 min 6 s</td></tr>
+      <tr><td>Programa 4</td><td class="n">413</td><td class="n">1 min 34 s</td></tr>
+      <tr><td>Programa 5</td><td class="n">170</td><td class="n">39 s</td></tr>
+      <tr><td>Programa 6</td><td class="n">264</td><td class="n">58 s</td></tr>
+      <tr><td>Programa 7</td><td class="n">147</td><td class="n">29 s</td></tr>
     </table>
   </div>
   <div class="nota">La documentación está en español e inglés: README, manual de uso y el documento del proyecto en docs/. La batería abre un Excel nuevo y minimizado por tramos: con uno solo, este equipo se quedaba sin memoria. Minimizado, RUN va unas tres veces más rápido porque apenas dibuja; por eso la tabla usa los tiempos de un Excel que dibuja.</div>
