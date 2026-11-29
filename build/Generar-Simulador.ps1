@@ -1061,9 +1061,11 @@ try {
     $kpi = Nueva-Etiqueta $ws 'LBL_CONTADOR' 4 ($y0 + 90) 322 17 'Instrucciones: 0    Ciclos T: 0' 10 $true '1F3864' 1
     $kpi.Fill.Visible = -1; $kpi.Fill.ForeColor.RGB = (Hex2Rgb 'E3EAF6'); $kpi.TextFrame2.MarginLeft = 6; $kpi.TextFrame2.VerticalAnchor = 3
     # vistas del mapa (ModVista) y seguimiento de la acción
+    # (#145: con Demo son seis; un poco más estrechos para que «Seguir la
+    # acción» siga cabiendo en la fila)
     $bx = 4
-    foreach ($v in $Vistas) {
-        $ancho = 14 + 6 * $v.t.Length
+    foreach ($v in @($Vistas) + @($VistaDemo)) {
+        $ancho = 10 + 5.5 * $v.t.Length
         $sh = Nuevo-Boton $ws ('BTN_' + $v.n) $bx ($y0 + 110) $ancho 16 $v.t $v.macro '44546A'
         $sh.TextFrame2.TextRange.Font.Size = 8
         $bx += $ancho + 4
@@ -1086,6 +1088,11 @@ try {
     foreach ($p in $Paneles) {
         [void](Nueva-Caja $ws $p.n (PX $p.x) (PY $p.y) (PL $p.w) (PL $p.h) $p.fill $p.line 1)
         if ($p.titulo) { [void](Nueva-Etiqueta $ws ("TIT_" + $p.n) (PX $p.x) (PY ($p.y - 17)) 240 14 $p.titulo (10.5 * $FS) $true $p.tc 1) }
+    }
+    # --- mandos de la vista Demo (#145), sobre la Unidad de Control ---
+    foreach ($b in $VistaDemo.botones) {
+        $sh = Nuevo-Boton $ws $b.n (PX $b.x) (PY $VistaDemo.botonesY) (PL $b.w) (PL $VistaDemo.botonesH) $b.t $b.macro $b.color
+        $sh.TextFrame2.TextRange.Font.Size = 8
     }
 
     # --- regiones reservadas: recuadro discontinuo con su bloque y su tarea ---
@@ -1736,6 +1743,10 @@ try {
         $rv = RangoMapa $v.c0 $v.f0 $v.c1 $v.f1
         if ($v.hojaEntera) { $rv = $ws.Range($ws.Cells(1, 1), $rv.Cells($rv.Rows.Count, $rv.Columns.Count)) }
         [void]$wb.Names.Add($v.n, "='Simulador'!" + $rv.Address(), $false)
+    }
+    # los dos paneles de la vista Demo (#145)
+    foreach ($v in @($VistaDemo.izquierda, $VistaDemo.derecha)) {
+        [void]$wb.Names.Add($v.n, "='Simulador'!" + (RangoMapa $v.c0 $v.f0 $v.c1 $v.f1).Address(), $false)
     }
     [void]$wb.Names.Add('IMPRESION', "='Simulador'!" + $ws.Range($ws.Cells(1, 1), $ws.Cells($FILN, $COLN)).Address(), $false)
 

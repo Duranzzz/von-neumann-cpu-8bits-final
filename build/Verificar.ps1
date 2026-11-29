@@ -2982,6 +2982,63 @@ try {
     $docsEF14 = @(& powershell -NoProfile -ExecutionPolicy Bypass -File "$RaizProyecto\build\Comprobar-Docs.ps1" 2>&1)
     Comprobar 'EF-14 · Comprobar-Docs.ps1' ("salida {0} | {1}" -f $LASTEXITCODE, ($docsEF14 | Where-Object { "$_" -like 'RESUMEN*' })) 'salida 0 | RESUMEN: * correctas, 0 fallos'
 
+    Seccion "50. Vista Demo: palabra de control y log (#145)"
+    # La vista Demo divide la ventana en dos paneles que comparten las filas:
+    # VISTA_DEMO_UC (la Unidad de Control: reloj, Sequencer, palabra de
+    # control y los botones STEP, STEP INSTR y Vista CPU) y VISTA_DEMO_LOG
+    # (las 18 últimas líneas del log). El zoom de lectura, con el área útil
+    # de 1360×768 de T49 (1004 × 446 pt): los dos anchos juntos lo limitan.
+    # Luego, la vista con la ventana de esta instancia, STEP a STEP desde el
+    # botón de la vista y «Seguir la acción», que en la Demo no mueve nada
+    $ucEF145 = $ws.Range('VISTA_DEMO_UC'); $logEF145 = $ws.Range('VISTA_DEMO_LOG')
+    function ZoomEF145([double]$ancho, [double]$alto) { [Math]::Floor([Math]::Max([double]25, [Math]::Min([double]400, [Math]::Min(100 * 0.97 * $ancho / ([double]$ucEF145.Width + [double]$logEF145.Width), 100 * 0.97 * $alto / [double]$ucEF145.Height)))) }
+    # (Application.Intersect no se deja llamar por COM con dos argumentos)
+    function CeldaEnEF145($c, $r) { return ($c.Row -ge $r.Row) -and ($c.Row -lt $r.Row + $r.Rows.Count) -and ($c.Column -ge $r.Column) -and ($c.Column -lt $r.Column + $r.Columns.Count) }
+    function DentroEF145($sh, $r) { return (CeldaEnEF145 $sh.TopLeftCell $r) -and (CeldaEnEF145 $sh.BottomRightCell $r) }
+    $zoomEF145 = ZoomEF145 1004 446
+    Comprobar 'EF-145 · paneles y zoom en 1360×768' ("UC {0:N0} x {1:N0} pt | log {2:N0} pt | zoom {3} % | palabra de control {4:N1} pt | log {5:N1} pt" -f $ucEF145.Width, $ucEF145.Height, $logEF145.Width, $zoomEF145, ($ws.Shapes.Item('CW_HEX').TextFrame2.TextRange.Font.Size * $zoomEF145 / 100), ($logEF145.Cells(3, 1).Font.Size * $zoomEF145 / 100)) 'UC 384 x 331 pt | log 408 pt | zoom 122 % | palabra de control 7.9 pt | log 10.4 pt'
+    $enUcEF145 = @('CAJA_RELOJ', 'VAL_RELOJ', 'CAJA_SEC', 'PANEL_CW', 'CW_HEX', 'CW_VERT', 'CW_En_PC', 'CW_Ld_LCD', 'BTN_DEMO_STEP', 'BTN_DEMO_INSTR', 'BTN_DEMO_CPU' | Where-Object { DentroEF145 $ws.Shapes.Item($_) $ucEF145 }).Count
+    # las 18 líneas del log del mapa (fórmulas sobre la columna S de la hoja
+    # Log), en las filas 3 a 20 del panel y a todo su ancho (17 columnas)
+    $logEnEF145 = '{0} líneas | {1} columnas' -f @(3..20 | Where-Object { [string]$logEF145.Cells($_, 1).Formula -like '*INDEX(Log!$S:$S*' -and $logEF145.Cells($_, 1).MergeArea.Columns.Count -eq $logEF145.Columns.Count }).Count, $logEF145.Columns.Count
+    $accionesEF145 = ('BTN_DEMO_STEP', 'BTN_DEMO_INSTR', 'BTN_DEMO_CPU', 'BTN_VISTA_DEMO' | ForEach-Object { ($ws.Shapes.Item($_).OnAction -replace '^.*!', '').Trim("'") }) -join ' '
+    Comprobar 'EF-145 · qué muestra cada panel' ("UC {0} de 11 formas | log {1} | {2}" -f $enUcEF145, $logEnEF145, $accionesEF145) 'UC 11 de 11 formas | log 18 líneas | 17 columnas | Btn_Step Btn_StepInstr Btn_VistaCPU Btn_VistaDemo'
+    [void]$xl.Run('Test_Cargar', '1. Multiplicación por sumas sucesivas')
+    $uwEF145 = [double]$xl.ActiveWindow.UsableWidth; $uhEF145 = [double]$xl.ActiveWindow.UsableHeight
+    [void]$xl.Run('Btn_VistaDemo')
+    $demoEF145 = "dividida si | zoom {0} | fila {1} | paneles 2 | columna {2} | columna {3}" -f (ZoomEF145 $uwEF145 $uhEF145), $ucEF145.Row, $ucEF145.Column, $logEF145.Column
+    Comprobar 'EF-145 · Btn_VistaDemo' ([string]$xl.Run('Test_VistaVentana')) $demoEF145
+    # STEP con la macro del botón de la vista: el reloj («T n»), la línea de
+    # arriba del log («[000n]»), la última fila de la hoja Log y la palabra
+    # de control (CW_HEX frente a la columna T) son del mismo micropaso
+    $lgEF145 = $wb.Worksheets.Item('Log')
+    $pasoEF145 = ($ws.Shapes.Item('BTN_DEMO_STEP').OnAction -replace '^.*!', '').Trim("'")
+    $igualesEF145 = 0; $ultimoEF145 = ''
+    for ($k = 1; $k -le 12; $k++) {
+        [void]$xl.Run($pasoEF145)
+        $relojK = [string]$ws.Shapes.Item('VAL_RELOJ').TextFrame2.TextRange.Text
+        $cwK = [string]$ws.Shapes.Item('CW_HEX').TextFrame2.TextRange.Text
+        $arribaK = [string]$logEF145.Cells(3, 1).Text
+        $nK = [int]$lgEF145.Cells($lgEF145.Rows.Count, 1).End(-4162).Value2
+        $hexK = [string]$lgEF145.Cells($nK + 1, 20).Text
+        if ($relojK -eq "T $k" -and $nK -eq $k -and $arribaK.StartsWith(('[{0:0000}]' -f $k)) -and $cwK.StartsWith("H $hexK ")) { $igualesEF145++ }
+        $ultimoEF145 = "{0} | {1} | {2}" -f $relojK, ($arribaK.Substring(0, [Math]::Min(26, $arribaK.Length)).TrimEnd() -replace '[\[\]]', ''), ($cwK -split ' ')[1]
+    }
+    Comprobar 'EF-145 · STEP: reloj, log y palabra de control a la par' ("{0} de 12 | {1} | paneles quietos {2}" -f $igualesEF145, $ultimoEF145, ([string]$xl.Run('Test_VistaVentana') -eq $demoEF145)) '12 de 12 | T 12 | 0012 EXECUTE E1  MOV no | 0x00000000 | paneles quietos True'
+    # con «Seguir la acción» encendido (el valor del control se fija con la
+    # ventana restaurada, T36), STEP INSTR no desplaza los paneles
+    $xl.WindowState = -4143; $ws.Shapes.Item('CTL_SEGUIR').ControlFormat.Value = 1; $xl.WindowState = -4140
+    [void]$xl.Run(($ws.Shapes.Item('BTN_DEMO_INSTR').OnAction -replace '^.*!', '').Trim("'"))
+    $trasInstrEF145 = [string]$xl.Run('Test_VistaVentana')
+    $xl.WindowState = -4143; $ws.Shapes.Item('CTL_SEGUIR').ControlFormat.Value = -4146; $xl.WindowState = -4140
+    Comprobar 'EF-145 · Seguir la acción no mueve la Demo' ("{0} | {1}" -f ($trasInstrEF145 -eq $demoEF145), [string]$ws.Shapes.Item('VAL_RELOJ').TextFrame2.TextRange.Text) 'True | T *'
+    # Vista CPU (el botón de la Demo) quita la división y encuadra la CPU
+    $cpuEF145 = $ws.Range('VISTA_CPU')
+    [void]$xl.Run(($ws.Shapes.Item('BTN_DEMO_CPU').OnAction -replace '^.*!', '').Trim("'"))
+    $zCpuEF145 = [Math]::Floor([Math]::Max([double]25, [Math]::Min([double]400, [Math]::Min(100 * 0.97 * $uwEF145 / [double]$cpuEF145.Width, 100 * 0.97 * $uhEF145 / [double]$cpuEF145.Height))))
+    Comprobar 'EF-145 · Vista CPU vuelve a una sola vista' ([string]$xl.Run('Test_VistaVentana')) ("dividida no | zoom {0} | fila {1} | paneles 1 | columna {2}" -f $zCpuEF145, $cpuEF145.Row, $cpuEF145.Column)
+    $xl.ActiveWindow.Zoom = 50; $xl.ActiveWindow.ScrollRow = 1; $xl.ActiveWindow.ScrollColumn = 1
+
 
     if ($Guardar) {
         [void]$xl.Run('Test_Cargar', '1. Multiplicación por sumas sucesivas')

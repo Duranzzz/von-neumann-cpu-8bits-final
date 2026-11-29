@@ -77,10 +77,10 @@ The **Simulador** sheet is a large, flat map with no frozen panes.
 
 ## 3. Navigating and reading
 
-The **Todo** (all), **CPU**, **Memoria** (memory), **Disco** (disk) and
-**E/S** (I/O) buttons, under the controls, set the zoom and scroll to each
-zone. The zoom is computed from the size of the Excel window, so it changes
-from one computer to another.
+The **Todo** (all), **CPU**, **Memoria** (memory), **Disco** (disk), **E/S**
+(I/O) and **Demo** buttons, under the controls, set the zoom and scroll to
+each zone. The zoom is computed from the size of the Excel window, so it
+changes from one computer to another.
 
 | View | What it frames | Observed zoom* |
 |---|---|:---:|
@@ -89,10 +89,36 @@ from one computer to another.
 | **Memoria** | **Only the RAM matrix**, to read its bytes | 130 % |
 | **Disco** | Catalog, swap, frame table and MMU | 51 % |
 | **E/S** | Keyboard, LCD, console and on-screen keyboard | 65 % |
+| **Demo** | **The Control Unit and the log, side by side**, to follow each STEP | 121 % |
 
 \* On a 1360×768 monitor with Excel maximized and the ribbon shown. Other
-screens give other zooms: the Memoria view brings the matrix as close as it
-fits (up to Excel's 400 %) and the other views stay below 100 %.
+screens give other zooms: the Memoria and Demo views bring their content as
+close as it fits (up to Excel's 400 %) and the other views stay below 100 %.
+
+### Recommended view for the demonstration: Demo
+
+To explain the instruction cycle with **STEP**, use the **Demo** view. It
+splits the window into two panes that share the rows:
+
+- **On the left, the Control Unit:** the clock (*Clock*, `T n`), the
+  *Sequencer* with the phase, the *Decoder*, the IR, the PC and the **Control
+  word** panel with its 32 signals and the word in hexadecimal, binary and
+  vertical form.
+- **On the right, the log:** its last 18 lines, with the most recent one on
+  top and highlighted.
+- **Above the Control Unit:** the **STEP**, **STEP INSTR** and **Vista CPU**
+  (CPU view) buttons. They are the usual controls, so you do not need to
+  leave the view.
+
+On 1360×768, with Excel maximized and the ribbon shown, it opened at
+**121 %**. At that zoom the hexadecimal word reads at about 8 pt, the signals
+at about 7 pt and the log at about 10 pt, with no scrolling and no sheet
+change. On each STEP, the clock (`T 5`), the top log line (`[0005] FETCH F5
+…`) and the lit signals belong to the same micro-step.
+
+To show the **registers and buses**, press **Vista CPU** (above the Control
+Unit or among the controls): it removes the split and frames the whole CPU
+again. *Seguir la acción* does not move the panes of the Demo view.
 
 - In the **Memoria** view, at that 130 %, hexadecimal and decimal read at
   about 12 pt. **Binary** and **mnemonic** use two lines inside each cell and
@@ -104,7 +130,8 @@ fits (up to Excel's 400 %) and the other views stay below 100 %.
   itself to the route that lights up, without changing the zoom. It starts
   unticked.
 - To read a small panel, Excel's own zoom also works (Ctrl + mouse wheel):
-  the sheet has no frozen panes.
+  the sheet has no frozen panes. The Demo view splits the window, and any
+  other view makes it whole again.
 
 ---
 
@@ -795,9 +822,10 @@ repeat. Compare with the table in section 6.
 
 1. **Before:** unblock the file, open it, enable content and maximize Excel.
    Press **Todo** to orient the audience.
-2. **Instruction cycle:** load example 2 and advance a couple of
-   instructions with **STEP** in the **CPU** view: phases, control word,
-   buses and tri-state buffers.
+2. **Instruction cycle:** load example 2, press the **Demo** view and
+   advance a couple of instructions with **STEP**: clock, phase, control
+   word and log on the same micro-step. Then press **Vista CPU** to show the
+   registers, buses and tri-state buffers.
 3. **Virtual memory:** load program 3 with *Animar datos* and show the first
    fault with STEP; then untick *Animar datos*, choose the policy and press
    RUN. Compare FIFO and LRU with the table in section 6.
