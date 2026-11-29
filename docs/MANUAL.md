@@ -514,6 +514,10 @@ una pausa invalida su línea, y el panel lo anota.
   constante 1) y el chip **Operation** (`ADD`, `SUB`, `INC`…).
 - **Bus externo:** la etiqueta de cada carril (`VA 080h`, `PA 20h`,
   `Read 07h`, `MEM_R=1 …`).
+- **Líneas del bus de control** (sobre el carril de control): `RD`, `WR`,
+  `IOR`, `IOW`, `CLK` y `RST`, en **morado** con `1` cuando están activas.
+  `CLK` cambia en cada micro-operación y `RST` se enciende durante RESET y
+  Power (con *Animar datos* se deja ver un instante).
 - **Log de micro-operaciones** (zona de la traza): las últimas 18
   micro-operaciones, la más reciente arriba. La hoja **Log** guarda todas,
   con los registros, los flags y la micro-palabra (columnas T, U y V).

@@ -44,6 +44,7 @@ $hojas += Rect 'LISTA' $ListaMicro.x $ListaTitulo.y $ListaMicro.w (($ListaMicro.
 $hojas += Rect 'NARRA' $PanelNarracion.x $PanelNarracion.y $PanelNarracion.w $PanelNarracion.h
 foreach ($e in $Etiquetas) { $hojas += Rect $e.n $e.x $e.y $e.w $e.h }
 foreach ($e in $BusExterno.etiquetas) { $hojas += Rect $e.n $e.x $e.y $e.w $e.h }
+foreach ($ln in $BusExterno.lineas) { $hojas += Rect $ln.n $ln.x $BusExterno.lineaGeo.y $BusExterno.lineaGeo.w $BusExterno.lineaGeo.h }
 foreach ($tb in $Triestado) { $hojas += Rect $tb.n $tb.x $tb.y $(if ($tb.w) { $tb.w } else { $TriGeo.w }) $TriGeo.h }
 $hojas += Rect $TriNota.n $TriNota.x $TriNota.y $TriNota.w $TriNota.h
 $hojas += Rect $PanelControl.n $PanelControl.x $PanelControl.y $PanelControl.w $PanelControl.h

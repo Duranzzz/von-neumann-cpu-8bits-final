@@ -220,7 +220,7 @@ flowchart TB
         VA["Dirección virtual · 9 bits"]
         PA["Direcciones · física o puerto"]
         DAT["Datos · lectura y escritura"]
-        CTL["Control · MEM_R MEM_W IO_R IO_W CLK"]
+        CTL["Control · MEM_R MEM_W IO_R IO_W CLK RST"]
     end
     MAR --> VA --> MMU["MMU<br/>tabla de marcos"]
     MMU --> PA
@@ -273,11 +273,27 @@ E/S:
 | Dirección virtual | `BUSX_VA` | MAR → MMU (9 bits) | `VA 080h` |
 | Direcciones | `BUSX_DIR` | sale de la MMU: dirección física, o el puerto en `IN`/`OUT` | `PA 80h`, `Port 00h` |
 | Datos | `BUSX_DATR`, `BUSX_DATW` | lectura hacia la CPU, escritura desde ella | `Read 07h`, `Write 0Fh` |
-| Control | `BUSX_CTL` | `MEM_R`, `MEM_W`, `IO_R`, `IO_W` y `CLK` | `MEM_R=1  MEM_W=0  IO_R=0  IO_W=0` |
+| Control | `BUSX_CTL` | `MEM_R`, `MEM_W`, `IO_R`, `IO_W`, `CLK` y `RST` | `MEM_R=1  MEM_W=0  IO_R=0  IO_W=0` |
 
 Solo `MEMREAD` (F2, D3 y el E2 de `LOAD`), `MEMWRITE` (el S1 de `STORE`),
 `IN` y `OUT` abren un ciclo de bus externo; las demás micro-operaciones lo
 dejan libre (carril discontinuo y etiqueta en gris).
+
+**Líneas del bus de control.** Sobre el carril de control, junto a su
+etiqueta, cada línea tiene su indicador: en morado y con `1` cuando está
+activa, en gris y con `0` en reposo.
+
+| Indicador | Línea | Se activa |
+|---|---|---|
+| `RD` | `MEM_R` (Read) | En un ciclo de lectura de memoria: F2, D3 y el E2 de `LOAD`. |
+| `WR` | `MEM_W` (Write) | En un ciclo de escritura de memoria: el S1 de `STORE`. |
+| `IOR` · `IOW` | `IO_R` · `IO_W` (Enable I/O) | En `IN` y en `OUT`: habilitan el teclado o el LCD en lugar de la memoria. |
+| `CLK` | Clock | Cambia de nivel en cada micro-operación (es la paridad del contador T): un pulso por paso; en reposo, en HLT o apagado se queda quieto. |
+| `RST` | Reset | Mientras dura un RESET o un encendido o apagado (*Power*); al terminar se suelta. |
+
+Como mucho una de `RD`, `WR`, `IOR` e `IOW` está activa en cada pulso
+(reglas de los buses). `CLK` y `RST` no son bits de la micro-palabra: las
+generan el reloj y la lógica de reinicio, no el Sequencer.
 
 ### Buffers tri-estado
 

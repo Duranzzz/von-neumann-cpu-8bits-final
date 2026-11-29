@@ -67,6 +67,9 @@
 #   45. Dato viajero         la polilínea de cada ruta sobre sus cables, con
 #                            las columnas generadas y un 25 % más anchas, y
 #                            aristas vacías o mal formadas (EF-10)
+#   46. Bus de control       un indicador por línea: RD, WR, IOR e IOW con el
+#                            ciclo de bus, CLK en cada micro-operación y RST
+#                            con RESET y Power (EF-11)
 #  -RecargarVba   reemplaza antes el código VBA con el de ..\vba\
 #  -Guardar       al final deja el ejemplo 1 cargado y guarda el libro
 #  -Exhaustiva    en la sección 6 ejecuta los 256 bytes en los dos estados
@@ -2708,6 +2711,60 @@ try {
     $vueltaEF10 = DesvioEF10
     Comprobar 'EF-10 · anchos restaurados' ("Viajar <= 1,5 pt: {0}" -f ($vueltaEF10.max -le 1.5)) 'Viajar <= 1,5 pt: True'
     Write-Host ("  INFO  columnas F..{0}; {1} rutas y {2} puntos; desvío máximo generado {3:N2} pt; tras ensanchar: guardados {4:N1} pt ({5}), Viajar {6:N2} pt ({7}), respaldo {8:N2} pt ({9}); {10} cables, vértices frente al marco {11:N2} pt" -f $ultColEF10, $genEF10.n, $genEF10.puntos, $genEF10.max, $anchoGuardEF10.max, $anchoGuardEF10.peor, $anchoEF10b.max, $anchoEF10b.peor, $anchoRespEF10.max, $anchoRespEF10.peor, $marcosEF10.n, $marcosEF10.max)
+
+    Seccion "46. Líneas del bus de control (EF-11)"
+    # Un indicador por línea sobre el carril de control (CTL_*): RD, WR, IOR e
+    # IOW repiten la línea del ciclo de bus (BusLinea); CLK es el nivel del
+    # reloj, la paridad de los ciclos T, y RST se activa durante RESET y
+    # Power. Test_BusLineas lee las formas, su texto («RD 1») y + si el
+    # relleno está encendido, y añade cuántas veces se activó RST.
+    function LineasEF11 { [string]$xl.Run('Test_BusLineas') }
+    function RstEF11 { [int](((LineasEF11) -split 'RST ')[-1]) }
+    function SinCuentaEF11 { (LineasEF11) -replace ' \|\| RST \d+$', '' }
+    [void]$xl.Run('Test_Cargar', '1. Multiplicación por sumas sucesivas')
+    Comprobar 'EF-11 · en reposo tras LOAD' (LineasEF11) 'RD 0 | WR 0 | IOR 0 | IOW 0 | CLK 0 | RST 0 || RST *'
+    # micro-operación a micro-operación, un programa con las cuatro líneas: las
+    # búsquedas leen la memoria (RD), STORE escribe (WR), OUT (IOW) e IN (IOR)
+    [void]$xl.Run('Test_Programa', 'MOV AX, 41h|STORE [80h], AX|OUT [LCD], AX|IN BX, [KBD]|HLT', 0)
+    [void]$xl.Run('TecladoEscribir', 'Z')
+    $mapaEF11 = @{ 'MEM_R' = 'RD'; 'MEM_W' = 'WR'; 'IO_R' = 'IOR'; 'IO_W' = 'IOW' }
+    $pasosEF11 = 0; $igualesEF11 = 0; $maxEF11 = 0; $vistasEF11 = @{}; $alternaEF11 = $true; $clkPrevEF11 = $null
+    for ($k = 0; $k -lt 400; $k++) {
+        $r = [string]$xl.Run('Test_Correr', 1)
+        if ($r -notmatch ' micro=1 ') { break }
+        $pasosEF11++
+        $l = LineasEF11
+        $lit = @('RD', 'WR', 'IOR', 'IOW' | Where-Object { $l -match ("(^|\| ){0} 1\+" -f $_) })
+        $linea = [string]$xl.Run('BusLinea')
+        $esperada = if ($linea) { $mapaEF11[$linea] } else { '' }
+        if (($lit.Count -eq 0 -and -not $esperada) -or ($lit.Count -eq 1 -and $lit[0] -eq $esperada)) { $igualesEF11++ }
+        if ($lit.Count -gt $maxEF11) { $maxEF11 = $lit.Count }
+        foreach ($x in $lit) { $vistasEF11[$x] = $true }
+        $clk = if ($l -match 'CLK 1\+') { 1 } elseif ($l -match 'CLK 0') { 0 } else { -1 }
+        if ($null -ne $clkPrevEF11 -and $clk -eq $clkPrevEF11) { $alternaEF11 = $false }
+        $clkPrevEF11 = $clk
+        if ($r -like 'HALT*') { break }
+    }
+    Comprobar 'EF-11 · una línea por ciclo, la del bus' ("{0} pasos | coinciden con BusLinea {1} | a la vez como mucho {2}" -f $pasosEF11, ($igualesEF11 -eq $pasosEF11), $maxEF11) '* pasos | coinciden con BusLinea True | a la vez como mucho 1'
+    Comprobar 'EF-11 · RD, WR, IOR e IOW aparecen' ((@('RD', 'WR', 'IOR', 'IOW') | Where-Object { $vistasEF11[$_] }) -join ' ') 'RD WR IOR IOW'
+    Comprobar 'EF-11 · CLK cambia en cada micro-operación' ("alterna {0}" -f $alternaEF11) 'alterna True'
+    $quietoEF11 = LineasEF11
+    [void]$xl.Run('RelojMostrar'); [void]$xl.Run('Test_Correr', 1)
+    Comprobar 'EF-11 · CLK quieto sin micro-operaciones (HLT)' ("{0}" -f ((LineasEF11) -eq $quietoEF11)) 'True'
+    $rstEF11 = RstEF11
+    [void]$xl.Run('Btn_Reset')
+    Comprobar 'EF-11 · RESET: RST se activa y se suelta' ("{0} | pulsos +{1}" -f (SinCuentaEF11), ((RstEF11) - $rstEF11)) 'RD 0 | WR 0 | IOR 0 | IOW 0 | CLK 0 | RST 0 | pulsos +1'
+    [void]$xl.Run('BusResetLinea', $true); $conRstEF11 = SinCuentaEF11
+    [void]$xl.Run('BusResetLinea', $false)
+    Comprobar 'EF-11 · RST encendida y apagada' ("{0} -> {1}" -f $conRstEF11.Split('|')[-1].Trim(), (SinCuentaEF11).Split('|')[-1].Trim()) 'RST 1+ -> RST 0'
+    $rstEF11 = RstEF11
+    [void]$xl.Run('Btn_Power')
+    $apagadoEF11 = SinCuentaEF11
+    [void]$xl.Run('Btn_Step')
+    $trasStepEF11 = SinCuentaEF11
+    [void]$xl.Run('Btn_Power')
+    Comprobar 'EF-11 · Power: RST al apagar y al encender' ("{0} | quieto apagado {1} | pulsos +{2} | {3}" -f $apagadoEF11, ($apagadoEF11 -eq $trasStepEF11), ((RstEF11) - $rstEF11), (SinCuentaEF11)) 'RD 0 | WR 0 | IOR 0 | IOW 0 | CLK 0 | RST 0 | quieto apagado True | pulsos +2 | RD 0 | WR 0 | IOR 0 | IOW 0 | CLK 0 | RST 0'
+
 
     if ($Guardar) {
         [void]$xl.Run('Test_Cargar', '1. Multiplicación por sumas sucesivas')

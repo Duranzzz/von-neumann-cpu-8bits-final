@@ -222,7 +222,7 @@ flowchart TB
         VA["Virtual address · 9 bits"]
         PA["Address · physical or port"]
         DAT["Data · read and write"]
-        CTL["Control · MEM_R MEM_W IO_R IO_W CLK"]
+        CTL["Control · MEM_R MEM_W IO_R IO_W CLK RST"]
     end
     MAR --> VA --> MMU["MMU<br/>frame table"]
     MMU --> PA
@@ -275,11 +275,26 @@ caches, the RAM and the I/O:
 | Virtual address | `BUSX_VA` | MAR → MMU (9 bits) | `VA 080h` |
 | Address | `BUSX_DIR` | out of the MMU: physical address, or the port in `IN`/`OUT` | `PA 80h`, `Port 00h` |
 | Data | `BUSX_DATR`, `BUSX_DATW` | reads towards the CPU, writes from it | `Read 07h`, `Write 0Fh` |
-| Control | `BUSX_CTL` | `MEM_R`, `MEM_W`, `IO_R`, `IO_W` and `CLK` | `MEM_R=1  MEM_W=0  IO_R=0  IO_W=0` |
+| Control | `BUSX_CTL` | `MEM_R`, `MEM_W`, `IO_R`, `IO_W`, `CLK` and `RST` | `MEM_R=1  MEM_W=0  IO_R=0  IO_W=0` |
 
 Only `MEMREAD` (F2, D3 and the E2 of `LOAD`), `MEMWRITE` (the S1 of `STORE`),
 `IN` and `OUT` open an external bus cycle; every other micro-operation leaves
 it idle (dashed lane and grey tag).
+
+**Control bus lines.** On the control lane, next to its tag, every line has
+its own indicator: purple with `1` when it is active, grey with `0` at rest.
+
+| Indicator | Line | Active |
+|---|---|---|
+| `RD` | `MEM_R` (Read) | During a memory read cycle: F2, D3 and the E2 of `LOAD`. |
+| `WR` | `MEM_W` (Write) | During a memory write cycle: the S1 of `STORE`. |
+| `IOR` · `IOW` | `IO_R` · `IO_W` (Enable I/O) | During `IN` and `OUT`: they enable the keyboard or the LCD instead of memory. |
+| `CLK` | Clock | Changes level on every micro-operation (it is the parity of the T counter): one pulse per step; at rest, on HLT or powered off it stays still. |
+| `RST` | Reset | While a RESET or a power on or off (*Power*) runs; it is released afterwards. |
+
+At most one of `RD`, `WR`, `IOR` and `IOW` is active on each pulse (bus
+rules). `CLK` and `RST` are not control-word bits: the clock and the reset
+logic generate them, not the Sequencer.
 
 ### Tri-state buffers
 

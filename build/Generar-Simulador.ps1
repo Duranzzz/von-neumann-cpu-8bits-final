@@ -1109,6 +1109,13 @@ try {
         $sh = Nueva-Caja $ws $tg.n (PX $tg.x) (PY $tg.y) (PL $tg.w) (PL $tg.h) 'F2F2F2' $tg.color 0.75 5
         Set-Texto $sh $tg.t (7 * $FS) $true '7F7F7F' 2
     }
+    # líneas del bus de control (EF-11): todas en reposo («RD 0»); ModBus
+    # enciende la de cada ciclo de bus, CLK y RST
+    $lgCtl = $BusExterno.lineaGeo
+    foreach ($ln in $BusExterno.lineas) {
+        $sh = Nueva-Caja $ws $ln.n (PX $ln.x) (PY $lgCtl.y) (PL $lgCtl.w) (PL $lgCtl.h) 'F2F2F2' $PAL.BUS_CTRL 0.75 5
+        Set-Texto $sh ($ln.t + ' 0') (6.5 * $FS) $true '7F7F7F' 2 $false 3 'Consolas'
+    }
     # buffers tri-estado (T13): todos en «Z»; ModBus los pinta en cada micro-operación
     foreach ($tb in $Triestado) {
         $anchoTri = if ($tb.w) { $tb.w } else { $TriGeo.w }
