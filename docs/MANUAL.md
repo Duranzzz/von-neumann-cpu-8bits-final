@@ -574,9 +574,16 @@ marco de E/S (`E0h`–`FFh`) no pasa por ellas. LOAD y RESET las vacían.
   marcos. A la derecha, `M0`…`M7` y la página que guarda cada marco (`P4`) o
   `-`. El **marco 7** (`E0h`–`FFh`, verde claro) es el de E/S: cola de
   teclado, búfer del LCD y reservado.
-- **Colores:** borde azul grueso = celda a la que apunta el PC; amarillo =
-  última celda leída; salmón = última escrita. En negrita, el primer byte de
-  cada instrucción.
+- **Código y datos:** cada byte se tiñe según su origen, que el cargador
+  guarda en el swap: **azul** = opcode (el primer byte de cada instrucción,
+  además en negrita), **azul claro** = operando, **verde** = dato (declarado
+  con `DB`, o un byte distinto de `00h` escrito durante la ejecución, con
+  `STORE` o a mano). Lo libre conserva el tinte de su marco, blanco o gris
+  azulado, y el marco 7, su verde claro. Al traer o expulsar una página, el
+  tinte sigue a la página que guarda el marco. La leyenda está bajo la
+  matriz.
+- **Colores encima del tinte:** borde azul grueso = celda a la que apunta el
+  PC; amarillo = última celda leída; salmón = última escrita.
 - **Inspector de celda** (debajo de la matriz): selecciona una celda y
   muestra su dirección física y la virtual que guarda, y el byte en
   hexadecimal, binario, decimal y como instrucción.
