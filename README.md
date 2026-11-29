@@ -189,6 +189,11 @@ detalle.
 
 ## 4. Arquitectura
 
+La CPU tiene **un solo núcleo** y una arquitectura Von Neumann pura: el
+código y los datos comparten la memoria y los buses. Ejecuta **un programa,
+un proceso y un hilo**: LOAD sustituye al programa cargado y RUN lo ejecuta
+en un único bucle, micro-operación a micro-operación.
+
 ```mermaid
 flowchart TB
     subgraph CPU["CPU"]

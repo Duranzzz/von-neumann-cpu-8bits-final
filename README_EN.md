@@ -191,6 +191,11 @@ explains every control in more detail.
 
 ## 4. Architecture
 
+The CPU has **a single core** and a pure Von Neumann architecture: code and
+data share the memory and the buses. It runs **one program, one process and
+one thread**: LOAD replaces the loaded program and RUN executes it in a
+single loop, one micro-operation at a time.
+
 ```mermaid
 flowchart TB
     subgraph CPU["CPU"]

@@ -10,7 +10,7 @@ Estos son los únicos recursos gráficos necesarios para construir el libro y mo
 
 Fuente institucional / Institutional source: [Universidad Católica Boliviana «San Pablo»](https://www.ucb.edu.bo/). [Manual oficial de marca](https://www.ucb.edu.bo/wp-content/uploads/2020/08/Manual-de-Marca-UCB.pdf).
 
-Conservar los colores, las proporciones y los márgenes originales. No recortar ni redibujar los logos institucionales. El logo del equipo mantiene sus reglas de README §12. / Preserve original colors, aspect ratios and clear space; do not crop or redraw institutional logos. See README §12 for team-logo rules.
+Conservar los colores, las proporciones y los márgenes originales. No recortar ni redibujar los logos institucionales. El logo del equipo mantiene sus reglas de [README §16](../../README.md#16-identidad-del-equipo). / Preserve original colors, aspect ratios and clear space; do not crop or redraw institutional logos. See [README_EN §16](../../README_EN.md#16-team-identity) for team-logo rules.
 
 ## Identidad de los archivos / File identity (SHA-256)
 
