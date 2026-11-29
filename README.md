@@ -222,7 +222,7 @@ flowchart TB
         VA["Dirección virtual · 9 bits"]
         PA["Direcciones · física o puerto"]
         DAT["Datos · lectura y escritura"]
-        CTL["Control · MEM_R MEM_W IO_R IO_W CLK"]
+        CTL["Control · MEM_R MEM_W IO_R IO_W CLK RST"]
     end
     MAR --> VA --> MMU["MMU<br/>tabla de marcos"]
     MMU --> PA
@@ -275,11 +275,27 @@ E/S:
 | Dirección virtual | `BUSX_VA` | MAR → MMU (9 bits) | `VA 080h` |
 | Direcciones | `BUSX_DIR` | sale de la MMU: dirección física, o el puerto en `IN`/`OUT` | `PA 80h`, `Port 00h` |
 | Datos | `BUSX_DATR`, `BUSX_DATW` | lectura hacia la CPU, escritura desde ella | `Read 07h`, `Write 0Fh` |
-| Control | `BUSX_CTL` | `MEM_R`, `MEM_W`, `IO_R`, `IO_W` y `CLK` | `MEM_R=1  MEM_W=0  IO_R=0  IO_W=0` |
+| Control | `BUSX_CTL` | `MEM_R`, `MEM_W`, `IO_R`, `IO_W`, `CLK` y `RST` | `MEM_R=1  MEM_W=0  IO_R=0  IO_W=0` |
 
 Solo `MEMREAD` (F2, D3 y el E2 de `LOAD`), `MEMWRITE` (el S1 de `STORE`),
 `IN` y `OUT` abren un ciclo de bus externo; las demás micro-operaciones lo
 dejan libre (carril discontinuo y etiqueta en gris).
+
+**Líneas del bus de control.** Sobre el carril de control, junto a su
+etiqueta, cada línea tiene su indicador: en morado y con `1` cuando está
+activa, en gris y con `0` en reposo.
+
+| Indicador | Línea | Se activa |
+|---|---|---|
+| `RD` | `MEM_R` (Read) | En un ciclo de lectura de memoria: F2, D3 y el E2 de `LOAD`. |
+| `WR` | `MEM_W` (Write) | En un ciclo de escritura de memoria: el S1 de `STORE`. |
+| `IOR` · `IOW` | `IO_R` · `IO_W` (Enable I/O) | En `IN` y en `OUT`: habilitan el teclado o el LCD en lugar de la memoria. |
+| `CLK` | Clock | Cambia de nivel en cada micro-operación (es la paridad del contador T): un pulso por paso; en reposo, en HLT o apagado se queda quieto. |
+| `RST` | Reset | Mientras dura un RESET o un encendido o apagado (*Power*); al terminar se suelta. |
+
+Como mucho una de `RD`, `WR`, `IOR` e `IOW` está activa en cada pulso
+(reglas de los buses). `CLK` y `RST` no son bits de la micro-palabra: las
+generan el reloj y la lógica de reinicio, no el Sequencer.
 
 ### Buffers tri-estado
 
@@ -1665,11 +1681,28 @@ powershell -ExecutionPolicy Bypass -File build\Exportar-Doc.ps1
   ensamblador, ejemplos, memoria virtual, MMU, fallos de página, cachés,
   buses, micro-palabra, E/S, catálogo, programas 1–3, consola, formatos de
   la matriz y hoja Teoria, entre otras. Si alguna falla, termina con código
-  de salida 1.
+  de salida 1. Con `-Secciones "9,28-30"` corre solo esas secciones; si
+  pides la 8, la 20 o la 25, añade sola la 3, la 19 o la 23, de las que
+  dependen. Al final resume, por sección, las correctas, las fallidas, los
+  segundos y la memoria: la comprometida del sistema, la privada de Excel y
+  la de GPU compartida, que con gráficos integrados también sale de la RAM.
 - `Exportar-Doc.ps1` regenera, desde el libro, la tabla de la ISA y la traza
   del ejemplo 1 en `README.md` y `README_EN.md`, y la especificación de la
   micro-palabra en `README.md`.
 - `Comprobar-Layout.ps1` comprueba la geometría del mapa sin abrir Excel.
+- `Comprobar-Vba.ps1` revisa el VBA sin abrir Excel: solo ASCII,
+  `Option Explicit`, las declaraciones de módulo antes del primer
+  procedimiento y que cada identificador se escriba siempre igual. VBA
+  unifica las mayúsculas en todo el proyecto; si `vba/` escribe un nombre de
+  dos maneras, el libro deja de coincidir con `vba/`.
+
+**Integración continua.** En cada push y cada PR, GitHub Actions
+(`.github/workflows/comprobaciones.yml`) comprueba sin Excel la sintaxis de
+los scripts de `build/`, la geometría del mapa, la paleta y el VBA (en
+Windows), y la documentación cuando exista `build/Comprobar-Docs.ps1` (en
+Linux). La batería con Excel se corre en local, porque los runners de GitHub
+no tienen Office: para una tarea bastan sus secciones, y la batería completa
+queda para el cierre de cada lote o versión.
 
 ### Regla de integración del libro
 
@@ -1703,6 +1736,7 @@ README.md · README_EN.md   Esta documentación, en español e inglés
 docs/MANUAL.md             Manual de uso
 assets/branding/           Logos del equipo y UCB con su procedencia
 imgs/                      Imágenes/evidencias locales, ignoradas por Git
+.github/workflows/         Comprobaciones sin Excel en GitHub Actions
 build/
 ├── Layout.ps1             Mapa del sistema: zonas, paneles, vistas y cableado
 ├── Generar-Simulador.ps1  Construye el libro completo
@@ -1710,6 +1744,7 @@ build/
 ├── Exportar-Doc.ps1       Regenera la tabla ISA, la traza y la micro-palabra de los README
 ├── Comprobar-Layout.ps1   Geometría del mapa, sin Excel
 ├── Comprobar-Paleta.ps1   Paleta frente al logo y contraste
+├── Comprobar-Vba.ps1      VBA sin Excel: ASCII, declaraciones y mayúsculas
 ├── Captura.ps1            Imagen PNG de una hoja o de un rango
 ├── Emitir-Svg.ps1         Vista previa SVG del mapa
 ├── Probar-Vba.ps1         Recarga solo el VBA sobre un libro generado

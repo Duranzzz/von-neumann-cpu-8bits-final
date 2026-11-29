@@ -64,6 +64,12 @@
 #                            micro-palabra, MMU, cachés, swap y Byte trace;
 #                            RESET, Power, el paso de C/C++ y el catálogo
 #                            final, con y sin animación (T57)
+#   45. Dato viajero         la polilínea de cada ruta sobre sus cables, con
+#                            las columnas generadas y un 25 % más anchas, y
+#                            aristas vacías o mal formadas (EF-10)
+#   46. Bus de control       un indicador por línea: RD, WR, IOR e IOW con el
+#                            ciclo de bus, CLK en cada micro-operación y RST
+#                            con RESET y Power (EF-11)
 #   47. Código y datos       tinte de cada byte por su origen tras LOAD, con
 #                            fallos y expulsiones, RESET y edición; leyenda,
 #                            PC, marcos, formatos y 100 repintados (EF-13)
@@ -73,16 +79,103 @@
 #                 de partida (unos 15 minutos más). Sin él se ejecutan los
 #                 opcodes definidos, los saltos en ambos estados, los
 #                 reservados y una muestra de inválidos.
+#  -Secciones     solo esas secciones, en el orden del script: "9,28-30".
+#                 Añade sola la sección de la que depende otra (la 3 antes
+#                 de la 8, la 19 antes de la 20 y la 23 antes de la 25) y
+#                 respeta los Excel nuevos de $reciclarAntes (EF-17).
+#  El resumen final da, por sección, la memoria comprometida del sistema, la
+#  privada de Excel y la memoria de GPU compartida de Excel al acabarla (con
+#  gráficos integrados, esa memoria sale de la RAM).
 # =====================================================================
 param(
     [string]$Libro = '',
     [switch]$RecargarVba,
     [switch]$Guardar,
-    [switch]$Exhaustiva
+    [switch]$Exhaustiva,
+    [string]$Secciones = ''
 )
 $ErrorActionPreference = 'Stop'
 . "$PSScriptRoot\Comun.ps1"
 if (-not $Libro) { $Libro = $LibroPorDefecto }
+
+# -Secciones (EF-17): ejecuta una copia de este script con solo esas
+# secciones. Cada sección va desde su línea «    Seccion "N. ...» hasta la
+# siguiente; el preámbulo y el cierre (desde «    if ($Guardar)») se copian
+# enteros. La copia va a %TEMP%, carga Comun.ps1 de este build\ y corre en
+# un proceso aparte con los mismos parámetros; su código de salida es el de
+# esta ejecución.
+if ($Secciones) {
+    $lineasScript = (Get-Content -LiteralPath $PSCommandPath -Raw -Encoding UTF8) -split "`r?`n"
+    # número de sección -> su primera línea; $numeros, en el orden del script
+    # (una hashtable: un diccionario ordenado indexado con un entero daría la
+    # posición, no la clave)
+    $inicios = @{}; $numeros = New-Object System.Collections.Generic.List[int]
+    for ($i = 0; $i -lt $lineasScript.Count; $i++) {
+        if ($lineasScript[$i] -match '^    Seccion "(\d+)\. ') { $inicios[[int]$Matches[1]] = $i; $numeros.Add([int]$Matches[1]) }
+    }
+    if ($numeros.Count -eq 0) { throw 'No se reconocen las secciones de Verificar.ps1.' }
+    # el cierre se busca tras la última sección: este mismo bloque tiene una
+    # línea que empieza igual
+    $cierre = -1
+    for ($i = $inicios[$numeros[$numeros.Count - 1]]; $i -lt $lineasScript.Count; $i++) {
+        if ($lineasScript[$i] -match '^    if \(\$Guardar\) \{') { $cierre = $i; break }
+    }
+    if ($cierre -lt 0) { throw 'No se reconoce el cierre de Verificar.ps1 (if ($Guardar)).' }
+    # lo pedido: números y rangos; un rango puede saltar números que no
+    # existen (no hay sección 26), un número suelto no
+    $pedidas = @()
+    foreach ($trozo in ($Secciones -split ',')) {
+        $t = $trozo.Trim()
+        if ($t -match '^(\d+)\s*-\s*(\d+)$') {
+            $pedidas += @([int]$Matches[1]..[int]$Matches[2] | Where-Object { $inicios.ContainsKey($_) })
+        } elseif ($t -match '^\d+$') {
+            if (-not $inicios.ContainsKey([int]$t)) { throw "No existe la sección $t. Hay: $($numeros -join ', ')." }
+            $pedidas += [int]$t
+        } elseif ($t) {
+            throw "No entiendo «$t» en -Secciones; usa números y rangos, por ejemplo 9,28-30."
+        }
+    }
+    if ($pedidas.Count -eq 0) { throw "-Secciones no nombra ninguna sección existente." }
+    # estado compartido entre secciones (ver $reciclarAntes): la 8 mide el Log
+    # que deja la 3, la 20 restaura la animación de la 19 y la 25 usa el
+    # editor y el swap de la 23
+    $requiere = @{ 8 = 3; 20 = 19; 25 = 23 }
+    $elegidas = New-Object System.Collections.Generic.List[int]
+    foreach ($n in $pedidas) { if (-not $elegidas.Contains($n)) { $elegidas.Add($n) } }
+    foreach ($n in @($elegidas)) {
+        if ($requiere.ContainsKey($n) -and -not $elegidas.Contains($requiere[$n])) {
+            $elegidas.Add($requiere[$n])
+            Write-Host ("Se añade la sección {0}: la {1} depende de ella." -f $requiere[$n], $n)
+        }
+    }
+    $orden = @($numeros | Where-Object { $elegidas.Contains($_) })
+    $copia = New-Object System.Collections.Generic.List[string]
+    for ($i = 0; $i -lt $inicios[$numeros[0]]; $i++) {
+        $copia.Add(($lineasScript[$i] -replace [regex]::Escape('. "$PSScriptRoot\Comun.ps1"'), ('. "{0}\Comun.ps1"' -f $PSScriptRoot)))
+    }
+    # la sección 4 define $ws; con -Secciones puede no correr
+    $copia.Add("    `$ws = `$wb.Worksheets.Item('Simulador')")
+    for ($k = 0; $k -lt $numeros.Count; $k++) {
+        if ($orden -notcontains $numeros[$k]) { continue }
+        $hasta = if ($k + 1 -lt $numeros.Count) { $inicios[$numeros[$k + 1]] } else { $cierre }
+        for ($i = $inicios[$numeros[$k]]; $i -lt $hasta; $i++) { $copia.Add($lineasScript[$i]) }
+    }
+    for ($i = $cierre; $i -lt $lineasScript.Count; $i++) { $copia.Add($lineasScript[$i]) }
+    $tmp = Join-Path $env:TEMP ("Verificar-secciones-{0}.ps1" -f [guid]::NewGuid().ToString('N'))
+    [IO.File]::WriteAllText($tmp, ($copia -join "`r`n"), (New-Object System.Text.UTF8Encoding $true))
+    Write-Host ("Secciones: {0}" -f ($orden -join ', '))
+    $argumentos = @('-NoProfile', '-ExecutionPolicy', 'Bypass', '-File', $tmp, '-Libro', $Libro)
+    if ($RecargarVba) { $argumentos += '-RecargarVba' }
+    if ($Guardar) { $argumentos += '-Guardar' }
+    if ($Exhaustiva) { $argumentos += '-Exhaustiva' }
+    try {
+        & (Get-Process -Id $PID).Path @argumentos
+        $codigo = $LASTEXITCODE
+    } finally {
+        Remove-Item -LiteralPath $tmp -ErrorAction SilentlyContinue
+    }
+    exit $codigo
+}
 
 $ok = 0; $mal = 0
 # resumen por sección (T36): correctas, fallidas y segundos de cada una,
@@ -104,7 +197,7 @@ function Comprobar([string]$nombre, [string]$obtenido, [string]$esperado) {
 function Seccion([string]$titulo) {
     Cerrar-Seccion
     $script:secActual = $titulo
-    $script:porSeccion[$titulo] = @{ ok = 0; mal = 0; s = 0.0; excepcion = '' }
+    $script:porSeccion[$titulo] = @{ ok = 0; mal = 0; s = 0.0; excepcion = ''; memoria = $null }
     Write-Host "`n$titulo"
     if ($script:reciclarAntes -contains [int]($titulo -split '\.')[0]) { Reciclar-Excel }
     $script:relojSeccion = [Diagnostics.Stopwatch]::StartNew()
@@ -118,7 +211,7 @@ function Seccion([string]$titulo) {
 # el recorrido de T55, que repinta el mapa animado, en otro; 43: los
 # recorridos animados de la caché de T56, en otro; 44: la demostración de
 # T57, en otro)
-$reciclarAntes = 9, 19, 21, 23, 28, 34, 37, 39, 42, 43, 44, 47
+$reciclarAntes = 9, 19, 21, 23, 28, 34, 37, 39, 42, 43, 44, 45, 47
 function Reciclar-Excel {
     try { $script:wb.Close($false) } catch { }
     Cerrar-ExcelPropio $script:ctx
@@ -133,8 +226,38 @@ function Reciclar-Excel {
 function Cerrar-Seccion {
     if ($script:secActual -and $script:relojSeccion) {
         $script:porSeccion[$script:secActual].s = $script:relojSeccion.Elapsed.TotalSeconds
+        $script:porSeccion[$script:secActual].memoria = Medir-Memoria
         $script:relojSeccion = $null
     }
+}
+# Memoria al acabar una sección (EF-17): la comprometida del sistema (GB), la
+# privada del Excel de la batería (MB) y su memoria de GPU compartida (MB). Las
+# clases de rendimiento de CIM no dependen del idioma de Windows; si una no
+# está disponible, su valor queda vacío y la batería sigue.
+function Medir-Memoria {
+    $m = @{ sistema = $null; excel = $null; gpu = $null }
+    try {
+        $os = Get-CimInstance Win32_OperatingSystem
+        $m.sistema = ($os.TotalVirtualMemorySize - $os.FreeVirtualMemory) / 1MB
+    } catch { }
+    if ($script:ctx -and $script:ctx.Pid) {
+        try { $m.excel = (Get-Process -Id $script:ctx.Pid -ErrorAction Stop).PrivateMemorySize64 / 1MB } catch { }
+        try {
+            $suma = 0.0; $hay = $false
+            foreach ($g in @(Get-CimInstance Win32_PerfFormattedData_GPUPerformanceCounters_GPUProcessMemory -ErrorAction Stop)) {
+                if ($g.Name -like ("pid_{0}_*" -f $script:ctx.Pid)) { $suma += [double]$g.SharedUsage; $hay = $true }
+            }
+            if ($hay) { $m.gpu = $suma / 1MB }
+        } catch { }
+    }
+    return $m
+}
+function Texto-Memoria($m) {
+    if ($null -eq $m) { return '{0,9} {1,9} {2,8}' -f '', '', '' }
+    $a = if ($null -ne $m.sistema) { '{0:N1}' -f $m.sistema } else { '-' }
+    $b = if ($null -ne $m.excel) { '{0:N0}' -f $m.excel } else { '-' }
+    $c = if ($null -ne $m.gpu) { '{0:N0}' -f $m.gpu } else { '-' }
+    return '{0,9} {1,9} {2,8}' -f $a, $b, $c
 }
 
 # Excel visible y minimizado, no oculto (T36): con la ventana oculta el
@@ -2451,6 +2574,201 @@ try {
     Comprobar 'T57 · animado = sin animar' ("secuencia {0} | estado {1}" -f ($animadoT57 -ceq $trazaT57), ((FotoT57) -ceq $fotoT57)) 'secuencia True | estado True'
     Write-Host ("  INFO  Programa 7 animado (velocidad 10): {0:N0} s" -f $sT57)
 
+    Seccion "45. Dato viajero sobre los cables (EF-10)"
+    # Con otra escala de pantalla las columnas miden distinto y los cables,
+    # anclados a las celdas, se mueven con ellas; el dato seguía la polilínea
+    # que _Rutas guardó al generar el libro e iba corrido a la izquierda
+    # (2026-11-09). Ahora Viajar recorre los vértices actuales de los cables de
+    # su ruta (PuntosCables) y, si no puede leerlos, la polilínea guardada
+    # llevada al recuadro de los cables (AjustarAlCable, el respaldo). Para
+    # cada ruta se mide la distancia de cada punto a sus cables con los anchos
+    # generados y con las columnas del mapa un 25 % más anchas. Nada se anima:
+    # Test_ViajePuntos devuelve los puntos que recorre Viajar. Los puntos
+    # guardados sin ajustar son el control negativo, y el marco de cada forma
+    # confirma que sus vértices siguen a lo dibujado.
+    $rutasEF10 = $wb.Worksheets.Item('_Rutas')
+    $invEF10 = [Globalization.CultureInfo]::InvariantCulture
+    function VerticesEF10([string]$nombre) {
+        $v = $ws.Shapes.Item($nombre).Vertices
+        $a = $v.GetLowerBound(0); $b = $v.GetLowerBound(1)
+        $lista = New-Object System.Collections.Generic.List[double[]]
+        for ($i = $a; $i -le $v.GetUpperBound(0); $i++) { $lista.Add([double[]]@([double]$v[$i, $b], [double]$v[$i, ($b + 1)])) }
+        return , $lista
+    }
+    # distancia de un punto al tramo más cercano de la lista (ax, ay, bx, by)
+    function DistanciaEF10([double[]]$p, $tramos) {
+        $min = [double]::MaxValue
+        foreach ($s in $tramos) {
+            $dx = $s[2] - $s[0]; $dy = $s[3] - $s[1]; $l2 = $dx * $dx + $dy * $dy
+            $t = 0.0
+            if ($l2 -gt 0) { $t = [Math]::Max(0.0, [Math]::Min(1.0, (($p[0] - $s[0]) * $dx + ($p[1] - $s[1]) * $dy) / $l2)) }
+            $ex = $p[0] - ($s[0] + $t * $dx); $ey = $p[1] - ($s[1] + $t * $dy)
+            $d = [Math]::Sqrt($ex * $ex + $ey * $ey)
+            if ($d -lt $min) { $min = $d }
+        }
+        return $min
+    }
+    # el mayor desajuste entre el recuadro de los vértices de cada cable y el
+    # marco de su forma (Left, Top, Width, Height): 0 si Vertices sigue al dibujo
+    function MarcosEF10 {
+        $max = 0.0; $n = 0
+        $ult = $rutasEF10.Cells($rutasEF10.Rows.Count, 1).End(-4162).Row
+        $nombres = @(for ($f = 2; $f -le $ult; $f++) { foreach ($parte in ([string]$rutasEF10.Cells($f, 2).Value2).Split(';')) { if ($parte.IndexOf(':') -gt 0) { $parte.Substring(0, $parte.IndexOf(':')) } } }) | Sort-Object -Unique
+        foreach ($nom in $nombres) {
+            $s = $ws.Shapes.Item($nom)
+            $vs = VerticesEF10 $nom
+            $xs = @($vs | ForEach-Object { $_[0] }); $ys = @($vs | ForEach-Object { $_[1] })
+            $d = @([Math]::Abs(($xs | Measure-Object -Minimum).Minimum - $s.Left), [Math]::Abs(($xs | Measure-Object -Maximum).Maximum - ($s.Left + $s.Width)),
+                   [Math]::Abs(($ys | Measure-Object -Minimum).Minimum - $s.Top), [Math]::Abs(($ys | Measure-Object -Maximum).Maximum - ($s.Top + $s.Height))) | Measure-Object -Maximum
+            if ($d.Maximum -gt $max) { $max = $d.Maximum }
+            $n++
+        }
+        return @{ n = $n; max = $max }
+    }
+    # los puntos de la ruta de la fila f de _Rutas: los guardados sin ajustar
+    # (-Guardados) o los que recorre Viajar (con -Respaldo, los del respaldo)
+    function PuntosEF10([int]$f, [string]$id, [switch]$Guardados, [switch]$Respaldo) {
+        $puntos = New-Object System.Collections.Generic.List[double[]]
+        if ($Guardados) {
+            $np = [int]$rutasEF10.Cells($f, 3).Value2
+            $fila = $rutasEF10.Range($rutasEF10.Cells($f, 4), $rutasEF10.Cells($f, 3 + 2 * $np)).Value2
+            for ($k = 0; $k -lt $np; $k++) { $puntos.Add([double[]]@([double]$fila[1, (1 + 2 * $k)], [double]$fila[1, (2 + 2 * $k)])) }
+        } else {
+            foreach ($par in ([string]$xl.Run('Test_ViajePuntos', $id, [bool]$Respaldo)).Split(';')) {
+                $xy = $par.Split(' ')
+                $puntos.Add([double[]]@([double]::Parse($xy[0], $invEF10), [double]::Parse($xy[1], $invEF10)))
+            }
+        }
+        return , $puntos
+    }
+    function SinRepetirEF10($puntos) {
+        $r = New-Object System.Collections.Generic.List[double[]]
+        foreach ($p in $puntos) {
+            if ($r.Count -eq 0 -or ([Math]::Abs($p[0] - $r[$r.Count - 1][0]) + [Math]::Abs($p[1] - $r[$r.Count - 1][1])) -gt 0.5) { $r.Add($p) }
+        }
+        return , $r
+    }
+    # el orden: con los anchos generados, Viajar pasa por los mismos puntos y
+    # en el mismo orden que la polilínea guardada. Un cable recorrido al revés
+    # lo cambiaría aunque todos sus puntos sigan sobre los cables.
+    function OrdenEF10 {
+        $ult = $rutasEF10.Cells($rutasEF10.Rows.Count, 1).End(-4162).Row
+        $n = 0; $iguales = 0; $peor = ''
+        for ($f = 2; $f -le $ult; $f++) {
+            $id = [string]$rutasEF10.Cells($f, 1).Value2
+            if (-not [string]$rutasEF10.Cells($f, 2).Value2) { continue }
+            $a = SinRepetirEF10 (PuntosEF10 $f $id -Guardados)
+            $b = SinRepetirEF10 (PuntosEF10 $f $id)
+            $ok = $a.Count -eq $b.Count
+            for ($k = 0; $ok -and $k -lt $a.Count; $k++) { $ok = ([Math]::Abs($a[$k][0] - $b[$k][0]) + [Math]::Abs($a[$k][1] - $b[$k][1])) -le 1 }
+            if ($ok) { $iguales++ } elseif (-not $peor) { $peor = "$id ($($a.Count) frente a $($b.Count) puntos)" }
+            $n++
+        }
+        return @{ n = $n; iguales = $iguales; peor = $peor }
+    }
+    # desvío máximo de los puntos de cada ruta respecto de sus cables: los que
+    # recorre Viajar, los del respaldo (-Respaldo) o los de _Rutas sin ajustar
+    # (-Guardados)
+    function DesvioEF10([switch]$Guardados, [switch]$Respaldo) {
+        $ult = $rutasEF10.Cells($rutasEF10.Rows.Count, 1).End(-4162).Row
+        $cache = @{}; $max = 0.0; $peor = ''; $n = 0; $nPuntos = 0
+        for ($f = 2; $f -le $ult; $f++) {
+            $id = [string]$rutasEF10.Cells($f, 1).Value2
+            $aristas = [string]$rutasEF10.Cells($f, 2).Value2
+            if (-not $aristas) { continue }
+            $tramos = New-Object System.Collections.Generic.List[double[]]
+            foreach ($parte in $aristas.Split(';')) {
+                $nom = $parte.Substring(0, $parte.IndexOf(':'))
+                if (-not $cache.ContainsKey($nom)) { $cache[$nom] = VerticesEF10 $nom }
+                $vs = $cache[$nom]
+                for ($i = 0; $i -lt $vs.Count - 1; $i++) { $tramos.Add([double[]]@($vs[$i][0], $vs[$i][1], $vs[$i + 1][0], $vs[$i + 1][1])) }
+            }
+            $puntos = PuntosEF10 $f $id -Guardados:$Guardados -Respaldo:$Respaldo
+            foreach ($p in $puntos) {
+                $d = DistanciaEF10 $p $tramos
+                if ($d -gt $max) { $max = $d; $peor = $id }
+            }
+            $n++; $nPuntos += $puntos.Count
+        }
+        return @{ n = $n; puntos = $nPuntos; max = $max; peor = $peor }
+    }
+    # columnas de la rejilla del mapa: de la F en adelante, todas del mismo ancho
+    $anchoEF10 = [double]$ws.Columns(6).ColumnWidth
+    $ultColEF10 = 6
+    while ($ultColEF10 -lt 1000 -and [double]$ws.Columns($ultColEF10 + 1).ColumnWidth -eq $anchoEF10) { $ultColEF10++ }
+    $mapaEF10 = $ws.Range($ws.Columns(6), $ws.Columns($ultColEF10))
+    $vacias = @('', 'E_SIN_SENTIDO', 'NO_EXISTE:1', ':1', ';;') | ForEach-Object { [string]$xl.Run('Test_AjustarAristas', $_) }
+    Comprobar 'EF-10 · aristas vacías o mal formadas' ($vacias -join ' | ') 'OK 10 20;30 20 | OK 10 20;30 20 | OK 10 20;30 20 | OK 10 20;30 20 | OK 10 20;30 20'
+    Comprobar 'EF-10 · ruta que no existe' ("«{0}»" -f $xl.Run('Test_ViajePuntos', 'NO>EXISTE')) '«»'
+    $genEF10 = DesvioEF10; $genGuardEF10 = DesvioEF10 -Guardados; $genRespEF10 = DesvioEF10 -Respaldo
+    Comprobar 'EF-10 · tal como se generó' ("{0} rutas | Viajar <= 1,5 pt: {1} | respaldo <= 1,5 pt: {2} | guardados <= 1,5 pt: {3}" -f $genEF10.n, ($genEF10.max -le 1.5), ($genRespEF10.max -le 1.5), ($genGuardEF10.max -le 1.5)) '* rutas | Viajar <= 1,5 pt: True | respaldo <= 1,5 pt: True | guardados <= 1,5 pt: True'
+    $ordenEF10 = OrdenEF10
+    Comprobar 'EF-10 · Viajar sigue el orden de cada ruta' ("iguales a la polilínea guardada: {0}{1}" -f ($ordenEF10.iguales -eq $ordenEF10.n), $(if ($ordenEF10.peor) { " (primera distinta: $($ordenEF10.peor))" } else { '' })) 'iguales a la polilínea guardada: True'
+    try {
+        $mapaEF10.ColumnWidth = $anchoEF10 * 1.25
+        $anchoEF10b = DesvioEF10; $anchoGuardEF10 = DesvioEF10 -Guardados; $anchoRespEF10 = DesvioEF10 -Respaldo
+        $marcosEF10 = MarcosEF10
+    } finally {
+        $mapaEF10.ColumnWidth = $anchoEF10
+    }
+    Comprobar 'EF-10 · columnas un 25 % más anchas' ("guardados se salen > 10 pt: {0} | Viajar <= 1,5 pt: {1} | respaldo <= 3 pt: {2} | vértices = marco: {3}" -f ($anchoGuardEF10.max -gt 10), ($anchoEF10b.max -le 1.5), ($anchoRespEF10.max -le 3), ($marcosEF10.max -le 0.5)) 'guardados se salen > 10 pt: True | Viajar <= 1,5 pt: True | respaldo <= 3 pt: True | vértices = marco: True'
+    $vueltaEF10 = DesvioEF10
+    Comprobar 'EF-10 · anchos restaurados' ("Viajar <= 1,5 pt: {0}" -f ($vueltaEF10.max -le 1.5)) 'Viajar <= 1,5 pt: True'
+    Write-Host ("  INFO  columnas F..{0}; {1} rutas y {2} puntos; desvío máximo generado {3:N2} pt; tras ensanchar: guardados {4:N1} pt ({5}), Viajar {6:N2} pt ({7}), respaldo {8:N2} pt ({9}); {10} cables, vértices frente al marco {11:N2} pt" -f $ultColEF10, $genEF10.n, $genEF10.puntos, $genEF10.max, $anchoGuardEF10.max, $anchoGuardEF10.peor, $anchoEF10b.max, $anchoEF10b.peor, $anchoRespEF10.max, $anchoRespEF10.peor, $marcosEF10.n, $marcosEF10.max)
+
+    Seccion "46. Líneas del bus de control (EF-11)"
+    # Un indicador por línea sobre el carril de control (CTL_*): RD, WR, IOR e
+    # IOW repiten la línea del ciclo de bus (BusLinea); CLK es el nivel del
+    # reloj, la paridad de los ciclos T, y RST se activa durante RESET y
+    # Power. Test_BusLineas lee las formas, su texto («RD 1») y + si el
+    # relleno está encendido, y añade cuántas veces se activó RST.
+    function LineasEF11 { [string]$xl.Run('Test_BusLineas') }
+    function RstEF11 { [int](((LineasEF11) -split 'RST ')[-1]) }
+    function SinCuentaEF11 { (LineasEF11) -replace ' \|\| RST \d+$', '' }
+    [void]$xl.Run('Test_Cargar', '1. Multiplicación por sumas sucesivas')
+    Comprobar 'EF-11 · en reposo tras LOAD' (LineasEF11) 'RD 0 | WR 0 | IOR 0 | IOW 0 | CLK 0 | RST 0 || RST *'
+    # micro-operación a micro-operación, un programa con las cuatro líneas: las
+    # búsquedas leen la memoria (RD), STORE escribe (WR), OUT (IOW) e IN (IOR)
+    [void]$xl.Run('Test_Programa', 'MOV AX, 41h|STORE [80h], AX|OUT [LCD], AX|IN BX, [KBD]|HLT', 0)
+    [void]$xl.Run('TecladoEscribir', 'Z')
+    $mapaEF11 = @{ 'MEM_R' = 'RD'; 'MEM_W' = 'WR'; 'IO_R' = 'IOR'; 'IO_W' = 'IOW' }
+    $pasosEF11 = 0; $igualesEF11 = 0; $maxEF11 = 0; $vistasEF11 = @{}; $alternaEF11 = $true; $clkPrevEF11 = $null
+    for ($k = 0; $k -lt 400; $k++) {
+        $r = [string]$xl.Run('Test_Correr', 1)
+        if ($r -notmatch ' micro=1 ') { break }
+        $pasosEF11++
+        $l = LineasEF11
+        $lit = @('RD', 'WR', 'IOR', 'IOW' | Where-Object { $l -match ("(^|\| ){0} 1\+" -f $_) })
+        $linea = [string]$xl.Run('BusLinea')
+        $esperada = if ($linea) { $mapaEF11[$linea] } else { '' }
+        if (($lit.Count -eq 0 -and -not $esperada) -or ($lit.Count -eq 1 -and $lit[0] -eq $esperada)) { $igualesEF11++ }
+        if ($lit.Count -gt $maxEF11) { $maxEF11 = $lit.Count }
+        foreach ($x in $lit) { $vistasEF11[$x] = $true }
+        $clk = if ($l -match 'CLK 1\+') { 1 } elseif ($l -match 'CLK 0') { 0 } else { -1 }
+        if ($null -ne $clkPrevEF11 -and $clk -eq $clkPrevEF11) { $alternaEF11 = $false }
+        $clkPrevEF11 = $clk
+        if ($r -like 'HALT*') { break }
+    }
+    Comprobar 'EF-11 · una línea por ciclo, la del bus' ("{0} pasos | coinciden con BusLinea {1} | a la vez como mucho {2}" -f $pasosEF11, ($igualesEF11 -eq $pasosEF11), $maxEF11) '* pasos | coinciden con BusLinea True | a la vez como mucho 1'
+    Comprobar 'EF-11 · RD, WR, IOR e IOW aparecen' ((@('RD', 'WR', 'IOR', 'IOW') | Where-Object { $vistasEF11[$_] }) -join ' ') 'RD WR IOR IOW'
+    Comprobar 'EF-11 · CLK cambia en cada micro-operación' ("alterna {0}" -f $alternaEF11) 'alterna True'
+    $quietoEF11 = LineasEF11
+    [void]$xl.Run('RelojMostrar'); [void]$xl.Run('Test_Correr', 1)
+    Comprobar 'EF-11 · CLK quieto sin micro-operaciones (HLT)' ("{0}" -f ((LineasEF11) -eq $quietoEF11)) 'True'
+    $rstEF11 = RstEF11
+    [void]$xl.Run('Btn_Reset')
+    Comprobar 'EF-11 · RESET: RST se activa y se suelta' ("{0} | pulsos +{1}" -f (SinCuentaEF11), ((RstEF11) - $rstEF11)) 'RD 0 | WR 0 | IOR 0 | IOW 0 | CLK 0 | RST 0 | pulsos +1'
+    [void]$xl.Run('BusResetLinea', $true); $conRstEF11 = SinCuentaEF11
+    [void]$xl.Run('BusResetLinea', $false)
+    Comprobar 'EF-11 · RST encendida y apagada' ("{0} -> {1}" -f $conRstEF11.Split('|')[-1].Trim(), (SinCuentaEF11).Split('|')[-1].Trim()) 'RST 1+ -> RST 0'
+    $rstEF11 = RstEF11
+    [void]$xl.Run('Btn_Power')
+    $apagadoEF11 = SinCuentaEF11
+    [void]$xl.Run('Btn_Step')
+    $trasStepEF11 = SinCuentaEF11
+    [void]$xl.Run('Btn_Power')
+    Comprobar 'EF-11 · Power: RST al apagar y al encender' ("{0} | quieto apagado {1} | pulsos +{2} | {3}" -f $apagadoEF11, ($apagadoEF11 -eq $trasStepEF11), ((RstEF11) - $rstEF11), (SinCuentaEF11)) 'RD 0 | WR 0 | IOR 0 | IOW 0 | CLK 0 | RST 0 | quieto apagado True | pulsos +2 | RD 0 | WR 0 | IOR 0 | IOW 0 | CLK 0 | RST 0'
+
     Seccion "47. Código y datos en la matriz (EF-13)"
     # Cada byte se tiñe según su origen, el que el cargador guarda en el swap
     # (MemTipo): azul = opcode, azul claro = operando, verde = dato (DB, o
@@ -2535,6 +2853,7 @@ try {
     Comprobar 'EF-13 · edición a mano' ("{0} || {1} {2}" -f $aManoEF13, (NombreEF13 0x45), (TintesEF13)) 'dato I 0 O 0 D 1 libre 223 E/S 32 | distintos 0 || libre I 0 O 0 D 0 libre 224 E/S 32 | distintos 0'
     $cpuEF13.Range('B24').Value2 = [bool]$animabaEF13
 
+
     if ($Guardar) {
         [void]$xl.Run('Test_Cargar', '1. Multiplicación por sumas sucesivas')
         $wb.Save()
@@ -2553,10 +2872,10 @@ try {
 # resumen por sección y total (T36); una sección que no llegó a ejecutarse
 # deja la batería INCOMPLETA aunque no haya fallos
 Write-Host "`nRESUMEN POR SECCIÓN"
-Write-Host ("  {0,-64} {1,9} {2,8} {3,8}" -f 'sección', 'correctas', 'fallidas', 'segundos')
+Write-Host ("  {0,-64} {1,9} {2,8} {3,8} {4,9} {5,9} {6,8}" -f 'sección', 'correctas', 'fallidas', 'segundos', 'sist. GB', 'Excel MB', 'GPU MB')
 foreach ($t in $porSeccion.Keys) {
     $d = $porSeccion[$t]
-    Write-Host ("  {0,-64} {1,9} {2,8} {3,8:N0}{4}" -f $t, $d.ok, $d.mal, $d.s, $(if ($d.excepcion) { '  EXCEPCION' }))
+    Write-Host ("  {0,-64} {1,9} {2,8} {3,8:N0} {4}{5}" -f $t, $d.ok, $d.mal, $d.s, (Texto-Memoria $d.memoria), $(if ($d.excepcion) { '  EXCEPCION' }))
 }
 $hechas = @($porSeccion.Keys | ForEach-Object { ($_ -split '\.')[0] })
 $faltan = @($previstas | Where-Object { $hechas -notcontains $_ })
