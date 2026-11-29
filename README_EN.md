@@ -61,9 +61,9 @@ Official UCB identity: the 60th-anniversary variant on light backgrounds and the
 | Luna Gallego | [@Luugallego17](https://github.com/Luugallego17) | Palette and identity; virtual address format and memory map; system map on the sheet; swap, frames, frame table, MMU, FIFO/LRU page faults and the virtual loader; RESET with write-back; program 3; matrix format buttons and polish; readability of the views; this README |
 | Belén Mejía | [@belenmejia07](https://github.com/belenmejia07) | Design and implementation of the L1I, L1D and L2 caches and their panels; keyboard, LCD and the IN/OUT instructions; program catalog, programs 1 and 2 and the system console; Log and Teoria sheets; VBA name cleanup and test ordering; user manual and project document |
 
-The split comes from the tasks on the [board](https://github.com/users/Duranzzz/projects/7):
-each task is an issue with an owner, and every Pull Request is reviewed by
-another team member before it is merged
+The team consists of Leonardo, Luna, and Belén. Each task has an owner, and
+each pull request is assigned to another team member for review. The split
+comes from the tasks on the [board](https://github.com/users/Duranzzz/projects/7)
 ([Project management](#14-project-management)).
 
 ---
@@ -1765,7 +1765,7 @@ gitGraph
     checkout feature/user/topic
     commit id: "task"
     checkout develop
-    merge feature/user/topic id: "reviewed PR"
+    merge feature/user/topic id: "Reviewer assigned"
     branch release/version
     checkout release/version
     commit id: "generated and verified workbook"
@@ -1777,8 +1777,12 @@ gitGraph
 
 - `main` holds the deliveries and `develop` integrates the work.
 - Each task is developed on its own branch, `feature/<user>/<topic>` or, for
-  fixes, `bugfix/<user>/<topic>`, and returns to `develop` through a **Pull
-  Request reviewed by another team member**.
+  fixes, `bugfix/<user>/<topic>`, and returns to `develop` through a pull
+  request.
+- Each pull request links to the relevant GitHub issue and has an assigned
+  reviewer. The review and its outcome are recorded in the pull request
+  history. During the Second Partial, approvals were recorded by delegation.
+  The assignment identifies the team member responsible for the review.
 - Each release is prepared on `release/<version>`, the only branch where the
   workbook is regenerated.
 - Commits follow the `type(scope): description` format (`feat`, `fix`,
@@ -1788,6 +1792,11 @@ gitGraph
 
 ## 15. Design decisions
 
+- **The course slides and example as the reference.** The CPU layout and
+  the explanation of the instruction cycle follow the course slides and the
+  class example. The bibliography of the class material cites *Informática
+  básica*. [Section 17](#17-bibliography) adds further reading on the
+  datapath, control and the memory hierarchy.
 - **The class slide as the base, English names.** The diagram follows the
   layout of the class slide, but components use their English technical
   names (`MAR`, `MDR`, `Decoder`, `Sequencer`…); the table in
@@ -1896,7 +1905,34 @@ background (1.29:1).
 
 ## 17. Bibliography
 
+Course material, on which the CPU layout and the explanation of the
+instruction cycle are based:
+
 - Alcalde Lancharro, E., & García López, M. *Informática básica*. McGraw-Hill.
+  It is the bibliography cited by the class material (the «Bibliografía»
+  slide in J. Filippi's video), which does not state the edition. The
+  [REBIUN catalogue](https://catalogo.rebiun.org/OpacDiscovery/public/catalog/detail/pdf?detailId=b2FpOmNlbGVicmF0aW9uOmVzLmJhcmF0ei5yZW4vMjk2MDA4OQ)
+  records the 2nd edition, from 1994 (ISBN 8448118510).
 - Filippi, J. (2020, June 15). *2 Estructura de un computador Ciclo de
   Instrucción Ej1* [Video]. YouTube. https://www.youtube.com/watch?v=q4MAxVeNny4
 - Course slides: *Ciclos del CPU*, *Hitos y Registros* and *Componentes*.
+
+### Further reading
+
+Reference texts consulted at this stage as theoretical background; the
+Second Partial design followed the course material.
+
+- Patterson, D. A., & Hennessy, J. L. *Computer Organization and Design
+  RISC-V Edition: The Hardware/Software Interface* (2nd ed.). Morgan
+  Kaufmann. ISBN 9780128203316. Processor, control and memory hierarchy
+  (chapters 4 and 5, appendix C).
+  [Elsevier page](https://shop.elsevier.com/books/computer-organization-and-design-risc-v-edition/patterson/978-0-12-820331-6).
+- Stallings, W. *Computer Organization and Architecture: Designing for
+  Performance* (11th ed.). Pearson, 2019. ISBN 9780134997193. Buses, cache
+  and memory.
+  [Pearson page](https://www.pearson.com/en-us/subject-catalog/p/computer-organization-and-architecture/P200000003394/9780134997193).
+- Harris, D. M., & Harris, S. L. *Digital Design and Computer Architecture*
+  (2nd ed.). Morgan Kaufmann. ISBN 9780123944245. Sequential logic,
+  multicycle microarchitecture, cache and virtual memory (chapters 3, 7 and
+  8).
+  [Elsevier page](https://shop.elsevier.com/books/digital-design-and-computer-architecture/harris/978-0-12-394424-5).
