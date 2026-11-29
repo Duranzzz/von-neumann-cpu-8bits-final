@@ -1679,11 +1679,28 @@ powershell -ExecutionPolicy Bypass -File build\Exportar-Doc.ps1
   ensamblador, ejemplos, memoria virtual, MMU, fallos de página, cachés,
   buses, micro-palabra, E/S, catálogo, programas 1–3, consola, formatos de
   la matriz y hoja Teoria, entre otras. Si alguna falla, termina con código
-  de salida 1.
+  de salida 1. Con `-Secciones "9,28-30"` corre solo esas secciones; si
+  pides la 8, la 20 o la 25, añade sola la 3, la 19 o la 23, de las que
+  dependen. Al final resume, por sección, las correctas, las fallidas, los
+  segundos y la memoria: la comprometida del sistema, la privada de Excel y
+  la de GPU compartida, que con gráficos integrados también sale de la RAM.
 - `Exportar-Doc.ps1` regenera, desde el libro, la tabla de la ISA y la traza
   del ejemplo 1 en `README.md` y `README_EN.md`, y la especificación de la
   micro-palabra en `README.md`.
 - `Comprobar-Layout.ps1` comprueba la geometría del mapa sin abrir Excel.
+- `Comprobar-Vba.ps1` revisa el VBA sin abrir Excel: solo ASCII,
+  `Option Explicit`, las declaraciones de módulo antes del primer
+  procedimiento y que cada identificador se escriba siempre igual. VBA
+  unifica las mayúsculas en todo el proyecto; si `vba/` escribe un nombre de
+  dos maneras, el libro deja de coincidir con `vba/`.
+
+**Integración continua.** En cada push y cada PR, GitHub Actions
+(`.github/workflows/comprobaciones.yml`) comprueba sin Excel la sintaxis de
+los scripts de `build/`, la geometría del mapa, la paleta y el VBA (en
+Windows), y la documentación cuando exista `build/Comprobar-Docs.ps1` (en
+Linux). La batería con Excel se corre en local, porque los runners de GitHub
+no tienen Office: para una tarea bastan sus secciones, y la batería completa
+queda para el cierre de cada lote o versión.
 
 ### Regla de integración del libro
 
@@ -1717,6 +1734,7 @@ README.md · README_EN.md   Esta documentación, en español e inglés
 docs/MANUAL.md             Manual de uso
 assets/branding/           Logos del equipo y UCB con su procedencia
 imgs/                      Imágenes/evidencias locales, ignoradas por Git
+.github/workflows/         Comprobaciones sin Excel en GitHub Actions
 build/
 ├── Layout.ps1             Mapa del sistema: zonas, paneles, vistas y cableado
 ├── Generar-Simulador.ps1  Construye el libro completo
@@ -1724,6 +1742,7 @@ build/
 ├── Exportar-Doc.ps1       Regenera la tabla ISA, la traza y la micro-palabra de los README
 ├── Comprobar-Layout.ps1   Geometría del mapa, sin Excel
 ├── Comprobar-Paleta.ps1   Paleta frente al logo y contraste
+├── Comprobar-Vba.ps1      VBA sin Excel: ASCII, declaraciones y mayúsculas
 ├── Captura.ps1            Imagen PNG de una hoja o de un rango
 ├── Emitir-Svg.ps1         Vista previa SVG del mapa
 ├── Probar-Vba.ps1         Recarga solo el VBA sobre un libro generado

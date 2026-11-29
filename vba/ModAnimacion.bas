@@ -114,25 +114,170 @@ Public Sub Transferir(ByVal id As String, ByVal texto As String)
     End If
 End Sub
 
+' _Rutas guarda las coordenadas del momento en que se genero el libro, pero
+' los cables estan anclados a las celdas: con otra escala de pantalla las
+' columnas miden distinto y los cables se mueven con ellas. Cada punto se
+' reescala del recuadro guardado al recuadro actual de las aristas de la ruta.
+' Es el camino de respaldo de PuntosRuta (EF-10): el normal lee los vertices
+' de los cables (PuntosCables). Aproxima, porque Excel mueve cada forma con
+' su celda y no escala su desplazamiento dentro de ella: con las columnas un
+' 25 % mas anchas queda a menos de 3 pt de los cables.
+Private Sub AjustarAlCable(ByVal aristas As String, ByRef xs() As Double, ByRef ys() As Double, ByVal n As Long)
+    Dim partes As Variant, k As Long, s As Shape, hay As Boolean, p As Long
+    Dim ax0 As Double, ax1 As Double, ay0 As Double, ay1 As Double
+    Dim gx0 As Double, gx1 As Double, gy0 As Double, gy1 As Double
+
+    If Len(aristas) = 0 Then Exit Sub
+    partes = Split(aristas, ";")
+    For k = LBound(partes) To UBound(partes)
+        ' cada parte es "nombre:sentido"; una sin ":" no nombra ninguna arista
+        p = InStr(partes(k), ":")
+        Set s = Nothing
+        If p > 1 Then Set s = Forma(Left$(partes(k), p - 1))
+        If Not s Is Nothing Then
+            If Not hay Then
+                ax0 = s.Left: ax1 = s.Left + s.Width
+                ay0 = s.Top: ay1 = s.Top + s.Height
+                hay = True
+            Else
+                If s.Left < ax0 Then ax0 = s.Left
+                If s.Left + s.Width > ax1 Then ax1 = s.Left + s.Width
+                If s.Top < ay0 Then ay0 = s.Top
+                If s.Top + s.Height > ay1 Then ay1 = s.Top + s.Height
+            End If
+        End If
+    Next k
+    If Not hay Then Exit Sub
+
+    gx0 = xs(0): gx1 = xs(0)
+    gy0 = ys(0): gy1 = ys(0)
+    For k = 1 To n - 1
+        If xs(k) < gx0 Then gx0 = xs(k)
+        If xs(k) > gx1 Then gx1 = xs(k)
+        If ys(k) < gy0 Then gy0 = ys(k)
+        If ys(k) > gy1 Then gy1 = ys(k)
+    Next k
+    For k = 0 To n - 1
+        xs(k) = Reescalar(xs(k), gx0, gx1, ax0, ax1)
+        ys(k) = Reescalar(ys(k), gy0, gy1, ay0, ay1)
+    Next k
+End Sub
+
+' Lleva v del intervalo [g0, g1] al [a0, a1]; si la ruta no se extiende en
+' ese eje (un cable recto), va al centro del intervalo actual
+Private Function Reescalar(ByVal v As Double, ByVal g0 As Double, ByVal g1 As Double, ByVal a0 As Double, ByVal a1 As Double) As Double
+    If g1 - g0 < 0.01 Then
+        Reescalar = (a0 + a1) / 2
+    Else
+        Reescalar = a0 + (v - g0) * (a1 - a0) / (g1 - g0)
+    End If
+End Function
+
+' Los puntos de una ruta sacados de sus cables tal como estan ahora: los
+' vertices de cada forma E_*, en el sentido de la ruta ("nombre:1" de a a b,
+' "nombre:-1" al reves), con el punto de union de dos aristas seguidas una
+' sola vez. Siguen a los cables con cualquier escala de pantalla, porque son
+' los cables. Dentro de un selector no hay arista: el dato salta de la
+' entrada a la salida, como en la polilinea guardada. Devuelve cuantos
+' puntos hay; 0 si falta alguna arista o no se pueden leer sus vertices.
+Private Function PuntosCables(ByVal aristas As String, ByRef xs() As Double, ByRef ys() As Double) As Long
+    Dim partes As Variant, k As Long, p As Long, s As Shape, v As Variant
+    Dim i As Long, i0 As Long, i1 As Long, paso As Long, n As Long
+    Dim vx As Double, vy As Double, nuevo As Boolean
+    On Error GoTo fallo
+    If Len(aristas) = 0 Then Exit Function
+    partes = Split(aristas, ";")
+    ReDim xs(0 To 31): ReDim ys(0 To 31)
+    For k = LBound(partes) To UBound(partes)
+        p = InStr(partes(k), ":")
+        If p < 2 Then Exit Function
+        Set s = Forma(Left$(partes(k), p - 1))
+        If s Is Nothing Then Exit Function
+        v = s.Vertices
+        If Val(Mid$(partes(k), p + 1)) > 0 Then
+            i0 = LBound(v, 1): i1 = UBound(v, 1): paso = 1
+        Else
+            i0 = UBound(v, 1): i1 = LBound(v, 1): paso = -1
+        End If
+        For i = i0 To i1 Step paso
+            vx = v(i, LBound(v, 2)): vy = v(i, LBound(v, 2) + 1)
+            nuevo = True
+            If n > 0 Then nuevo = (Abs(vx - xs(n - 1)) + Abs(vy - ys(n - 1)) > 0.5)
+            If nuevo Then
+                If n > UBound(xs) Then ReDim Preserve xs(0 To 2 * n): ReDim Preserve ys(0 To 2 * n)
+                xs(n) = vx: ys(n) = vy: n = n + 1
+            End If
+        Next i
+    Next k
+    If n >= 2 Then PuntosCables = n
+    Exit Function
+fallo:
+    PuntosCables = 0
+End Function
+
+' Los puntos de la polilinea de una ruta; devuelve cuantos hay (0 si la ruta
+' no existe o tiene menos de 2). Primero, los de sus cables (PuntosCables);
+' si no se pueden leer, la polilinea que _Rutas guardo al generar el libro,
+' llevada al recuadro actual de los cables (AjustarAlCable). Lo usan Viajar y
+' las pruebas, asi que las pruebas miden el mismo recorrido que se anima.
+Private Function PuntosRuta(ByVal id As String, ByRef xs() As Double, ByRef ys() As Double, _
+                            Optional ByVal conCables As Boolean = True) As Long
+    Dim ws As Worksheet, f As Long, n As Long, k As Long
+    Set ws = Hoja(HOJA_RUTAS)
+    f = FilaRuta(id)
+    If f = 0 Then Exit Function
+    If conCables Then
+        n = PuntosCables(CStr(ws.Cells(f, 2).Value), xs, ys)
+        If n >= 2 Then PuntosRuta = n: Exit Function
+    End If
+    n = CLng(ws.Cells(f, 3).Value)
+    If n < 2 Then Exit Function
+    ReDim xs(0 To n - 1): ReDim ys(0 To n - 1)
+    For k = 0 To n - 1
+        xs(k) = ws.Cells(f, 4 + 2 * k).Value
+        ys(k) = ws.Cells(f, 5 + 2 * k).Value
+    Next k
+    AjustarAlCable CStr(ws.Cells(f, 2).Value), xs, ys, n
+    PuntosRuta = n
+End Function
+
+' Pruebas (EF-10): los puntos que recorre el dato en una ruta, "x y;x y;...",
+' con punto decimal (Str$ no depende del idioma de Windows); "" si la ruta no
+' existe. Con respaldo = True, los del camino de respaldo (AjustarAlCable).
+Public Function Test_ViajePuntos(ByVal id As String, Optional ByVal respaldo As Boolean = False) As String
+    Dim xs() As Double, ys() As Double, n As Long, k As Long, s As String
+    n = PuntosRuta(id, xs, ys, Not respaldo)
+    For k = 0 To n - 1
+        s = s & IIf(k > 0, ";", "") & Trim$(Str$(Round(xs(k), 2))) & " " & Trim$(Str$(Round(ys(k), 2)))
+    Next k
+    Test_ViajePuntos = s
+End Function
+
+' Pruebas (EF-10): AjustarAlCable con cualquier lista de aristas sobre un
+' tramo fijo de (10, 20) a (30, 20): "OK x0 y0;x1 y1", o "ERR ..." si falla
+Public Function Test_AjustarAristas(ByVal aristas As String) As String
+    Dim xs(0 To 1) As Double, ys(0 To 1) As Double
+    On Error GoTo fallo
+    xs(0) = 10: ys(0) = 20: xs(1) = 30: ys(1) = 20
+    AjustarAlCable aristas, xs, ys, 2
+    Test_AjustarAristas = "OK " & Trim$(Str$(xs(0))) & " " & Trim$(Str$(ys(0))) & ";" & Trim$(Str$(xs(1))) & " " & Trim$(Str$(ys(1)))
+    Exit Function
+fallo:
+    Test_AjustarAristas = "ERR " & Err.Description
+End Function
+
 ' Mueve DATO_VIAJERO por la polilinea de la ruta a velocidad constante
 Public Sub Viajar(ByVal id As String, ByVal texto As String)
-    Dim ws As Worksheet, f As Long, n As Long, k As Long
+    Dim n As Long, k As Long
     Dim xs() As Double, ys() As Double, seg() As Double, total As Double
     Dim v As Shape, dur As Double, t0 As Double, u As Double, d As Double, acum As Double, q As Double
 
     ' sin valor no hay nada que mostrar: se ilumina la ruta y ya
     If Len(texto) = 0 Then Exit Sub
 
-    Set ws = Hoja(HOJA_RUTAS)
-    f = FilaRuta(id)
-    If f = 0 Then Exit Sub
-    n = CLng(ws.Cells(f, 3).Value)
+    n = PuntosRuta(id, xs, ys)
     If n < 2 Then Exit Sub
-    ReDim xs(0 To n - 1): ReDim ys(0 To n - 1): ReDim seg(0 To n - 2)
-    For k = 0 To n - 1
-        xs(k) = ws.Cells(f, 4 + 2 * k).Value
-        ys(k) = ws.Cells(f, 5 + 2 * k).Value
-    Next k
+    ReDim seg(0 To n - 2)
     For k = 0 To n - 2
         seg(k) = Sqr((xs(k + 1) - xs(k)) ^ 2 + (ys(k + 1) - ys(k)) ^ 2)
         total = total + seg(k)

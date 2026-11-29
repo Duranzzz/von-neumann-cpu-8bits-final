@@ -1,0 +1,56 @@
+# Comprobaciones sin Excel (EF-17). Los runners de GitHub no tienen Office:
+# la batería con Excel (build/Verificar.ps1) se corre en local.
+name: Comprobaciones sin Excel
+
+on:
+  push:
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  scripts-y-vba:
+    name: Scripts, mapa, paleta y VBA (Windows)
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v5
+
+      - name: Sintaxis de los scripts de build
+        shell: powershell
+        run: |
+          $mal = 0
+          foreach ($f in Get-ChildItem build -Filter *.ps1) {
+            $errores = $null
+            [void][System.Management.Automation.Language.Parser]::ParseFile($f.FullName, [ref]$null, [ref]$errores)
+            foreach ($e in @($errores)) { Write-Host ("{0}:{1}: {2}" -f $f.Name, $e.Extent.StartLineNumber, $e.Message); $mal++ }
+          }
+          Write-Host ("Scripts revisados; errores de sintaxis: {0}" -f $mal)
+          if ($mal) { exit 1 }
+
+      - name: Geometría del mapa
+        shell: powershell
+        run: powershell -NoProfile -ExecutionPolicy Bypass -File build\Comprobar-Layout.ps1
+
+      - name: Paleta y contraste
+        shell: powershell
+        run: powershell -NoProfile -ExecutionPolicy Bypass -File build\Comprobar-Paleta.ps1
+
+      - name: VBA (ASCII, Option Explicit, declaraciones y mayúsculas)
+        shell: powershell
+        run: powershell -NoProfile -ExecutionPolicy Bypass -File build\Comprobar-Vba.ps1
+
+  documentacion:
+    name: Documentación (Linux)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+
+      - name: Paridad ES/EN y enlaces
+        shell: pwsh
+        run: |
+          if (Test-Path build/Comprobar-Docs.ps1) {
+            ./build/Comprobar-Docs.ps1
+          } else {
+            Write-Host 'build/Comprobar-Docs.ps1 todavía no existe en esta rama (llega con EF-14).'
+          }
