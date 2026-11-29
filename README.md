@@ -58,9 +58,10 @@ Identidad institucional UCB: variante oficial del 60 aniversario sobre claro y l
 | Luna Gallego | [@Luugallego17](https://github.com/Luugallego17) | Paleta e identidad; formato de direcciones virtuales y mapa de memoria; mapa del sistema en la hoja; swap, marcos, tabla de marcos, MMU, fallos de página con FIFO/LRU y cargador virtual; RESET con write-back; programa 3; botones de formato y pulido de la matriz; legibilidad de las vistas; este README |
 | Belén Mejía | [@belenmejia07](https://github.com/belenmejia07) | Diseño e implementación de las cachés L1I, L1D y L2 y sus paneles; teclado, LCD e instrucciones IN/OUT; catálogo de programas, programas 1 y 2 y consola del sistema; hoja Log y hoja Teoria; limpieza de nombres VBA y orden de las pruebas; manual de uso y documento del proyecto |
 
-El reparto viene de las tareas del [tablero](https://github.com/users/Duranzzz/projects/7):
-cada tarea es un issue con su responsable, y cada Pull Request lo revisa
-otra persona del equipo antes de integrarlo
+El equipo está formado por Leonardo, Luna y Belén. Cada tarea tiene un
+integrante responsable y cada pull request se asigna a otro integrante para
+su revisión. El reparto viene de las tareas del
+[tablero](https://github.com/users/Duranzzz/projects/7)
 ([Gestión del proyecto](#14-gestión-del-proyecto)).
 
 ---
@@ -190,6 +191,11 @@ detalle.
 ---
 
 ## 4. Arquitectura
+
+La CPU tiene **un solo núcleo** y una arquitectura Von Neumann pura: el
+código y los datos comparten la memoria y los buses. Ejecuta **un programa,
+un proceso y un hilo**: LOAD sustituye al programa cargado y RUN lo ejecuta
+en un único bucle, micro-operación a micro-operación.
 
 ```mermaid
 flowchart TB
@@ -1808,7 +1814,7 @@ gitGraph
     checkout feature/usuario/tema
     commit id: "tarea"
     checkout develop
-    merge feature/usuario/tema id: "PR revisado"
+    merge feature/usuario/tema id: "Revisor asignado"
     branch release/version
     checkout release/version
     commit id: "libro generado y verificado"
@@ -1821,7 +1827,11 @@ gitGraph
 - `main` guarda las entregas y `develop` integra el trabajo.
 - Cada tarea se desarrolla en su rama: `feature/<usuario>/<tema>` o, para
   correcciones, `bugfix/<usuario>/<tema>`, y vuelve a `develop` mediante un
-  **Pull Request revisado por otra persona** del equipo.
+  pull request.
+- Cada pull request enlaza la issue correspondiente en GitHub y tiene un
+  revisor asignado. La revisión y su resultado se registran en el historial
+  del PR. En el Segundo Parcial se registraron aprobaciones por delegación.
+  Una asignación identifica a la persona que debe revisar el PR.
 - Cada versión se prepara en `release/<versión>`: es la única rama en la que
   se regenera el libro.
 - Los commits siguen el formato `tipo(ámbito): descripción` (`feat`, `fix`,
@@ -1831,6 +1841,12 @@ gitGraph
 
 ## 15. Decisiones de diseño
 
+- **Las láminas y el ejemplo de la asignatura como referencia.** La
+  disposición de la CPU y la explicación del ciclo de instrucción siguen las
+  láminas y el ejemplo de la asignatura. La bibliografía del material de
+  clase cita *Informática básica*. En la [sección 17](#17-bibliografía) se
+  incluyen lecturas complementarias para el camino de datos, el control y
+  la jerarquía de memoria.
 - **La lámina como base, los nombres en inglés.** El diagrama respeta la
   disposición de la lámina de clase, pero los componentes usan su nombre
   técnico en inglés (`MAR`, `MDR`, `Decoder`, `Sequencer`…); la tabla de la
@@ -1940,8 +1956,34 @@ crema sobre ámbar (1,79:1) y rejilla sobre fondo (1,29:1).
 
 ## 17. Bibliografía
 
+Material de la asignatura, en el que se basan la disposición de la CPU y la
+explicación del ciclo de instrucción:
+
 - Alcalde Lancharro, E., y García López, M. *Informática básica*. McGraw-Hill.
+  Es la bibliografía que cita el material de clase (la diapositiva
+  «Bibliografía» del vídeo de J. Filippi), sin indicar la edición. El
+  [catálogo REBIUN](https://catalogo.rebiun.org/OpacDiscovery/public/catalog/detail/pdf?detailId=b2FpOmNlbGVicmF0aW9uOmVzLmJhcmF0ei5yZW4vMjk2MDA4OQ)
+  registra la 2.ª edición, de 1994 (ISBN 8448118510).
 - Filippi, J. (2020, 15 de junio). *2 Estructura de un computador Ciclo de
   Instrucción Ej1* [Video]. YouTube. https://www.youtube.com/watch?v=q4MAxVeNny4
 - Diapositivas de la materia: *Ciclos del CPU*, *Hitos y Registros* y
   *Componentes*.
+
+### Lecturas complementarias
+
+Referencias de consulta de esta etapa, como respaldo teórico; el diseño del
+Segundo Parcial siguió el material de la asignatura.
+
+- Patterson, D. A., y Hennessy, J. L. *Computer Organization and Design
+  RISC-V Edition: The Hardware/Software Interface* (2.ª ed.). Morgan
+  Kaufmann. ISBN 9780128203316. Procesador, control y jerarquía de memoria
+  (capítulos 4 y 5 y apéndice C).
+  [Ficha de Elsevier](https://shop.elsevier.com/books/computer-organization-and-design-risc-v-edition/patterson/978-0-12-820331-6).
+- Stallings, W. *Computer Organization and Architecture: Designing for
+  Performance* (11.ª ed.). Pearson, 2019. ISBN 9780134997193. Buses, caché y
+  memoria.
+  [Ficha de Pearson](https://www.pearson.com/en-us/subject-catalog/p/computer-organization-and-architecture/P200000003394/9780134997193).
+- Harris, D. M., y Harris, S. L. *Digital Design and Computer Architecture*
+  (2.ª ed.). Morgan Kaufmann. ISBN 9780123944245. Lógica secuencial,
+  microarquitectura multiciclo, caché y memoria virtual (capítulos 3, 7 y 8).
+  [Ficha de Elsevier](https://shop.elsevier.com/books/digital-design-and-computer-architecture/harris/978-0-12-394424-5).
