@@ -71,7 +71,13 @@ function Global:Cerrar-ExcelPropio($ctx) {
 
 # El adaptador COM de PowerShell cachea el tipo del setter por sitio de
 # llamada: si en un bucle se asigna primero texto y luego un número a
-# .Value2, el número revienta. InvokeMember va directo a IDispatch.
+# .Value2, el número revienta. La caché además pasa de un sitio a otro en el
+# mismo proceso: tras los enteros que asigna la sección 19, el texto que
+# asigna la 32 (T32) revienta con «Specified cast is not valid» (E_NOINTERFACE)
+# si no hay otra asignación de texto en medio, como pasa al correr solo
+# algunas secciones. Por eso Verificar.ps1 asigna con Set-Valor todo valor que
+# sale de una variable; los literales y las conversiones explícitas ([bool],
+# [string]) no lo necesitan. InvokeMember va directo a IDispatch.
 function Global:Set-Valor($rango, $v) {
     [void]$rango.GetType().InvokeMember('Value2',
         [System.Reflection.BindingFlags]::SetProperty, $null, $rango, @($v))

@@ -491,7 +491,9 @@ cuenta de traducciones y fallos.
 
 **Tabla de marcos** (zona de la MMU): por página, `P` (presente), `PFN`,
 `D` (modificada: solo la pone una escritura), `R` (referenciada), el orden de
-carga (para FIFO) y el último uso en ciclos T (para LRU).
+carga (para FIFO) y el último uso en ciclos T (para LRU). Al hacer clic en una
+fila, la página se resalta en el swap y, si está presente, también su marco en
+la RAM; es solo una consulta y no cambia el estado.
 
 Ejemplos: `13Ah` → VPN 9, offset 26; `1FFh` → VPN 15, offset 31. Con
 PFN 2 y offset 5, `PA = 45h`; con PFN 6 y offset 31, `PA = DFh`.
