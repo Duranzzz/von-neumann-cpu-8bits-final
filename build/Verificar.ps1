@@ -64,6 +64,9 @@
 #                            micro-palabra, MMU, cachés, swap y Byte trace;
 #                            RESET, Power, el paso de C/C++ y el catálogo
 #                            final, con y sin animación (T57)
+#   49. Tablas en inglés     ISA, traza y micro-palabra de README_EN.md frente
+#                            a sus generadores; las españolas no cambian y
+#                            Comprobar-Docs.ps1 pasa (EF-14)
 #  -RecargarVba   reemplaza antes el código VBA con el de ..\vba\
 #  -Guardar       al final deja el ejemplo 1 cargado y guarda el libro
 #  -Exhaustiva    en la sección 6 ejecuta los 256 bytes en los dos estados
@@ -2446,6 +2449,42 @@ try {
     $cpuT57.Range('B24').Value2 = [bool]$animabaT57
     Comprobar 'T57 · animado = sin animar' ("secuencia {0} | estado {1}" -f ($animadoT57 -ceq $trazaT57), ((FotoT57) -ceq $fotoT57)) 'secuencia True | estado True'
     Write-Host ("  INFO  Programa 7 animado (velocidad 10): {0:N0} s" -f $sT57)
+
+    Seccion "49. Tablas generadas en inglés (EF-14)"
+    # Exportar-Doc.ps1 escribe en README_EN.md las tablas que generan
+    # Doc_ControlMarkdown, Doc_IsaMarkdown y Doc_TrazaMarkdown con el idioma
+    # "en"; las españolas, las de siempre (sin argumento), siguen en README.md,
+    # en la hoja Teoria (sección 34) y en la especificación de la sección 22.
+    # Cada generador frente a su bloque, las dos tablas de la ISA con las
+    # mismas filas y Comprobar-Docs.ps1, que no necesita Excel
+    function BloqueEF14([string]$archivo, [string]$marca) {
+        $md = [IO.File]::ReadAllText("$RaizProyecto\$archivo", [Text.UTF8Encoding]::new($false)) -replace "`r`n", "`n"
+        $ini = "<!-- $($marca):INICIO -->"; $fin = "<!-- $($marca):FIN -->"
+        $a = $md.IndexOf($ini); $b = $md.IndexOf($fin)
+        if ($a -lt 0 -or $b -lt $a) { return "sin marcadores $marca" }
+        return $md.Substring($a + $ini.Length, $b - $a - $ini.Length).Trim()
+    }
+    function LimpioEF14([string]$t) { return ($t -replace "`r", '').Trim() }
+    $isaEnEF14 = LimpioEF14 ([string]$xl.Run('Doc_IsaMarkdown', 'en'))
+    $isaEsEF14 = LimpioEF14 ([string]$xl.Run('Doc_IsaMarkdown'))
+    $ctlEnEF14 = LimpioEF14 ([string]$xl.Run('Doc_ControlMarkdown', 'en'))
+    $ctlEsEF14 = LimpioEF14 ([string]$xl.Run('Doc_ControlMarkdown'))
+    $filasIsaEF14 = 2 + @($xl.Run('IsaListaOpcodes')).Count
+    Comprobar 'EF-14 · ISA en inglés = README_EN.md' ("{0} | {1} filas" -f ($isaEnEF14 -ceq (BloqueEF14 'README_EN.md' 'ISA')), @($isaEnEF14.Split("`n")).Count) ("True | {0} filas" -f $filasIsaEF14)
+    Comprobar 'EF-14 · micro-palabra en inglés = README_EN.md' ("{0} | {1}" -f ($ctlEnEF14 -ceq (BloqueEF14 'README_EN.md' 'MICROPALABRA')), $ctlEnEF14.Split("`n")[0]) 'True | | Bit | Signal | Meaning | Active level |'
+    # la traza ejecuta el ejemplo 1 hasta HLT, como Exportar-Doc
+    $trzEnEF14 = LimpioEF14 ([string]$xl.Run('Doc_TrazaMarkdown', '1. Multiplicación por sumas sucesivas', 100, 'en'))
+    $trzEsEF14 = LimpioEF14 ([string]$xl.Run('Doc_TrazaMarkdown', '1. Multiplicación por sumas sucesivas', 100))
+    Comprobar 'EF-14 · traza en inglés = README_EN.md' ("{0} | {1}" -f ($trzEnEF14 -ceq (BloqueEF14 'README_EN.md' 'TRAZA')), $trzEnEF14.Split("`n")[-1]) 'True | Total: 36 instructions, 470 clock cycles.'
+    Comprobar 'EF-14 · las tablas en español siguen en README.md' ("ISA {0} | traza {1} | micro-palabra {2}" -f ($isaEsEF14 -ceq (BloqueEF14 'README.md' 'ISA')), ($trzEsEF14 -ceq (BloqueEF14 'README.md' 'TRAZA')), ($ctlEsEF14 -ceq (BloqueEF14 'README.md' 'MICROPALABRA'))) 'ISA True | traza True | micro-palabra True'
+    Comprobar 'EF-14 · «es» es el idioma por defecto' ("ISA {0} | micro-palabra {1}" -f ((LimpioEF14 ([string]$xl.Run('Doc_IsaMarkdown', 'es'))) -ceq $isaEsEF14), ((LimpioEF14 ([string]$xl.Run('Doc_ControlMarkdown', 'es'))) -ceq $ctlEsEF14)) 'ISA True | micro-palabra True'
+    # las columnas que no se traducen (opcode, instrucción, bytes y flags),
+    # iguales fila a fila en los dos idiomas
+    function FijasEF14([string]$t) { return (@($t.Split("`n") | Select-Object -Skip 2 | ForEach-Object { $c = $_.Split('|'); ($c[1], $c[2], $c[3], $c[5]) -join '|' }) -join "`n") }
+    Comprobar 'EF-14 · ISA: mismas filas en los dos idiomas' ("{0}" -f ((FijasEF14 $isaEnEF14) -ceq (FijasEF14 $isaEsEF14))) 'True'
+    # la paridad de los documentos, sin Excel (también la corre el workflow)
+    $docsEF14 = @(& powershell -NoProfile -ExecutionPolicy Bypass -File "$RaizProyecto\build\Comprobar-Docs.ps1" 2>&1)
+    Comprobar 'EF-14 · Comprobar-Docs.ps1' ("salida {0} | {1}" -f $LASTEXITCODE, ($docsEF14 | Where-Object { "$_" -like 'RESUMEN*' })) 'salida 0 | RESUMEN: * correctas, 0 fallos'
 
     if ($Guardar) {
         [void]$xl.Run('Test_Cargar', '1. Multiplicación por sumas sucesivas')
