@@ -73,6 +73,9 @@
 #   47. Código y datos       tinte de cada byte por su origen tras LOAD, con
 #                            fallos y expulsiones, RESET y edición; leyenda,
 #                            PC, marcos, formatos y 100 repintados (EF-13)
+#   48. Tabla interactiva    cada fila de la tabla de marcos resalta su página
+#                            en el swap y su marco en la RAM, sin cambiar el
+#                            estado; apagado y con el siguiente acceso (EF-12)
 #   49. Tablas en inglés     ISA, traza y micro-palabra de README_EN.md frente
 #                            a sus generadores; las españolas no cambian y
 #                            Comprobar-Docs.ps1 pasa (EF-14)
@@ -2855,6 +2858,93 @@ try {
     $mgEF13.Cells(5, 6).Value2 = '00'
     Comprobar 'EF-13 · edición a mano' ("{0} || {1} {2}" -f $aManoEF13, (NombreEF13 0x45), (TintesEF13)) 'dato I 0 O 0 D 1 libre 223 E/S 32 | distintos 0 || libre I 0 O 0 D 0 libre 224 E/S 32 | distintos 0'
     $cpuEF13.Range('B24').Value2 = [bool]$animabaEF13
+
+    Seccion "48. Tabla de marcos interactiva (EF-12)"
+    # Seleccionar la fila de la página vpn en la tabla de marcos rodea sus dos
+    # filas del swap (y su página en SWAP_RES) con SEL_SWAP y, si está en la
+    # RAM, las dos filas de su marco (y su rótulo en MEM_MARCOS) con SEL_RAM;
+    # la barra de estado da los datos de la entrada. Solo consulta: la foto
+    # del estado (_Swap, _CPU, _RAM, _Cache y los contadores) no cambia
+    $cpuEF12 = $wb.Worksheets.Item('_CPU')
+    $animabaEF12 = $cpuEF12.Range('B24').Value2
+    $cpuEF12.Range('B24').Value2 = $false
+    function FotoEF12 {
+        $partes = foreach ($m in @($wb.Worksheets.Item('_Swap').Range('A1:K20').Value2, $cpuEF12.Range('B1:B40').Value2,
+                                   $wb.Worksheets.Item('_RAM').Range('A1:A256').Value2, $wb.Worksheets.Item('_Cache').UsedRange.Value2)) { (@($m | ForEach-Object { "$_" })) -join ',' }
+        return ($partes -join '||') + '||' + $xl.Run('MmuContadores') + '|' + $xl.Run('MmuPaginacion') + '|' + $xl.Run('AccesoContadores')
+    }
+    # el recuadro esperado alrededor de dos rangos, como Rodear en ModVirtual
+    function CajaEF12($r1, $r2) {
+        $x0 = [Math]::Min([double]$r1.Left, [double]$r2.Left); $y0 = [Math]::Min([double]$r1.Top, [double]$r2.Top)
+        $x1 = [Math]::Max([double]$r1.Left + [double]$r1.Width, [double]$r2.Left + [double]$r2.Width)
+        $y1 = [Math]::Max([double]$r1.Top + [double]$r1.Height, [double]$r2.Top + [double]$r2.Height)
+        return @(($x0 - 1.5), ($y0 - 1.5), ($x1 - $x0 + 3), ($y1 - $y0 + 3))
+    }
+    function RodeaEF12([string]$nombre, $caja) {
+        $sh = $ws.Shapes.Item($nombre)
+        if ([int]$sh.Visible -eq 0) { return $false }
+        $d = @([Math]::Abs($sh.Left - $caja[0]), [Math]::Abs($sh.Top - $caja[1]), [Math]::Abs($sh.Width - $caja[2]), [Math]::Abs($sh.Height - $caja[3])) | Measure-Object -Maximum
+        return ($d.Maximum -le 0.6)
+    }
+    function VisibleEF12([string]$nombre) { try { return ([int]$ws.Shapes.Item($nombre).Visible -ne 0) } catch { return $false } }
+    function FilasEF12 {
+        $swapBien = 0; $presentes = @(); $ausentes = 0; $marco7 = 0; $mal = @()
+        for ($v = 0; $v -lt 16; $v++) {
+            [void]$xl.Run('TablaSeleccionar', $v)
+            $txt = [string]$ws.Range('ESTADO').Text
+            if (RodeaEF12 'SEL_SWAP' (CajaEF12 $ws.Range('SWAP_GRID').Rows($v * 2 + 1).Resize(2) $ws.Range('SWAP_RES').Cells($v * 2 + 1, 1).MergeArea)) { $swapBien++ } else { $mal += "swap $v" }
+            $pfn = [int]$xl.Run('SwapResidente', $v)
+            if ($pfn -ge 0) {
+                if ($pfn -eq 7) { $marco7++ }
+                $ok = (RodeaEF12 'SEL_RAM' (CajaEF12 $ws.Range('MEM_GRID').Rows($pfn * 2 + 1).Resize(2) $ws.Range('MEM_MARCOS').Cells($pfn * 2 + 1, 1).MergeArea)) -and ($txt -like "*página $v *en el marco $pfn (*P = 1*")
+                if ($ok) { $presentes += "P$v>M$pfn" } else { $mal += "ram $v" }
+            } elseif (-not (VisibleEF12 'SEL_RAM') -and $txt -like "*página $v *no está en la RAM (P = 0)*") { $ausentes++ } else { $mal += "ausente $v" }
+        }
+        return ("16 filas | swap {0} | presentes {1} ({2}) | ausentes {3} con aviso | marco 7 {4}{5}" -f $swapBien, $presentes.Count, ($presentes -join ' '), $ausentes, $marco7, $(if ($mal) { ' | mal: ' + ($mal -join ', ') } else { '' }))
+    }
+    # ejemplo 1 tras MOV y STORE (como en T32): páginas 0 y 4 en los marcos 0 y 1
+    [void]$xl.Run('Test_Cargar', '1. Multiplicación por sumas sucesivas')
+    [void]$xl.Run('Test_Correr', 27)
+    $antesEF12 = FotoEF12
+    $filasEF12 = FilasEF12
+    Comprobar 'EF-12 · las 16 filas, solo consulta' ("{0} | estado igual {1}" -f $filasEF12, ((FotoEF12) -ceq $antesEF12)) '16 filas | swap 16 | presentes 2 (P0>M0 P4>M1) | ausentes 14 con aviso | marco 7 0 | estado igual True'
+    # con el ratón: la selección de una celda de la tabla llama a lo mismo
+    [void]$ws.Activate()
+    [void]$ws.Range('TABLA_FILAS').Cells(5, 3).Select()
+    $clicEF12 = [string]$ws.Range('ESTADO').Text
+    Comprobar 'EF-12 · seleccionar una celda de la fila 4' ("{0} | {1}" -f (VisibleEF12 'SEL_RAM'), ($clicEF12 -replace '^(Tabla de marcos: página 4 \(VA 080h-09Fh\) en el marco 1 \(PA 20h-3Fh\)).*$', '$1')) 'True | Tabla de marcos: página 4 (VA 080h-09Fh) en el marco 1 (PA 20h-3Fh)'
+    [void]$ws.Range('A1').Select()
+    # el siguiente acceso a memoria (la búsqueda de la próxima instrucción) la quita
+    [void]$xl.Run('Test_Correr', 3)
+    Comprobar 'EF-12 · el siguiente acceso quita el resalte' ("swap {0} | ram {1}" -f (VisibleEF12 'SEL_SWAP'), (VisibleEF12 'SEL_RAM')) 'swap False | ram False'
+    # apagado: sigue funcionando y tampoco cambia nada
+    [void]$xl.Run('Btn_Power')
+    $apagadoEF12 = FotoEF12
+    [void]$xl.Run('TablaSeleccionar', 9)
+    Comprobar 'EF-12 · con el simulador apagado' ("encendido {0} | swap {1} | estado igual {2}" -f $cpuEF12.Range('B37').Value2, (VisibleEF12 'SEL_SWAP'), ((FotoEF12) -ceq $apagadoEF12)) 'encendido 0 | swap True | estado igual True'
+    [void]$xl.Run('Btn_Power')
+    Comprobar 'EF-12 · encender repinta la tabla y quita el resalte' ("swap {0} | ram {1}" -f (VisibleEF12 'SEL_SWAP'), (VisibleEF12 'SEL_RAM')) 'swap False | ram False'
+    # durante la ejecución: RUN deja pasar los clics entre dos micro-operaciones.
+    # El programa 4 con FIFO (20 fallos, 13 expulsiones y write-backs) dos
+    # veces: de un tirón y micro-operación a micro-operación con una consulta
+    # de la fila k mod 16 entre cada dos. El estado final debe ser el mismo
+    $p4EF12 = 'Programa 4 · Presión del swap (16 páginas)'
+    [void]$xl.Run('CatalogoCargar', $p4EF12); [void]$xl.Run('MmuFijarPolitica', 'FIFO')
+    $limpioEF12 = [string]$xl.Run('Test_Correr', 20000) -replace ' .*$', ''
+    $fotoLimpiaEF12 = FotoEF12
+    $pasosLimpiosEF12 = [int]$cpuEF12.Range('B18').Value2
+    [void]$xl.Run('CatalogoCargar', $p4EF12); [void]$xl.Run('MmuFijarPolitica', 'FIFO')
+    $pasosEF12 = 0; $erroresEF12 = 0
+    for ($k = 0; $k -lt 20000; $k++) {
+        $r = [string]$xl.Run('Test_Correr', 1)
+        if ($r -notmatch ' micro=1 ') { break }
+        $pasosEF12++
+        [void]$xl.Run('TablaSeleccionar', $k % 16)
+        if (-not ([string]$ws.Range('ESTADO').Text).StartsWith('Tabla de marcos: ')) { $erroresEF12++ }
+        if ($r -like 'HALT*') { break }
+    }
+    Comprobar 'EF-12 · una consulta entre cada dos micro-operaciones' ("{0} | {1} pasos con consulta | mismos pasos {2} | consultas sin error {3} | estado final igual {4}" -f $limpioEF12, $pasosEF12, ($pasosEF12 -eq $pasosLimpiosEF12), ($erroresEF12 -eq 0), ((FotoEF12) -ceq $fotoLimpiaEF12)) 'HALT | * pasos con consulta | mismos pasos True | consultas sin error True | estado final igual True'
+    $cpuEF12.Range('B24').Value2 = [bool]$animabaEF12
 
     Seccion "49. Tablas generadas en inglés (EF-14)"
     # Exportar-Doc.ps1 escribe en README_EN.md las tablas que generan

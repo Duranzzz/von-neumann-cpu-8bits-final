@@ -18,6 +18,8 @@ Option Explicit
 '     (ModConsola) y la celda queda vacia para la siguiente.
 '   - Catalogo del disco (T28): elegir un programa en el desplegable o
 '     hacer clic en su fila de la lista lo marca como el elegido.
+'   - Tabla de marcos (EF-12): seleccionar una de sus 16 filas resalta la
+'     pagina en el swap y, si esta en la RAM, su marco; solo consulta.
 ' =====================================================================
 
 Private Sub Worksheet_Change(ByVal Target As Range)
@@ -111,6 +113,11 @@ Private Sub Worksheet_SelectionChange(ByVal Target As Range)
     On Error Resume Next
     If Not Intersect(Target.Cells(1, 1), Me.Range("CATALOGO_LISTA")) Is Nothing Then
         CatalogoElegirFila Target.Cells(1, 1).Row - Me.Range("CATALOGO_LISTA").Row + 1
+        Exit Sub
+    End If
+    ' una fila de la tabla de marcos: su pagina en el swap y su marco (EF-12)
+    If Not Intersect(Target.Cells(1, 1), Me.Range("TABLA_FILAS")) Is Nothing Then
+        TablaSeleccionar Target.Cells(1, 1).Row - Me.Range("TABLA_FILAS").Row
         Exit Sub
     End If
     If Target.Cells.Count <> 1 Then Exit Sub

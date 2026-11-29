@@ -538,7 +538,13 @@ pause invalidates its line, and the panel records it.
   LOAD and paging fill it.
 - **Frame table**: per page, `VPN`, `P` (present), `PFN` (frame), `D`
   (dirty, set by a `STORE`), `R` (referenced), the load order (FIFO) and the
-  last use (LRU).
+  last use (LRU). **Click a row** to explore it: an orange box surrounds that
+  page in the swap and, when it is in RAM, its frame in the matrix; the
+  status bar gives its VA, the frame and its PA, `D`, `R`, the FIFO order and
+  the last use, or says that the page is not in RAM (`P = 0`). It is only a
+  query: it changes neither the table, the counters nor the CPU, it works
+  with the simulator powered off and during RUN, and the box disappears with
+  the next memory access.
 - **MMU · VA → PA**: the translation of each access in hexadecimal and
   binary, `PA = PFN × 32 + offset` and the count of translations (`T`) and
   faults (`F`). A fault is marked in red and the notice says it, for example

@@ -493,7 +493,9 @@ PFN and PA in hexadecimal and binary, the computation
 
 **Frame table** (MMU area): per page, `P` (present), `PFN`, `D` (dirty: only
 a write sets it), `R` (referenced), the load order (for FIFO) and the last
-use in T cycles (for LRU).
+use in T cycles (for LRU). Clicking a row highlights the page in the swap
+and, when it is present, its frame in RAM; it is only a query and does not
+change the state.
 
 Examples: `13Ah` → VPN 9, offset 26; `1FFh` → VPN 15, offset 31. With PFN 2
 and offset 5, `PA = 45h`; with PFN 6 and offset 31, `PA = DFh`.

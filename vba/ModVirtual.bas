@@ -112,6 +112,8 @@ Private Const SWAP_TIPO As Long = 11       ' K: I, O o D
 
 ' panel MMU: 0 = sin saber (proyecto VBA reiniciado), 1 = en gris, 2 = encendido
 Private mMmuPanel As Long
+' los recuadros de la fila seleccionada en la tabla de marcos se ven (EF-12)
+Private mSelVisible As Boolean
 
 ' =====================================================================
 '  BYTES
@@ -331,9 +333,95 @@ End Sub
 
 Public Sub TablaPintarTodo()
     Dim vpn As Long
+    ' LOAD, RESET, Power y la apertura del libro cambian la tabla: fuera los
+    ' recuadros de la consulta, aunque el proyecto VBA se haya reiniciado (EF-12)
+    TablaSeleccionOcultar True
     For vpn = 0 To PAG_NUM - 1
         TablaPintar vpn
     Next vpn
+End Sub
+
+' =====================================================================
+'  SELECCION DE UNA FILA DE LA TABLA DE MARCOS (EF-12)
+'  Al seleccionar la fila de la pagina vpn, un recuadro naranja rodea sus
+'  dos filas en el panel del swap y, si esta en la RAM (P = 1), otro rodea
+'  las dos filas de su marco en la matriz; la barra de estado da VPN, VA, P,
+'  PFN, D, R, el orden FIFO y el ultimo uso. Solo consulta: no cambia _Swap,
+'  _CPU, la RAM, las caches ni los contadores, y funciona apagado. Los
+'  recuadros (SEL_SWAP y SEL_RAM) se crean la primera vez y se ocultan con
+'  el siguiente acceso a memoria (MemMarcarAcceso), al repintar la tabla
+'  (LOAD, RESET, Power, apertura) o con un clic en su borde. Durante RUN,
+'  la seleccion entra entre dos micro-operaciones y la siguiente lectura o
+'  escritura de memoria la quita.
+' =====================================================================
+Public Sub TablaSeleccionar(ByVal vpn As Long)
+    Dim pfn As Long, fifo As Long, lru As Long, s As String
+    On Error GoTo fallo
+    vpn = vpn And 15
+    pfn = SwapResidente(vpn)
+    Rodear "SEL_SWAP", Sim().Range("SWAP_GRID").Rows(vpn * 2 + 1).Resize(2), _
+           Sim().Range("SWAP_RES").Cells(vpn * 2 + 1, 1).MergeArea
+    s = T("Tabla de marcos: p~agina ") & vpn & " (VA " & HexV(vpn * PAG_TAM) & "-" & HexV(vpn * PAG_TAM + PAG_TAM - 1) & ")"
+    If pfn >= 0 And pfn < MARCO_ES Then
+        Rodear "SEL_RAM", Sim().Range("MEM_GRID").Rows(pfn * 2 + 1).Resize(2), _
+               Sim().Range("MEM_MARCOS").Cells(pfn * 2 + 1, 1).MergeArea
+        fifo = CampoTabla(vpn, TAB_FIFO): lru = CampoTabla(vpn, TAB_LRU)
+        s = s & T(" en el marco ") & pfn & " (PA " & HexH(pfn * PAG_TAM) & "-" & HexH(pfn * PAG_TAM + PAG_TAM - 1) & _
+            "): P = 1, D = " & CampoTabla(vpn, TAB_D) & ", R = " & CampoTabla(vpn, TAB_R) & _
+            ", FIFO " & IIf(fifo > 0, CStr(fifo), "-") & T(", ~ultimo uso ") & IIf(lru >= 0, "T " & lru, "-") & "."
+    Else
+        OcultarForma "SEL_RAM"
+        s = s & T(": no est~a en la RAM (P = 0), solo en el swap.")
+    End If
+    mSelVisible = True
+    Estado s & T(" Solo consulta: no cambia nada.")
+    Exit Sub
+fallo:
+    Estado T("No se pudo resaltar la p~agina: ") & Err.Description, True
+End Sub
+
+' Quita los recuadros de la seleccion. Sin forzar, solo si esta sesion los
+' mostro: es lo que hace cada acceso a memoria y no debe costar nada. Con
+' forzar, los busca siempre (tras reiniciarse el proyecto VBA, mSelVisible
+' vuelve a False aunque un libro guardado los tenga a la vista)
+Public Sub TablaSeleccionOcultar(Optional ByVal forzar As Boolean = False)
+    If Not (mSelVisible Or forzar) Then Exit Sub
+    OcultarForma "SEL_SWAP"
+    OcultarForma "SEL_RAM"
+    mSelVisible = False
+End Sub
+
+' Macro de los recuadros: un clic en su borde los quita (y no los selecciona)
+Public Sub Btn_TablaSeleccionQuitar()
+    TablaSeleccionOcultar True
+End Sub
+
+' Un recuadro naranja, sin relleno, alrededor de dos rangos
+Private Sub Rodear(ByVal nombreForma As String, ByVal r1 As Range, ByVal r2 As Range)
+    Dim sh As Shape, x0 As Double, y0 As Double, x1 As Double, y1 As Double
+    x0 = Application.WorksheetFunction.Min(r1.Left, r2.Left)
+    y0 = Application.WorksheetFunction.Min(r1.Top, r2.Top)
+    x1 = Application.WorksheetFunction.Max(r1.Left + r1.Width, r2.Left + r2.Width)
+    y1 = Application.WorksheetFunction.Max(r1.Top + r1.Height, r2.Top + r2.Height)
+    Set sh = Forma(nombreForma)
+    If sh Is Nothing Then
+        Set sh = Sim().Shapes.AddShape(msoShapeRectangle, x0, y0, x1 - x0, y1 - y0)
+        sh.Name = nombreForma
+        sh.Fill.Visible = msoFalse
+        sh.Line.ForeColor.RGB = RGB(237, 125, 49)    ' ED7D31 naranja: ruta en uso
+        sh.Line.Weight = 2.5
+        sh.Placement = xlMoveAndSize                 ' sigue a sus celdas, como los cables
+        sh.OnAction = "Btn_TablaSeleccionQuitar"     ' un clic en el borde no la selecciona
+    End If
+    sh.Left = x0 - 1.5: sh.Top = y0 - 1.5
+    sh.Width = x1 - x0 + 3: sh.Height = y1 - y0 + 3
+    sh.Visible = msoTrue
+End Sub
+
+Private Sub OcultarForma(ByVal nombreForma As String)
+    Dim sh As Shape
+    Set sh = Forma(nombreForma)
+    If Not sh Is Nothing Then sh.Visible = msoFalse
 End Sub
 
 ' Texto de una fila del panel, para las pruebas: "9 | 120h | 1 | 2 | 0 | 1 | 1 | T 41"

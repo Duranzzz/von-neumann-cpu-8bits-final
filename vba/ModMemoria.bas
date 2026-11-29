@@ -279,6 +279,7 @@ End Function
 ' Resalta la celda leida ("R") o escrita ("W") y quita el resalte anterior
 Public Sub MemMarcarAcceso(ByVal direccion As Long, ByVal tipo As String)
     Dim anterior As Long
+    TablaSeleccionOcultar              ' el siguiente acceso quita la consulta de la tabla (EF-12)
     anterior = CpuNum(R_ULTMEM)
     CpuSet R_ULTMEM, direccion And &HFF
     CpuSet R_ULTMEMT, tipo

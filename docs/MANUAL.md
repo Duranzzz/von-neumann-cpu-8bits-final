@@ -532,7 +532,13 @@ una pausa invalida su línea, y el panel lo anota.
   de lectura: lo llenan LOAD y la paginación.
 - **Frame table**: por página, `VPN`, `P` (presente), `PFN` (marco), `D`
   (modificada, la pone un `STORE`), `R` (referenciada), el orden de carga
-  (FIFO) y el último uso (LRU).
+  (FIFO) y el último uso (LRU). **Haz clic en una fila** para explorarla:
+  un recuadro naranja rodea esa página en el swap y, si está en la RAM, su
+  marco en la matriz; la barra de estado da su VA, el marco y su PA, `D`,
+  `R`, el orden FIFO y el último uso, o avisa de que no está en la RAM
+  (`P = 0`). Es solo una consulta: no cambia la tabla, los contadores ni la
+  CPU, funciona con el simulador apagado y durante RUN, y el recuadro
+  desaparece con el siguiente acceso a memoria.
 - **MMU · VA → PA**: la traducción de cada acceso en hexadecimal y binario,
   `PA = PFN × 32 + offset` y la cuenta de traducciones (`T`) y fallos
   (`F`). Un fallo se marca en rojo y el aviso lo dice, por ejemplo
