@@ -58,9 +58,10 @@ Identidad institucional UCB: variante oficial del 60 aniversario sobre claro y l
 | Luna Gallego | [@Luugallego17](https://github.com/Luugallego17) | Paleta e identidad; formato de direcciones virtuales y mapa de memoria; mapa del sistema en la hoja; swap, marcos, tabla de marcos, MMU, fallos de página con FIFO/LRU y cargador virtual; RESET con write-back; programa 3; botones de formato y pulido de la matriz; legibilidad de las vistas; este README |
 | Belén Mejía | [@belenmejia07](https://github.com/belenmejia07) | Diseño e implementación de las cachés L1I, L1D y L2 y sus paneles; teclado, LCD e instrucciones IN/OUT; catálogo de programas, programas 1 y 2 y consola del sistema; hoja Log y hoja Teoria; limpieza de nombres VBA y orden de las pruebas; manual de uso y documento del proyecto |
 
-El reparto viene de las tareas del [tablero](https://github.com/users/Duranzzz/projects/7):
-cada tarea es un issue con su responsable, y cada Pull Request lo revisa
-otra persona del equipo antes de integrarlo
+El equipo está formado por Leonardo, Luna y Belén. Cada tarea tiene un
+integrante responsable y cada pull request se asigna a otro integrante para
+su revisión. El reparto viene de las tareas del
+[tablero](https://github.com/users/Duranzzz/projects/7)
 ([Gestión del proyecto](#14-gestión-del-proyecto)).
 
 ---
@@ -135,8 +136,10 @@ detalle.
 - Los paneles **L1I**, **L1D** y **L2** muestran `HIT` o `MISS`, sus líneas y
   la tasa de aciertos; debajo, **Cache path** da el camino real de cada
   acceso (programa 6, [sección 11](#11-programas-del-catálogo-y-trazas)).
-- La **matriz de la RAM** (8 marcos de 32 bytes): borde azul grueso = PC,
-  amarillo = última celda leída, salmón = última escrita.
+- La **matriz de la RAM** (8 marcos de 32 bytes) separa el código de los
+  datos: azul = opcode, azul claro = operando, verde = dato; lo libre
+  conserva el tinte de su marco. Borde azul grueso = PC, amarillo = última
+  celda leída, salmón = última escrita.
 - El **log** (junto a la CPU, y completo en la hoja `Log`) lista cada
   micro-operación con los registros, la micro-palabra en hex, binario y
   vertical.
@@ -189,6 +192,11 @@ detalle.
 
 ## 4. Arquitectura
 
+La CPU tiene **un solo núcleo** y una arquitectura Von Neumann pura: el
+código y los datos comparten la memoria y los buses. Ejecuta **un programa,
+un proceso y un hilo**: LOAD sustituye al programa cargado y RUN lo ejecuta
+en un único bucle, micro-operación a micro-operación.
+
 ```mermaid
 flowchart TB
     subgraph CPU["CPU"]
@@ -220,7 +228,7 @@ flowchart TB
         VA["Dirección virtual · 9 bits"]
         PA["Direcciones · física o puerto"]
         DAT["Datos · lectura y escritura"]
-        CTL["Control · MEM_R MEM_W IO_R IO_W CLK"]
+        CTL["Control · MEM_R MEM_W IO_R IO_W CLK RST"]
     end
     MAR --> VA --> MMU["MMU<br/>tabla de marcos"]
     MMU --> PA
@@ -273,11 +281,27 @@ E/S:
 | Dirección virtual | `BUSX_VA` | MAR → MMU (9 bits) | `VA 080h` |
 | Direcciones | `BUSX_DIR` | sale de la MMU: dirección física, o el puerto en `IN`/`OUT` | `PA 80h`, `Port 00h` |
 | Datos | `BUSX_DATR`, `BUSX_DATW` | lectura hacia la CPU, escritura desde ella | `Read 07h`, `Write 0Fh` |
-| Control | `BUSX_CTL` | `MEM_R`, `MEM_W`, `IO_R`, `IO_W` y `CLK` | `MEM_R=1  MEM_W=0  IO_R=0  IO_W=0` |
+| Control | `BUSX_CTL` | `MEM_R`, `MEM_W`, `IO_R`, `IO_W`, `CLK` y `RST` | `MEM_R=1  MEM_W=0  IO_R=0  IO_W=0` |
 
 Solo `MEMREAD` (F2, D3 y el E2 de `LOAD`), `MEMWRITE` (el S1 de `STORE`),
 `IN` y `OUT` abren un ciclo de bus externo; las demás micro-operaciones lo
 dejan libre (carril discontinuo y etiqueta en gris).
+
+**Líneas del bus de control.** Sobre el carril de control, junto a su
+etiqueta, cada línea tiene su indicador: en morado y con `1` cuando está
+activa, en gris y con `0` en reposo.
+
+| Indicador | Línea | Se activa |
+|---|---|---|
+| `RD` | `MEM_R` (Read) | En un ciclo de lectura de memoria: F2, D3 y el E2 de `LOAD`. |
+| `WR` | `MEM_W` (Write) | En un ciclo de escritura de memoria: el S1 de `STORE`. |
+| `IOR` · `IOW` | `IO_R` · `IO_W` (Enable I/O) | En `IN` y en `OUT`: habilitan el teclado o el LCD en lugar de la memoria. |
+| `CLK` | Clock | Cambia de nivel en cada micro-operación (es la paridad del contador T): un pulso por paso; en reposo, en HLT o apagado se queda quieto. |
+| `RST` | Reset | Mientras dura un RESET o un encendido o apagado (*Power*); al terminar se suelta. |
+
+Como mucho una de `RD`, `WR`, `IOR` e `IOW` está activa en cada pulso
+(reglas de los buses). `CLK` y `RST` no son bits de la micro-palabra: las
+generan el reloj y la lógica de reinicio, no el Sequencer.
 
 ### Buffers tri-estado
 
@@ -467,7 +491,9 @@ cuenta de traducciones y fallos.
 
 **Tabla de marcos** (zona de la MMU): por página, `P` (presente), `PFN`,
 `D` (modificada: solo la pone una escritura), `R` (referenciada), el orden de
-carga (para FIFO) y el último uso en ciclos T (para LRU).
+carga (para FIFO) y el último uso en ciclos T (para LRU). Al hacer clic en una
+fila, la página se resalta en el swap y, si está presente, también su marco en
+la RAM; es solo una consulta y no cambia el estado.
 
 Ejemplos: `13Ah` → VPN 9, offset 26; `1FFh` → VPN 15, offset 31. Con
 PFN 2 y offset 5, `PA = 45h`; con PFN 6 y offset 31, `PA = DFh`.
@@ -1664,10 +1690,36 @@ powershell -ExecutionPolicy Bypass -File build\Exportar-Doc.ps1
   buses, micro-palabra, E/S, catálogo, programas 1–3, consola, formatos de
   la matriz y hoja Teoria, entre otras. Si alguna falla, termina con código
   de salida 1.
+- `Exportar-Doc.ps1` regenera, desde el libro, la tabla de la ISA, la traza
+  del ejemplo 1 y la especificación de la micro-palabra: en español en
+  `README.md` y en inglés en `README_EN.md`.
+- `Comprobar-Docs.ps1` comprueba, sin Excel, que los documentos en español e
+  inglés coinciden: las mismas secciones numeradas, los bloques generados,
+  los enlaces relativos y sus anclas, que los documentos en inglés enlacen
+  los de inglés y que las tablas generadas en inglés no tengan términos en
+  español.
+  de salida 1. Con `-Secciones "9,28-30"` corre solo esas secciones; si
+  pides la 8, la 20 o la 25, añade sola la 3, la 19 o la 23, de las que
+  dependen. Al final resume, por sección, las correctas, las fallidas, los
+  segundos y la memoria: la comprometida del sistema, la privada de Excel y
+  la de GPU compartida, que con gráficos integrados también sale de la RAM.
 - `Exportar-Doc.ps1` regenera, desde el libro, la tabla de la ISA y la traza
   del ejemplo 1 en `README.md` y `README_EN.md`, y la especificación de la
   micro-palabra en `README.md`.
 - `Comprobar-Layout.ps1` comprueba la geometría del mapa sin abrir Excel.
+- `Comprobar-Vba.ps1` revisa el VBA sin abrir Excel: solo ASCII,
+  `Option Explicit`, las declaraciones de módulo antes del primer
+  procedimiento y que cada identificador se escriba siempre igual. VBA
+  unifica las mayúsculas en todo el proyecto; si `vba/` escribe un nombre de
+  dos maneras, el libro deja de coincidir con `vba/`.
+
+**Integración continua.** En cada push y cada PR, GitHub Actions
+(`.github/workflows/comprobaciones.yml`) comprueba sin Excel la sintaxis de
+los scripts de `build/`, la geometría del mapa, la paleta y el VBA (en
+Windows), y la documentación cuando exista `build/Comprobar-Docs.ps1` (en
+Linux). La batería con Excel se corre en local, porque los runners de GitHub
+no tienen Office: para una tarea bastan sus secciones, y la batería completa
+queda para el cierre de cada lote o versión.
 
 ### Regla de integración del libro
 
@@ -1699,8 +1751,10 @@ desde `vba/` y `build/`, y Git no puede combinar dos versiones distintas.
 SimuladorCPU8bits.xlsm     El simulador (libro generado; ver la regla de integración)
 README.md · README_EN.md   Esta documentación, en español e inglés
 docs/MANUAL.md             Manual de uso
+docs/MANUAL_EN.md          Manual de uso en inglés
 assets/branding/           Logos del equipo y UCB con su procedencia
 imgs/                      Imágenes/evidencias locales, ignoradas por Git
+.github/workflows/         Comprobaciones sin Excel en GitHub Actions
 build/
 ├── Layout.ps1             Mapa del sistema: zonas, paneles, vistas y cableado
 ├── Generar-Simulador.ps1  Construye el libro completo
@@ -1708,6 +1762,8 @@ build/
 ├── Exportar-Doc.ps1       Regenera la tabla ISA, la traza y la micro-palabra de los README
 ├── Comprobar-Layout.ps1   Geometría del mapa, sin Excel
 ├── Comprobar-Paleta.ps1   Paleta frente al logo y contraste
+├── Comprobar-Docs.ps1     Paridad de la documentación en español e inglés, sin Excel
+├── Comprobar-Vba.ps1      VBA sin Excel: ASCII, declaraciones y mayúsculas
 ├── Captura.ps1            Imagen PNG de una hoja o de un rango
 ├── Emitir-Svg.ps1         Vista previa SVG del mapa
 ├── Probar-Vba.ps1         Recarga solo el VBA sobre un libro generado
@@ -1760,7 +1816,7 @@ gitGraph
     checkout feature/usuario/tema
     commit id: "tarea"
     checkout develop
-    merge feature/usuario/tema id: "PR revisado"
+    merge feature/usuario/tema id: "Revisor asignado"
     branch release/version
     checkout release/version
     commit id: "libro generado y verificado"
@@ -1773,7 +1829,11 @@ gitGraph
 - `main` guarda las entregas y `develop` integra el trabajo.
 - Cada tarea se desarrolla en su rama: `feature/<usuario>/<tema>` o, para
   correcciones, `bugfix/<usuario>/<tema>`, y vuelve a `develop` mediante un
-  **Pull Request revisado por otra persona** del equipo.
+  pull request.
+- Cada pull request enlaza la issue correspondiente en GitHub y tiene un
+  revisor asignado. La revisión y su resultado se registran en el historial
+  del PR. En el Segundo Parcial se registraron aprobaciones por delegación.
+  Una asignación identifica a la persona que debe revisar el PR.
 - Cada versión se prepara en `release/<versión>`: es la única rama en la que
   se regenera el libro.
 - Los commits siguen el formato `tipo(ámbito): descripción` (`feat`, `fix`,
@@ -1783,6 +1843,12 @@ gitGraph
 
 ## 15. Decisiones de diseño
 
+- **Las láminas y el ejemplo de la asignatura como referencia.** La
+  disposición de la CPU y la explicación del ciclo de instrucción siguen las
+  láminas y el ejemplo de la asignatura. La bibliografía del material de
+  clase cita *Informática básica*. En la [sección 17](#17-bibliografía) se
+  incluyen lecturas complementarias para el camino de datos, el control y
+  la jerarquía de memoria.
 - **La lámina como base, los nombres en inglés.** El diagrama respeta la
   disposición de la lámina de clase, pero los componentes usan su nombre
   técnico en inglés (`MAR`, `MDR`, `Decoder`, `Sequencer`…); la tabla de la
@@ -1892,8 +1958,34 @@ crema sobre ámbar (1,79:1) y rejilla sobre fondo (1,29:1).
 
 ## 17. Bibliografía
 
+Material de la asignatura, en el que se basan la disposición de la CPU y la
+explicación del ciclo de instrucción:
+
 - Alcalde Lancharro, E., y García López, M. *Informática básica*. McGraw-Hill.
+  Es la bibliografía que cita el material de clase (la diapositiva
+  «Bibliografía» del vídeo de J. Filippi), sin indicar la edición. El
+  [catálogo REBIUN](https://catalogo.rebiun.org/OpacDiscovery/public/catalog/detail/pdf?detailId=b2FpOmNlbGVicmF0aW9uOmVzLmJhcmF0ei5yZW4vMjk2MDA4OQ)
+  registra la 2.ª edición, de 1994 (ISBN 8448118510).
 - Filippi, J. (2020, 15 de junio). *2 Estructura de un computador Ciclo de
   Instrucción Ej1* [Video]. YouTube. https://www.youtube.com/watch?v=q4MAxVeNny4
 - Diapositivas de la materia: *Ciclos del CPU*, *Hitos y Registros* y
   *Componentes*.
+
+### Lecturas complementarias
+
+Referencias de consulta de esta etapa, como respaldo teórico; el diseño del
+Segundo Parcial siguió el material de la asignatura.
+
+- Patterson, D. A., y Hennessy, J. L. *Computer Organization and Design
+  RISC-V Edition: The Hardware/Software Interface* (2.ª ed.). Morgan
+  Kaufmann. ISBN 9780128203316. Procesador, control y jerarquía de memoria
+  (capítulos 4 y 5 y apéndice C).
+  [Ficha de Elsevier](https://shop.elsevier.com/books/computer-organization-and-design-risc-v-edition/patterson/978-0-12-820331-6).
+- Stallings, W. *Computer Organization and Architecture: Designing for
+  Performance* (11.ª ed.). Pearson, 2019. ISBN 9780134997193. Buses, caché y
+  memoria.
+  [Ficha de Pearson](https://www.pearson.com/en-us/subject-catalog/p/computer-organization-and-architecture/P200000003394/9780134997193).
+- Harris, D. M., y Harris, S. L. *Digital Design and Computer Architecture*
+  (2.ª ed.). Morgan Kaufmann. ISBN 9780123944245. Lógica secuencial,
+  microarquitectura multiciclo, caché y memoria virtual (capítulos 3, 7 y 8).
+  [Ficha de Elsevier](https://shop.elsevier.com/books/digital-design-and-computer-architecture/harris/978-0-12-394424-5).

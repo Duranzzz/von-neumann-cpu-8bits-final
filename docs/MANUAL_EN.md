@@ -520,6 +520,10 @@ pause invalidates its line, and the panel records it.
   1) selectors and the **Operation** chip (`ADD`, `SUB`, `INC`…).
 - **External bus:** each lane's tag (`VA 080h`, `PA 20h`, `Read 07h`,
   `MEM_R=1 …`).
+- **Control bus lines** (on the control lane): `RD`, `WR`, `IOR`, `IOW`,
+  `CLK` and `RST`, **purple** with `1` when active. `CLK` changes on every
+  micro-operation and `RST` lights up during RESET and Power (with *Animar
+  datos* it stays visible for a moment).
 - **Micro-operation log** (trace zone): the last 18 micro-operations, the
   newest on top. The **Log** sheet keeps all of them, with registers, flags
   and the control word (columns T, U and V).
@@ -534,7 +538,13 @@ pause invalidates its line, and the panel records it.
   LOAD and paging fill it.
 - **Frame table**: per page, `VPN`, `P` (present), `PFN` (frame), `D`
   (dirty, set by a `STORE`), `R` (referenced), the load order (FIFO) and the
-  last use (LRU).
+  last use (LRU). **Click a row** to explore it: an orange box surrounds that
+  page in the swap and, when it is in RAM, its frame in the matrix; the
+  status bar gives its VA, the frame and its PA, `D`, `R`, the FIFO order and
+  the last use, or says that the page is not in RAM (`P = 0`). It is only a
+  query: it changes neither the table, the counters nor the CPU, it works
+  with the simulator powered off and during RUN, and the box disappears with
+  the next memory access.
 - **MMU · VA → PA**: the translation of each access in hexadecimal and
   binary, `PA = PFN × 32 + offset` and the count of translations (`T`) and
   faults (`F`). A fault is marked in red and the notice says it, for example
@@ -577,8 +587,15 @@ the I/O frame (`E0h`–`FFh`) bypasses them. LOAD and RESET empty them.
   the right, `M0`…`M7` and the page each frame holds (`P4`) or `-`. **Frame
   7** (`E0h`–`FFh`, light green) is the I/O frame: keyboard queue, LCD buffer
   and reserved.
-- **Colours:** thick blue border = cell the PC points to; yellow = last cell
-  read; salmon = last cell written. Bold = first byte of each instruction.
+- **Code and data:** every byte is tinted by its origin, which the loader
+  keeps in the swap: **blue** = opcode (the first byte of each instruction,
+  also in bold), **light blue** = operand, **green** = data (declared with
+  `DB`, or a byte other than `00h` written while running, by `STORE` or by
+  hand). Free bytes keep their frame's tint, white or blue-grey, and frame 7
+  its light green. When a page is brought in or evicted, the tint follows
+  the page the frame holds. The legend is below the matrix.
+- **Colours on top of the tint:** thick blue border = cell the PC points to;
+  yellow = last cell read; salmon = last cell written.
 - **Cell inspector** (*Inspector de celda*, below the matrix): select a cell
   and it shows its physical address and the virtual address it holds, and
   the byte in hexadecimal, binary, decimal and as an instruction.

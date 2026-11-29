@@ -473,9 +473,31 @@ End Function
 ' =====================================================================
 '  ESPECIFICACION (README) Y PRUEBAS
 ' =====================================================================
-' Tabla bit | senal | significado | nivel activo en Markdown, la del README
-Public Function Doc_ControlMarkdown() As String
+' Tabla bit | senal | significado | nivel activo en Markdown: en espanol
+' (por defecto, README.md) o en ingles ("en": README_EN.md, EF-14)
+Public Function Doc_ControlMarkdown(Optional ByVal idioma As String = "es") As String
     Dim v As Variant, k As Long, s As String
+    If idioma = "en" Then
+        v = Split("Drives its value: to the MAR through the address path, or onto the internal bus|" & _
+                  "Loads the data on the internal bus|Loads the address (address path or internal bus)|" & _
+                  "Memory read line of the control bus|Memory write line|" & _
+                  "Loads data: from the internal bus or from the data bus|" & _
+                  "Drives its data: onto the internal bus or the data bus|Loads the opcode|Loads the operand byte|" & _
+                  "Drives the operand, the address (A8, IR.op) or the port|Loads ALU Operand 1|Loads ALU Operand 2|" & _
+                  "Operand 1 selector: 0 = TMP1, 1 = PC|Operand 2 selector: 0 = TMP2, 1 = constant 1|" & _
+                  "ALU operation, bit 2 (see the table)|ALU operation, bit 1|ALU operation, bit 0|" & _
+                  "The ALU computes and holds the result|The status register loads the flags|" & _
+                  "The ALU drives its result onto the internal bus|" & _
+                  "AX loads|AX drives its value|BX loads|BX drives its value|CX loads|CX drives its value|" & _
+                  "DX loads|DX drives its value|I/O read line|I/O write line|" & _
+                  "The keyboard drives the head of its queue onto the data bus|The LCD latch loads the data bus", "|")
+        s = "| Bit | Signal | Meaning | Active level |" & vbLf & "|---:|---|---|---|" & vbLf
+        For k = 0 To CW_N - 1
+            s = s & "| " & (CW_N - 1 - k) & " | `" & Elemento(CW_NOMBRES, k) & "` | " & v(k) & " | 1 (high) |" & vbLf
+        Next k
+        Doc_ControlMarkdown = s
+        Exit Function
+    End If
     v = Split(T("Pone su valor: al MAR por el camino de direcciones o al bus interno|Carga el dato del bus interno|" & _
               "Carga la direcci~on (camino de direcciones o bus interno)|L~inea de lectura de memoria del bus de control|" & _
               "L~inea de escritura de memoria|Carga el dato: del bus interno o del bus de datos|" & _

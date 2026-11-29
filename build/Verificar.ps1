@@ -64,22 +64,124 @@
 #                            micro-palabra, MMU, cachés, swap y Byte trace;
 #                            RESET, Power, el paso de C/C++ y el catálogo
 #                            final, con y sin animación (T57)
+#   45. Dato viajero         la polilínea de cada ruta sobre sus cables, con
+#                            las columnas generadas y un 25 % más anchas, y
+#                            aristas vacías o mal formadas (EF-10)
+#   46. Bus de control       un indicador por línea: RD, WR, IOR e IOW con el
+#                            ciclo de bus, CLK en cada micro-operación y RST
+#                            con RESET y Power (EF-11)
+#   47. Código y datos       tinte de cada byte por su origen tras LOAD, con
+#                            fallos y expulsiones, RESET y edición; leyenda,
+#                            PC, marcos, formatos y 100 repintados (EF-13)
+#   48. Tabla interactiva    cada fila de la tabla de marcos resalta su página
+#                            en el swap y su marco en la RAM, sin cambiar el
+#                            estado; apagado y con el siguiente acceso (EF-12)
+#   49. Tablas en inglés     ISA, traza y micro-palabra de README_EN.md frente
+#                            a sus generadores; las españolas no cambian y
+#                            Comprobar-Docs.ps1 pasa (EF-14)
 #  -RecargarVba   reemplaza antes el código VBA con el de ..\vba\
 #  -Guardar       al final deja el ejemplo 1 cargado y guarda el libro
 #  -Exhaustiva    en la sección 6 ejecuta los 256 bytes en los dos estados
 #                 de partida (unos 15 minutos más). Sin él se ejecutan los
 #                 opcodes definidos, los saltos en ambos estados, los
 #                 reservados y una muestra de inválidos.
+#  -Secciones     solo esas secciones, en el orden del script: "9,28-30".
+#                 Añade sola la sección de la que depende otra (la 3 antes
+#                 de la 8, la 19 antes de la 20 y la 23 antes de la 25) y
+#                 respeta los Excel nuevos de $reciclarAntes (EF-17).
+#  El resumen final da, por sección, la memoria comprometida del sistema, la
+#  privada de Excel y la memoria de GPU compartida de Excel al acabarla (con
+#  gráficos integrados, esa memoria sale de la RAM).
 # =====================================================================
 param(
     [string]$Libro = '',
     [switch]$RecargarVba,
     [switch]$Guardar,
-    [switch]$Exhaustiva
+    [switch]$Exhaustiva,
+    [string]$Secciones = ''
 )
 $ErrorActionPreference = 'Stop'
 . "$PSScriptRoot\Comun.ps1"
 if (-not $Libro) { $Libro = $LibroPorDefecto }
+
+# -Secciones (EF-17): ejecuta una copia de este script con solo esas
+# secciones. Cada sección va desde su línea «    Seccion "N. ...» hasta la
+# siguiente; el preámbulo y el cierre (desde «    if ($Guardar)») se copian
+# enteros. La copia va a %TEMP%, carga Comun.ps1 de este build\ y corre en
+# un proceso aparte con los mismos parámetros; su código de salida es el de
+# esta ejecución.
+if ($Secciones) {
+    $lineasScript = (Get-Content -LiteralPath $PSCommandPath -Raw -Encoding UTF8) -split "`r?`n"
+    # número de sección -> su primera línea; $numeros, en el orden del script
+    # (una hashtable: un diccionario ordenado indexado con un entero daría la
+    # posición, no la clave)
+    $inicios = @{}; $numeros = New-Object System.Collections.Generic.List[int]
+    for ($i = 0; $i -lt $lineasScript.Count; $i++) {
+        if ($lineasScript[$i] -match '^    Seccion "(\d+)\. ') { $inicios[[int]$Matches[1]] = $i; $numeros.Add([int]$Matches[1]) }
+    }
+    if ($numeros.Count -eq 0) { throw 'No se reconocen las secciones de Verificar.ps1.' }
+    # el cierre se busca tras la última sección: este mismo bloque tiene una
+    # línea que empieza igual
+    $cierre = -1
+    for ($i = $inicios[$numeros[$numeros.Count - 1]]; $i -lt $lineasScript.Count; $i++) {
+        if ($lineasScript[$i] -match '^    if \(\$Guardar\) \{') { $cierre = $i; break }
+    }
+    if ($cierre -lt 0) { throw 'No se reconoce el cierre de Verificar.ps1 (if ($Guardar)).' }
+    # lo pedido: números y rangos; un rango puede saltar números que no
+    # existen (no hay sección 26), un número suelto no
+    $pedidas = @()
+    foreach ($trozo in ($Secciones -split ',')) {
+        $t = $trozo.Trim()
+        if ($t -match '^(\d+)\s*-\s*(\d+)$') {
+            $pedidas += @([int]$Matches[1]..[int]$Matches[2] | Where-Object { $inicios.ContainsKey($_) })
+        } elseif ($t -match '^\d+$') {
+            if (-not $inicios.ContainsKey([int]$t)) { throw "No existe la sección $t. Hay: $($numeros -join ', ')." }
+            $pedidas += [int]$t
+        } elseif ($t) {
+            throw "No entiendo «$t» en -Secciones; usa números y rangos, por ejemplo 9,28-30."
+        }
+    }
+    if ($pedidas.Count -eq 0) { throw "-Secciones no nombra ninguna sección existente." }
+    # estado compartido entre secciones (ver $reciclarAntes): la 8 mide el Log
+    # que deja la 3, la 20 restaura la animación de la 19 y la 25 usa el
+    # editor y el swap de la 23
+    $requiere = @{ 8 = 3; 20 = 19; 25 = 23 }
+    $elegidas = New-Object System.Collections.Generic.List[int]
+    foreach ($n in $pedidas) { if (-not $elegidas.Contains($n)) { $elegidas.Add($n) } }
+    foreach ($n in @($elegidas)) {
+        if ($requiere.ContainsKey($n) -and -not $elegidas.Contains($requiere[$n])) {
+            $elegidas.Add($requiere[$n])
+            Write-Host ("Se añade la sección {0}: la {1} depende de ella." -f $requiere[$n], $n)
+        }
+    }
+    $orden = @($numeros | Where-Object { $elegidas.Contains($_) })
+    $copia = New-Object System.Collections.Generic.List[string]
+    for ($i = 0; $i -lt $inicios[$numeros[0]]; $i++) {
+        $copia.Add(($lineasScript[$i] -replace [regex]::Escape('. "$PSScriptRoot\Comun.ps1"'), ('. "{0}\Comun.ps1"' -f $PSScriptRoot)))
+    }
+    # la sección 4 define $ws; con -Secciones puede no correr
+    $copia.Add("    `$ws = `$wb.Worksheets.Item('Simulador')")
+    for ($k = 0; $k -lt $numeros.Count; $k++) {
+        if ($orden -notcontains $numeros[$k]) { continue }
+        $hasta = if ($k + 1 -lt $numeros.Count) { $inicios[$numeros[$k + 1]] } else { $cierre }
+        for ($i = $inicios[$numeros[$k]]; $i -lt $hasta; $i++) { $copia.Add($lineasScript[$i]) }
+    }
+    for ($i = $cierre; $i -lt $lineasScript.Count; $i++) { $copia.Add($lineasScript[$i]) }
+    $tmp = Join-Path $env:TEMP ("Verificar-secciones-{0}.ps1" -f [guid]::NewGuid().ToString('N'))
+    [IO.File]::WriteAllText($tmp, ($copia -join "`r`n"), (New-Object System.Text.UTF8Encoding $true))
+    Write-Host ("Secciones: {0}" -f ($orden -join ', '))
+    $argumentos = @('-NoProfile', '-ExecutionPolicy', 'Bypass', '-File', $tmp, '-Libro', $Libro)
+    if ($RecargarVba) { $argumentos += '-RecargarVba' }
+    if ($Guardar) { $argumentos += '-Guardar' }
+    if ($Exhaustiva) { $argumentos += '-Exhaustiva' }
+    try {
+        & (Get-Process -Id $PID).Path @argumentos
+        $codigo = $LASTEXITCODE
+    } finally {
+        Remove-Item -LiteralPath $tmp -ErrorAction SilentlyContinue
+    }
+    exit $codigo
+}
 
 $ok = 0; $mal = 0
 # resumen por sección (T36): correctas, fallidas y segundos de cada una,
@@ -101,7 +203,7 @@ function Comprobar([string]$nombre, [string]$obtenido, [string]$esperado) {
 function Seccion([string]$titulo) {
     Cerrar-Seccion
     $script:secActual = $titulo
-    $script:porSeccion[$titulo] = @{ ok = 0; mal = 0; s = 0.0; excepcion = '' }
+    $script:porSeccion[$titulo] = @{ ok = 0; mal = 0; s = 0.0; excepcion = ''; memoria = $null }
     Write-Host "`n$titulo"
     if ($script:reciclarAntes -contains [int]($titulo -split '\.')[0]) { Reciclar-Excel }
     $script:relojSeccion = [Diagnostics.Stopwatch]::StartNew()
@@ -115,7 +217,7 @@ function Seccion([string]$titulo) {
 # el recorrido de T55, que repinta el mapa animado, en otro; 43: los
 # recorridos animados de la caché de T56, en otro; 44: la demostración de
 # T57, en otro)
-$reciclarAntes = 9, 19, 21, 23, 28, 34, 37, 39, 42, 43, 44
+$reciclarAntes = 9, 19, 21, 23, 28, 34, 37, 39, 42, 43, 44, 45, 47
 function Reciclar-Excel {
     try { $script:wb.Close($false) } catch { }
     Cerrar-ExcelPropio $script:ctx
@@ -130,8 +232,38 @@ function Reciclar-Excel {
 function Cerrar-Seccion {
     if ($script:secActual -and $script:relojSeccion) {
         $script:porSeccion[$script:secActual].s = $script:relojSeccion.Elapsed.TotalSeconds
+        $script:porSeccion[$script:secActual].memoria = Medir-Memoria
         $script:relojSeccion = $null
     }
+}
+# Memoria al acabar una sección (EF-17): la comprometida del sistema (GB), la
+# privada del Excel de la batería (MB) y su memoria de GPU compartida (MB). Las
+# clases de rendimiento de CIM no dependen del idioma de Windows; si una no
+# está disponible, su valor queda vacío y la batería sigue.
+function Medir-Memoria {
+    $m = @{ sistema = $null; excel = $null; gpu = $null }
+    try {
+        $os = Get-CimInstance Win32_OperatingSystem
+        $m.sistema = ($os.TotalVirtualMemorySize - $os.FreeVirtualMemory) / 1MB
+    } catch { }
+    if ($script:ctx -and $script:ctx.Pid) {
+        try { $m.excel = (Get-Process -Id $script:ctx.Pid -ErrorAction Stop).PrivateMemorySize64 / 1MB } catch { }
+        try {
+            $suma = 0.0; $hay = $false
+            foreach ($g in @(Get-CimInstance Win32_PerfFormattedData_GPUPerformanceCounters_GPUProcessMemory -ErrorAction Stop)) {
+                if ($g.Name -like ("pid_{0}_*" -f $script:ctx.Pid)) { $suma += [double]$g.SharedUsage; $hay = $true }
+            }
+            if ($hay) { $m.gpu = $suma / 1MB }
+        } catch { }
+    }
+    return $m
+}
+function Texto-Memoria($m) {
+    if ($null -eq $m) { return '{0,9} {1,9} {2,8}' -f '', '', '' }
+    $a = if ($null -ne $m.sistema) { '{0:N1}' -f $m.sistema } else { '-' }
+    $b = if ($null -ne $m.excel) { '{0:N0}' -f $m.excel } else { '-' }
+    $c = if ($null -ne $m.gpu) { '{0:N0}' -f $m.gpu } else { '-' }
+    return '{0,9} {1,9} {2,8}' -f $a, $b, $c
 }
 
 # Excel visible y minimizado, no oculto (T36): con la ventana oculta el
@@ -1052,7 +1184,7 @@ try {
         [void]$xl.Run('MmuFijarPolitica', $polT20)
         SembrarT20
         $tT20 = 0
-        foreach ($vpnT20 in $refsT20) { $cpuHoja.Range('B18').Value2 = $tT20; $tT20++; [void]$xl.Run('MmuTraducir', $vpnT20 * 32, $false) }
+        foreach ($vpnT20 in $refsT20) { Set-Valor $cpuHoja.Range('B18') $tT20; $tT20++; [void]$xl.Run('MmuTraducir', $vpnT20 * 32, $false) }
         Comprobar "T20 · cadena de referencias con $polT20" ("{0} | {1} | {2}" -f $xl.Run('MmuPaginacion'), (MarcosT20), (CopiasT20)) $esperadoT20[$polT20]
     }
     Comprobar 'T20 · política en el panel' ("{0} | {1} | {2}" -f $xl.Run('MmuPolitica'), $ws.Range('MMU_POLITICA').Text, $ws.Range('MMU_REEMPLAZOS').Text) 'LRU | LRU | Evicted 3 · written back 0'
@@ -1105,7 +1237,7 @@ try {
     # sin animar (B24 = R_ANIMAR), salvo en la prueba del viaje animado
     $cpuHoja = $wb.Worksheets.Item('_CPU')
     $animabaT24 = $cpuHoja.Range('B24').Value2
-    $cpuHoja.Range('B24').Value2 = $false
+    Set-Valor $cpuHoja.Range('B24') $false
     [void]$xl.Run('Test_Cargar', '2. c = a + b (diapositiva C++ y ASM)')
     $ceroT24 = '0 00 00 00 00 00 00 00 00 00 00 -'
     Comprobar 'T24 · tras LOAD, paneles vacíos' ("{0} || {1} || {2} | {3}" -f $xl.Run('Test_CachePanel', 'L1I'), $xl.Run('Test_CachePanel', 'L1D'), $xl.Run('Test_CachePanel', 'L2'), $ws.Range('CACHE_RAM').Text) "- | $ceroT24 | H 0 . M 0 . - % || - | $ceroT24 | H 0 . M 0 . - % || - | $ceroT24 / $ceroT24 / $ceroT24 / $ceroT24 | H 0 . M 0 . - % | RAM: 0 lines read (0 B) · 0 bytes written · I/O frame 0 (no cache)"
@@ -1135,9 +1267,9 @@ try {
     # con «Animar datos», la línea viaja RAM -> L2 -> L1 y todo vuelve a su
     # estado de reposo
     [void]$xl.Run('Test_Cargar', '2. c = a + b (diapositiva C++ y ASM)')
-    $cpuHoja.Range('B24').Value2 = $true
+    Set-Valor $cpuHoja.Range('B24') $true
     [void]$xl.Run('CacheLeer', 0x00, 'I')
-    $cpuHoja.Range('B24').Value2 = $false
+    Set-Valor $cpuHoja.Range('B24') $false
     Comprobar 'T24 · viaje animado y reposo' ("{0} | {1} {2} | {3} {4} | {5}" -f (LineaPanelT24 'L1I' 0), $ws.Shapes.Item('G_CACHE_D').Line.DashStyle, $ws.Shapes.Item('G_L2_L1I').Line.DashStyle, $ws.Range('CACHE_L1I_LIN').Interior.Color, $ws.Range('CACHE_L2_LIN').Rows(1).Interior.Color, ($ws.Range('MEM_GRID').Cells(1, 1).Interior.Color -ne 10086143)) 'igual | 4 4 | 16777215 16777215 | True'
     # por la CPU: el ejemplo 1 entero; los contadores y la tasa del panel son
     # los de la caché, y cada línea del panel es la de la caché
@@ -1352,8 +1484,9 @@ try {
     # una sola leyenda de buses y estados, con los colores del mapa, y la
     # de la matriz de RAM en el mismo idioma
     Comprobar 'T31 · leyenda única del mapa' ([string]$ws.Shapes.Item('LBL_LEYENDA_DIAG').TextFrame2.TextRange.Text) 'Legend · buses: blue address · light blue virtual address · green data · purple control · orange = path in use · dashed = idle or reserved · amber = register just changed · navy = current value · tri-state: value = En, Ld, Z, X = collision'
+    # (EF-13: el origen de cada byte, lo libre, el marco 7 y el último acceso)
     $leyMemT31 = $ws.Range('MEM_GRID').Rows(16).Offset(1, 0)
-    Comprobar 'T31 · leyenda de la matriz' ((2, 7, 12, 15 | ForEach-Object { [string]$leyMemT31.Cells(1, $_).Value2 }) -join ' | ') 'Frames 0–6: pages | Frame 7: I/O, fixed | read | written'
+    Comprobar 'T31 · leyenda de la matriz' ((2, 5, 8, 10, 12, 14, 16 | ForEach-Object { [string]$leyMemT31.Cells(1, $_).Value2 }) -join ' | ') 'opcode | operand | data | free | I/O | read | written'
     # la política de T43: al abrir, la vista general al 50 % desde A1 y el
     # seguimiento apagado. Con la aplicación minimizada Excel no da el valor
     # de los controles de formulario: se restaura un momento para leerlo (T36)
@@ -1433,7 +1566,7 @@ try {
     # y el origen de cada byte para ver que Verify no los toca
     $ramT28 = $wb.Worksheets.Item('_RAM'); $swpT28 = $wb.Worksheets.Item('_Swap')
     function FotoT28 { "{0}|{1}|{2}" -f (($ramT28.Range('A1:A256').Value2 | ForEach-Object { [int]$_ }) -join ','), (($swpT28.Range('A1:A512').Value2 | ForEach-Object { [int]$_ }) -join ','), (($swpT28.Range('J1:K512').Value2 | ForEach-Object { [string]$_ }) -join ',') }
-    function EditorT28([string[]]$lineas) { $ws.Range('EDITOR_COD').ClearContents(); for ($k = 0; $k -lt $lineas.Count; $k++) { $ws.Range('EDITOR_COD').Cells($k + 1, 1).Value2 = $lineas[$k] } }
+    function EditorT28([string[]]$lineas) { $ws.Range('EDITOR_COD').ClearContents(); for ($k = 0; $k -lt $lineas.Count; $k++) { Set-Valor ($ws.Range('EDITOR_COD').Cells($k + 1, 1)) $lineas[$k] } }
     # el número de programas cambia con el catálogo: se comprueba que hay al
     # menos tres, que los ejemplos van primero y que están los tres que
     # pide el enunciado (programas 1-3), sin fijar cuántos hay (T57)
@@ -1482,23 +1615,23 @@ try {
     # Esc) no bloquea los botones: el siguiente la limpia y hace su trabajo
     $cpuT28 = $wb.Worksheets.Item('_CPU')
     $progsT28 = @($listaT28.Split('|'))
-    $ws.Range('EJEMPLO_SEL').Value2 = $progsT28[3]
+    Set-Valor $ws.Range('EJEMPLO_SEL') $progsT28[3]
     Set-Valor $cpuT28.Range('B21') ([double]1)
     [void]$xl.Run('Btn_CatCargar')
     Comprobar 'T28 · marca de RUN huérfana' ("{0} | corriendo {1}" -f $ws.Range('CATALOGO_AVISO').Text, $cpuT28.Range('B21').Value2) 'OK * bytes cargados en las páginas virtuales: STEP o RUN | corriendo 0'
     # LOAD carga el programa recién elegido en el catálogo; si después se
     # edita el editor, ensambla lo escrito
-    $ws.Range('EJEMPLO_SEL').Value2 = $progsT28[1]
+    Set-Valor $ws.Range('EJEMPLO_SEL') $progsT28[1]
     [void]$xl.Run('Btn_Load')
     $elegidoT28 = "{0} | {1}" -f $ws.Range('CATALOGO_AVISO').Text, $ws.Range('EDITOR_COD').Cells(1, 1).Text
-    $ws.Range('EJEMPLO_SEL').Value2 = $progsT28[2]
+    Set-Valor $ws.Range('EJEMPLO_SEL') $progsT28[2]
     EditorT28 @('MOV AX, 7', 'HLT')
     [void]$xl.Run('Btn_Load')
     Comprobar 'T28 · LOAD: el elegido o lo editado' ("{0} || {1} | {2}" -f $elegidoT28, $ws.Range('ESTADO').Text, $ws.Range('EDITOR_COD').Cells(1, 1).Text) 'OK * bytes cargados en las páginas virtuales: STEP o RUN | ; int a=5; int b=3; int c=a+b; || Programa cargado: 3 bytes* | MOV AX, 7'
     # con un RUN vivo, un botón pide la pausa y queda pendiente: se ejecuta
     # en cuanto el bucle se detiene, sin segundo clic (Test_RunVivo hace de
     # bucle); la consola espera igual
-    $ws.Range('EJEMPLO_SEL').Value2 = $progsT28[0]
+    Set-Valor $ws.Range('EJEMPLO_SEL') $progsT28[0]
     [void]$xl.Run('Test_RunVivo', $true)
     [void]$xl.Run('Btn_CatCargar')
     $pendT28 = "{0} | corriendo/pausa {1}/{2} | {3}" -f $ws.Range('ESTADO').Text, $cpuT28.Range('B21').Value2, $cpuT28.Range('B22').Value2, $ws.Range('EDITOR_COD').Cells(1, 1).Text
@@ -1583,7 +1716,7 @@ try {
     # del historial | filas | texto | color» de la última fila de la pantalla
     $cpuT44 = $wb.Worksheets.Item('_CPU')
     $animabaT44 = $cpuT44.Range('B24').Value2
-    $cpuT44.Range('B24').Value2 = $false
+    Set-Valor $cpuT44.Range('B24') $false
     function UltimaT44 { [string]$xl.Run('Test_ConsolaPantalla', 0) }
     # swap (A: bytes, K: origen I/O/D) y tabla de marcos (C:G)
     function FotoT44 { $sw = $wb.Worksheets.Item('_Swap'); "{0}|{1}|{2}" -f (($sw.Range('A1:A512').Value2 | ForEach-Object { [int]$_ }) -join ','), (($sw.Range('K1:K512').Value2 | ForEach-Object { [string]$_ }) -join ','), (($sw.Range('C1:G16').Value2 | ForEach-Object { [string]$_ }) -join ',') }
@@ -1676,7 +1809,7 @@ try {
     $altoT32 = [double]$pruebaT32.RowHeight
     $pruebaT32.WrapText = $false
     $anchoT32 = 0
-    foreach ($txtT32 in "'[182h]", "'STORE") { $pruebaT32.Value2 = $txtT32; [void]$pruebaT32.EntireColumn.AutoFit(); $anchoT32 = [Math]::Max([double]$anchoT32, [double]$pruebaT32.Width) }
+    foreach ($txtT32 in "'[182h]", "'STORE") { Set-Valor $pruebaT32 $txtT32; [void]$pruebaT32.EntireColumn.AutoFit(); $anchoT32 = [Math]::Max([double]$anchoT32, [double]$pruebaT32.Width) }
     $pruebaT32.Clear(); $pruebaT32.EntireRow.RowHeight = [double]$wb.Worksheets.Item('_RAM').StandardHeight; $pruebaT32.EntireColumn.ColumnWidth = [double]$wb.Worksheets.Item('_RAM').StandardWidth
     Comprobar 'T32 · binario y mnemónico caben' ("{0} {1} | letra {2} | alto {3} de {4} pt, ancho {5} de {6} pt | sin # {7}" -f ($altoT32 -le [double]$mgT32.Height), ($anchoT32 -le [double]$mgT32.Width), $mgT32.Font.Size, $altoT32, $mgT32.Height, $anchoT32, $mgT32.Width, (-not ($ws.Range('MEM_GRID').Cells(1, 1).Text).Contains('#'))) 'True True | letra 4.5 | * | sin # True'
     # editar sigue pasando por el analizador y la invalidación (EDIT en el
@@ -2387,7 +2520,7 @@ try {
     $cpuT57 = $wb.Worksheets.Item('_CPU')
     # sin animar (B24 = R_ANIMAR), salvo en la comparación del final
     $velocidadT57 = $cpuT57.Range('B23').Value2; $animabaT57 = $cpuT57.Range('B24').Value2
-    $cpuT57.Range('B24').Value2 = $false
+    Set-Valor $cpuT57.Range('B24') $false
     function CargarT57 { [void]$xl.Run('CatalogoCargar', $p7T57); [void]$xl.Run('TecladoEscribir', 'AB') }
     function FlagsT57 { 'ZF={0} CF={1} SF={2} OF={3}' -f $cpuT57.Range('B11').Value2, $cpuT57.Range('B12').Value2, $cpuT57.Range('B13').Value2, $cpuT57.Range('B14').Value2 }
     function FotoT57 {
@@ -2447,6 +2580,409 @@ try {
     Comprobar 'T57 · animado = sin animar' ("secuencia {0} | estado {1}" -f ($animadoT57 -ceq $trazaT57), ((FotoT57) -ceq $fotoT57)) 'secuencia True | estado True'
     Write-Host ("  INFO  Programa 7 animado (velocidad 10): {0:N0} s" -f $sT57)
 
+    Seccion "45. Dato viajero sobre los cables (EF-10)"
+    # Con otra escala de pantalla las columnas miden distinto y los cables,
+    # anclados a las celdas, se mueven con ellas; el dato seguía la polilínea
+    # que _Rutas guardó al generar el libro e iba corrido a la izquierda
+    # (2026-11-09). Ahora Viajar recorre los vértices actuales de los cables de
+    # su ruta (PuntosCables) y, si no puede leerlos, la polilínea guardada
+    # llevada al recuadro de los cables (AjustarAlCable, el respaldo). Para
+    # cada ruta se mide la distancia de cada punto a sus cables con los anchos
+    # generados y con las columnas del mapa un 25 % más anchas. Nada se anima:
+    # Test_ViajePuntos devuelve los puntos que recorre Viajar. Los puntos
+    # guardados sin ajustar son el control negativo, y el marco de cada forma
+    # confirma que sus vértices siguen a lo dibujado.
+    $rutasEF10 = $wb.Worksheets.Item('_Rutas')
+    $invEF10 = [Globalization.CultureInfo]::InvariantCulture
+    function VerticesEF10([string]$nombre) {
+        $v = $ws.Shapes.Item($nombre).Vertices
+        $a = $v.GetLowerBound(0); $b = $v.GetLowerBound(1)
+        $lista = New-Object System.Collections.Generic.List[double[]]
+        for ($i = $a; $i -le $v.GetUpperBound(0); $i++) { $lista.Add([double[]]@([double]$v[$i, $b], [double]$v[$i, ($b + 1)])) }
+        return , $lista
+    }
+    # distancia de un punto al tramo más cercano de la lista (ax, ay, bx, by)
+    function DistanciaEF10([double[]]$p, $tramos) {
+        $min = [double]::MaxValue
+        foreach ($s in $tramos) {
+            $dx = $s[2] - $s[0]; $dy = $s[3] - $s[1]; $l2 = $dx * $dx + $dy * $dy
+            $t = 0.0
+            if ($l2 -gt 0) { $t = [Math]::Max(0.0, [Math]::Min(1.0, (($p[0] - $s[0]) * $dx + ($p[1] - $s[1]) * $dy) / $l2)) }
+            $ex = $p[0] - ($s[0] + $t * $dx); $ey = $p[1] - ($s[1] + $t * $dy)
+            $d = [Math]::Sqrt($ex * $ex + $ey * $ey)
+            if ($d -lt $min) { $min = $d }
+        }
+        return $min
+    }
+    # el mayor desajuste entre el recuadro de los vértices de cada cable y el
+    # marco de su forma (Left, Top, Width, Height): 0 si Vertices sigue al dibujo
+    function MarcosEF10 {
+        $max = 0.0; $n = 0
+        $ult = $rutasEF10.Cells($rutasEF10.Rows.Count, 1).End(-4162).Row
+        $nombres = @(for ($f = 2; $f -le $ult; $f++) { foreach ($parte in ([string]$rutasEF10.Cells($f, 2).Value2).Split(';')) { if ($parte.IndexOf(':') -gt 0) { $parte.Substring(0, $parte.IndexOf(':')) } } }) | Sort-Object -Unique
+        foreach ($nom in $nombres) {
+            $s = $ws.Shapes.Item($nom)
+            $vs = VerticesEF10 $nom
+            $xs = @($vs | ForEach-Object { $_[0] }); $ys = @($vs | ForEach-Object { $_[1] })
+            $d = @([Math]::Abs(($xs | Measure-Object -Minimum).Minimum - $s.Left), [Math]::Abs(($xs | Measure-Object -Maximum).Maximum - ($s.Left + $s.Width)),
+                   [Math]::Abs(($ys | Measure-Object -Minimum).Minimum - $s.Top), [Math]::Abs(($ys | Measure-Object -Maximum).Maximum - ($s.Top + $s.Height))) | Measure-Object -Maximum
+            if ($d.Maximum -gt $max) { $max = $d.Maximum }
+            $n++
+        }
+        return @{ n = $n; max = $max }
+    }
+    # los puntos de la ruta de la fila f de _Rutas: los guardados sin ajustar
+    # (-Guardados) o los que recorre Viajar (con -Respaldo, los del respaldo)
+    function PuntosEF10([int]$f, [string]$id, [switch]$Guardados, [switch]$Respaldo) {
+        $puntos = New-Object System.Collections.Generic.List[double[]]
+        if ($Guardados) {
+            $np = [int]$rutasEF10.Cells($f, 3).Value2
+            $fila = $rutasEF10.Range($rutasEF10.Cells($f, 4), $rutasEF10.Cells($f, 3 + 2 * $np)).Value2
+            for ($k = 0; $k -lt $np; $k++) { $puntos.Add([double[]]@([double]$fila[1, (1 + 2 * $k)], [double]$fila[1, (2 + 2 * $k)])) }
+        } else {
+            foreach ($par in ([string]$xl.Run('Test_ViajePuntos', $id, [bool]$Respaldo)).Split(';')) {
+                $xy = $par.Split(' ')
+                $puntos.Add([double[]]@([double]::Parse($xy[0], $invEF10), [double]::Parse($xy[1], $invEF10)))
+            }
+        }
+        return , $puntos
+    }
+    function SinRepetirEF10($puntos) {
+        $r = New-Object System.Collections.Generic.List[double[]]
+        foreach ($p in $puntos) {
+            if ($r.Count -eq 0 -or ([Math]::Abs($p[0] - $r[$r.Count - 1][0]) + [Math]::Abs($p[1] - $r[$r.Count - 1][1])) -gt 0.5) { $r.Add($p) }
+        }
+        return , $r
+    }
+    # el orden: con los anchos generados, Viajar pasa por los mismos puntos y
+    # en el mismo orden que la polilínea guardada. Un cable recorrido al revés
+    # lo cambiaría aunque todos sus puntos sigan sobre los cables.
+    function OrdenEF10 {
+        $ult = $rutasEF10.Cells($rutasEF10.Rows.Count, 1).End(-4162).Row
+        $n = 0; $iguales = 0; $peor = ''
+        for ($f = 2; $f -le $ult; $f++) {
+            $id = [string]$rutasEF10.Cells($f, 1).Value2
+            if (-not [string]$rutasEF10.Cells($f, 2).Value2) { continue }
+            $a = SinRepetirEF10 (PuntosEF10 $f $id -Guardados)
+            $b = SinRepetirEF10 (PuntosEF10 $f $id)
+            $ok = $a.Count -eq $b.Count
+            for ($k = 0; $ok -and $k -lt $a.Count; $k++) { $ok = ([Math]::Abs($a[$k][0] - $b[$k][0]) + [Math]::Abs($a[$k][1] - $b[$k][1])) -le 1 }
+            if ($ok) { $iguales++ } elseif (-not $peor) { $peor = "$id ($($a.Count) frente a $($b.Count) puntos)" }
+            $n++
+        }
+        return @{ n = $n; iguales = $iguales; peor = $peor }
+    }
+    # desvío máximo de los puntos de cada ruta respecto de sus cables: los que
+    # recorre Viajar, los del respaldo (-Respaldo) o los de _Rutas sin ajustar
+    # (-Guardados)
+    function DesvioEF10([switch]$Guardados, [switch]$Respaldo) {
+        $ult = $rutasEF10.Cells($rutasEF10.Rows.Count, 1).End(-4162).Row
+        $cache = @{}; $max = 0.0; $peor = ''; $n = 0; $nPuntos = 0
+        for ($f = 2; $f -le $ult; $f++) {
+            $id = [string]$rutasEF10.Cells($f, 1).Value2
+            $aristas = [string]$rutasEF10.Cells($f, 2).Value2
+            if (-not $aristas) { continue }
+            $tramos = New-Object System.Collections.Generic.List[double[]]
+            foreach ($parte in $aristas.Split(';')) {
+                $nom = $parte.Substring(0, $parte.IndexOf(':'))
+                if (-not $cache.ContainsKey($nom)) { $cache[$nom] = VerticesEF10 $nom }
+                $vs = $cache[$nom]
+                for ($i = 0; $i -lt $vs.Count - 1; $i++) { $tramos.Add([double[]]@($vs[$i][0], $vs[$i][1], $vs[$i + 1][0], $vs[$i + 1][1])) }
+            }
+            $puntos = PuntosEF10 $f $id -Guardados:$Guardados -Respaldo:$Respaldo
+            foreach ($p in $puntos) {
+                $d = DistanciaEF10 $p $tramos
+                if ($d -gt $max) { $max = $d; $peor = $id }
+            }
+            $n++; $nPuntos += $puntos.Count
+        }
+        return @{ n = $n; puntos = $nPuntos; max = $max; peor = $peor }
+    }
+    # columnas de la rejilla del mapa: de la F en adelante, todas del mismo ancho
+    $anchoEF10 = [double]$ws.Columns(6).ColumnWidth
+    $ultColEF10 = 6
+    while ($ultColEF10 -lt 1000 -and [double]$ws.Columns($ultColEF10 + 1).ColumnWidth -eq $anchoEF10) { $ultColEF10++ }
+    $mapaEF10 = $ws.Range($ws.Columns(6), $ws.Columns($ultColEF10))
+    $vacias = @('', 'E_SIN_SENTIDO', 'NO_EXISTE:1', ':1', ';;') | ForEach-Object { [string]$xl.Run('Test_AjustarAristas', $_) }
+    Comprobar 'EF-10 · aristas vacías o mal formadas' ($vacias -join ' | ') 'OK 10 20;30 20 | OK 10 20;30 20 | OK 10 20;30 20 | OK 10 20;30 20 | OK 10 20;30 20'
+    Comprobar 'EF-10 · ruta que no existe' ("«{0}»" -f $xl.Run('Test_ViajePuntos', 'NO>EXISTE')) '«»'
+    $genEF10 = DesvioEF10; $genGuardEF10 = DesvioEF10 -Guardados; $genRespEF10 = DesvioEF10 -Respaldo
+    Comprobar 'EF-10 · tal como se generó' ("{0} rutas | Viajar <= 1,5 pt: {1} | respaldo <= 1,5 pt: {2} | guardados <= 1,5 pt: {3}" -f $genEF10.n, ($genEF10.max -le 1.5), ($genRespEF10.max -le 1.5), ($genGuardEF10.max -le 1.5)) '* rutas | Viajar <= 1,5 pt: True | respaldo <= 1,5 pt: True | guardados <= 1,5 pt: True'
+    $ordenEF10 = OrdenEF10
+    Comprobar 'EF-10 · Viajar sigue el orden de cada ruta' ("iguales a la polilínea guardada: {0}{1}" -f ($ordenEF10.iguales -eq $ordenEF10.n), $(if ($ordenEF10.peor) { " (primera distinta: $($ordenEF10.peor))" } else { '' })) 'iguales a la polilínea guardada: True'
+    try {
+        $mapaEF10.ColumnWidth = $anchoEF10 * 1.25
+        $anchoEF10b = DesvioEF10; $anchoGuardEF10 = DesvioEF10 -Guardados; $anchoRespEF10 = DesvioEF10 -Respaldo
+        $marcosEF10 = MarcosEF10
+    } finally {
+        $mapaEF10.ColumnWidth = $anchoEF10
+    }
+    Comprobar 'EF-10 · columnas un 25 % más anchas' ("guardados se salen > 10 pt: {0} | Viajar <= 1,5 pt: {1} | respaldo <= 3 pt: {2} | vértices = marco: {3}" -f ($anchoGuardEF10.max -gt 10), ($anchoEF10b.max -le 1.5), ($anchoRespEF10.max -le 3), ($marcosEF10.max -le 0.5)) 'guardados se salen > 10 pt: True | Viajar <= 1,5 pt: True | respaldo <= 3 pt: True | vértices = marco: True'
+    $vueltaEF10 = DesvioEF10
+    Comprobar 'EF-10 · anchos restaurados' ("Viajar <= 1,5 pt: {0}" -f ($vueltaEF10.max -le 1.5)) 'Viajar <= 1,5 pt: True'
+    Write-Host ("  INFO  columnas F..{0}; {1} rutas y {2} puntos; desvío máximo generado {3:N2} pt; tras ensanchar: guardados {4:N1} pt ({5}), Viajar {6:N2} pt ({7}), respaldo {8:N2} pt ({9}); {10} cables, vértices frente al marco {11:N2} pt" -f $ultColEF10, $genEF10.n, $genEF10.puntos, $genEF10.max, $anchoGuardEF10.max, $anchoGuardEF10.peor, $anchoEF10b.max, $anchoEF10b.peor, $anchoRespEF10.max, $anchoRespEF10.peor, $marcosEF10.n, $marcosEF10.max)
+
+    Seccion "46. Líneas del bus de control (EF-11)"
+    # Un indicador por línea sobre el carril de control (CTL_*): RD, WR, IOR e
+    # IOW repiten la línea del ciclo de bus (BusLinea); CLK es el nivel del
+    # reloj, la paridad de los ciclos T, y RST se activa durante RESET y
+    # Power. Test_BusLineas lee las formas, su texto («RD 1») y + si el
+    # relleno está encendido, y añade cuántas veces se activó RST.
+    function LineasEF11 { [string]$xl.Run('Test_BusLineas') }
+    function RstEF11 { [int](((LineasEF11) -split 'RST ')[-1]) }
+    function SinCuentaEF11 { (LineasEF11) -replace ' \|\| RST \d+$', '' }
+    [void]$xl.Run('Test_Cargar', '1. Multiplicación por sumas sucesivas')
+    Comprobar 'EF-11 · en reposo tras LOAD' (LineasEF11) 'RD 0 | WR 0 | IOR 0 | IOW 0 | CLK 0 | RST 0 || RST *'
+    # micro-operación a micro-operación, un programa con las cuatro líneas: las
+    # búsquedas leen la memoria (RD), STORE escribe (WR), OUT (IOW) e IN (IOR)
+    [void]$xl.Run('Test_Programa', 'MOV AX, 41h|STORE [80h], AX|OUT [LCD], AX|IN BX, [KBD]|HLT', 0)
+    [void]$xl.Run('TecladoEscribir', 'Z')
+    $mapaEF11 = @{ 'MEM_R' = 'RD'; 'MEM_W' = 'WR'; 'IO_R' = 'IOR'; 'IO_W' = 'IOW' }
+    $pasosEF11 = 0; $igualesEF11 = 0; $maxEF11 = 0; $vistasEF11 = @{}; $alternaEF11 = $true; $clkPrevEF11 = $null
+    for ($k = 0; $k -lt 400; $k++) {
+        $r = [string]$xl.Run('Test_Correr', 1)
+        if ($r -notmatch ' micro=1 ') { break }
+        $pasosEF11++
+        $l = LineasEF11
+        $lit = @('RD', 'WR', 'IOR', 'IOW' | Where-Object { $l -match ("(^|\| ){0} 1\+" -f $_) })
+        $linea = [string]$xl.Run('BusLinea')
+        $esperada = if ($linea) { $mapaEF11[$linea] } else { '' }
+        if (($lit.Count -eq 0 -and -not $esperada) -or ($lit.Count -eq 1 -and $lit[0] -eq $esperada)) { $igualesEF11++ }
+        if ($lit.Count -gt $maxEF11) { $maxEF11 = $lit.Count }
+        foreach ($x in $lit) { $vistasEF11[$x] = $true }
+        $clk = if ($l -match 'CLK 1\+') { 1 } elseif ($l -match 'CLK 0') { 0 } else { -1 }
+        if ($null -ne $clkPrevEF11 -and $clk -eq $clkPrevEF11) { $alternaEF11 = $false }
+        $clkPrevEF11 = $clk
+        if ($r -like 'HALT*') { break }
+    }
+    Comprobar 'EF-11 · una línea por ciclo, la del bus' ("{0} pasos | coinciden con BusLinea {1} | a la vez como mucho {2}" -f $pasosEF11, ($igualesEF11 -eq $pasosEF11), $maxEF11) '* pasos | coinciden con BusLinea True | a la vez como mucho 1'
+    Comprobar 'EF-11 · RD, WR, IOR e IOW aparecen' ((@('RD', 'WR', 'IOR', 'IOW') | Where-Object { $vistasEF11[$_] }) -join ' ') 'RD WR IOR IOW'
+    Comprobar 'EF-11 · CLK cambia en cada micro-operación' ("alterna {0}" -f $alternaEF11) 'alterna True'
+    $quietoEF11 = LineasEF11
+    [void]$xl.Run('RelojMostrar'); [void]$xl.Run('Test_Correr', 1)
+    Comprobar 'EF-11 · CLK quieto sin micro-operaciones (HLT)' ("{0}" -f ((LineasEF11) -eq $quietoEF11)) 'True'
+    $rstEF11 = RstEF11
+    [void]$xl.Run('Btn_Reset')
+    Comprobar 'EF-11 · RESET: RST se activa y se suelta' ("{0} | pulsos +{1}" -f (SinCuentaEF11), ((RstEF11) - $rstEF11)) 'RD 0 | WR 0 | IOR 0 | IOW 0 | CLK 0 | RST 0 | pulsos +1'
+    [void]$xl.Run('BusResetLinea', $true); $conRstEF11 = SinCuentaEF11
+    [void]$xl.Run('BusResetLinea', $false)
+    Comprobar 'EF-11 · RST encendida y apagada' ("{0} -> {1}" -f $conRstEF11.Split('|')[-1].Trim(), (SinCuentaEF11).Split('|')[-1].Trim()) 'RST 1+ -> RST 0'
+    $rstEF11 = RstEF11
+    [void]$xl.Run('Btn_Power')
+    $apagadoEF11 = SinCuentaEF11
+    [void]$xl.Run('Btn_Step')
+    $trasStepEF11 = SinCuentaEF11
+    [void]$xl.Run('Btn_Power')
+    Comprobar 'EF-11 · Power: RST al apagar y al encender' ("{0} | quieto apagado {1} | pulsos +{2} | {3}" -f $apagadoEF11, ($apagadoEF11 -eq $trasStepEF11), ((RstEF11) - $rstEF11), (SinCuentaEF11)) 'RD 0 | WR 0 | IOR 0 | IOW 0 | CLK 0 | RST 0 | quieto apagado True | pulsos +2 | RD 0 | WR 0 | IOR 0 | IOW 0 | CLK 0 | RST 0'
+
+    Seccion "47. Código y datos en la matriz (EF-13)"
+    # Cada byte se tiñe según su origen, el que el cargador guarda en el swap
+    # (MemTipo): azul = opcode, azul claro = operando, verde = dato (DB, o
+    # distinto de 00h sin origen: lo escribió STORE o se editó a mano); lo
+    # libre, con el tinte de su marco (par o impar), y el marco 7 de E/S, con
+    # el suyo. El resalte del último acceso va encima. TintesEF13 recalcula la
+    # regla por COM, con MemTipo y el byte de cada celda, y la compara con el
+    # fondo de las 256 celdas tal como quedaron, sin repintar antes
+    $mgEF13 = $ws.Range('MEM_GRID'); $cpuEF13 = $wb.Worksheets.Item('_CPU')
+    $animabaEF13 = $cpuEF13.Range('B24').Value2      # sin animar (B24 = R_ANIMAR); se restaura al final
+    Set-Valor $cpuEF13.Range('B24') $false
+    # los colores de MemPintar: I O D libre-par libre-impar E/S leído escrito
+    $colEF13 = @(([string]$xl.Run('Test_MatrizColores')).Split(' ') | ForEach-Object { [int]$_ })
+    $nombresEF13 = @{}
+    foreach ($par in @(@(0, 'opcode'), @(1, 'operando'), @(2, 'dato'), @(3, 'libre'), @(4, 'libre'), @(5, 'E/S'), @(6, 'leído'), @(7, 'escrito'))) { $nombresEF13[$colEF13[$par[0]]] = $par[1] }
+    function CeldaEF13([int]$d) { $mgEF13.Cells([int][Math]::Floor($d / 16) + 1, ($d % 16) + 1) }
+    function NombreEF13([int]$d) { $c = [int](CeldaEF13 $d).Interior.Color; if ($nombresEF13.ContainsKey($c)) { $nombresEF13[$c] } else { "color $c" } }
+    function TintesEF13 {
+        $ult = [int]$cpuEF13.Range('B29').Value2; $ultT = [string]$cpuEF13.Range('B30').Value2    # R_ULTMEM, R_ULTMEMT
+        $cuenta = [ordered]@{ I = 0; O = 0; D = 0; libre = 0; ES = 0 }; $mal = 0; $primera = ''
+        for ($d = 0; $d -lt 256; $d++) {
+            $marco = [int][Math]::Floor($d / 32)
+            if ($marco -eq 7) { $o = 'ES' }
+            else {
+                $t = [string]$xl.Run('MemTipo', $d)
+                if ($t -ceq 'I' -or $t -ceq 'O' -or $t -ceq 'D') { $o = $t }
+                elseif ([int]$xl.Run('Test_Mem', $d) -ne 0) { $o = 'D' }
+                else { $o = 'libre' }
+            }
+            $cuenta[$o]++
+            $esperado = switch ($o) { 'I' { $colEF13[0] } 'O' { $colEF13[1] } 'D' { $colEF13[2] } 'ES' { $colEF13[5] } default { $colEF13[3 + ($marco % 2)] } }
+            if ($d -eq $ult) { $esperado = if ($ultT -eq 'W') { $colEF13[7] } else { $colEF13[6] } }
+            $real = [int](CeldaEF13 $d).Interior.Color
+            if ($real -ne $esperado) { $mal++; if (-not $primera) { $primera = ' (primera: {0:X2}h {1}, color {2} en vez de {3})' -f $d, $o, $real, $esperado } }
+        }
+        return ("I {0} O {1} D {2} libre {3} E/S {4} | distintos {5}{6}" -f $cuenta.I, $cuenta.O, $cuenta.D, $cuenta.libre, $cuenta.ES, $mal, $primera)
+    }
+    # la leyenda, bajo la matriz: cada muestra con el color que usa MemPintar
+    $leyEF13 = $mgEF13.Rows(16).Offset(1, 0)
+    $muestrasEF13 = @(1, 4, 7, 9, 11, 13, 15 | ForEach-Object { [int]$leyEF13.Cells(1, $_).Interior.Color }) -join ' '
+    $deMemEF13 = @($colEF13[0], $colEF13[1], $colEF13[2], $colEF13[3], $colEF13[5], $colEF13[6], $colEF13[7]) -join ' '
+    Comprobar 'EF-13 · leyenda bajo la matriz' ("{0} | colores de MemPintar {1}" -f ((2, 5, 8, 10, 12, 14, 16 | ForEach-Object { [string]$leyEF13.Cells(1, $_).Value2 }) -join ' | '), ($muestrasEF13 -eq $deMemEF13)) 'opcode | operand | data | free | I/O | read | written | colores de MemPintar True'
+    # tras LOAD, ninguna página en la RAM: todo libre
+    [void]$xl.Run('Test_Cargar', '1. Multiplicación por sumas sucesivas')
+    Comprobar 'EF-13 · tras LOAD, todo libre' (TintesEF13) 'I 0 O 0 D 0 libre 224 E/S 32 | distintos 0'
+    # MOV AX, 0 y STORE [PROD], AX (13 + 14 micro-operaciones, como en T32):
+    # la página 0 (código) en el marco 0 y la 4 (datos) en el marco 1
+    [void]$xl.Run('Test_Correr', 27)
+    Comprobar 'EF-13 · ejemplo 1: código en el marco 0, datos en el 1' (TintesEF13) 'I * O * D * libre * E/S 32 | distintos 0'
+    Comprobar 'EF-13 · bytes del ejemplo 1, PC y último acceso' ("00h {0} | 01h {1} | 02h {2} | 03h {3} | 20h {4} | PC 04h {5} borde {6} | 22h {7}" -f (NombreEF13 0), (NombreEF13 1), (NombreEF13 2), (NombreEF13 3), (NombreEF13 0x20), (NombreEF13 4), (CeldaEF13 4).Borders.Item(7).Weight, (NombreEF13 0x22)) '00h opcode | 01h operando | 02h opcode | 03h operando | 20h dato | PC 04h opcode borde 4 | 22h escrito'
+    # programa 4 con FIFO hasta HLT: 20 fallos y 13 expulsiones (T54). Cada
+    # marco reutilizado debe teñirse con la página que guarda ahora
+    [void]$xl.Run('CatalogoCargar', 'Programa 4 · Presión del swap (16 páginas)')
+    [void]$xl.Run('MmuFijarPolitica', 'FIFO')
+    $finEF13 = [string]$xl.Run('Test_Correr', 20000) -replace ' micro=.*$', ''
+    Comprobar 'EF-13 · programa 4: tras fallos y expulsiones' ("{0} | {1} | {2}" -f $finEF13, $xl.Run('MmuPaginacion'), (TintesEF13)) 'HALT | F=20 E=13 W=10 | I * O * D * libre * E/S 32 | distintos 0'
+    # el borde del PC, encima del tinte, y las líneas entre marcos en una
+    # columna lejos de la del PC (el borde grueso cambia los de sus vecinas)
+    $pcEF13 = [int]$cpuEF13.Range('B31').Value2    # R_ULTPC
+    $colBordesEF13 = (($pcEF13 % 16) + 8) % 16 + 1
+    Comprobar 'EF-13 · borde del PC y líneas entre marcos' ("PC {0:X2}h borde {1} | {2}" -f $pcEF13, (CeldaEF13 $pcEF13).Borders.Item(7).Weight, ((1, 2, 8, 16 | ForEach-Object { $mgEF13.Cells($_, $colBordesEF13).Borders.Item(9).Weight }) -join ' ')) 'PC *h borde 4 | 2 -4138 -4138 2'
+    # el tinte no depende del formato: la foto de T32 en los cuatro
+    [void]$xl.Run('Test_MatrizFormato', 'Hex'); $fotoEF13 = [string]$xl.Run('Test_MatrizFoto')
+    $distintasEF13 = @('Bin', 'Dec', 'Mnem' | Where-Object { [void]$xl.Run('Test_MatrizFormato', $_); [string]$xl.Run('Test_MatrizFoto') -ne $fotoEF13 }).Count
+    Comprobar 'EF-13 · el mismo tinte en los cuatro formatos' ("fotos distintas de la hexadecimal: {0}" -f $distintasEF13) 'fotos distintas de la hexadecimal: 0'
+    # como la prueba de T49: 100 repintados seguidos de la matriz entera, con
+    # código y datos, sin excepción ni caída de Excel, y el tinte intacto
+    $repEF13 = 0; $relojEF13 = [Diagnostics.Stopwatch]::StartNew()
+    try { for ($k = 1; $k -le 25; $k++) { foreach ($f in 'Bin', 'Hex', 'Mnem', 'Dec') { [void]$xl.Run('Test_MatrizFormato', $f); $repEF13++ } } } catch { }
+    $sRepEF13 = $relojEF13.Elapsed.TotalSeconds
+    [void]$xl.Run('Test_MatrizFormato', 'Hex')
+    Comprobar 'EF-13 · 100 repintados seguidos' ("{0} repintados | {1}" -f $repEF13, (TintesEF13)) '100 repintados | I * O * D * libre * E/S 32 | distintos 0'
+    Write-Host ("  INFO  100 repintados de la matriz: {0:N1} s; {1}" -f $sRepEF13, (TintesEF13))
+    # RESET: sin páginas en la RAM todo vuelve a libre, también los bytes que
+    # ya valían 00h con origen (operandos y datos a 0, o un HLT)
+    [void]$xl.Run('Btn_Reset')
+    Comprobar 'EF-13 · RESET: todo libre otra vez' (TintesEF13) 'I 0 O 0 D 0 libre 224 E/S 32 | distintos 0'
+    # un byte escrito a mano en el marco 2 es un dato; a 00h vuelve a libre
+    $mgEF13.Cells(5, 6).Value2 = '5A'
+    $aManoEF13 = "{0} {1}" -f (NombreEF13 0x45), (TintesEF13)
+    $mgEF13.Cells(5, 6).Value2 = '00'
+    Comprobar 'EF-13 · edición a mano' ("{0} || {1} {2}" -f $aManoEF13, (NombreEF13 0x45), (TintesEF13)) 'dato I 0 O 0 D 1 libre 223 E/S 32 | distintos 0 || libre I 0 O 0 D 0 libre 224 E/S 32 | distintos 0'
+    $cpuEF13.Range('B24').Value2 = [bool]$animabaEF13
+
+    Seccion "48. Tabla de marcos interactiva (EF-12)"
+    # Seleccionar la fila de la página vpn en la tabla de marcos rodea sus dos
+    # filas del swap (y su página en SWAP_RES) con SEL_SWAP y, si está en la
+    # RAM, las dos filas de su marco (y su rótulo en MEM_MARCOS) con SEL_RAM;
+    # la barra de estado da los datos de la entrada. Solo consulta: la foto
+    # del estado (_Swap, _CPU, _RAM, _Cache y los contadores) no cambia
+    $cpuEF12 = $wb.Worksheets.Item('_CPU')
+    $animabaEF12 = $cpuEF12.Range('B24').Value2
+    Set-Valor $cpuEF12.Range('B24') $false
+    function FotoEF12 {
+        $partes = foreach ($m in @($wb.Worksheets.Item('_Swap').Range('A1:K20').Value2, $cpuEF12.Range('B1:B40').Value2,
+                                   $wb.Worksheets.Item('_RAM').Range('A1:A256').Value2, $wb.Worksheets.Item('_Cache').UsedRange.Value2)) { (@($m | ForEach-Object { "$_" })) -join ',' }
+        return ($partes -join '||') + '||' + $xl.Run('MmuContadores') + '|' + $xl.Run('MmuPaginacion') + '|' + $xl.Run('AccesoContadores')
+    }
+    # el recuadro esperado alrededor de dos rangos, como Rodear en ModVirtual
+    function CajaEF12($r1, $r2) {
+        $x0 = [Math]::Min([double]$r1.Left, [double]$r2.Left); $y0 = [Math]::Min([double]$r1.Top, [double]$r2.Top)
+        $x1 = [Math]::Max([double]$r1.Left + [double]$r1.Width, [double]$r2.Left + [double]$r2.Width)
+        $y1 = [Math]::Max([double]$r1.Top + [double]$r1.Height, [double]$r2.Top + [double]$r2.Height)
+        return @(($x0 - 1.5), ($y0 - 1.5), ($x1 - $x0 + 3), ($y1 - $y0 + 3))
+    }
+    function RodeaEF12([string]$nombre, $caja) {
+        $sh = $ws.Shapes.Item($nombre)
+        if ([int]$sh.Visible -eq 0) { return $false }
+        $d = @([Math]::Abs($sh.Left - $caja[0]), [Math]::Abs($sh.Top - $caja[1]), [Math]::Abs($sh.Width - $caja[2]), [Math]::Abs($sh.Height - $caja[3])) | Measure-Object -Maximum
+        return ($d.Maximum -le 0.6)
+    }
+    function VisibleEF12([string]$nombre) { try { return ([int]$ws.Shapes.Item($nombre).Visible -ne 0) } catch { return $false } }
+    function FilasEF12 {
+        $swapBien = 0; $presentes = @(); $ausentes = 0; $marco7 = 0; $mal = @()
+        for ($v = 0; $v -lt 16; $v++) {
+            [void]$xl.Run('TablaSeleccionar', $v)
+            $txt = [string]$ws.Range('ESTADO').Text
+            if (RodeaEF12 'SEL_SWAP' (CajaEF12 $ws.Range('SWAP_GRID').Rows($v * 2 + 1).Resize(2) $ws.Range('SWAP_RES').Cells($v * 2 + 1, 1).MergeArea)) { $swapBien++ } else { $mal += "swap $v" }
+            $pfn = [int]$xl.Run('SwapResidente', $v)
+            if ($pfn -ge 0) {
+                if ($pfn -eq 7) { $marco7++ }
+                $ok = (RodeaEF12 'SEL_RAM' (CajaEF12 $ws.Range('MEM_GRID').Rows($pfn * 2 + 1).Resize(2) $ws.Range('MEM_MARCOS').Cells($pfn * 2 + 1, 1).MergeArea)) -and ($txt -like "*página $v *en el marco $pfn (*P = 1*")
+                if ($ok) { $presentes += "P$v>M$pfn" } else { $mal += "ram $v" }
+            } elseif (-not (VisibleEF12 'SEL_RAM') -and $txt -like "*página $v *no está en la RAM (P = 0)*") { $ausentes++ } else { $mal += "ausente $v" }
+        }
+        return ("16 filas | swap {0} | presentes {1} ({2}) | ausentes {3} con aviso | marco 7 {4}{5}" -f $swapBien, $presentes.Count, ($presentes -join ' '), $ausentes, $marco7, $(if ($mal) { ' | mal: ' + ($mal -join ', ') } else { '' }))
+    }
+    # ejemplo 1 tras MOV y STORE (como en T32): páginas 0 y 4 en los marcos 0 y 1
+    [void]$xl.Run('Test_Cargar', '1. Multiplicación por sumas sucesivas')
+    [void]$xl.Run('Test_Correr', 27)
+    $antesEF12 = FotoEF12
+    $filasEF12 = FilasEF12
+    Comprobar 'EF-12 · las 16 filas, solo consulta' ("{0} | estado igual {1}" -f $filasEF12, ((FotoEF12) -ceq $antesEF12)) '16 filas | swap 16 | presentes 2 (P0>M0 P4>M1) | ausentes 14 con aviso | marco 7 0 | estado igual True'
+    # con el ratón: la selección de una celda de la tabla llama a lo mismo
+    [void]$ws.Activate()
+    [void]$ws.Range('TABLA_FILAS').Cells(5, 3).Select()
+    $clicEF12 = [string]$ws.Range('ESTADO').Text
+    Comprobar 'EF-12 · seleccionar una celda de la fila 4' ("{0} | {1}" -f (VisibleEF12 'SEL_RAM'), ($clicEF12 -replace '^(Tabla de marcos: página 4 \(VA 080h-09Fh\) en el marco 1 \(PA 20h-3Fh\)).*$', '$1')) 'True | Tabla de marcos: página 4 (VA 080h-09Fh) en el marco 1 (PA 20h-3Fh)'
+    [void]$ws.Range('A1').Select()
+    # el siguiente acceso a memoria (la búsqueda de la próxima instrucción) la quita
+    [void]$xl.Run('Test_Correr', 3)
+    Comprobar 'EF-12 · el siguiente acceso quita el resalte' ("swap {0} | ram {1}" -f (VisibleEF12 'SEL_SWAP'), (VisibleEF12 'SEL_RAM')) 'swap False | ram False'
+    # apagado: sigue funcionando y tampoco cambia nada
+    [void]$xl.Run('Btn_Power')
+    $apagadoEF12 = FotoEF12
+    [void]$xl.Run('TablaSeleccionar', 9)
+    Comprobar 'EF-12 · con el simulador apagado' ("encendido {0} | swap {1} | estado igual {2}" -f $cpuEF12.Range('B37').Value2, (VisibleEF12 'SEL_SWAP'), ((FotoEF12) -ceq $apagadoEF12)) 'encendido 0 | swap True | estado igual True'
+    [void]$xl.Run('Btn_Power')
+    Comprobar 'EF-12 · encender repinta la tabla y quita el resalte' ("swap {0} | ram {1}" -f (VisibleEF12 'SEL_SWAP'), (VisibleEF12 'SEL_RAM')) 'swap False | ram False'
+    # durante la ejecución: RUN deja pasar los clics entre dos micro-operaciones.
+    # El programa 4 con FIFO (20 fallos, 13 expulsiones y write-backs) dos
+    # veces: de un tirón y micro-operación a micro-operación con una consulta
+    # de la fila k mod 16 entre cada dos. El estado final debe ser el mismo
+    $p4EF12 = 'Programa 4 · Presión del swap (16 páginas)'
+    [void]$xl.Run('CatalogoCargar', $p4EF12); [void]$xl.Run('MmuFijarPolitica', 'FIFO')
+    $limpioEF12 = [string]$xl.Run('Test_Correr', 20000) -replace ' .*$', ''
+    $fotoLimpiaEF12 = FotoEF12
+    $pasosLimpiosEF12 = [int]$cpuEF12.Range('B18').Value2
+    [void]$xl.Run('CatalogoCargar', $p4EF12); [void]$xl.Run('MmuFijarPolitica', 'FIFO')
+    $pasosEF12 = 0; $erroresEF12 = 0
+    for ($k = 0; $k -lt 20000; $k++) {
+        $r = [string]$xl.Run('Test_Correr', 1)
+        if ($r -notmatch ' micro=1 ') { break }
+        $pasosEF12++
+        [void]$xl.Run('TablaSeleccionar', $k % 16)
+        if (-not ([string]$ws.Range('ESTADO').Text).StartsWith('Tabla de marcos: ')) { $erroresEF12++ }
+        if ($r -like 'HALT*') { break }
+    }
+    Comprobar 'EF-12 · una consulta entre cada dos micro-operaciones' ("{0} | {1} pasos con consulta | mismos pasos {2} | consultas sin error {3} | estado final igual {4}" -f $limpioEF12, $pasosEF12, ($pasosEF12 -eq $pasosLimpiosEF12), ($erroresEF12 -eq 0), ((FotoEF12) -ceq $fotoLimpiaEF12)) 'HALT | * pasos con consulta | mismos pasos True | consultas sin error True | estado final igual True'
+    $cpuEF12.Range('B24').Value2 = [bool]$animabaEF12
+
+    Seccion "49. Tablas generadas en inglés (EF-14)"
+    # Exportar-Doc.ps1 escribe en README_EN.md las tablas que generan
+    # Doc_ControlMarkdown, Doc_IsaMarkdown y Doc_TrazaMarkdown con el idioma
+    # "en"; las españolas, las de siempre (sin argumento), siguen en README.md,
+    # en la hoja Teoria (sección 34) y en la especificación de la sección 22.
+    # Cada generador frente a su bloque, las dos tablas de la ISA con las
+    # mismas filas y Comprobar-Docs.ps1, que no necesita Excel
+    function BloqueEF14([string]$archivo, [string]$marca) {
+        $md = [IO.File]::ReadAllText("$RaizProyecto\$archivo", [Text.UTF8Encoding]::new($false)) -replace "`r`n", "`n"
+        $ini = "<!-- $($marca):INICIO -->"; $fin = "<!-- $($marca):FIN -->"
+        $a = $md.IndexOf($ini); $b = $md.IndexOf($fin)
+        if ($a -lt 0 -or $b -lt $a) { return "sin marcadores $marca" }
+        return $md.Substring($a + $ini.Length, $b - $a - $ini.Length).Trim()
+    }
+    function LimpioEF14([string]$t) { return ($t -replace "`r", '').Trim() }
+    $isaEnEF14 = LimpioEF14 ([string]$xl.Run('Doc_IsaMarkdown', 'en'))
+    $isaEsEF14 = LimpioEF14 ([string]$xl.Run('Doc_IsaMarkdown'))
+    $ctlEnEF14 = LimpioEF14 ([string]$xl.Run('Doc_ControlMarkdown', 'en'))
+    $ctlEsEF14 = LimpioEF14 ([string]$xl.Run('Doc_ControlMarkdown'))
+    $filasIsaEF14 = 2 + @($xl.Run('IsaListaOpcodes')).Count
+    Comprobar 'EF-14 · ISA en inglés = README_EN.md' ("{0} | {1} filas" -f ($isaEnEF14 -ceq (BloqueEF14 'README_EN.md' 'ISA')), @($isaEnEF14.Split("`n")).Count) ("True | {0} filas" -f $filasIsaEF14)
+    Comprobar 'EF-14 · micro-palabra en inglés = README_EN.md' ("{0} | {1}" -f ($ctlEnEF14 -ceq (BloqueEF14 'README_EN.md' 'MICROPALABRA')), $ctlEnEF14.Split("`n")[0]) 'True | | Bit | Signal | Meaning | Active level |'
+    # la traza ejecuta el ejemplo 1 hasta HLT, como Exportar-Doc
+    $trzEnEF14 = LimpioEF14 ([string]$xl.Run('Doc_TrazaMarkdown', '1. Multiplicación por sumas sucesivas', 100, 'en'))
+    $trzEsEF14 = LimpioEF14 ([string]$xl.Run('Doc_TrazaMarkdown', '1. Multiplicación por sumas sucesivas', 100))
+    Comprobar 'EF-14 · traza en inglés = README_EN.md' ("{0} | {1}" -f ($trzEnEF14 -ceq (BloqueEF14 'README_EN.md' 'TRAZA')), $trzEnEF14.Split("`n")[-1]) 'True | Total: 36 instructions, 470 clock cycles.'
+    Comprobar 'EF-14 · las tablas en español siguen en README.md' ("ISA {0} | traza {1} | micro-palabra {2}" -f ($isaEsEF14 -ceq (BloqueEF14 'README.md' 'ISA')), ($trzEsEF14 -ceq (BloqueEF14 'README.md' 'TRAZA')), ($ctlEsEF14 -ceq (BloqueEF14 'README.md' 'MICROPALABRA'))) 'ISA True | traza True | micro-palabra True'
+    Comprobar 'EF-14 · «es» es el idioma por defecto' ("ISA {0} | micro-palabra {1}" -f ((LimpioEF14 ([string]$xl.Run('Doc_IsaMarkdown', 'es'))) -ceq $isaEsEF14), ((LimpioEF14 ([string]$xl.Run('Doc_ControlMarkdown', 'es'))) -ceq $ctlEsEF14)) 'ISA True | micro-palabra True'
+    # las columnas que no se traducen (opcode, instrucción, bytes y flags),
+    # iguales fila a fila en los dos idiomas
+    function FijasEF14([string]$t) { return (@($t.Split("`n") | Select-Object -Skip 2 | ForEach-Object { $c = $_.Split('|'); ($c[1], $c[2], $c[3], $c[5]) -join '|' }) -join "`n") }
+    Comprobar 'EF-14 · ISA: mismas filas en los dos idiomas' ("{0}" -f ((FijasEF14 $isaEnEF14) -ceq (FijasEF14 $isaEsEF14))) 'True'
+    # la paridad de los documentos, sin Excel (también la corre el workflow)
+    $docsEF14 = @(& powershell -NoProfile -ExecutionPolicy Bypass -File "$RaizProyecto\build\Comprobar-Docs.ps1" 2>&1)
+    Comprobar 'EF-14 · Comprobar-Docs.ps1' ("salida {0} | {1}" -f $LASTEXITCODE, ($docsEF14 | Where-Object { "$_" -like 'RESUMEN*' })) 'salida 0 | RESUMEN: * correctas, 0 fallos'
+
+
     if ($Guardar) {
         [void]$xl.Run('Test_Cargar', '1. Multiplicación por sumas sucesivas')
         $wb.Save()
@@ -2465,10 +3001,10 @@ try {
 # resumen por sección y total (T36); una sección que no llegó a ejecutarse
 # deja la batería INCOMPLETA aunque no haya fallos
 Write-Host "`nRESUMEN POR SECCIÓN"
-Write-Host ("  {0,-64} {1,9} {2,8} {3,8}" -f 'sección', 'correctas', 'fallidas', 'segundos')
+Write-Host ("  {0,-64} {1,9} {2,8} {3,8} {4,9} {5,9} {6,8}" -f 'sección', 'correctas', 'fallidas', 'segundos', 'sist. GB', 'Excel MB', 'GPU MB')
 foreach ($t in $porSeccion.Keys) {
     $d = $porSeccion[$t]
-    Write-Host ("  {0,-64} {1,9} {2,8} {3,8:N0}{4}" -f $t, $d.ok, $d.mal, $d.s, $(if ($d.excepcion) { '  EXCEPCION' }))
+    Write-Host ("  {0,-64} {1,9} {2,8} {3,8:N0} {4}{5}" -f $t, $d.ok, $d.mal, $d.s, (Texto-Memoria $d.memoria), $(if ($d.excepcion) { '  EXCEPCION' }))
 }
 $hechas = @($porSeccion.Keys | ForEach-Object { ($_ -split '\.')[0] })
 $faltan = @($previstas | Where-Object { $hechas -notcontains $_ })

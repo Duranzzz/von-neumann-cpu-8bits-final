@@ -31,15 +31,26 @@ Option Explicit
 '  Formato de la matriz (T32): los botones del inspector la pasan entera a
 '  hexadecimal (por defecto), binario, decimal o mnemonico; LOAD y RESET
 '  la devuelven a hexadecimal. Solo cambia el texto de las celdas: el
-'  tinte de los marcos, el marco de E/S, la pagina de cada marco y el borde
-'  del PC son los mismos en los cuatro.
+'  tinte, el marco de E/S, la pagina de cada marco y el borde del PC son
+'  los mismos en los cuatro.
+'
+'  Tinte de cada byte por su origen (EF-13, la segmentacion codigo/datos
+'  del Primer Parcial): azul = codigo (opcode mas intenso, operando mas
+'  claro), verde = dato (DB, o un byte distinto de 00h que no viene del
+'  programa: lo escribio STORE o se edito a mano, el "Dato" del
+'  inspector). Lo libre conserva el tinte de su marco (par o impar) y el
+'  marco 7 de E/S el suyo; el resalte del ultimo acceso, las lineas entre
+'  marcos y el borde del PC van encima. El origen sale del swap (MemTipo).
 ' =====================================================================
 
 Public Const MARCO_ES As Long = 7            ' marco fijo de E/S
 
 ' colores de la matriz
-Private Const C_MARCO_PAR As Long = 16446446    ' EEF3FA: marcos 0, 2, 4 y 6
-Private Const C_MARCO_IMPAR As Long = 16777215  ' FFFFFF: marcos 1, 3 y 5
+Private Const C_MARCO_PAR As Long = 16446446    ' EEF3FA: libre en los marcos 0, 2, 4 y 6
+Private Const C_MARCO_IMPAR As Long = 16777215  ' FFFFFF: libre en los marcos 1, 3 y 5
+Private Const C_OPCODE As Long = 15123357       ' 9DC3E6 azul: inicio de instruccion (I)
+Private Const C_OPERANDO As Long = 15652797     ' BDD7EE azul claro: operando (O)
+Private Const C_DATO As Long = 9359529          ' A9D08E verde: dato (D, o escrito en ejecucion)
 Private Const C_MARCO_ES As Long = 15333102     ' EEF6E9 verde claro: marco 7 de E/S
 Private Const C_RESIDENTE As Long = 13626050    ' C2EACF: marco con una pagina
 Private Const C_LIBRE As Long = 15921906        ' F2F2F2: marco sin pagina
@@ -98,8 +109,15 @@ Public Sub MemVaciarMarcos()
         v = .Value
         .Value = 0
     End With
+    ' y las que ya valian 00h pero tenian el tinte de su origen (un operando
+    ' o un dato a 0, o un HLT en negrita): sin pagina en el marco, vuelven al
+    ' tinte de libre (EF-13). AccesoReiniciar ya quito las marcas de residencia
     For d = 0 To MARCO_ES * PAG_TAM - 1
-        If Val(CStr(v(d + 1, 1))) <> 0 Then MemPintar d
+        If Val(CStr(v(d + 1, 1))) <> 0 Then
+            MemPintar d
+        ElseIf MemCelda(d).Interior.Color <> MemTinte(d, 0, "") Or MemCelda(d).Font.Bold Then
+            MemPintar d
+        End If
     Next d
     ' LOAD y RESET pasan por aqui: la matriz vuelve a hexadecimal (T32)
     If MemFormato() <> FMT_HEX Then MemFormatoFijar FMT_HEX
@@ -131,15 +149,12 @@ Public Sub MemPintar(ByVal direccion As Long)
     tipo = MemTipo(direccion)
     EscribirTexto c, MemTextoCelda(direccion, v, tipo)
 
-    ' fondo: el del marco, o resaltado si es la ultima celda accedida
+    ' fondo: resaltado si es la ultima celda accedida; si no, el del marco 7
+    ' de E/S o el del origen del byte (EF-13), y lo libre con el de su marco
     If direccion = CpuNum(R_ULTMEM) Then
         If CStr(CpuGet(R_ULTMEMT)) = "W" Then c.Interior.Color = C_ESCR Else c.Interior.Color = C_LEER
-    ElseIf direccion \ PAG_TAM = MARCO_ES Then
-        c.Interior.Color = C_MARCO_ES
-    ElseIf ((direccion \ PAG_TAM) Mod 2) = 0 Then
-        c.Interior.Color = C_MARCO_PAR
     Else
-        c.Interior.Color = C_MARCO_IMPAR
+        c.Interior.Color = MemTinte(direccion, v, tipo)
     End If
 
     ' texto: los ceros en gris, lo ocupado en negro
@@ -162,6 +177,51 @@ Public Sub MemPintar(ByVal direccion As Long)
         End If
     End If
     Application.EnableEvents = True
+End Sub
+
+' Origen de un byte para su tinte (EF-13): "I" inicio de instruccion, "O"
+' operando, "D" dato (DB, o un byte distinto de 00h que no viene del
+' programa: lo escribio STORE o se edito a mano), "" libre; "E" en el
+' marco 7 de E/S, que tiene su propio color sea cual sea su contenido
+Public Function MemOrigen(ByVal direccion As Long, ByVal v As Long, ByVal tipo As String) As String
+    If (direccion And &HFF) \ PAG_TAM = MARCO_ES Then
+        MemOrigen = "E"
+    ElseIf tipo = "I" Or tipo = "O" Or tipo = "D" Then
+        MemOrigen = tipo
+    ElseIf v <> 0 Then
+        MemOrigen = "D"
+    End If
+End Function
+
+' Color de fondo de una celda sin resaltar: el de su origen; lo libre, el
+' de su marco (par o impar), como en T17
+Private Function MemTinte(ByVal direccion As Long, ByVal v As Long, ByVal tipo As String) As Long
+    Select Case MemOrigen(direccion, v, tipo)
+        Case "E": MemTinte = C_MARCO_ES
+        Case "I": MemTinte = C_OPCODE
+        Case "O": MemTinte = C_OPERANDO
+        Case "D": MemTinte = C_DATO
+        Case Else
+            If (((direccion And &HFF) \ PAG_TAM) Mod 2) = 0 Then MemTinte = C_MARCO_PAR Else MemTinte = C_MARCO_IMPAR
+    End Select
+End Function
+
+' Para las pruebas y la leyenda (EF-13): el color de cada origen, en el
+' orden "I O D libre-par libre-impar E leido escrito"
+Public Function Test_MatrizColores() As String
+    Test_MatrizColores = C_OPCODE & " " & C_OPERANDO & " " & C_DATO & " " & C_MARCO_PAR & " " & _
+                         C_MARCO_IMPAR & " " & C_MARCO_ES & " " & C_LEER & " " & C_ESCR
+End Function
+
+' Los 32 bytes del marco pfn: su tinte depende de la pagina que guarda
+' (EF-13). SwapMarcarResidente lo llama al entrar una pagina en el marco:
+' en un fallo de pagina, la copia (SwapPaginaAMarco) repinta cada byte
+' antes de que la tabla marque la pagina en su marco
+Public Sub MemPintarMarco(ByVal pfn As Long)
+    Dim k As Long
+    For k = 0 To PAG_TAM - 1
+        MemPintar (pfn And 7) * PAG_TAM + k
+    Next k
 End Sub
 
 Public Sub MemPintarTodo()
@@ -219,6 +279,7 @@ End Function
 ' Resalta la celda leida ("R") o escrita ("W") y quita el resalte anterior
 Public Sub MemMarcarAcceso(ByVal direccion As Long, ByVal tipo As String)
     Dim anterior As Long
+    TablaSeleccionOcultar              ' el siguiente acceso quita la consulta de la tabla (EF-12)
     anterior = CpuNum(R_ULTMEM)
     CpuSet R_ULTMEM, direccion And &HFF
     CpuSet R_ULTMEMT, tipo
