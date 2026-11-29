@@ -1184,7 +1184,7 @@ try {
         [void]$xl.Run('MmuFijarPolitica', $polT20)
         SembrarT20
         $tT20 = 0
-        foreach ($vpnT20 in $refsT20) { $cpuHoja.Range('B18').Value2 = $tT20; $tT20++; [void]$xl.Run('MmuTraducir', $vpnT20 * 32, $false) }
+        foreach ($vpnT20 in $refsT20) { Set-Valor $cpuHoja.Range('B18') $tT20; $tT20++; [void]$xl.Run('MmuTraducir', $vpnT20 * 32, $false) }
         Comprobar "T20 · cadena de referencias con $polT20" ("{0} | {1} | {2}" -f $xl.Run('MmuPaginacion'), (MarcosT20), (CopiasT20)) $esperadoT20[$polT20]
     }
     Comprobar 'T20 · política en el panel' ("{0} | {1} | {2}" -f $xl.Run('MmuPolitica'), $ws.Range('MMU_POLITICA').Text, $ws.Range('MMU_REEMPLAZOS').Text) 'LRU | LRU | Evicted 3 · written back 0'
@@ -1237,7 +1237,7 @@ try {
     # sin animar (B24 = R_ANIMAR), salvo en la prueba del viaje animado
     $cpuHoja = $wb.Worksheets.Item('_CPU')
     $animabaT24 = $cpuHoja.Range('B24').Value2
-    $cpuHoja.Range('B24').Value2 = $false
+    Set-Valor $cpuHoja.Range('B24') $false
     [void]$xl.Run('Test_Cargar', '2. c = a + b (diapositiva C++ y ASM)')
     $ceroT24 = '0 00 00 00 00 00 00 00 00 00 00 -'
     Comprobar 'T24 · tras LOAD, paneles vacíos' ("{0} || {1} || {2} | {3}" -f $xl.Run('Test_CachePanel', 'L1I'), $xl.Run('Test_CachePanel', 'L1D'), $xl.Run('Test_CachePanel', 'L2'), $ws.Range('CACHE_RAM').Text) "- | $ceroT24 | H 0 . M 0 . - % || - | $ceroT24 | H 0 . M 0 . - % || - | $ceroT24 / $ceroT24 / $ceroT24 / $ceroT24 | H 0 . M 0 . - % | RAM: 0 lines read (0 B) · 0 bytes written · I/O frame 0 (no cache)"
@@ -1267,9 +1267,9 @@ try {
     # con «Animar datos», la línea viaja RAM -> L2 -> L1 y todo vuelve a su
     # estado de reposo
     [void]$xl.Run('Test_Cargar', '2. c = a + b (diapositiva C++ y ASM)')
-    $cpuHoja.Range('B24').Value2 = $true
+    Set-Valor $cpuHoja.Range('B24') $true
     [void]$xl.Run('CacheLeer', 0x00, 'I')
-    $cpuHoja.Range('B24').Value2 = $false
+    Set-Valor $cpuHoja.Range('B24') $false
     Comprobar 'T24 · viaje animado y reposo' ("{0} | {1} {2} | {3} {4} | {5}" -f (LineaPanelT24 'L1I' 0), $ws.Shapes.Item('G_CACHE_D').Line.DashStyle, $ws.Shapes.Item('G_L2_L1I').Line.DashStyle, $ws.Range('CACHE_L1I_LIN').Interior.Color, $ws.Range('CACHE_L2_LIN').Rows(1).Interior.Color, ($ws.Range('MEM_GRID').Cells(1, 1).Interior.Color -ne 10086143)) 'igual | 4 4 | 16777215 16777215 | True'
     # por la CPU: el ejemplo 1 entero; los contadores y la tasa del panel son
     # los de la caché, y cada línea del panel es la de la caché
@@ -1566,7 +1566,7 @@ try {
     # y el origen de cada byte para ver que Verify no los toca
     $ramT28 = $wb.Worksheets.Item('_RAM'); $swpT28 = $wb.Worksheets.Item('_Swap')
     function FotoT28 { "{0}|{1}|{2}" -f (($ramT28.Range('A1:A256').Value2 | ForEach-Object { [int]$_ }) -join ','), (($swpT28.Range('A1:A512').Value2 | ForEach-Object { [int]$_ }) -join ','), (($swpT28.Range('J1:K512').Value2 | ForEach-Object { [string]$_ }) -join ',') }
-    function EditorT28([string[]]$lineas) { $ws.Range('EDITOR_COD').ClearContents(); for ($k = 0; $k -lt $lineas.Count; $k++) { $ws.Range('EDITOR_COD').Cells($k + 1, 1).Value2 = $lineas[$k] } }
+    function EditorT28([string[]]$lineas) { $ws.Range('EDITOR_COD').ClearContents(); for ($k = 0; $k -lt $lineas.Count; $k++) { Set-Valor ($ws.Range('EDITOR_COD').Cells($k + 1, 1)) $lineas[$k] } }
     # el número de programas cambia con el catálogo: se comprueba que hay al
     # menos tres, que los ejemplos van primero y que están los tres que
     # pide el enunciado (programas 1-3), sin fijar cuántos hay (T57)
@@ -1615,23 +1615,23 @@ try {
     # Esc) no bloquea los botones: el siguiente la limpia y hace su trabajo
     $cpuT28 = $wb.Worksheets.Item('_CPU')
     $progsT28 = @($listaT28.Split('|'))
-    $ws.Range('EJEMPLO_SEL').Value2 = $progsT28[3]
+    Set-Valor $ws.Range('EJEMPLO_SEL') $progsT28[3]
     Set-Valor $cpuT28.Range('B21') ([double]1)
     [void]$xl.Run('Btn_CatCargar')
     Comprobar 'T28 · marca de RUN huérfana' ("{0} | corriendo {1}" -f $ws.Range('CATALOGO_AVISO').Text, $cpuT28.Range('B21').Value2) 'OK * bytes cargados en las páginas virtuales: STEP o RUN | corriendo 0'
     # LOAD carga el programa recién elegido en el catálogo; si después se
     # edita el editor, ensambla lo escrito
-    $ws.Range('EJEMPLO_SEL').Value2 = $progsT28[1]
+    Set-Valor $ws.Range('EJEMPLO_SEL') $progsT28[1]
     [void]$xl.Run('Btn_Load')
     $elegidoT28 = "{0} | {1}" -f $ws.Range('CATALOGO_AVISO').Text, $ws.Range('EDITOR_COD').Cells(1, 1).Text
-    $ws.Range('EJEMPLO_SEL').Value2 = $progsT28[2]
+    Set-Valor $ws.Range('EJEMPLO_SEL') $progsT28[2]
     EditorT28 @('MOV AX, 7', 'HLT')
     [void]$xl.Run('Btn_Load')
     Comprobar 'T28 · LOAD: el elegido o lo editado' ("{0} || {1} | {2}" -f $elegidoT28, $ws.Range('ESTADO').Text, $ws.Range('EDITOR_COD').Cells(1, 1).Text) 'OK * bytes cargados en las páginas virtuales: STEP o RUN | ; int a=5; int b=3; int c=a+b; || Programa cargado: 3 bytes* | MOV AX, 7'
     # con un RUN vivo, un botón pide la pausa y queda pendiente: se ejecuta
     # en cuanto el bucle se detiene, sin segundo clic (Test_RunVivo hace de
     # bucle); la consola espera igual
-    $ws.Range('EJEMPLO_SEL').Value2 = $progsT28[0]
+    Set-Valor $ws.Range('EJEMPLO_SEL') $progsT28[0]
     [void]$xl.Run('Test_RunVivo', $true)
     [void]$xl.Run('Btn_CatCargar')
     $pendT28 = "{0} | corriendo/pausa {1}/{2} | {3}" -f $ws.Range('ESTADO').Text, $cpuT28.Range('B21').Value2, $cpuT28.Range('B22').Value2, $ws.Range('EDITOR_COD').Cells(1, 1).Text
@@ -1716,7 +1716,7 @@ try {
     # del historial | filas | texto | color» de la última fila de la pantalla
     $cpuT44 = $wb.Worksheets.Item('_CPU')
     $animabaT44 = $cpuT44.Range('B24').Value2
-    $cpuT44.Range('B24').Value2 = $false
+    Set-Valor $cpuT44.Range('B24') $false
     function UltimaT44 { [string]$xl.Run('Test_ConsolaPantalla', 0) }
     # swap (A: bytes, K: origen I/O/D) y tabla de marcos (C:G)
     function FotoT44 { $sw = $wb.Worksheets.Item('_Swap'); "{0}|{1}|{2}" -f (($sw.Range('A1:A512').Value2 | ForEach-Object { [int]$_ }) -join ','), (($sw.Range('K1:K512').Value2 | ForEach-Object { [string]$_ }) -join ','), (($sw.Range('C1:G16').Value2 | ForEach-Object { [string]$_ }) -join ',') }
@@ -1809,7 +1809,7 @@ try {
     $altoT32 = [double]$pruebaT32.RowHeight
     $pruebaT32.WrapText = $false
     $anchoT32 = 0
-    foreach ($txtT32 in "'[182h]", "'STORE") { $pruebaT32.Value2 = $txtT32; [void]$pruebaT32.EntireColumn.AutoFit(); $anchoT32 = [Math]::Max([double]$anchoT32, [double]$pruebaT32.Width) }
+    foreach ($txtT32 in "'[182h]", "'STORE") { Set-Valor $pruebaT32 $txtT32; [void]$pruebaT32.EntireColumn.AutoFit(); $anchoT32 = [Math]::Max([double]$anchoT32, [double]$pruebaT32.Width) }
     $pruebaT32.Clear(); $pruebaT32.EntireRow.RowHeight = [double]$wb.Worksheets.Item('_RAM').StandardHeight; $pruebaT32.EntireColumn.ColumnWidth = [double]$wb.Worksheets.Item('_RAM').StandardWidth
     Comprobar 'T32 · binario y mnemónico caben' ("{0} {1} | letra {2} | alto {3} de {4} pt, ancho {5} de {6} pt | sin # {7}" -f ($altoT32 -le [double]$mgT32.Height), ($anchoT32 -le [double]$mgT32.Width), $mgT32.Font.Size, $altoT32, $mgT32.Height, $anchoT32, $mgT32.Width, (-not ($ws.Range('MEM_GRID').Cells(1, 1).Text).Contains('#'))) 'True True | letra 4.5 | * | sin # True'
     # editar sigue pasando por el analizador y la invalidación (EDIT en el
@@ -2520,7 +2520,7 @@ try {
     $cpuT57 = $wb.Worksheets.Item('_CPU')
     # sin animar (B24 = R_ANIMAR), salvo en la comparación del final
     $velocidadT57 = $cpuT57.Range('B23').Value2; $animabaT57 = $cpuT57.Range('B24').Value2
-    $cpuT57.Range('B24').Value2 = $false
+    Set-Valor $cpuT57.Range('B24') $false
     function CargarT57 { [void]$xl.Run('CatalogoCargar', $p7T57); [void]$xl.Run('TecladoEscribir', 'AB') }
     function FlagsT57 { 'ZF={0} CF={1} SF={2} OF={3}' -f $cpuT57.Range('B11').Value2, $cpuT57.Range('B12').Value2, $cpuT57.Range('B13').Value2, $cpuT57.Range('B14').Value2 }
     function FotoT57 {
@@ -2785,7 +2785,7 @@ try {
     # fondo de las 256 celdas tal como quedaron, sin repintar antes
     $mgEF13 = $ws.Range('MEM_GRID'); $cpuEF13 = $wb.Worksheets.Item('_CPU')
     $animabaEF13 = $cpuEF13.Range('B24').Value2      # sin animar (B24 = R_ANIMAR); se restaura al final
-    $cpuEF13.Range('B24').Value2 = $false
+    Set-Valor $cpuEF13.Range('B24') $false
     # los colores de MemPintar: I O D libre-par libre-impar E/S leído escrito
     $colEF13 = @(([string]$xl.Run('Test_MatrizColores')).Split(' ') | ForEach-Object { [int]$_ })
     $nombresEF13 = @{}
@@ -2867,7 +2867,7 @@ try {
     # del estado (_Swap, _CPU, _RAM, _Cache y los contadores) no cambia
     $cpuEF12 = $wb.Worksheets.Item('_CPU')
     $animabaEF12 = $cpuEF12.Range('B24').Value2
-    $cpuEF12.Range('B24').Value2 = $false
+    Set-Valor $cpuEF12.Range('B24') $false
     function FotoEF12 {
         $partes = foreach ($m in @($wb.Worksheets.Item('_Swap').Range('A1:K20').Value2, $cpuEF12.Range('B1:B40').Value2,
                                    $wb.Worksheets.Item('_RAM').Range('A1:A256').Value2, $wb.Worksheets.Item('_Cache').UsedRange.Value2)) { (@($m | ForEach-Object { "$_" })) -join ',' }
