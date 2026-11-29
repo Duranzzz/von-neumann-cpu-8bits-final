@@ -1681,6 +1681,15 @@ powershell -ExecutionPolicy Bypass -File build\Exportar-Doc.ps1
   ensamblador, ejemplos, memoria virtual, MMU, fallos de página, cachés,
   buses, micro-palabra, E/S, catálogo, programas 1–3, consola, formatos de
   la matriz y hoja Teoria, entre otras. Si alguna falla, termina con código
+  de salida 1.
+- `Exportar-Doc.ps1` regenera, desde el libro, la tabla de la ISA, la traza
+  del ejemplo 1 y la especificación de la micro-palabra: en español en
+  `README.md` y en inglés en `README_EN.md`.
+- `Comprobar-Docs.ps1` comprueba, sin Excel, que los documentos en español e
+  inglés coinciden: las mismas secciones numeradas, los bloques generados,
+  los enlaces relativos y sus anclas, que los documentos en inglés enlacen
+  los de inglés y que las tablas generadas en inglés no tengan términos en
+  español.
   de salida 1. Con `-Secciones "9,28-30"` corre solo esas secciones; si
   pides la 8, la 20 o la 25, añade sola la 3, la 19 o la 23, de las que
   dependen. Al final resume, por sección, las correctas, las fallidas, los
@@ -1734,6 +1743,7 @@ desde `vba/` y `build/`, y Git no puede combinar dos versiones distintas.
 SimuladorCPU8bits.xlsm     El simulador (libro generado; ver la regla de integración)
 README.md · README_EN.md   Esta documentación, en español e inglés
 docs/MANUAL.md             Manual de uso
+docs/MANUAL_EN.md          Manual de uso en inglés
 assets/branding/           Logos del equipo y UCB con su procedencia
 imgs/                      Imágenes/evidencias locales, ignoradas por Git
 .github/workflows/         Comprobaciones sin Excel en GitHub Actions
@@ -1744,6 +1754,7 @@ build/
 ├── Exportar-Doc.ps1       Regenera la tabla ISA, la traza y la micro-palabra de los README
 ├── Comprobar-Layout.ps1   Geometría del mapa, sin Excel
 ├── Comprobar-Paleta.ps1   Paleta frente al logo y contraste
+├── Comprobar-Docs.ps1     Paridad de la documentación en español e inglés, sin Excel
 ├── Comprobar-Vba.ps1      VBA sin Excel: ASCII, declaraciones y mayúsculas
 ├── Captura.ps1            Imagen PNG de una hoja o de un rango
 ├── Emitir-Svg.ps1         Vista previa SVG del mapa

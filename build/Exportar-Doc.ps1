@@ -1,14 +1,16 @@
 ﻿# =====================================================================
-#  Exportar-Doc.ps1 - regenera las partes automáticas de README.md y de
-#  README_EN.md (las mismas tablas en los dos, con la redacción del libro):
-#    <!-- ISA:INICIO --> ... <!-- ISA:FIN -->        tabla de la ISA
-#    <!-- TRAZA:INICIO --> ... <!-- TRAZA:FIN -->    traza del programa demo
-#  y, solo en los README que tengan sus marcadores (README.md; el inglés
-#  lleva la tabla traducida), la especificación de la micro-palabra:
-#    <!-- MICROPALABRA:INICIO --> ... <!-- MICROPALABRA:FIN -->
-#  Todas salen del propio VBA del libro, así que no pueden desincronizarse
-#  del código; la sección 22 de Verificar.ps1 compara la última con
-#  Doc_ControlMarkdown. El libro no se guarda.
+#  Exportar-Doc.ps1 - regenera las partes automáticas de README.md, en
+#  español, y de README_EN.md, en inglés (EF-14), con la redacción del libro:
+#    <!-- ISA:INICIO --> ... <!-- ISA:FIN -->                    tabla de la ISA
+#    <!-- TRAZA:INICIO --> ... <!-- TRAZA:FIN -->                traza del programa demo
+#    <!-- MICROPALABRA:INICIO --> ... <!-- MICROPALABRA:FIN -->  especificación de la micro-palabra
+#  Todas salen del propio VBA del libro (Doc_IsaMarkdown, Doc_TrazaMarkdown
+#  y Doc_ControlMarkdown, con el idioma como argumento), así que no pueden
+#  desincronizarse del código. Un README cuyo nombre acaba en _EN recibe las
+#  tablas en inglés; los demás, en español. La sección 22 de Verificar.ps1
+#  compara la micro-palabra de README.md y la 49, las tres tablas de
+#  README_EN.md; Comprobar-Docs.ps1 revisa que no queden términos en español
+#  en las inglesas. El libro no se guarda.
 # =====================================================================
 param(
     [string]$Libro = '',
@@ -26,25 +28,30 @@ function Reemplazar([string]$texto, [string]$marca, [string]$contenido) {
     return $texto.Substring(0, $a + $ini.Length) + "`n" + $contenido.Trim() + "`n" + $texto.Substring($b)
 }
 
+# las tres tablas en los dos idiomas: 'es' para README.md y 'en' para README_EN.md
+$tablas = @{}
 $ctx = Nuevo-ExcelPropio
 try {
     $wb = $ctx.App.Workbooks.Open($Libro)
     if ($RecargarVba) { Actualizar-Vba $wb "$RaizProyecto\vba" }
-    $isa = [string]$ctx.App.Run('Doc_IsaMarkdown')
-    $traza = [string]$ctx.App.Run('Doc_TrazaMarkdown', '1. Multiplicación por sumas sucesivas', 100)
-    $control = [string]$ctx.App.Run('Doc_ControlMarkdown')
+    foreach ($idioma in 'es', 'en') {
+        $tablas[$idioma] = @{
+            ISA          = [string]$ctx.App.Run('Doc_IsaMarkdown', $idioma)
+            TRAZA        = [string]$ctx.App.Run('Doc_TrazaMarkdown', '1. Multiplicación por sumas sucesivas', 100, $idioma)
+            MICROPALABRA = [string]$ctx.App.Run('Doc_ControlMarkdown', $idioma)
+        }
+    }
     $wb.Close($false)
 } finally {
     Cerrar-ExcelPropio $ctx
 }
-if ($traza -like 'ERR*') { throw "Traza: $traza" }
+foreach ($idioma in 'es', 'en') { if ($tablas[$idioma].TRAZA -like 'ERR*') { throw "Traza ($idioma): $($tablas[$idioma].TRAZA)" } }
 
 foreach ($r in $Readme) {
+    $idioma = if ([IO.Path]::GetFileNameWithoutExtension($r) -like '*_EN') { 'en' } else { 'es' }
     $md = [IO.File]::ReadAllText($r, [Text.UTF8Encoding]::new($false))
-    $md = Reemplazar $md 'ISA' ($isa -replace "`r", '')
-    $md = Reemplazar $md 'TRAZA' ($traza -replace "`r", '')
-    $conMicro = $md.Contains('<!-- MICROPALABRA:INICIO -->')
-    if ($conMicro) { $md = Reemplazar $md 'MICROPALABRA' ($control -replace "`r", '') }
+    foreach ($marca in 'ISA', 'TRAZA', 'MICROPALABRA') { $md = Reemplazar $md $marca ($tablas[$idioma][$marca] -replace "`r", '') }
     [IO.File]::WriteAllText($r, $md, [Text.UTF8Encoding]::new($false))
-    Write-Host "$(Split-Path -Leaf $r) actualizado: $(($isa -split "`n").Count) filas de ISA, traza de $(($traza -split "`n").Count) lineas$(if ($conMicro) { ", micro-palabra de $(($control -split "`n").Count) lineas" })."
+    $t = $tablas[$idioma]
+    Write-Host ("{0} ({1}) actualizado: {2} filas de ISA, traza de {3} lineas, micro-palabra de {4} lineas." -f (Split-Path -Leaf $r), $idioma, ($t.ISA -split "`n").Count, ($t.TRAZA -split "`n").Count, ($t.MICROPALABRA -split "`n").Count)
 }
