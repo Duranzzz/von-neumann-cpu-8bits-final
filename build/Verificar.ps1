@@ -70,16 +70,103 @@
 #                 de partida (unos 15 minutos más). Sin él se ejecutan los
 #                 opcodes definidos, los saltos en ambos estados, los
 #                 reservados y una muestra de inválidos.
+#  -Secciones     solo esas secciones, en el orden del script: "9,28-30".
+#                 Añade sola la sección de la que depende otra (la 3 antes
+#                 de la 8, la 19 antes de la 20 y la 23 antes de la 25) y
+#                 respeta los Excel nuevos de $reciclarAntes (EF-17).
+#  El resumen final da, por sección, la memoria comprometida del sistema, la
+#  privada de Excel y la memoria de GPU compartida de Excel al acabarla (con
+#  gráficos integrados, esa memoria sale de la RAM).
 # =====================================================================
 param(
     [string]$Libro = '',
     [switch]$RecargarVba,
     [switch]$Guardar,
-    [switch]$Exhaustiva
+    [switch]$Exhaustiva,
+    [string]$Secciones = ''
 )
 $ErrorActionPreference = 'Stop'
 . "$PSScriptRoot\Comun.ps1"
 if (-not $Libro) { $Libro = $LibroPorDefecto }
+
+# -Secciones (EF-17): ejecuta una copia de este script con solo esas
+# secciones. Cada sección va desde su línea «    Seccion "N. ...» hasta la
+# siguiente; el preámbulo y el cierre (desde «    if ($Guardar)») se copian
+# enteros. La copia va a %TEMP%, carga Comun.ps1 de este build\ y corre en
+# un proceso aparte con los mismos parámetros; su código de salida es el de
+# esta ejecución.
+if ($Secciones) {
+    $lineasScript = (Get-Content -LiteralPath $PSCommandPath -Raw -Encoding UTF8) -split "`r?`n"
+    # número de sección -> su primera línea; $numeros, en el orden del script
+    # (una hashtable: un diccionario ordenado indexado con un entero daría la
+    # posición, no la clave)
+    $inicios = @{}; $numeros = New-Object System.Collections.Generic.List[int]
+    for ($i = 0; $i -lt $lineasScript.Count; $i++) {
+        if ($lineasScript[$i] -match '^    Seccion "(\d+)\. ') { $inicios[[int]$Matches[1]] = $i; $numeros.Add([int]$Matches[1]) }
+    }
+    if ($numeros.Count -eq 0) { throw 'No se reconocen las secciones de Verificar.ps1.' }
+    # el cierre se busca tras la última sección: este mismo bloque tiene una
+    # línea que empieza igual
+    $cierre = -1
+    for ($i = $inicios[$numeros[$numeros.Count - 1]]; $i -lt $lineasScript.Count; $i++) {
+        if ($lineasScript[$i] -match '^    if \(\$Guardar\) \{') { $cierre = $i; break }
+    }
+    if ($cierre -lt 0) { throw 'No se reconoce el cierre de Verificar.ps1 (if ($Guardar)).' }
+    # lo pedido: números y rangos; un rango puede saltar números que no
+    # existen (no hay sección 26), un número suelto no
+    $pedidas = @()
+    foreach ($trozo in ($Secciones -split ',')) {
+        $t = $trozo.Trim()
+        if ($t -match '^(\d+)\s*-\s*(\d+)$') {
+            $pedidas += @([int]$Matches[1]..[int]$Matches[2] | Where-Object { $inicios.ContainsKey($_) })
+        } elseif ($t -match '^\d+$') {
+            if (-not $inicios.ContainsKey([int]$t)) { throw "No existe la sección $t. Hay: $($numeros -join ', ')." }
+            $pedidas += [int]$t
+        } elseif ($t) {
+            throw "No entiendo «$t» en -Secciones; usa números y rangos, por ejemplo 9,28-30."
+        }
+    }
+    if ($pedidas.Count -eq 0) { throw "-Secciones no nombra ninguna sección existente." }
+    # estado compartido entre secciones (ver $reciclarAntes): la 8 mide el Log
+    # que deja la 3, la 20 restaura la animación de la 19 y la 25 usa el
+    # editor y el swap de la 23
+    $requiere = @{ 8 = 3; 20 = 19; 25 = 23 }
+    $elegidas = New-Object System.Collections.Generic.List[int]
+    foreach ($n in $pedidas) { if (-not $elegidas.Contains($n)) { $elegidas.Add($n) } }
+    foreach ($n in @($elegidas)) {
+        if ($requiere.ContainsKey($n) -and -not $elegidas.Contains($requiere[$n])) {
+            $elegidas.Add($requiere[$n])
+            Write-Host ("Se añade la sección {0}: la {1} depende de ella." -f $requiere[$n], $n)
+        }
+    }
+    $orden = @($numeros | Where-Object { $elegidas.Contains($_) })
+    $copia = New-Object System.Collections.Generic.List[string]
+    for ($i = 0; $i -lt $inicios[$numeros[0]]; $i++) {
+        $copia.Add(($lineasScript[$i] -replace [regex]::Escape('. "$PSScriptRoot\Comun.ps1"'), ('. "{0}\Comun.ps1"' -f $PSScriptRoot)))
+    }
+    # la sección 4 define $ws; con -Secciones puede no correr
+    $copia.Add("    `$ws = `$wb.Worksheets.Item('Simulador')")
+    for ($k = 0; $k -lt $numeros.Count; $k++) {
+        if ($orden -notcontains $numeros[$k]) { continue }
+        $hasta = if ($k + 1 -lt $numeros.Count) { $inicios[$numeros[$k + 1]] } else { $cierre }
+        for ($i = $inicios[$numeros[$k]]; $i -lt $hasta; $i++) { $copia.Add($lineasScript[$i]) }
+    }
+    for ($i = $cierre; $i -lt $lineasScript.Count; $i++) { $copia.Add($lineasScript[$i]) }
+    $tmp = Join-Path $env:TEMP ("Verificar-secciones-{0}.ps1" -f [guid]::NewGuid().ToString('N'))
+    [IO.File]::WriteAllText($tmp, ($copia -join "`r`n"), (New-Object System.Text.UTF8Encoding $true))
+    Write-Host ("Secciones: {0}" -f ($orden -join ', '))
+    $argumentos = @('-NoProfile', '-ExecutionPolicy', 'Bypass', '-File', $tmp, '-Libro', $Libro)
+    if ($RecargarVba) { $argumentos += '-RecargarVba' }
+    if ($Guardar) { $argumentos += '-Guardar' }
+    if ($Exhaustiva) { $argumentos += '-Exhaustiva' }
+    try {
+        & (Get-Process -Id $PID).Path @argumentos
+        $codigo = $LASTEXITCODE
+    } finally {
+        Remove-Item -LiteralPath $tmp -ErrorAction SilentlyContinue
+    }
+    exit $codigo
+}
 
 $ok = 0; $mal = 0
 # resumen por sección (T36): correctas, fallidas y segundos de cada una,
@@ -101,7 +188,7 @@ function Comprobar([string]$nombre, [string]$obtenido, [string]$esperado) {
 function Seccion([string]$titulo) {
     Cerrar-Seccion
     $script:secActual = $titulo
-    $script:porSeccion[$titulo] = @{ ok = 0; mal = 0; s = 0.0; excepcion = '' }
+    $script:porSeccion[$titulo] = @{ ok = 0; mal = 0; s = 0.0; excepcion = ''; memoria = $null }
     Write-Host "`n$titulo"
     if ($script:reciclarAntes -contains [int]($titulo -split '\.')[0]) { Reciclar-Excel }
     $script:relojSeccion = [Diagnostics.Stopwatch]::StartNew()
@@ -130,8 +217,38 @@ function Reciclar-Excel {
 function Cerrar-Seccion {
     if ($script:secActual -and $script:relojSeccion) {
         $script:porSeccion[$script:secActual].s = $script:relojSeccion.Elapsed.TotalSeconds
+        $script:porSeccion[$script:secActual].memoria = Medir-Memoria
         $script:relojSeccion = $null
     }
+}
+# Memoria al acabar una sección (EF-17): la comprometida del sistema (GB), la
+# privada del Excel de la batería (MB) y su memoria de GPU compartida (MB). Las
+# clases de rendimiento de CIM no dependen del idioma de Windows; si una no
+# está disponible, su valor queda vacío y la batería sigue.
+function Medir-Memoria {
+    $m = @{ sistema = $null; excel = $null; gpu = $null }
+    try {
+        $os = Get-CimInstance Win32_OperatingSystem
+        $m.sistema = ($os.TotalVirtualMemorySize - $os.FreeVirtualMemory) / 1MB
+    } catch { }
+    if ($script:ctx -and $script:ctx.Pid) {
+        try { $m.excel = (Get-Process -Id $script:ctx.Pid -ErrorAction Stop).PrivateMemorySize64 / 1MB } catch { }
+        try {
+            $suma = 0.0; $hay = $false
+            foreach ($g in @(Get-CimInstance Win32_PerfFormattedData_GPUPerformanceCounters_GPUProcessMemory -ErrorAction Stop)) {
+                if ($g.Name -like ("pid_{0}_*" -f $script:ctx.Pid)) { $suma += [double]$g.SharedUsage; $hay = $true }
+            }
+            if ($hay) { $m.gpu = $suma / 1MB }
+        } catch { }
+    }
+    return $m
+}
+function Texto-Memoria($m) {
+    if ($null -eq $m) { return '{0,9} {1,9} {2,8}' -f '', '', '' }
+    $a = if ($null -ne $m.sistema) { '{0:N1}' -f $m.sistema } else { '-' }
+    $b = if ($null -ne $m.excel) { '{0:N0}' -f $m.excel } else { '-' }
+    $c = if ($null -ne $m.gpu) { '{0:N0}' -f $m.gpu } else { '-' }
+    return '{0,9} {1,9} {2,8}' -f $a, $b, $c
 }
 
 # Excel visible y minimizado, no oculto (T36): con la ventana oculta el
@@ -2465,10 +2582,10 @@ try {
 # resumen por sección y total (T36); una sección que no llegó a ejecutarse
 # deja la batería INCOMPLETA aunque no haya fallos
 Write-Host "`nRESUMEN POR SECCIÓN"
-Write-Host ("  {0,-64} {1,9} {2,8} {3,8}" -f 'sección', 'correctas', 'fallidas', 'segundos')
+Write-Host ("  {0,-64} {1,9} {2,8} {3,8} {4,9} {5,9} {6,8}" -f 'sección', 'correctas', 'fallidas', 'segundos', 'sist. GB', 'Excel MB', 'GPU MB')
 foreach ($t in $porSeccion.Keys) {
     $d = $porSeccion[$t]
-    Write-Host ("  {0,-64} {1,9} {2,8} {3,8:N0}{4}" -f $t, $d.ok, $d.mal, $d.s, $(if ($d.excepcion) { '  EXCEPCION' }))
+    Write-Host ("  {0,-64} {1,9} {2,8} {3,8:N0} {4}{5}" -f $t, $d.ok, $d.mal, $d.s, (Texto-Memoria $d.memoria), $(if ($d.excepcion) { '  EXCEPCION' }))
 }
 $hechas = @($porSeccion.Keys | ForEach-Object { ($_ -split '\.')[0] })
 $faltan = @($previstas | Where-Object { $hechas -notcontains $_ })
