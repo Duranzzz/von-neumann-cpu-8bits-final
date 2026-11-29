@@ -140,16 +140,27 @@ Public Sub Btn_Reset()
     On Error GoTo fallo
     If Apagado("RESET") Then Exit Sub
     If Ocupado("Btn_Reset") Then Exit Sub
+    PulsoReset True
     Application.ScreenUpdating = False
     CpuReset
     AccesoReiniciar
     LogLimpiar
     VistaInicial
+    BusResetLinea False
     Application.ScreenUpdating = True
     Estado T("RESET: registros y PC a cero. Las p~aginas modificadas vuelven al swap, que conserva el programa, y los marcos 0-6 quedan a 00h (LOAD recarga el programa).")
     Exit Sub
 fallo:
+    BusResetLinea False
     ErrorInterno "RESET"
+End Sub
+
+' La linea RST del bus de control (EF-11): se activa al empezar un RESET o un
+' encendido o apagado y la suelta quien llama al terminar. Con "Animar datos"
+' se deja ver un instante antes de reiniciar.
+Private Sub PulsoReset(ByVal activa As Boolean)
+    BusResetLinea activa
+    If activa And Animando() Then Pausa 0.3
 End Sub
 
 ' --- catalogo del disco (T28): los botones del panel; el programa elegido
@@ -235,6 +246,7 @@ Private Function Apagado(ByVal mando As String) As Boolean
 End Function
 
 Private Sub Apagar()
+    PulsoReset True                    ' RST durante el apagado (EF-11)
     Application.ScreenUpdating = False
     CpuSet R_ENCENDIDO, 0
     CpuSet R_CORRIENDO, 0
@@ -245,11 +257,13 @@ Private Sub Apagar()
     AccesoReiniciar                    ' write-back de las paginas con D = 1 y todo a cero
     LogLimpiar
     VistaInicial                       ' termina con PowerPintar: OFF
+    BusResetLinea False
     Application.ScreenUpdating = True
     Estado T("Apagado: las p~aginas modificadas volvieron al swap; la CPU, la RAM, las cach~es, el teclado y el LCD quedan a cero. El swap y el cat~alogo se conservan.")
 End Sub
 
 Private Sub Encender()
+    PulsoReset True                    ' RST durante el arranque (EF-11)
     Application.ScreenUpdating = False
     CpuSet R_ENCENDIDO, 1
     CpuSet R_CORRIENDO, 0
@@ -258,6 +272,7 @@ Private Sub Encender()
     AccesoReiniciar
     LogLimpiar
     VistaInicial
+    BusResetLinea False
     Application.ScreenUpdating = True
     Estado T("Encendido: arranque en fr~io, como RESET. El swap conserva el programa: STEP o RUN lo ejecutan desde el PC 0; LOAD lo vuelve a cargar.")
 End Sub

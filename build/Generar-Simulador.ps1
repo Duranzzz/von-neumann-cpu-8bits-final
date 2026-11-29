@@ -574,8 +574,11 @@ try {
     $g.Font.Name = 'Consolas'; $g.Font.Size = 9.5; $g.HorizontalAlignment = -4108; $g.VerticalAlignment = -4108; $g.Interior.Color = (Hex2Rgb 'FFFFFF')
     Ocultar-AvisoTexto $ws $g.Address()
     [void]$wb.Names.Add('MEM_GRID', "='Simulador'!" + $g.Address(), $false)
-    # leyenda (mismos colores que MemPintar)
-    foreach ($l in @(@(1, 'EEF3FA', 'Frames 0–6: pages'), @(6, 'EEF6E9', 'Frame 7: I/O, fixed'), @(11, 'FFE699', 'read'), @(14, 'F8CBAD', 'written'))) {
+    # leyenda (mismos colores que MemPintar): el origen de cada byte (EF-13),
+    # lo libre con el tinte de su marco, el marco 7 de E/S y el último acceso.
+    # Cada rótulo ocupa las celdas vacías que siguen a su muestra
+    foreach ($l in @(@(1, '9DC3E6', 'opcode'), @(4, 'BDD7EE', 'operand'), @(7, 'A9D08E', 'data'), @(9, 'EEF3FA', 'free'),
+                     @(11, 'EEF6E9', 'I/O'), @(13, 'FFE699', 'read'), @(15, 'F8CBAD', 'written'))) {
         $sw = Celda ($c0 + $l[0]) ($f0 + 18); $sw.Interior.Color = (Hex2Rgb $l[1]); $sw.Borders.LineStyle = 1
         $tx = Celda ($c0 + $l[0] + 1) ($f0 + 18); $tx.Value2 = $l[2]; $tx.Font.Size = 8.5
     }
@@ -1108,6 +1111,13 @@ try {
     foreach ($tg in $BusExterno.etiquetas) {
         $sh = Nueva-Caja $ws $tg.n (PX $tg.x) (PY $tg.y) (PL $tg.w) (PL $tg.h) 'F2F2F2' $tg.color 0.75 5
         Set-Texto $sh $tg.t (7 * $FS) $true '7F7F7F' 2
+    }
+    # líneas del bus de control (EF-11): todas en reposo («RD 0»); ModBus
+    # enciende la de cada ciclo de bus, CLK y RST
+    $lgCtl = $BusExterno.lineaGeo
+    foreach ($ln in $BusExterno.lineas) {
+        $sh = Nueva-Caja $ws $ln.n (PX $ln.x) (PY $lgCtl.y) (PL $lgCtl.w) (PL $lgCtl.h) 'F2F2F2' $PAL.BUS_CTRL 0.75 5
+        Set-Texto $sh ($ln.t + ' 0') (6.5 * $FS) $true '7F7F7F' 2 $false 3 'Consolas'
     }
     # buffers tri-estado (T13): todos en «Z»; ModBus los pinta en cada micro-operación
     foreach ($tb in $Triestado) {
