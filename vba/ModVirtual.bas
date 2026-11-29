@@ -228,6 +228,9 @@ Public Sub SwapMarcarResidente(ByVal vpn As Long, ByVal pfn As Long)
     SwapPintarResidencia vpn
     MemPintarMarcos                       ' la columna de marcos de la RAM
     TablaPintar vpn
+    ' el tinte de cada byte sale de la pagina que guarda su marco (EF-13):
+    ' al entrar una, se repintan sus 32 bytes con su origen
+    If pfn >= 0 Then MemPintarMarco pfn
 End Sub
 
 Public Function SwapResidente(ByVal vpn As Long) As Long

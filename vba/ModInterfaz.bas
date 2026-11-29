@@ -140,16 +140,27 @@ Public Sub Btn_Reset()
     On Error GoTo fallo
     If Apagado("RESET") Then Exit Sub
     If Ocupado("Btn_Reset") Then Exit Sub
+    PulsoReset True
     Application.ScreenUpdating = False
     CpuReset
     AccesoReiniciar
     LogLimpiar
     VistaInicial
+    BusResetLinea False
     Application.ScreenUpdating = True
     Estado T("RESET: registros y PC a cero. Las p~aginas modificadas vuelven al swap, que conserva el programa, y los marcos 0-6 quedan a 00h (LOAD recarga el programa).")
     Exit Sub
 fallo:
+    BusResetLinea False
     ErrorInterno "RESET"
+End Sub
+
+' La linea RST del bus de control (EF-11): se activa al empezar un RESET o un
+' encendido o apagado y la suelta quien llama al terminar. Con "Animar datos"
+' se deja ver un instante antes de reiniciar.
+Private Sub PulsoReset(ByVal activa As Boolean)
+    BusResetLinea activa
+    If activa And Animando() Then Pausa 0.3
 End Sub
 
 ' --- catalogo del disco (T28): los botones del panel; el programa elegido
@@ -235,6 +246,7 @@ Private Function Apagado(ByVal mando As String) As Boolean
 End Function
 
 Private Sub Apagar()
+    PulsoReset True                    ' RST durante el apagado (EF-11)
     Application.ScreenUpdating = False
     CpuSet R_ENCENDIDO, 0
     CpuSet R_CORRIENDO, 0
@@ -245,11 +257,13 @@ Private Sub Apagar()
     AccesoReiniciar                    ' write-back de las paginas con D = 1 y todo a cero
     LogLimpiar
     VistaInicial                       ' termina con PowerPintar: OFF
+    BusResetLinea False
     Application.ScreenUpdating = True
     Estado T("Apagado: las p~aginas modificadas volvieron al swap; la CPU, la RAM, las cach~es, el teclado y el LCD quedan a cero. El swap y el cat~alogo se conservan.")
 End Sub
 
 Private Sub Encender()
+    PulsoReset True                    ' RST durante el arranque (EF-11)
     Application.ScreenUpdating = False
     CpuSet R_ENCENDIDO, 1
     CpuSet R_CORRIENDO, 0
@@ -258,6 +272,7 @@ Private Sub Encender()
     AccesoReiniciar
     LogLimpiar
     VistaInicial
+    BusResetLinea False
     Application.ScreenUpdating = True
     Estado T("Encendido: arranque en fr~io, como RESET. El swap conserva el programa: STEP o RUN lo ejecutan desde el PC 0; LOAD lo vuelve a cargar.")
 End Sub
@@ -726,11 +741,18 @@ End Function
 ' =====================================================================
 '  DOCUMENTACION (la usa build\Exportar-Doc.ps1 para el README)
 ' =====================================================================
-' Tabla de la ISA en Markdown, desde ModISA (una sola fuente)
-Public Function Doc_IsaMarkdown() As String
+' Tabla de la ISA en Markdown, desde ModISA (una sola fuente): en espanol
+' (por defecto: README.md y la hoja Teoria) o en ingles ("en": README_EN.md,
+' EF-14). Las dos tienen las mismas filas; cambian la cabecera, la
+' operacion cuando no es solo RTL y el modo de direccionamiento
+Public Function Doc_IsaMarkdown(Optional ByVal idioma As String = "es") As String
     Dim ops As Variant, k As Long, i As TInstr, s As String, fl As String
-    s = "| Opcode | Instrucci" & ChrW(243) & "n | Bytes | Operaci" & ChrW(243) & "n | Flags | Modo |" & vbLf & _
-        "|:---:|---|:---:|---|:---:|---|" & vbLf
+    If idioma = "en" Then
+        s = "| Opcode | Instruction | Bytes | Operation | Flags | Mode |" & vbLf
+    Else
+        s = "| Opcode | Instrucci" & ChrW(243) & "n | Bytes | Operaci" & ChrW(243) & "n | Flags | Modo |" & vbLf
+    End If
+    s = s & "|:---:|---|:---:|---|:---:|---|" & vbLf
     ops = IsaListaOpcodes()
     For k = LBound(ops) To UBound(ops)
         i = IsaInfo(ops(k))
@@ -741,21 +763,27 @@ Public Function Doc_IsaMarkdown() As String
         If InStr(i.Flags, "O") > 0 Then fl = fl & "OF "
         If fl = "" Then fl = "-"
         s = s & "| `" & HexH(ops(k)) & "` | `" & IsaFormato(ops(k)) & "` | " & i.Bytes & " | " & _
-            T(i.Desc) & " | " & Trim$(fl) & " | " & IsaModo(ops(k)) & " |" & vbLf
+            IsaDescripcion(ops(k), idioma) & " | " & Trim$(fl) & " | " & IsaModo(ops(k), idioma) & " |" & vbLf
     Next k
     Doc_IsaMarkdown = s
 End Function
 
-' Traza instruccion a instruccion de un ejemplo, en Markdown
-Public Function Doc_TrazaMarkdown(ByVal ejemplo As String, ByVal maxInstr As Long) As String
+' Traza instruccion a instruccion de un ejemplo, en Markdown: en espanol
+' (por defecto, README.md) o en ingles ("en": README_EN.md, EF-14)
+Public Function Doc_TrazaMarkdown(ByVal ejemplo As String, ByVal maxInstr As Long, Optional ByVal idioma As String = "es") As String
     Dim s As String, n As Long, pcIni As Long, c0 As Long, animaba As Variant, texto As String
-    Dim op As Long, arg As Long, mem As String, g As String
+    Dim op As Long, arg As Long, mem As String, g As String, ingles As Boolean
     On Error GoTo fallo
+    ingles = (idioma = "en")
     Test_Cargar ejemplo
     animaba = CpuGet(R_ANIMAR)
     CpuSet R_ANIMAR, False
-    s = "| # | Dir | Instrucci" & ChrW(243) & "n | Ciclos | PC | AX | BX | ZF | CF | SF | OF | Efecto |" & vbLf & _
-        "|---:|:---:|---|:---:|:---:|:---:|:---:|:---:|:---:|:---:|:---:|---|" & vbLf
+    If ingles Then
+        s = "| # | Addr | Instruction | Cycles | PC | AX | BX | ZF | CF | SF | OF | Effect |" & vbLf
+    Else
+        s = "| # | Dir | Instrucci" & ChrW(243) & "n | Ciclos | PC | AX | BX | ZF | CF | SF | OF | Efecto |" & vbLf
+    End If
+    s = s & "|---:|:---:|---|:---:|:---:|:---:|:---:|:---:|:---:|:---:|:---:|---|" & vbLf
     Do
         pcIni = CpuNum(R_PC)
         c0 = CpuNum(R_CICLOS)
@@ -772,14 +800,14 @@ Public Function Doc_TrazaMarkdown(ByVal ejemplo As String, ByVal maxInstr As Lon
             Case "MEMR": mem = IsaInfo(op).Op1 & " = M[" & HexV(IsaDireccion(op, arg)) & "]"
             Case "SALTO"
                 If IsaCondicion(op) = "" Then
-                    mem = "salta a " & HexH(arg)
+                    mem = IIf(ingles, "jumps to ", "salta a ") & HexH(arg)
                 ElseIf CpuNum(R_SALTO) = 1 Then
-                    mem = IsaCondicion(op) & ": salta a " & HexH(arg)
+                    mem = IsaCondicion(op) & IIf(ingles, ": jumps to ", ": salta a ") & HexH(arg)
                 Else
-                    mem = "no salta"
+                    mem = IIf(ingles, "no jump", "no salta")
                 End If
-            Case "CTRL": mem = IIf(IsaInfo(op).Mnem = "HLT", "fin", "-")
-            Case "CMP": mem = "solo flags"
+            Case "CTRL": mem = IIf(IsaInfo(op).Mnem = "HLT", IIf(ingles, "end", "fin"), "-")
+            Case "CMP": mem = IIf(ingles, "flags only", "solo flags")
             Case Else: mem = "-"
         End Select
         s = s & "| " & n & " | `" & HexH(pcIni) & "` | `" & texto & "` | " & (CpuNum(R_CICLOS) - c0) & _
@@ -788,7 +816,11 @@ Public Function Doc_TrazaMarkdown(ByVal ejemplo As String, ByVal maxInstr As Lon
         If CpuNum(R_HALT) = 1 Or n >= maxInstr Then Exit Do
     Loop
     CpuSet R_ANIMAR, animaba
-    Doc_TrazaMarkdown = s & vbLf & "Total: " & n & " instrucciones, " & CpuNum(R_CICLOS) & " ciclos de reloj."
+    If ingles Then
+        Doc_TrazaMarkdown = s & vbLf & "Total: " & n & " instructions, " & CpuNum(R_CICLOS) & " clock cycles."
+    Else
+        Doc_TrazaMarkdown = s & vbLf & "Total: " & n & " instrucciones, " & CpuNum(R_CICLOS) & " ciclos de reloj."
+    End If
     Exit Function
 fallo:
     CpuSet R_ANIMAR, animaba

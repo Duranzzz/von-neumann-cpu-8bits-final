@@ -44,6 +44,7 @@ Public Type TInstr
     Flags As String      ' letras de los flags que altera: Z C S O
     Grupo As String      ' CTRL | TRANS | MEMR | MEMW | ALU | CMP | UNARIA | SALTO | ES
     Desc As String       ' semantica en notacion RTL (con marcadores de T())
+    DescEn As String     ' la misma en ingles, solo ASCII (EF-14): README_EN.md
 End Type
 
 Public Const PUERTO_KBD As Long = &H0      ' puerto del teclado (IN)
@@ -56,11 +57,15 @@ Private mListo As Boolean
 ' =====================================================================
 '  DEFINICION DE LA TABLA
 ' =====================================================================
+' dsEn: la semantica en ingles; sin ella, la misma ds (la notacion RTL no
+' depende del idioma: "AX <- AX + BX")
 Private Sub Def(ByVal op As Long, ByVal mn As String, ByVal o1 As String, ByVal o2 As String, _
-                ByVal nb As Long, ByVal fl As String, ByVal gr As String, ByVal ds As String)
+                ByVal nb As Long, ByVal fl As String, ByVal gr As String, ByVal ds As String, _
+                Optional ByVal dsEn As String = "")
     With mTabla(op)
         .Opcode = op: .Mnem = mn: .Op1 = o1: .Op2 = o2
         .Bytes = nb: .Flags = fl: .Grupo = gr: .Desc = ds
+        .DescEn = IIf(Len(dsEn) > 0, dsEn, ds)
     End With
     mDefinido(op) = True
 End Sub
@@ -93,8 +98,8 @@ Public Sub IsaInit()
     Dim r As Long
     If mListo Then Exit Sub
 
-    Def &H0, "HLT", "", "", 1, "", "CTRL", "Detiene el reloj (fin del programa)"
-    Def &H1, "NOP", "", "", 1, "", "CTRL", "No opera"
+    Def &H0, "HLT", "", "", 1, "", "CTRL", "Detiene el reloj (fin del programa)", "Stops the clock (end of program)"
+    Def &H1, "NOP", "", "", 1, "", "CTRL", "No opera", "No operation"
 
     Def16 &H10, "MOV", "", "TRANS", "{d} <- {s}"
 
@@ -122,17 +127,17 @@ Public Sub IsaInit()
     Def16 &H90, "XOR", "ZCSO", "ALU", "{d} <- {d} XOR {s}"
 
     Def &HA0, "JMP", "DIR", "", 2, "", "SALTO", "PC <- dir"
-    Def &HA1, "JZ", "DIR", "", 2, "", "SALTO", "si ZF=1: PC <- dir"
-    Def &HA2, "JNZ", "DIR", "", 2, "", "SALTO", "si ZF=0: PC <- dir"
-    Def &HA3, "JC", "DIR", "", 2, "", "SALTO", "si CF=1: PC <- dir"
-    Def &HA4, "JNC", "DIR", "", 2, "", "SALTO", "si CF=0: PC <- dir"
-    Def &HA5, "JS", "DIR", "", 2, "", "SALTO", "si SF=1: PC <- dir"
-    Def &HA6, "JNS", "DIR", "", 2, "", "SALTO", "si SF=0: PC <- dir"
+    Def &HA1, "JZ", "DIR", "", 2, "", "SALTO", "si ZF=1: PC <- dir", "if ZF=1: PC <- dir"
+    Def &HA2, "JNZ", "DIR", "", 2, "", "SALTO", "si ZF=0: PC <- dir", "if ZF=0: PC <- dir"
+    Def &HA3, "JC", "DIR", "", 2, "", "SALTO", "si CF=1: PC <- dir", "if CF=1: PC <- dir"
+    Def &HA4, "JNC", "DIR", "", 2, "", "SALTO", "si CF=0: PC <- dir", "if CF=0: PC <- dir"
+    Def &HA5, "JS", "DIR", "", 2, "", "SALTO", "si SF=1: PC <- dir", "if SF=1: PC <- dir"
+    Def &HA6, "JNS", "DIR", "", 2, "", "SALTO", "si SF=0: PC <- dir", "if SF=0: PC <- dir"
 
     ' E/S (T27): IN lee la cabeza de la cola del teclado y OUT escribe en el
     ' LCD, por IO_R / IO_W. 1 byte; no tocan los flags
     For r = 0 To 3
-        Def &HB0 + r, "IN", IsaRegistro(r), "KBD", 1, "", "ES", IsaRegistro(r) & " <- cola de teclado"
+        Def &HB0 + r, "IN", IsaRegistro(r), "KBD", 1, "", "ES", IsaRegistro(r) & " <- cola de teclado", IsaRegistro(r) & " <- keyboard queue"
         Def &HB4 + r, "OUT", "LCD", IsaRegistro(r), 1, "", "ES", "LCD <- " & IsaRegistro(r)
     Next r
 
@@ -254,22 +259,40 @@ Private Function NombreTipo(ByVal tipo As String, ByVal op As Long) As String
     End Select
 End Function
 
-' Modo de direccionamiento, para el Decodificador
-Public Function IsaModo(ByVal op As Long) As String
+' Semantica de un opcode para la documentacion, con los marcadores de T()
+' resueltos: en espanol (por defecto) o en ingles ("en", EF-14)
+Public Function IsaDescripcion(ByVal op As Long, Optional ByVal idioma As String = "es") As String
+    IsaInit
+    If idioma = "en" Then
+        IsaDescripcion = T(mTabla(op And &HFF).DescEn)
+    Else
+        IsaDescripcion = T(mTabla(op And &HFF).Desc)
+    End If
+End Function
+
+' Modo de direccionamiento, para el Decodificador; en ingles ("en") para
+' README_EN.md (EF-14)
+Public Function IsaModo(ByVal op As Long, Optional ByVal idioma As String = "es") As String
+    Dim ingles As Boolean
     If Not IsaExiste(op) Then IsaModo = "?": Exit Function
+    ingles = (idioma = "en")
     With mTabla(op)
         If .Grupo = "ES" Then
-            IsaModo = "E/S (puerto " & IIf(IsaPuerto(op) = PUERTO_LCD, "LCD", "KBD") & ")"
+            If ingles Then
+                IsaModo = "I/O (" & IIf(IsaPuerto(op) = PUERTO_LCD, "LCD", "KBD") & " port)"
+            Else
+                IsaModo = "E/S (puerto " & IIf(IsaPuerto(op) = PUERTO_LCD, "LCD", "KBD") & ")"
+            End If
         ElseIf .Op1 = "MEM" Or .Op2 = "MEM" Then
-            IsaModo = "directo, A8 = " & IIf((op And 4) <> 0, "1", "0")
+            IsaModo = IIf(ingles, "direct, A8 = ", "directo, A8 = ") & IIf((op And 4) <> 0, "1", "0")
         ElseIf .Op1 = "DIR" Then
-            IsaModo = "salto directo"
+            IsaModo = IIf(ingles, "direct jump", "salto directo")
         ElseIf .Op2 = "IMM" Then
-            IsaModo = "inmediato"
+            IsaModo = IIf(ingles, "immediate", "inmediato")
         ElseIf Len(.Op1) > 0 Then
-            IsaModo = "registro"
+            IsaModo = IIf(ingles, "register", "registro")
         Else
-            IsaModo = T("impl~icito")
+            IsaModo = IIf(ingles, "implicit", T("impl~icito"))
         End If
     End With
 End Function

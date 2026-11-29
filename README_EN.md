@@ -15,13 +15,14 @@ described here.
 | | |
 |---|---|
 | **Direct download** | [`SimuladorCPU8bits.xlsm`](https://github.com/Duranzzz/von-neumann-simulador-cpu-8bits-excel-vba-parcial-2/raw/main/SimuladorCPU8bits.xlsm) (see [Download and open](#2-download-and-open)) |
-| **User manual** | [`docs/MANUAL.md`](docs/MANUAL.md) (Spanish) |
+| **User manual** | [`docs/MANUAL_EN.md`](docs/MANUAL_EN.md) |
 | **Kanban board** | [GitHub Projects](https://github.com/users/Duranzzz/projects/7) |
 | **Team** | «En mi compu sí le daba» |
 
 The workbook's interface mixes English component names (from the class
-slide) with Spanish messages, menus and sheet contents. Generated tables
-below (ISA, trace) come from the workbook, so they keep its Spanish wording.
+slide) with Spanish messages, menus and sheet contents. The generated tables
+below (control word, ISA, trace) come from the workbook's code, which writes
+them in English for this document.
 
 ---
 
@@ -92,7 +93,7 @@ The **Simulador** sheet is a flat map of the system. The controls are at the
 top left, with the **assembly editor** below them; the map is on the right:
 the disk (catalog and swap), the MMU, the CPU, the trace, the external bus
 and, at the bottom, the RAM, the caches and the I/O. The **Log** and
-**Teoria** sheets are for reference. The [user manual](docs/MANUAL.md)
+**Teoria** sheets are for reference. The [user manual](docs/MANUAL_EN.md)
 explains every control in more detail.
 
 ### Program and execution
@@ -138,8 +139,10 @@ explains every control in more detail.
 - The **L1I**, **L1D** and **L2** panels show `HIT` or `MISS`, their lines and
   the hit rate; below them, **Cache path** gives the real path of each access
   (program 6, [section 11](#11-catalog-programs-and-traces)).
-- The **RAM matrix** (8 frames of 32 bytes): thick blue border = PC,
-  yellow = last cell read, salmon = last cell written.
+- The **RAM matrix** (8 frames of 32 bytes) separates code from data:
+  blue = opcode, light blue = operand, green = data; free bytes keep their
+  frame's tint. Thick blue border = PC, yellow = last cell read, salmon =
+  last cell written.
 - The **log** (next to the CPU, and complete in the `Log` sheet) lists every
   micro-operation with the registers and the control word in hex, binary and
   vertical form.
@@ -227,7 +230,7 @@ flowchart TB
         VA["Virtual address · 9 bits"]
         PA["Address · physical or port"]
         DAT["Data · read and write"]
-        CTL["Control · MEM_R MEM_W IO_R IO_W CLK"]
+        CTL["Control · MEM_R MEM_W IO_R IO_W CLK RST"]
     end
     MAR --> VA --> MMU["MMU<br/>frame table"]
     MMU --> PA
@@ -280,11 +283,26 @@ caches, the RAM and the I/O:
 | Virtual address | `BUSX_VA` | MAR → MMU (9 bits) | `VA 080h` |
 | Address | `BUSX_DIR` | out of the MMU: physical address, or the port in `IN`/`OUT` | `PA 80h`, `Port 00h` |
 | Data | `BUSX_DATR`, `BUSX_DATW` | reads towards the CPU, writes from it | `Read 07h`, `Write 0Fh` |
-| Control | `BUSX_CTL` | `MEM_R`, `MEM_W`, `IO_R`, `IO_W` and `CLK` | `MEM_R=1  MEM_W=0  IO_R=0  IO_W=0` |
+| Control | `BUSX_CTL` | `MEM_R`, `MEM_W`, `IO_R`, `IO_W`, `CLK` and `RST` | `MEM_R=1  MEM_W=0  IO_R=0  IO_W=0` |
 
 Only `MEMREAD` (F2, D3 and the E2 of `LOAD`), `MEMWRITE` (the S1 of `STORE`),
 `IN` and `OUT` open an external bus cycle; every other micro-operation leaves
 it idle (dashed lane and grey tag).
+
+**Control bus lines.** On the control lane, next to its tag, every line has
+its own indicator: purple with `1` when it is active, grey with `0` at rest.
+
+| Indicator | Line | Active |
+|---|---|---|
+| `RD` | `MEM_R` (Read) | During a memory read cycle: F2, D3 and the E2 of `LOAD`. |
+| `WR` | `MEM_W` (Write) | During a memory write cycle: the S1 of `STORE`. |
+| `IOR` · `IOW` | `IO_R` · `IO_W` (Enable I/O) | During `IN` and `OUT`: they enable the keyboard or the LCD instead of memory. |
+| `CLK` | Clock | Changes level on every micro-operation (it is the parity of the T counter): one pulse per step; at rest, on HLT or powered off it stays still. |
+| `RST` | Reset | While a RESET or a power on or off (*Power*) runs; it is released afterwards. |
+
+At most one of `RD`, `WR`, `IOR` and `IOW` is active on each pulse (bus
+rules). `CLK` and `RST` are not control-word bits: the clock and the reset
+logic generate them, not the Sequencer.
 
 ### Tri-state buffers
 
@@ -368,10 +386,10 @@ row: in hex (column T), in binary (U) and in vertical form (V).
 | `JMPIF` | `En_IR` + `Ld_PC` if the condition holds; none otherwise |
 | `DECODE`, `CHK`, `HALT`, `NOTA` | None: the Sequencer resolves them itself |
 
-**Specification**, from bit 31 to 0: the table that `Doc_ControlMarkdown`
-(`ModControl`) generates, translated; `build\Exportar-Doc.ps1` keeps the
-generated Spanish copy in `README.md`:
+**Specification**, from bit 31 to 0, generated in English from the
+workbook's code (`ModControl`) by `build\Exportar-Doc.ps1`:
 
+<!-- MICROPALABRA:INICIO -->
 | Bit | Signal | Meaning | Active level |
 |---:|---|---|---|
 | 31 | `En_PC` | Drives its value: to the MAR through the address path, or onto the internal bus | 1 (high) |
@@ -406,6 +424,7 @@ generated Spanish copy in `README.md`:
 | 2 | `IO_W` | I/O write line | 1 (high) |
 | 1 | `En_KBD` | The keyboard drives the head of its queue onto the data bus | 1 (high) |
 | 0 | `Ld_LCD` | The LCD latch loads the data bus | 1 (high) |
+<!-- MICROPALABRA:FIN -->
 
 `ALU_OP` (bits 17–15): `000` ADD · `001` SUB · `010` INC · `011` DEC ·
 `100` AND · `101` OR · `110` XOR · `111` NOT.
@@ -768,171 +787,170 @@ low 8 bits of the address and the A8 bit travels in the opcode. With A8 = 0
 `A7h`–`AFh` and `B8h`–`FFh`), which halt the CPU. `HLT` is `00h`: if a
 program runs out of its code into an empty area, the CPU halts.
 
-Full table, generated from the workbook's code (`ModISA`) by
-`build\Exportar-Doc.ps1`, with the workbook's Spanish wording (*Operación*
-is the RTL operation, *Modo* the addressing mode, *cola de teclado* the
-keyboard queue, *si ZF=1* "if ZF=1"):
+Full table, generated in English from the workbook's code (`ModISA`) by
+`build\Exportar-Doc.ps1` (*Operation* is the RTL operation, *Mode* the
+addressing mode):
 
 <!-- ISA:INICIO -->
-| Opcode | Instrucción | Bytes | Operación | Flags | Modo |
+| Opcode | Instruction | Bytes | Operation | Flags | Mode |
 |:---:|---|:---:|---|:---:|---|
-| `00h` | `HLT` | 1 | Detiene el reloj (fin del programa) | - | implícito |
-| `01h` | `NOP` | 1 | No opera | - | implícito |
-| `10h` | `MOV AX, imm8` | 2 | AX ← imm | - | inmediato |
-| `11h` | `MOV BX, imm8` | 2 | BX ← imm | - | inmediato |
-| `12h` | `MOV CX, imm8` | 2 | CX ← imm | - | inmediato |
-| `13h` | `MOV DX, imm8` | 2 | DX ← imm | - | inmediato |
-| `14h` | `MOV AX, BX` | 1 | AX ← BX | - | registro |
-| `15h` | `MOV AX, CX` | 1 | AX ← CX | - | registro |
-| `16h` | `MOV AX, DX` | 1 | AX ← DX | - | registro |
-| `17h` | `MOV BX, AX` | 1 | BX ← AX | - | registro |
-| `18h` | `MOV BX, CX` | 1 | BX ← CX | - | registro |
-| `19h` | `MOV BX, DX` | 1 | BX ← DX | - | registro |
-| `1Ah` | `MOV CX, AX` | 1 | CX ← AX | - | registro |
-| `1Bh` | `MOV CX, BX` | 1 | CX ← BX | - | registro |
-| `1Ch` | `MOV CX, DX` | 1 | CX ← DX | - | registro |
-| `1Dh` | `MOV DX, AX` | 1 | DX ← AX | - | registro |
-| `1Eh` | `MOV DX, BX` | 1 | DX ← BX | - | registro |
-| `1Fh` | `MOV DX, CX` | 1 | DX ← CX | - | registro |
-| `20h` | `LOAD AX, [0xxh]` | 2 | AX ← M[dir] | - | directo, A8 = 0 |
-| `21h` | `LOAD BX, [0xxh]` | 2 | BX ← M[dir] | - | directo, A8 = 0 |
-| `22h` | `LOAD CX, [0xxh]` | 2 | CX ← M[dir] | - | directo, A8 = 0 |
-| `23h` | `LOAD DX, [0xxh]` | 2 | DX ← M[dir] | - | directo, A8 = 0 |
-| `24h` | `LOAD AX, [1xxh]` | 2 | AX ← M[100h + dir] | - | directo, A8 = 1 |
-| `25h` | `LOAD BX, [1xxh]` | 2 | BX ← M[100h + dir] | - | directo, A8 = 1 |
-| `26h` | `LOAD CX, [1xxh]` | 2 | CX ← M[100h + dir] | - | directo, A8 = 1 |
-| `27h` | `LOAD DX, [1xxh]` | 2 | DX ← M[100h + dir] | - | directo, A8 = 1 |
-| `28h` | `STORE [0xxh], AX` | 2 | M[dir] ← AX | - | directo, A8 = 0 |
-| `29h` | `STORE [0xxh], BX` | 2 | M[dir] ← BX | - | directo, A8 = 0 |
-| `2Ah` | `STORE [0xxh], CX` | 2 | M[dir] ← CX | - | directo, A8 = 0 |
-| `2Bh` | `STORE [0xxh], DX` | 2 | M[dir] ← DX | - | directo, A8 = 0 |
-| `2Ch` | `STORE [1xxh], AX` | 2 | M[100h + dir] ← AX | - | directo, A8 = 1 |
-| `2Dh` | `STORE [1xxh], BX` | 2 | M[100h + dir] ← BX | - | directo, A8 = 1 |
-| `2Eh` | `STORE [1xxh], CX` | 2 | M[100h + dir] ← CX | - | directo, A8 = 1 |
-| `2Fh` | `STORE [1xxh], DX` | 2 | M[100h + dir] ← DX | - | directo, A8 = 1 |
-| `30h` | `ADD AX, imm8` | 2 | AX ← AX + imm | ZF CF SF OF | inmediato |
-| `31h` | `ADD BX, imm8` | 2 | BX ← BX + imm | ZF CF SF OF | inmediato |
-| `32h` | `ADD CX, imm8` | 2 | CX ← CX + imm | ZF CF SF OF | inmediato |
-| `33h` | `ADD DX, imm8` | 2 | DX ← DX + imm | ZF CF SF OF | inmediato |
-| `34h` | `ADD AX, BX` | 1 | AX ← AX + BX | ZF CF SF OF | registro |
-| `35h` | `ADD AX, CX` | 1 | AX ← AX + CX | ZF CF SF OF | registro |
-| `36h` | `ADD AX, DX` | 1 | AX ← AX + DX | ZF CF SF OF | registro |
-| `37h` | `ADD BX, AX` | 1 | BX ← BX + AX | ZF CF SF OF | registro |
-| `38h` | `ADD BX, CX` | 1 | BX ← BX + CX | ZF CF SF OF | registro |
-| `39h` | `ADD BX, DX` | 1 | BX ← BX + DX | ZF CF SF OF | registro |
-| `3Ah` | `ADD CX, AX` | 1 | CX ← CX + AX | ZF CF SF OF | registro |
-| `3Bh` | `ADD CX, BX` | 1 | CX ← CX + BX | ZF CF SF OF | registro |
-| `3Ch` | `ADD CX, DX` | 1 | CX ← CX + DX | ZF CF SF OF | registro |
-| `3Dh` | `ADD DX, AX` | 1 | DX ← DX + AX | ZF CF SF OF | registro |
-| `3Eh` | `ADD DX, BX` | 1 | DX ← DX + BX | ZF CF SF OF | registro |
-| `3Fh` | `ADD DX, CX` | 1 | DX ← DX + CX | ZF CF SF OF | registro |
-| `40h` | `SUB AX, imm8` | 2 | AX ← AX - imm | ZF CF SF OF | inmediato |
-| `41h` | `SUB BX, imm8` | 2 | BX ← BX - imm | ZF CF SF OF | inmediato |
-| `42h` | `SUB CX, imm8` | 2 | CX ← CX - imm | ZF CF SF OF | inmediato |
-| `43h` | `SUB DX, imm8` | 2 | DX ← DX - imm | ZF CF SF OF | inmediato |
-| `44h` | `SUB AX, BX` | 1 | AX ← AX - BX | ZF CF SF OF | registro |
-| `45h` | `SUB AX, CX` | 1 | AX ← AX - CX | ZF CF SF OF | registro |
-| `46h` | `SUB AX, DX` | 1 | AX ← AX - DX | ZF CF SF OF | registro |
-| `47h` | `SUB BX, AX` | 1 | BX ← BX - AX | ZF CF SF OF | registro |
-| `48h` | `SUB BX, CX` | 1 | BX ← BX - CX | ZF CF SF OF | registro |
-| `49h` | `SUB BX, DX` | 1 | BX ← BX - DX | ZF CF SF OF | registro |
-| `4Ah` | `SUB CX, AX` | 1 | CX ← CX - AX | ZF CF SF OF | registro |
-| `4Bh` | `SUB CX, BX` | 1 | CX ← CX - BX | ZF CF SF OF | registro |
-| `4Ch` | `SUB CX, DX` | 1 | CX ← CX - DX | ZF CF SF OF | registro |
-| `4Dh` | `SUB DX, AX` | 1 | DX ← DX - AX | ZF CF SF OF | registro |
-| `4Eh` | `SUB DX, BX` | 1 | DX ← DX - BX | ZF CF SF OF | registro |
-| `4Fh` | `SUB DX, CX` | 1 | DX ← DX - CX | ZF CF SF OF | registro |
-| `50h` | `CMP AX, imm8` | 2 | flags ← AX - imm | ZF CF SF OF | inmediato |
-| `51h` | `CMP BX, imm8` | 2 | flags ← BX - imm | ZF CF SF OF | inmediato |
-| `52h` | `CMP CX, imm8` | 2 | flags ← CX - imm | ZF CF SF OF | inmediato |
-| `53h` | `CMP DX, imm8` | 2 | flags ← DX - imm | ZF CF SF OF | inmediato |
-| `54h` | `CMP AX, BX` | 1 | flags ← AX - BX | ZF CF SF OF | registro |
-| `55h` | `CMP AX, CX` | 1 | flags ← AX - CX | ZF CF SF OF | registro |
-| `56h` | `CMP AX, DX` | 1 | flags ← AX - DX | ZF CF SF OF | registro |
-| `57h` | `CMP BX, AX` | 1 | flags ← BX - AX | ZF CF SF OF | registro |
-| `58h` | `CMP BX, CX` | 1 | flags ← BX - CX | ZF CF SF OF | registro |
-| `59h` | `CMP BX, DX` | 1 | flags ← BX - DX | ZF CF SF OF | registro |
-| `5Ah` | `CMP CX, AX` | 1 | flags ← CX - AX | ZF CF SF OF | registro |
-| `5Bh` | `CMP CX, BX` | 1 | flags ← CX - BX | ZF CF SF OF | registro |
-| `5Ch` | `CMP CX, DX` | 1 | flags ← CX - DX | ZF CF SF OF | registro |
-| `5Dh` | `CMP DX, AX` | 1 | flags ← DX - AX | ZF CF SF OF | registro |
-| `5Eh` | `CMP DX, BX` | 1 | flags ← DX - BX | ZF CF SF OF | registro |
-| `5Fh` | `CMP DX, CX` | 1 | flags ← DX - CX | ZF CF SF OF | registro |
-| `60h` | `INC AX` | 1 | AX ← AX + 1 | ZF SF OF | registro |
-| `61h` | `INC BX` | 1 | BX ← BX + 1 | ZF SF OF | registro |
-| `62h` | `INC CX` | 1 | CX ← CX + 1 | ZF SF OF | registro |
-| `63h` | `INC DX` | 1 | DX ← DX + 1 | ZF SF OF | registro |
-| `64h` | `DEC AX` | 1 | AX ← AX - 1 | ZF SF OF | registro |
-| `65h` | `DEC BX` | 1 | BX ← BX - 1 | ZF SF OF | registro |
-| `66h` | `DEC CX` | 1 | CX ← CX - 1 | ZF SF OF | registro |
-| `67h` | `DEC DX` | 1 | DX ← DX - 1 | ZF SF OF | registro |
-| `68h` | `NOT AX` | 1 | AX ← NOT AX | - | registro |
-| `69h` | `NOT BX` | 1 | BX ← NOT BX | - | registro |
-| `6Ah` | `NOT CX` | 1 | CX ← NOT CX | - | registro |
-| `6Bh` | `NOT DX` | 1 | DX ← NOT DX | - | registro |
-| `70h` | `AND AX, imm8` | 2 | AX ← AX AND imm | ZF CF SF OF | inmediato |
-| `71h` | `AND BX, imm8` | 2 | BX ← BX AND imm | ZF CF SF OF | inmediato |
-| `72h` | `AND CX, imm8` | 2 | CX ← CX AND imm | ZF CF SF OF | inmediato |
-| `73h` | `AND DX, imm8` | 2 | DX ← DX AND imm | ZF CF SF OF | inmediato |
-| `74h` | `AND AX, BX` | 1 | AX ← AX AND BX | ZF CF SF OF | registro |
-| `75h` | `AND AX, CX` | 1 | AX ← AX AND CX | ZF CF SF OF | registro |
-| `76h` | `AND AX, DX` | 1 | AX ← AX AND DX | ZF CF SF OF | registro |
-| `77h` | `AND BX, AX` | 1 | BX ← BX AND AX | ZF CF SF OF | registro |
-| `78h` | `AND BX, CX` | 1 | BX ← BX AND CX | ZF CF SF OF | registro |
-| `79h` | `AND BX, DX` | 1 | BX ← BX AND DX | ZF CF SF OF | registro |
-| `7Ah` | `AND CX, AX` | 1 | CX ← CX AND AX | ZF CF SF OF | registro |
-| `7Bh` | `AND CX, BX` | 1 | CX ← CX AND BX | ZF CF SF OF | registro |
-| `7Ch` | `AND CX, DX` | 1 | CX ← CX AND DX | ZF CF SF OF | registro |
-| `7Dh` | `AND DX, AX` | 1 | DX ← DX AND AX | ZF CF SF OF | registro |
-| `7Eh` | `AND DX, BX` | 1 | DX ← DX AND BX | ZF CF SF OF | registro |
-| `7Fh` | `AND DX, CX` | 1 | DX ← DX AND CX | ZF CF SF OF | registro |
-| `80h` | `OR AX, imm8` | 2 | AX ← AX OR imm | ZF CF SF OF | inmediato |
-| `81h` | `OR BX, imm8` | 2 | BX ← BX OR imm | ZF CF SF OF | inmediato |
-| `82h` | `OR CX, imm8` | 2 | CX ← CX OR imm | ZF CF SF OF | inmediato |
-| `83h` | `OR DX, imm8` | 2 | DX ← DX OR imm | ZF CF SF OF | inmediato |
-| `84h` | `OR AX, BX` | 1 | AX ← AX OR BX | ZF CF SF OF | registro |
-| `85h` | `OR AX, CX` | 1 | AX ← AX OR CX | ZF CF SF OF | registro |
-| `86h` | `OR AX, DX` | 1 | AX ← AX OR DX | ZF CF SF OF | registro |
-| `87h` | `OR BX, AX` | 1 | BX ← BX OR AX | ZF CF SF OF | registro |
-| `88h` | `OR BX, CX` | 1 | BX ← BX OR CX | ZF CF SF OF | registro |
-| `89h` | `OR BX, DX` | 1 | BX ← BX OR DX | ZF CF SF OF | registro |
-| `8Ah` | `OR CX, AX` | 1 | CX ← CX OR AX | ZF CF SF OF | registro |
-| `8Bh` | `OR CX, BX` | 1 | CX ← CX OR BX | ZF CF SF OF | registro |
-| `8Ch` | `OR CX, DX` | 1 | CX ← CX OR DX | ZF CF SF OF | registro |
-| `8Dh` | `OR DX, AX` | 1 | DX ← DX OR AX | ZF CF SF OF | registro |
-| `8Eh` | `OR DX, BX` | 1 | DX ← DX OR BX | ZF CF SF OF | registro |
-| `8Fh` | `OR DX, CX` | 1 | DX ← DX OR CX | ZF CF SF OF | registro |
-| `90h` | `XOR AX, imm8` | 2 | AX ← AX XOR imm | ZF CF SF OF | inmediato |
-| `91h` | `XOR BX, imm8` | 2 | BX ← BX XOR imm | ZF CF SF OF | inmediato |
-| `92h` | `XOR CX, imm8` | 2 | CX ← CX XOR imm | ZF CF SF OF | inmediato |
-| `93h` | `XOR DX, imm8` | 2 | DX ← DX XOR imm | ZF CF SF OF | inmediato |
-| `94h` | `XOR AX, BX` | 1 | AX ← AX XOR BX | ZF CF SF OF | registro |
-| `95h` | `XOR AX, CX` | 1 | AX ← AX XOR CX | ZF CF SF OF | registro |
-| `96h` | `XOR AX, DX` | 1 | AX ← AX XOR DX | ZF CF SF OF | registro |
-| `97h` | `XOR BX, AX` | 1 | BX ← BX XOR AX | ZF CF SF OF | registro |
-| `98h` | `XOR BX, CX` | 1 | BX ← BX XOR CX | ZF CF SF OF | registro |
-| `99h` | `XOR BX, DX` | 1 | BX ← BX XOR DX | ZF CF SF OF | registro |
-| `9Ah` | `XOR CX, AX` | 1 | CX ← CX XOR AX | ZF CF SF OF | registro |
-| `9Bh` | `XOR CX, BX` | 1 | CX ← CX XOR BX | ZF CF SF OF | registro |
-| `9Ch` | `XOR CX, DX` | 1 | CX ← CX XOR DX | ZF CF SF OF | registro |
-| `9Dh` | `XOR DX, AX` | 1 | DX ← DX XOR AX | ZF CF SF OF | registro |
-| `9Eh` | `XOR DX, BX` | 1 | DX ← DX XOR BX | ZF CF SF OF | registro |
-| `9Fh` | `XOR DX, CX` | 1 | DX ← DX XOR CX | ZF CF SF OF | registro |
-| `A0h` | `JMP dir` | 2 | PC ← dir | - | salto directo |
-| `A1h` | `JZ dir` | 2 | si ZF=1: PC ← dir | - | salto directo |
-| `A2h` | `JNZ dir` | 2 | si ZF=0: PC ← dir | - | salto directo |
-| `A3h` | `JC dir` | 2 | si CF=1: PC ← dir | - | salto directo |
-| `A4h` | `JNC dir` | 2 | si CF=0: PC ← dir | - | salto directo |
-| `A5h` | `JS dir` | 2 | si SF=1: PC ← dir | - | salto directo |
-| `A6h` | `JNS dir` | 2 | si SF=0: PC ← dir | - | salto directo |
-| `B0h` | `IN AX, [KBD]` | 1 | AX ← cola de teclado | - | E/S (puerto KBD) |
-| `B1h` | `IN BX, [KBD]` | 1 | BX ← cola de teclado | - | E/S (puerto KBD) |
-| `B2h` | `IN CX, [KBD]` | 1 | CX ← cola de teclado | - | E/S (puerto KBD) |
-| `B3h` | `IN DX, [KBD]` | 1 | DX ← cola de teclado | - | E/S (puerto KBD) |
-| `B4h` | `OUT [LCD], AX` | 1 | LCD ← AX | - | E/S (puerto LCD) |
-| `B5h` | `OUT [LCD], BX` | 1 | LCD ← BX | - | E/S (puerto LCD) |
-| `B6h` | `OUT [LCD], CX` | 1 | LCD ← CX | - | E/S (puerto LCD) |
-| `B7h` | `OUT [LCD], DX` | 1 | LCD ← DX | - | E/S (puerto LCD) |
+| `00h` | `HLT` | 1 | Stops the clock (end of program) | - | implicit |
+| `01h` | `NOP` | 1 | No operation | - | implicit |
+| `10h` | `MOV AX, imm8` | 2 | AX ← imm | - | immediate |
+| `11h` | `MOV BX, imm8` | 2 | BX ← imm | - | immediate |
+| `12h` | `MOV CX, imm8` | 2 | CX ← imm | - | immediate |
+| `13h` | `MOV DX, imm8` | 2 | DX ← imm | - | immediate |
+| `14h` | `MOV AX, BX` | 1 | AX ← BX | - | register |
+| `15h` | `MOV AX, CX` | 1 | AX ← CX | - | register |
+| `16h` | `MOV AX, DX` | 1 | AX ← DX | - | register |
+| `17h` | `MOV BX, AX` | 1 | BX ← AX | - | register |
+| `18h` | `MOV BX, CX` | 1 | BX ← CX | - | register |
+| `19h` | `MOV BX, DX` | 1 | BX ← DX | - | register |
+| `1Ah` | `MOV CX, AX` | 1 | CX ← AX | - | register |
+| `1Bh` | `MOV CX, BX` | 1 | CX ← BX | - | register |
+| `1Ch` | `MOV CX, DX` | 1 | CX ← DX | - | register |
+| `1Dh` | `MOV DX, AX` | 1 | DX ← AX | - | register |
+| `1Eh` | `MOV DX, BX` | 1 | DX ← BX | - | register |
+| `1Fh` | `MOV DX, CX` | 1 | DX ← CX | - | register |
+| `20h` | `LOAD AX, [0xxh]` | 2 | AX ← M[dir] | - | direct, A8 = 0 |
+| `21h` | `LOAD BX, [0xxh]` | 2 | BX ← M[dir] | - | direct, A8 = 0 |
+| `22h` | `LOAD CX, [0xxh]` | 2 | CX ← M[dir] | - | direct, A8 = 0 |
+| `23h` | `LOAD DX, [0xxh]` | 2 | DX ← M[dir] | - | direct, A8 = 0 |
+| `24h` | `LOAD AX, [1xxh]` | 2 | AX ← M[100h + dir] | - | direct, A8 = 1 |
+| `25h` | `LOAD BX, [1xxh]` | 2 | BX ← M[100h + dir] | - | direct, A8 = 1 |
+| `26h` | `LOAD CX, [1xxh]` | 2 | CX ← M[100h + dir] | - | direct, A8 = 1 |
+| `27h` | `LOAD DX, [1xxh]` | 2 | DX ← M[100h + dir] | - | direct, A8 = 1 |
+| `28h` | `STORE [0xxh], AX` | 2 | M[dir] ← AX | - | direct, A8 = 0 |
+| `29h` | `STORE [0xxh], BX` | 2 | M[dir] ← BX | - | direct, A8 = 0 |
+| `2Ah` | `STORE [0xxh], CX` | 2 | M[dir] ← CX | - | direct, A8 = 0 |
+| `2Bh` | `STORE [0xxh], DX` | 2 | M[dir] ← DX | - | direct, A8 = 0 |
+| `2Ch` | `STORE [1xxh], AX` | 2 | M[100h + dir] ← AX | - | direct, A8 = 1 |
+| `2Dh` | `STORE [1xxh], BX` | 2 | M[100h + dir] ← BX | - | direct, A8 = 1 |
+| `2Eh` | `STORE [1xxh], CX` | 2 | M[100h + dir] ← CX | - | direct, A8 = 1 |
+| `2Fh` | `STORE [1xxh], DX` | 2 | M[100h + dir] ← DX | - | direct, A8 = 1 |
+| `30h` | `ADD AX, imm8` | 2 | AX ← AX + imm | ZF CF SF OF | immediate |
+| `31h` | `ADD BX, imm8` | 2 | BX ← BX + imm | ZF CF SF OF | immediate |
+| `32h` | `ADD CX, imm8` | 2 | CX ← CX + imm | ZF CF SF OF | immediate |
+| `33h` | `ADD DX, imm8` | 2 | DX ← DX + imm | ZF CF SF OF | immediate |
+| `34h` | `ADD AX, BX` | 1 | AX ← AX + BX | ZF CF SF OF | register |
+| `35h` | `ADD AX, CX` | 1 | AX ← AX + CX | ZF CF SF OF | register |
+| `36h` | `ADD AX, DX` | 1 | AX ← AX + DX | ZF CF SF OF | register |
+| `37h` | `ADD BX, AX` | 1 | BX ← BX + AX | ZF CF SF OF | register |
+| `38h` | `ADD BX, CX` | 1 | BX ← BX + CX | ZF CF SF OF | register |
+| `39h` | `ADD BX, DX` | 1 | BX ← BX + DX | ZF CF SF OF | register |
+| `3Ah` | `ADD CX, AX` | 1 | CX ← CX + AX | ZF CF SF OF | register |
+| `3Bh` | `ADD CX, BX` | 1 | CX ← CX + BX | ZF CF SF OF | register |
+| `3Ch` | `ADD CX, DX` | 1 | CX ← CX + DX | ZF CF SF OF | register |
+| `3Dh` | `ADD DX, AX` | 1 | DX ← DX + AX | ZF CF SF OF | register |
+| `3Eh` | `ADD DX, BX` | 1 | DX ← DX + BX | ZF CF SF OF | register |
+| `3Fh` | `ADD DX, CX` | 1 | DX ← DX + CX | ZF CF SF OF | register |
+| `40h` | `SUB AX, imm8` | 2 | AX ← AX - imm | ZF CF SF OF | immediate |
+| `41h` | `SUB BX, imm8` | 2 | BX ← BX - imm | ZF CF SF OF | immediate |
+| `42h` | `SUB CX, imm8` | 2 | CX ← CX - imm | ZF CF SF OF | immediate |
+| `43h` | `SUB DX, imm8` | 2 | DX ← DX - imm | ZF CF SF OF | immediate |
+| `44h` | `SUB AX, BX` | 1 | AX ← AX - BX | ZF CF SF OF | register |
+| `45h` | `SUB AX, CX` | 1 | AX ← AX - CX | ZF CF SF OF | register |
+| `46h` | `SUB AX, DX` | 1 | AX ← AX - DX | ZF CF SF OF | register |
+| `47h` | `SUB BX, AX` | 1 | BX ← BX - AX | ZF CF SF OF | register |
+| `48h` | `SUB BX, CX` | 1 | BX ← BX - CX | ZF CF SF OF | register |
+| `49h` | `SUB BX, DX` | 1 | BX ← BX - DX | ZF CF SF OF | register |
+| `4Ah` | `SUB CX, AX` | 1 | CX ← CX - AX | ZF CF SF OF | register |
+| `4Bh` | `SUB CX, BX` | 1 | CX ← CX - BX | ZF CF SF OF | register |
+| `4Ch` | `SUB CX, DX` | 1 | CX ← CX - DX | ZF CF SF OF | register |
+| `4Dh` | `SUB DX, AX` | 1 | DX ← DX - AX | ZF CF SF OF | register |
+| `4Eh` | `SUB DX, BX` | 1 | DX ← DX - BX | ZF CF SF OF | register |
+| `4Fh` | `SUB DX, CX` | 1 | DX ← DX - CX | ZF CF SF OF | register |
+| `50h` | `CMP AX, imm8` | 2 | flags ← AX - imm | ZF CF SF OF | immediate |
+| `51h` | `CMP BX, imm8` | 2 | flags ← BX - imm | ZF CF SF OF | immediate |
+| `52h` | `CMP CX, imm8` | 2 | flags ← CX - imm | ZF CF SF OF | immediate |
+| `53h` | `CMP DX, imm8` | 2 | flags ← DX - imm | ZF CF SF OF | immediate |
+| `54h` | `CMP AX, BX` | 1 | flags ← AX - BX | ZF CF SF OF | register |
+| `55h` | `CMP AX, CX` | 1 | flags ← AX - CX | ZF CF SF OF | register |
+| `56h` | `CMP AX, DX` | 1 | flags ← AX - DX | ZF CF SF OF | register |
+| `57h` | `CMP BX, AX` | 1 | flags ← BX - AX | ZF CF SF OF | register |
+| `58h` | `CMP BX, CX` | 1 | flags ← BX - CX | ZF CF SF OF | register |
+| `59h` | `CMP BX, DX` | 1 | flags ← BX - DX | ZF CF SF OF | register |
+| `5Ah` | `CMP CX, AX` | 1 | flags ← CX - AX | ZF CF SF OF | register |
+| `5Bh` | `CMP CX, BX` | 1 | flags ← CX - BX | ZF CF SF OF | register |
+| `5Ch` | `CMP CX, DX` | 1 | flags ← CX - DX | ZF CF SF OF | register |
+| `5Dh` | `CMP DX, AX` | 1 | flags ← DX - AX | ZF CF SF OF | register |
+| `5Eh` | `CMP DX, BX` | 1 | flags ← DX - BX | ZF CF SF OF | register |
+| `5Fh` | `CMP DX, CX` | 1 | flags ← DX - CX | ZF CF SF OF | register |
+| `60h` | `INC AX` | 1 | AX ← AX + 1 | ZF SF OF | register |
+| `61h` | `INC BX` | 1 | BX ← BX + 1 | ZF SF OF | register |
+| `62h` | `INC CX` | 1 | CX ← CX + 1 | ZF SF OF | register |
+| `63h` | `INC DX` | 1 | DX ← DX + 1 | ZF SF OF | register |
+| `64h` | `DEC AX` | 1 | AX ← AX - 1 | ZF SF OF | register |
+| `65h` | `DEC BX` | 1 | BX ← BX - 1 | ZF SF OF | register |
+| `66h` | `DEC CX` | 1 | CX ← CX - 1 | ZF SF OF | register |
+| `67h` | `DEC DX` | 1 | DX ← DX - 1 | ZF SF OF | register |
+| `68h` | `NOT AX` | 1 | AX ← NOT AX | - | register |
+| `69h` | `NOT BX` | 1 | BX ← NOT BX | - | register |
+| `6Ah` | `NOT CX` | 1 | CX ← NOT CX | - | register |
+| `6Bh` | `NOT DX` | 1 | DX ← NOT DX | - | register |
+| `70h` | `AND AX, imm8` | 2 | AX ← AX AND imm | ZF CF SF OF | immediate |
+| `71h` | `AND BX, imm8` | 2 | BX ← BX AND imm | ZF CF SF OF | immediate |
+| `72h` | `AND CX, imm8` | 2 | CX ← CX AND imm | ZF CF SF OF | immediate |
+| `73h` | `AND DX, imm8` | 2 | DX ← DX AND imm | ZF CF SF OF | immediate |
+| `74h` | `AND AX, BX` | 1 | AX ← AX AND BX | ZF CF SF OF | register |
+| `75h` | `AND AX, CX` | 1 | AX ← AX AND CX | ZF CF SF OF | register |
+| `76h` | `AND AX, DX` | 1 | AX ← AX AND DX | ZF CF SF OF | register |
+| `77h` | `AND BX, AX` | 1 | BX ← BX AND AX | ZF CF SF OF | register |
+| `78h` | `AND BX, CX` | 1 | BX ← BX AND CX | ZF CF SF OF | register |
+| `79h` | `AND BX, DX` | 1 | BX ← BX AND DX | ZF CF SF OF | register |
+| `7Ah` | `AND CX, AX` | 1 | CX ← CX AND AX | ZF CF SF OF | register |
+| `7Bh` | `AND CX, BX` | 1 | CX ← CX AND BX | ZF CF SF OF | register |
+| `7Ch` | `AND CX, DX` | 1 | CX ← CX AND DX | ZF CF SF OF | register |
+| `7Dh` | `AND DX, AX` | 1 | DX ← DX AND AX | ZF CF SF OF | register |
+| `7Eh` | `AND DX, BX` | 1 | DX ← DX AND BX | ZF CF SF OF | register |
+| `7Fh` | `AND DX, CX` | 1 | DX ← DX AND CX | ZF CF SF OF | register |
+| `80h` | `OR AX, imm8` | 2 | AX ← AX OR imm | ZF CF SF OF | immediate |
+| `81h` | `OR BX, imm8` | 2 | BX ← BX OR imm | ZF CF SF OF | immediate |
+| `82h` | `OR CX, imm8` | 2 | CX ← CX OR imm | ZF CF SF OF | immediate |
+| `83h` | `OR DX, imm8` | 2 | DX ← DX OR imm | ZF CF SF OF | immediate |
+| `84h` | `OR AX, BX` | 1 | AX ← AX OR BX | ZF CF SF OF | register |
+| `85h` | `OR AX, CX` | 1 | AX ← AX OR CX | ZF CF SF OF | register |
+| `86h` | `OR AX, DX` | 1 | AX ← AX OR DX | ZF CF SF OF | register |
+| `87h` | `OR BX, AX` | 1 | BX ← BX OR AX | ZF CF SF OF | register |
+| `88h` | `OR BX, CX` | 1 | BX ← BX OR CX | ZF CF SF OF | register |
+| `89h` | `OR BX, DX` | 1 | BX ← BX OR DX | ZF CF SF OF | register |
+| `8Ah` | `OR CX, AX` | 1 | CX ← CX OR AX | ZF CF SF OF | register |
+| `8Bh` | `OR CX, BX` | 1 | CX ← CX OR BX | ZF CF SF OF | register |
+| `8Ch` | `OR CX, DX` | 1 | CX ← CX OR DX | ZF CF SF OF | register |
+| `8Dh` | `OR DX, AX` | 1 | DX ← DX OR AX | ZF CF SF OF | register |
+| `8Eh` | `OR DX, BX` | 1 | DX ← DX OR BX | ZF CF SF OF | register |
+| `8Fh` | `OR DX, CX` | 1 | DX ← DX OR CX | ZF CF SF OF | register |
+| `90h` | `XOR AX, imm8` | 2 | AX ← AX XOR imm | ZF CF SF OF | immediate |
+| `91h` | `XOR BX, imm8` | 2 | BX ← BX XOR imm | ZF CF SF OF | immediate |
+| `92h` | `XOR CX, imm8` | 2 | CX ← CX XOR imm | ZF CF SF OF | immediate |
+| `93h` | `XOR DX, imm8` | 2 | DX ← DX XOR imm | ZF CF SF OF | immediate |
+| `94h` | `XOR AX, BX` | 1 | AX ← AX XOR BX | ZF CF SF OF | register |
+| `95h` | `XOR AX, CX` | 1 | AX ← AX XOR CX | ZF CF SF OF | register |
+| `96h` | `XOR AX, DX` | 1 | AX ← AX XOR DX | ZF CF SF OF | register |
+| `97h` | `XOR BX, AX` | 1 | BX ← BX XOR AX | ZF CF SF OF | register |
+| `98h` | `XOR BX, CX` | 1 | BX ← BX XOR CX | ZF CF SF OF | register |
+| `99h` | `XOR BX, DX` | 1 | BX ← BX XOR DX | ZF CF SF OF | register |
+| `9Ah` | `XOR CX, AX` | 1 | CX ← CX XOR AX | ZF CF SF OF | register |
+| `9Bh` | `XOR CX, BX` | 1 | CX ← CX XOR BX | ZF CF SF OF | register |
+| `9Ch` | `XOR CX, DX` | 1 | CX ← CX XOR DX | ZF CF SF OF | register |
+| `9Dh` | `XOR DX, AX` | 1 | DX ← DX XOR AX | ZF CF SF OF | register |
+| `9Eh` | `XOR DX, BX` | 1 | DX ← DX XOR BX | ZF CF SF OF | register |
+| `9Fh` | `XOR DX, CX` | 1 | DX ← DX XOR CX | ZF CF SF OF | register |
+| `A0h` | `JMP dir` | 2 | PC ← dir | - | direct jump |
+| `A1h` | `JZ dir` | 2 | if ZF=1: PC ← dir | - | direct jump |
+| `A2h` | `JNZ dir` | 2 | if ZF=0: PC ← dir | - | direct jump |
+| `A3h` | `JC dir` | 2 | if CF=1: PC ← dir | - | direct jump |
+| `A4h` | `JNC dir` | 2 | if CF=0: PC ← dir | - | direct jump |
+| `A5h` | `JS dir` | 2 | if SF=1: PC ← dir | - | direct jump |
+| `A6h` | `JNS dir` | 2 | if SF=0: PC ← dir | - | direct jump |
+| `B0h` | `IN AX, [KBD]` | 1 | AX ← keyboard queue | - | I/O (KBD port) |
+| `B1h` | `IN BX, [KBD]` | 1 | BX ← keyboard queue | - | I/O (KBD port) |
+| `B2h` | `IN CX, [KBD]` | 1 | CX ← keyboard queue | - | I/O (KBD port) |
+| `B3h` | `IN DX, [KBD]` | 1 | DX ← keyboard queue | - | I/O (KBD port) |
+| `B4h` | `OUT [LCD], AX` | 1 | LCD ← AX | - | I/O (LCD port) |
+| `B5h` | `OUT [LCD], BX` | 1 | LCD ← BX | - | I/O (LCD port) |
+| `B6h` | `OUT [LCD], CX` | 1 | LCD ← CX | - | I/O (LCD port) |
+| `B7h` | `OUT [LCD], DX` | 1 | LCD ← DX | - | I/O (LCD port) |
 <!-- ISA:FIN -->
 
 ---
@@ -1131,51 +1149,50 @@ NUM2:   DB 3               ; 81: 03
 PROD:   DB 0               ; 82: 00  -> ends at 0Fh (15)
 ```
 
-Register trace at the end of each instruction, generated by running the
-program in the workbook (`build\Exportar-Doc.ps1`; *Ciclos* = clock cycles,
-*Efecto* = effect, *salta a* = jumps to, *solo flags* = flags only):
+Register trace at the end of each instruction, generated in English by
+running the program in the workbook (`build\Exportar-Doc.ps1`):
 
 <!-- TRAZA:INICIO -->
-| # | Dir | Instrucción | Ciclos | PC | AX | BX | ZF | CF | SF | OF | Efecto |
+| # | Addr | Instruction | Cycles | PC | AX | BX | ZF | CF | SF | OF | Effect |
 |---:|:---:|---|:---:|:---:|:---:|:---:|:---:|:---:|:---:|:---:|---|
 | 1 | `00h` | `MOV AX, 00h` | 13 | 02h | 0 | 0 | 0 | 0 | 0 | 0 | - |
 | 2 | `02h` | `STORE [082h], AX` | 14 | 04h | 0 | 0 | 0 | 0 | 0 | 0 | M[082h] = 00h |
 | 3 | `04h` | `LOAD BX, [081h]` | 14 | 06h | 0 | 3 | 0 | 0 | 0 | 0 | BX = M[081h] |
-| 4 | `06h` | `CMP BX, 00h` | 15 | 08h | 0 | 3 | 0 | 0 | 0 | 0 | solo flags |
-| 5 | `08h` | `JZ 16h` | 14 | 0Ah | 0 | 3 | 0 | 0 | 0 | 0 | no salta |
+| 4 | `06h` | `CMP BX, 00h` | 15 | 08h | 0 | 3 | 0 | 0 | 0 | 0 | flags only |
+| 5 | `08h` | `JZ 16h` | 14 | 0Ah | 0 | 3 | 0 | 0 | 0 | 0 | no jump |
 | 6 | `0Ah` | `DEC BX` | 9 | 0Bh | 0 | 2 | 0 | 0 | 0 | 0 | - |
 | 7 | `0Bh` | `STORE [081h], BX` | 14 | 0Dh | 0 | 2 | 0 | 0 | 0 | 0 | M[081h] = 02h |
 | 8 | `0Dh` | `LOAD AX, [082h]` | 14 | 0Fh | 0 | 2 | 0 | 0 | 0 | 0 | AX = M[082h] |
 | 9 | `0Fh` | `LOAD BX, [080h]` | 14 | 11h | 0 | 5 | 0 | 0 | 0 | 0 | BX = M[080h] |
 | 10 | `11h` | `ADD AX, BX` | 10 | 12h | 5 | 5 | 0 | 0 | 0 | 0 | - |
 | 11 | `12h` | `STORE [082h], AX` | 14 | 14h | 5 | 5 | 0 | 0 | 0 | 0 | M[082h] = 05h |
-| 12 | `14h` | `JMP 04h` | 13 | 04h | 5 | 5 | 0 | 0 | 0 | 0 | salta a 04h |
+| 12 | `14h` | `JMP 04h` | 13 | 04h | 5 | 5 | 0 | 0 | 0 | 0 | jumps to 04h |
 | 13 | `04h` | `LOAD BX, [081h]` | 14 | 06h | 5 | 2 | 0 | 0 | 0 | 0 | BX = M[081h] |
-| 14 | `06h` | `CMP BX, 00h` | 15 | 08h | 5 | 2 | 0 | 0 | 0 | 0 | solo flags |
-| 15 | `08h` | `JZ 16h` | 14 | 0Ah | 5 | 2 | 0 | 0 | 0 | 0 | no salta |
+| 14 | `06h` | `CMP BX, 00h` | 15 | 08h | 5 | 2 | 0 | 0 | 0 | 0 | flags only |
+| 15 | `08h` | `JZ 16h` | 14 | 0Ah | 5 | 2 | 0 | 0 | 0 | 0 | no jump |
 | 16 | `0Ah` | `DEC BX` | 9 | 0Bh | 5 | 1 | 0 | 0 | 0 | 0 | - |
 | 17 | `0Bh` | `STORE [081h], BX` | 14 | 0Dh | 5 | 1 | 0 | 0 | 0 | 0 | M[081h] = 01h |
 | 18 | `0Dh` | `LOAD AX, [082h]` | 14 | 0Fh | 5 | 1 | 0 | 0 | 0 | 0 | AX = M[082h] |
 | 19 | `0Fh` | `LOAD BX, [080h]` | 14 | 11h | 5 | 5 | 0 | 0 | 0 | 0 | BX = M[080h] |
 | 20 | `11h` | `ADD AX, BX` | 10 | 12h | 10 | 5 | 0 | 0 | 0 | 0 | - |
 | 21 | `12h` | `STORE [082h], AX` | 14 | 14h | 10 | 5 | 0 | 0 | 0 | 0 | M[082h] = 0Ah |
-| 22 | `14h` | `JMP 04h` | 13 | 04h | 10 | 5 | 0 | 0 | 0 | 0 | salta a 04h |
+| 22 | `14h` | `JMP 04h` | 13 | 04h | 10 | 5 | 0 | 0 | 0 | 0 | jumps to 04h |
 | 23 | `04h` | `LOAD BX, [081h]` | 14 | 06h | 10 | 1 | 0 | 0 | 0 | 0 | BX = M[081h] |
-| 24 | `06h` | `CMP BX, 00h` | 15 | 08h | 10 | 1 | 0 | 0 | 0 | 0 | solo flags |
-| 25 | `08h` | `JZ 16h` | 14 | 0Ah | 10 | 1 | 0 | 0 | 0 | 0 | no salta |
+| 24 | `06h` | `CMP BX, 00h` | 15 | 08h | 10 | 1 | 0 | 0 | 0 | 0 | flags only |
+| 25 | `08h` | `JZ 16h` | 14 | 0Ah | 10 | 1 | 0 | 0 | 0 | 0 | no jump |
 | 26 | `0Ah` | `DEC BX` | 9 | 0Bh | 10 | 0 | 1 | 0 | 0 | 0 | - |
 | 27 | `0Bh` | `STORE [081h], BX` | 14 | 0Dh | 10 | 0 | 1 | 0 | 0 | 0 | M[081h] = 00h |
 | 28 | `0Dh` | `LOAD AX, [082h]` | 14 | 0Fh | 10 | 0 | 1 | 0 | 0 | 0 | AX = M[082h] |
 | 29 | `0Fh` | `LOAD BX, [080h]` | 14 | 11h | 10 | 5 | 1 | 0 | 0 | 0 | BX = M[080h] |
 | 30 | `11h` | `ADD AX, BX` | 10 | 12h | 15 | 5 | 0 | 0 | 0 | 0 | - |
 | 31 | `12h` | `STORE [082h], AX` | 14 | 14h | 15 | 5 | 0 | 0 | 0 | 0 | M[082h] = 0Fh |
-| 32 | `14h` | `JMP 04h` | 13 | 04h | 15 | 5 | 0 | 0 | 0 | 0 | salta a 04h |
+| 32 | `14h` | `JMP 04h` | 13 | 04h | 15 | 5 | 0 | 0 | 0 | 0 | jumps to 04h |
 | 33 | `04h` | `LOAD BX, [081h]` | 14 | 06h | 15 | 0 | 0 | 0 | 0 | 0 | BX = M[081h] |
-| 34 | `06h` | `CMP BX, 00h` | 15 | 08h | 15 | 0 | 1 | 0 | 0 | 0 | solo flags |
-| 35 | `08h` | `JZ 16h` | 14 | 16h | 15 | 0 | 1 | 0 | 0 | 0 | ZF=1: salta a 16h |
-| 36 | `16h` | `HLT` | 7 | 17h | 15 | 0 | 1 | 0 | 0 | 0 | fin |
+| 34 | `06h` | `CMP BX, 00h` | 15 | 08h | 15 | 0 | 1 | 0 | 0 | 0 | flags only |
+| 35 | `08h` | `JZ 16h` | 14 | 16h | 15 | 0 | 1 | 0 | 0 | 0 | ZF=1: jumps to 16h |
+| 36 | `16h` | `HLT` | 7 | 17h | 15 | 0 | 1 | 0 | 0 | 0 | end |
 
-Total: 36 instrucciones, 470 ciclos de reloj.
+Total: 36 instructions, 470 clock cycles.
 <!-- TRAZA:FIN -->
 
 ### Program 1 · A x B with CX and DX (overflow)
@@ -1668,10 +1685,36 @@ powershell -ExecutionPolicy Bypass -File build\Exportar-Doc.ps1
   assembler, examples, virtual memory, MMU, page faults, caches, buses,
   control word, I/O, catalog, programs 1–3, console, matrix formats and the
   Teoria sheet, among others. If any test fails, it exits with code 1.
+- `Exportar-Doc.ps1` regenerates, from the workbook, the ISA table, the
+  example 1 trace and the control-word specification: in Spanish in
+  `README.md` and in English in `README_EN.md`.
+- `Comprobar-Docs.ps1` checks, without Excel, that the Spanish and English
+  documents match: the same numbered sections, the generated blocks, the
+  relative links and their anchors, English documents linking to English
+  documents, and no Spanish terms in the English generated tables.
+  Teoria sheet, among others. If any test fails, it exits with code 1. With
+  `-Secciones "9,28-30"` it runs only those sections; if you ask for 8, 20
+  or 25, it adds 3, 19 or 23, which they depend on. At the end it summarizes,
+  per section, passed and failed checks, seconds and memory: the system's
+  committed memory, Excel's private memory and its shared GPU memory, which
+  also comes out of RAM with integrated graphics.
 - `Exportar-Doc.ps1` regenerates, from the workbook, the ISA table and the
   example 1 trace in `README.md` and `README_EN.md`, and the control-word
   specification in `README.md`.
 - `Comprobar-Layout.ps1` checks the map geometry without opening Excel.
+- `Comprobar-Vba.ps1` checks the VBA without opening Excel: ASCII only,
+  `Option Explicit`, module-level declarations before the first procedure
+  and that every identifier is always spelled the same way. VBA unifies
+  letter case across the whole project; if `vba/` spells a name two ways, the
+  workbook no longer matches `vba/`.
+
+**Continuous integration.** On every push and pull request, GitHub Actions
+(`.github/workflows/comprobaciones.yml`) checks, without Excel, the syntax of
+the `build/` scripts, the map geometry, the palette and the VBA (on Windows),
+and the documentation once `build/Comprobar-Docs.ps1` exists (on Linux). The
+Excel test battery runs locally, because GitHub runners have no Office: a
+task only needs its own sections, and the full battery is kept for the end of
+each batch or release.
 
 ### Workbook integration rule
 
@@ -1703,9 +1746,11 @@ powershell -ExecutionPolicy Bypass -File build\Exportar-Doc.ps1
 ```
 SimuladorCPU8bits.xlsm     The simulator (generated workbook; see the integration rule)
 README.md · README_EN.md   This documentation, in Spanish and English
-docs/MANUAL.md             User manual
+docs/MANUAL.md             User manual (Spanish)
+docs/MANUAL_EN.md          User manual (English)
 assets/branding/           Team and UCB logos with provenance
 imgs/                      Local images/evidence, ignored by Git
+.github/workflows/         Checks without Excel on GitHub Actions
 build/
 ├── Layout.ps1             System map: zones, panels, views and wiring
 ├── Generar-Simulador.ps1  Builds the whole workbook
@@ -1713,6 +1758,8 @@ build/
 ├── Exportar-Doc.ps1       Regenerates the ISA table, trace and control word in the READMEs
 ├── Comprobar-Layout.ps1   Map geometry, without Excel
 ├── Comprobar-Paleta.ps1   Palette against the logo, and contrast
+├── Comprobar-Docs.ps1     Spanish/English documentation parity, without Excel
+├── Comprobar-Vba.ps1      VBA without Excel: ASCII, declarations and letter case
 ├── Captura.ps1            PNG image of a sheet or range
 ├── Emitir-Svg.ps1         SVG preview of the map
 ├── Probar-Vba.ps1         Reloads only the VBA into a generated workbook
