@@ -352,6 +352,7 @@ Public Sub RelojMostrar()
         FijarTexto "VAL_RELOJ", "T " & CpuNum(R_CICLOS)
     End If
     FijarTexto "LBL_CONTADOR", T("Instrucciones: ") & CpuNum(R_INSTR) & "    Ciclos T: " & CpuNum(R_CICLOS)
+    BusRelojPintar                     ' CLK en el bus de control (EF-11)
 End Sub
 
 ' El resaltado de la linea en ejecucion vive ahora en ModEditor, junto al

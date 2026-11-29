@@ -520,6 +520,10 @@ pause invalidates its line, and the panel records it.
   1) selectors and the **Operation** chip (`ADD`, `SUB`, `INC`…).
 - **External bus:** each lane's tag (`VA 080h`, `PA 20h`, `Read 07h`,
   `MEM_R=1 …`).
+- **Control bus lines** (on the control lane): `RD`, `WR`, `IOR`, `IOW`,
+  `CLK` and `RST`, **purple** with `1` when active. `CLK` changes on every
+  micro-operation and `RST` lights up during RESET and Power (with *Animar
+  datos* it stays visible for a moment).
 - **Micro-operation log** (trace zone): the last 18 micro-operations, the
   newest on top. The **Log** sheet keeps all of them, with registers, flags
   and the control word (columns T, U and V).

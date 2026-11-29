@@ -222,8 +222,21 @@ $Global:BusExterno = @{
         @{ n = 'BUSX_DIR';  x0 = 640;  x1 = 2950; y = 636; color = $PAL.BUS_DIR;  t = 'Address bus (physical address)'; tx = 1100 }
         @{ n = 'BUSX_DATR'; x0 = 600;  x1 = 2950; y = 660; color = $PAL.BUS_DAT;  t = 'Data bus (read · write)'; tx = 1100 }
         @{ n = 'BUSX_DATW'; x0 = 600;  x1 = 2950; y = 670; color = $PAL.BUS_DAT;  t = '' }
-        @{ n = 'BUSX_CTL';  x0 = 640;  x1 = 2950; y = 696; color = $PAL.BUS_CTRL; t = 'Control bus · MEM_R · MEM_W · IO_R · IO_W · CLK'; tx = 1100 }
+        @{ n = 'BUSX_CTL';  x0 = 640;  x1 = 2950; y = 696; color = $PAL.BUS_CTRL; t = 'Control bus · MEM_R · MEM_W · IO_R · IO_W · CLK · RST'; tx = 1100 }
     )
+    # líneas del bus de control (EF-11): un indicador por señal sobre el carril
+    # de control, a la izquierda de su etiqueta. ModBus los enciende: RD
+    # (MEM_R), WR (MEM_W), IOR e IOW (la E/S habilitada), CLK (el nivel del
+    # reloj, que cambia en cada micro-operación) y RST (durante RESET y Power)
+    lineas = @(
+        @{ n = 'CTL_RD';  x = 2443; t = 'RD' }
+        @{ n = 'CTL_WR';  x = 2491; t = 'WR' }
+        @{ n = 'CTL_IOR'; x = 2539; t = 'IOR' }
+        @{ n = 'CTL_IOW'; x = 2587; t = 'IOW' }
+        @{ n = 'CTL_CLK'; x = 2635; t = 'CLK' }
+        @{ n = 'CTL_RST'; x = 2683; t = 'RST' }
+    )
+    lineaGeo = @{ y = 689; w = 44; h = 14 }
     nota = @{ x = 1950; y = 704; w = 770; t = 'External bus: dashed = idle, solid = in use, and each tag shows the value on its bus. The internal bus stays inside the CPU (orange when active).' }
     # etiqueta con el valor de cada bus, al final de su carril (T12; ModBus
     # la actualiza en cada micro-operación). La de datos cubre los dos carriles.

@@ -10,9 +10,17 @@ Option Explicit
 '    BUSX_DIR   bus de direcciones (direccion fisica): sale de la CPU
 '    BUSX_DATR  bus de datos, lectura (hacia la CPU)
 '    BUSX_DATW  bus de datos, escritura (desde la CPU)
-'    BUSX_CTL   bus de control: MEM_R, MEM_W, IO_R, IO_W y CLK
+'    BUSX_CTL   bus de control: MEM_R, MEM_W, IO_R, IO_W, CLK y RST
 '  Carril discontinuo = libre; continuo y mas grueso = en uso. Al final
 '  de cada bus, la etiqueta TAG_BUSX_* muestra el valor que lleva.
+'  Sobre el carril de control, un indicador por linea (EF-11): RD (MEM_R),
+'  WR (MEM_W), IOR e IOW (la E/S habilitada), CLK y RST, en morado con un 1
+'  si estan activas y en gris con un 0 en reposo. CLK es el nivel del reloj:
+'  la paridad de los ciclos T, asi que cambia en cada micro-operacion y se
+'  queda quieto en reposo. RST se activa mientras dura un RESET o un encendido
+'  o apagado (ModInterfaz llama a BusResetLinea). Ninguna de las dos es un bit
+'  de la micro-palabra: las genera el reloj y la logica de reinicio, no el
+'  Sequencer.
 '
 '  Un ciclo de bus: BusCiclo pone la direccion y la linea de control, y
 '  BusDato el dato, en el sentido de esa linea. Cada micro-operacion
@@ -74,6 +82,16 @@ Private mDato As Long           ' valor del bus de datos (-1 = aun sin dato)
 Private mTri As Object
 Private mTriPintado As Boolean
 Private mTriColisiones As Long
+
+' Lineas del bus de control (EF-11): los indicadores CTL_<linea>, en este
+' orden. mLineasPintadas es lo que muestran, un 0 o un 1 por linea ("" tras
+' reiniciarse el proyecto VBA: entonces se repintan todos); mRstPulsos cuenta
+' las veces que se activo RST, para las pruebas.
+Private Const CTL_LINEAS As String = "RD WR IOR IOW CLK RST"
+Private Const COL_LINEA_ON As Long = 11035003   ' 7B61A8 morado, como las lineas del panel Control word
+Private mRst As Boolean
+Private mRstPulsos As Long
+Private mLineasPintadas As String
 
 ' =====================================================================
 '  CICLO DE BUS
@@ -150,8 +168,72 @@ Private Sub BusPintar()
     End If
     PintarTag "TAG_BUSX_CTL", "MEM_R=" & Abs(mLinea = "MEM_R") & "  MEM_W=" & Abs(mLinea = "MEM_W") & _
               "  IO_R=" & Abs(mLinea = "IO_R") & "  IO_W=" & Abs(mLinea = "IO_W"), enUso
+    LineasCtlPintar
     mPintado = True
 End Sub
+
+' =====================================================================
+'  LINEAS DEL BUS DE CONTROL (EF-11)
+' =====================================================================
+' El reloj dio un pulso (o se reinicio): RelojMostrar lo llama en cada
+' micro-operacion y en VistaInicial. Solo repinta lo que cambio.
+Public Sub BusRelojPintar()
+    LineasCtlPintar
+End Sub
+
+' RST activa (True) mientras dura un RESET o un encendido o apagado; se
+' suelta (False) al terminar
+Public Sub BusResetLinea(ByVal activa As Boolean)
+    If activa And Not mRst Then mRstPulsos = mRstPulsos + 1
+    mRst = activa
+    LineasCtlPintar
+End Sub
+
+' Un 0 o un 1 por linea, en el orden de CTL_LINEAS: RD WR IOR IOW CLK RST
+Private Function LineasCtlNivel() As String
+    LineasCtlNivel = Abs(mLinea = "MEM_R") & Abs(mLinea = "MEM_W") & Abs(mLinea = "IO_R") & _
+                     Abs(mLinea = "IO_W") & (CpuNum(R_CICLOS) Mod 2) & Abs(mRst)
+End Function
+
+Private Sub LineasCtlPintar()
+    Dim ahora As String, lineas As Variant, k As Long
+    ahora = LineasCtlNivel()
+    If ahora = mLineasPintadas Then Exit Sub
+    lineas = Split(CTL_LINEAS, " ")
+    For k = 0 To UBound(lineas)
+        If Len(mLineasPintadas) <> Len(ahora) Or Mid$(mLineasPintadas, k + 1, 1) <> Mid$(ahora, k + 1, 1) Then
+            PintarLinea CStr(lineas(k)), Mid$(ahora, k + 1, 1) = "1"
+        End If
+    Next k
+    mLineasPintadas = ahora
+End Sub
+
+Private Sub PintarLinea(ByVal linea As String, ByVal activa As Boolean)
+    Dim s As Shape
+    Set s = Forma("CTL_" & linea)
+    If s Is Nothing Then Exit Sub
+    s.TextFrame2.TextRange.Text = linea & IIf(activa, " 1", " 0")
+    s.Fill.ForeColor.RGB = IIf(activa, COL_LINEA_ON, COL_TAG_OFF)
+    s.TextFrame2.TextRange.Font.Fill.ForeColor.RGB = IIf(activa, vbWhite, COL_TXT_OFF)
+End Sub
+
+' Pruebas (EF-11): lo que muestran los indicadores, leido de las formas
+' ("RD 1+ | WR 0 | IOR 0 | IOW 0 | CLK 1+ | RST 0": + = relleno encendido),
+' y cuantas veces se activo RST desde que se abrio el proyecto VBA
+Public Function Test_BusLineas() As String
+    Dim lineas As Variant, k As Long, s As Shape, r As String
+    lineas = Split(CTL_LINEAS, " ")
+    For k = 0 To UBound(lineas)
+        If k > 0 Then r = r & " | "
+        Set s = Forma("CTL_" & lineas(k))
+        If s Is Nothing Then
+            r = r & lineas(k) & " ?"
+        Else
+            r = r & s.TextFrame2.TextRange.Text & IIf(s.Fill.ForeColor.RGB = COL_LINEA_ON, "+", "")
+        End If
+    Next k
+    Test_BusLineas = r & " || RST " & mRstPulsos
+End Function
 
 Private Function BusLectura() As Boolean
     BusLectura = (Right$(mLinea, 2) = "_R")
