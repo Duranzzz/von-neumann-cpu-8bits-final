@@ -75,9 +75,10 @@ hierarchy`…); los mensajes y la narración, en español.
 
 ## 3. Navegar y leer
 
-Los botones **Todo**, **CPU**, **Memoria**, **Disco** y **E/S** (bajo los
-mandos) ajustan el zoom y el desplazamiento a cada zona. El zoom se calcula
-con el tamaño de la ventana de Excel, así que cambia de un equipo a otro.
+Los botones **Todo**, **CPU**, **Memoria**, **Disco**, **E/S** y **Demo**
+(bajo los mandos) ajustan el zoom y el desplazamiento a cada zona. El zoom se
+calcula con el tamaño de la ventana de Excel, así que cambia de un equipo a
+otro.
 
 | Vista | Qué encuadra | Zoom observado* |
 |---|---|:---:|
@@ -86,10 +87,36 @@ con el tamaño de la ventana de Excel, así que cambia de un equipo a otro.
 | **Memoria** | **Solo la matriz de la RAM**, para leer sus bytes | 130 % |
 | **Disco** | Catálogo, swap, tabla de marcos y MMU | 51 % |
 | **E/S** | Teclado, LCD, consola y teclado en pantalla | 65 % |
+| **Demo** | **La Unidad de Control y el log, lado a lado**, para seguir STEP a STEP | 121 % |
 
 \* En un monitor de 1360×768 con Excel maximizado y la cinta visible. En
-otras pantallas el zoom será otro: la vista Memoria acerca la matriz todo lo
-que quepa (hasta el 400 % de Excel) y las demás quedan por debajo del 100 %.
+otras pantallas el zoom será otro: las vistas Memoria y Demo acercan su
+contenido todo lo que quepa (hasta el 400 % de Excel) y las demás quedan por
+debajo del 100 %.
+
+### Vista recomendada para la demostración: Demo
+
+Para explicar el ciclo de instrucción con **STEP**, usa la vista **Demo**.
+Divide la ventana en dos paneles que comparten las filas:
+
+- **A la izquierda, la Unidad de Control:** el reloj (*Clock*, `T n`), el
+  *Sequencer* con la fase, el *Decoder*, el IR, el PC y el panel **Control
+  word** con sus 32 señales y la palabra en hexadecimal, binario y vertical.
+- **A la derecha, el log:** sus 18 últimas líneas, con la más reciente arriba
+  y resaltada.
+- **Encima de la Unidad de Control:** los botones **STEP**, **STEP INSTR** y
+  **Vista CPU**. Son los mismos mandos de siempre, así que no hace falta salir
+  de la vista.
+
+Con 1360×768, Excel maximizado y la cinta visible abrió al **121 %**. A ese
+zoom, la palabra en hexadecimal se lee a unos 8 pt, las señales a unos 7 pt y
+el log a unos 10 pt, sin desplazarse ni cambiar de hoja. En cada STEP, el
+reloj (`T 5`), la línea de arriba del log (`[0005] FETCH F5 …`) y las señales
+encendidas corresponden al mismo micropaso.
+
+Para enseñar los **registros y los buses**, pulsa **Vista CPU** (encima de la
+Unidad de Control o en los mandos): quita la división y vuelve a encuadrar la
+CPU entera. *Seguir la acción* no mueve los paneles de la vista Demo.
 
 - En la vista **Memoria**, a ese 130 % el hexadecimal y el decimal se leen a
   unos 12 pt. El **binario** y el **mnemónico** van en dos líneas dentro de
@@ -100,7 +127,8 @@ que quepa (hasta el 400 % de Excel) y las demás quedan por debajo del 100 %.
 - Con **Seguir la acción** marcado, el mapa se desplaza solo hasta la ruta
   que se ilumina, sin cambiar el zoom. Viene desmarcado.
 - Para leer un panel pequeño, también vale el zoom de Excel (Ctrl + rueda del
-  ratón): la hoja no tiene paneles inmovilizados.
+  ratón): la hoja no tiene paneles inmovilizados. La vista Demo divide la
+  ventana, y cualquier otra vista la deja entera de nuevo.
 
 ---
 
@@ -790,9 +818,10 @@ marco 0.
 
 1. **Antes:** desbloquea el archivo, ábrelo, habilita el contenido y
    maximiza Excel. Pulsa **Todo** para orientar al público.
-2. **Ciclo de instrucción:** carga el ejemplo 2 y avanza con **STEP** un par
-   de instrucciones en la vista **CPU**: fases, micro-palabra, buses y
-   tri-estado.
+2. **Ciclo de instrucción:** carga el ejemplo 2, pulsa la vista **Demo** y
+   avanza con **STEP** un par de instrucciones: reloj, fase, micro-palabra y
+   log en el mismo micropaso. Después pulsa **Vista CPU** para enseñar los
+   registros, los buses y los tri-estado.
 3. **Memoria virtual:** carga el programa 3 con *Animar datos* y enseña el
    primer fallo con STEP; después desmarca *Animar datos*, elige la
    política y pulsa RUN. Compara FIFO y LRU con la tabla del apartado 6.

@@ -158,17 +158,24 @@ detalle.
 
 ### Navegación y lectura
 
-- Los botones **Todo**, **CPU**, **Memoria**, **Disco** y **E/S** ajustan
-  el zoom y el desplazamiento a cada zona; **Todo** es una vista general para
+- Los botones **Todo**, **CPU**, **Memoria**, **Disco**, **E/S** y **Demo**
+  ajustan el zoom y el desplazamiento a cada zona; **Todo** es una vista general para
   orientarse. El zoom se calcula con el tamaño de la ventana de Excel.
 - **Memoria** encuadra solo la matriz de la RAM (la de 16 × 16 bytes) y la
   acerca todo lo que quepa, hasta el 400 % de Excel. En un monitor de
   1360×768 con Excel maximizado y la cinta visible abrió al 130 %: el
   hexadecimal y el decimal se leen a unos 12 pt, y el binario y el
   mnemónico, en dos líneas por casilla, a unos 6 pt, pequeños pero
-  legibles. Las demás vistas quedan por debajo del 100 % (en ese monitor,
+  legibles. Las vistas generales quedan por debajo del 100 % (en ese monitor,
   Todo 35 %, CPU 65 %, Disco 51 % y E/S 65 %, que llega hasta el teclado en
   pantalla); en otras pantallas los zooms serán otros.
+- **Demo** es la vista recomendada para seguir STEP a STEP. Divide la ventana
+  en dos paneles: a la izquierda, la Unidad de Control (reloj, Sequencer y
+  palabra de control); a la derecha, las 18 últimas líneas del log. Encima
+  van STEP, STEP INSTR y Vista CPU. En ese monitor abrió al 121 %, con el log
+  a unos 10 pt y la palabra en hexadecimal a unos 8 pt. **Vista CPU** quita
+  la división para enseñar registros y buses. Detalle en el
+  [manual](docs/MANUAL.md#vista-recomendada-para-la-demostración-demo).
 - Con **Seguir la acción** marcado, el mapa se desplaza solo a la ruta que se
   ilumina, sin cambiar el zoom.
 - Para leer los textos pequeños de un panel, acerca el zoom de Excel en esa

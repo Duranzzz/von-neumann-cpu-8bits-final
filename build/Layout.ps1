@@ -212,6 +212,27 @@ $Global:Vistas = @(
     @{ n = 'VISTA_ES';      t = 'E/S';     c0 = 66; c1 = 98; f0 = 30; f1 = 71; macro = 'Btn_VistaES' }   # T51: del bus externo al teclado en pantalla
 )
 
+# --- vista Demo (#145): la palabra de control y el log, lado a lado --------
+#   ModVista divide la ventana en dos paneles que comparten las filas 0-20
+#   del mapa: a la izquierda la Unidad de Control (PANEL_UC: reloj,
+#   Sequencer, Decoder, IR, PC y la palabra de control) y a la derecha el
+#   log (CELDAS_LOG). Con los dos anchos juntos (384 + 408 pt) y 1360×768
+#   el zoom pasa del 100 %. Encima de la Unidad de Control, en la fila 0
+#   (fuera de las zonas, junto al título CPU), van STEP, STEP INSTR y CPU:
+#   las macros de siempre, para no salir de la vista en la demo. x, y, w y h
+#   en unidades de lámina.
+$Global:VistaDemo = @{
+    n = 'VISTA_DEMO'; t = 'Demo'; macro = 'Btn_VistaDemo'
+    izquierda = @{ n = 'VISTA_DEMO_UC';  c0 = 48; c1 = 63; f0 = 0; f1 = 20 }
+    derecha   = @{ n = 'VISTA_DEMO_LOG'; c0 = 81; c1 = 97; f0 = 0; f1 = 20 }
+    botones = @(
+        @{ n = 'BTN_DEMO_STEP';  t = 'STEP';       macro = 'Btn_Step';      x = 1640; w = 60; color = '2E75B6' }
+        @{ n = 'BTN_DEMO_INSTR'; t = 'STEP INSTR'; macro = 'Btn_StepInstr'; x = 1706; w = 96; color = '2E75B6' }
+        @{ n = 'BTN_DEMO_CPU';   t = 'Vista CPU';  macro = 'Btn_VistaCPU';  x = 1808; w = 96; color = '44546A' }
+    )
+    botonesY = 1; botonesH = 18
+}
+
 # --- bus externo -----------------------------------------------------------
 #   Carriles: dirección virtual (solo entre MAR y la MMU), dirección física,
 #   datos (lectura y escritura) y control. T12 los anima; T14 maneja las
