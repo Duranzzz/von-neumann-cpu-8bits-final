@@ -135,8 +135,10 @@ detalle.
 - Los paneles **L1I**, **L1D** y **L2** muestran `HIT` o `MISS`, sus líneas y
   la tasa de aciertos; debajo, **Cache path** da el camino real de cada
   acceso (programa 6, [sección 11](#11-programas-del-catálogo-y-trazas)).
-- La **matriz de la RAM** (8 marcos de 32 bytes): borde azul grueso = PC,
-  amarillo = última celda leída, salmón = última escrita.
+- La **matriz de la RAM** (8 marcos de 32 bytes) separa el código de los
+  datos: azul = opcode, azul claro = operando, verde = dato; lo libre
+  conserva el tinte de su marco. Borde azul grueso = PC, amarillo = última
+  celda leída, salmón = última escrita.
 - El **log** (junto a la CPU, y completo en la hoja `Log`) lista cada
   micro-operación con los registros, la micro-palabra en hex, binario y
   vertical.

@@ -138,8 +138,10 @@ explains every control in more detail.
 - The **L1I**, **L1D** and **L2** panels show `HIT` or `MISS`, their lines and
   the hit rate; below them, **Cache path** gives the real path of each access
   (program 6, [section 11](#11-catalog-programs-and-traces)).
-- The **RAM matrix** (8 frames of 32 bytes): thick blue border = PC,
-  yellow = last cell read, salmon = last cell written.
+- The **RAM matrix** (8 frames of 32 bytes) separates code from data:
+  blue = opcode, light blue = operand, green = data; free bytes keep their
+  frame's tint. Thick blue border = PC, yellow = last cell read, salmon =
+  last cell written.
 - The **log** (next to the CPU, and complete in the `Log` sheet) lists every
   micro-operation with the registers and the control word in hex, binary and
   vertical form.

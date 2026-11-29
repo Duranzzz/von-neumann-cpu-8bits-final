@@ -64,6 +64,9 @@
 #                            micro-palabra, MMU, cachés, swap y Byte trace;
 #                            RESET, Power, el paso de C/C++ y el catálogo
 #                            final, con y sin animación (T57)
+#   47. Código y datos       tinte de cada byte por su origen tras LOAD, con
+#                            fallos y expulsiones, RESET y edición; leyenda,
+#                            PC, marcos, formatos y 100 repintados (EF-13)
 #  -RecargarVba   reemplaza antes el código VBA con el de ..\vba\
 #  -Guardar       al final deja el ejemplo 1 cargado y guarda el libro
 #  -Exhaustiva    en la sección 6 ejecuta los 256 bytes en los dos estados
@@ -115,7 +118,7 @@ function Seccion([string]$titulo) {
 # el recorrido de T55, que repinta el mapa animado, en otro; 43: los
 # recorridos animados de la caché de T56, en otro; 44: la demostración de
 # T57, en otro)
-$reciclarAntes = 9, 19, 21, 23, 28, 34, 37, 39, 42, 43, 44
+$reciclarAntes = 9, 19, 21, 23, 28, 34, 37, 39, 42, 43, 44, 47
 function Reciclar-Excel {
     try { $script:wb.Close($false) } catch { }
     Cerrar-ExcelPropio $script:ctx
@@ -1352,8 +1355,9 @@ try {
     # una sola leyenda de buses y estados, con los colores del mapa, y la
     # de la matriz de RAM en el mismo idioma
     Comprobar 'T31 · leyenda única del mapa' ([string]$ws.Shapes.Item('LBL_LEYENDA_DIAG').TextFrame2.TextRange.Text) 'Legend · buses: blue address · light blue virtual address · green data · purple control · orange = path in use · dashed = idle or reserved · amber = register just changed · navy = current value · tri-state: value = En, Ld, Z, X = collision'
+    # (EF-13: el origen de cada byte, lo libre, el marco 7 y el último acceso)
     $leyMemT31 = $ws.Range('MEM_GRID').Rows(16).Offset(1, 0)
-    Comprobar 'T31 · leyenda de la matriz' ((2, 7, 12, 15 | ForEach-Object { [string]$leyMemT31.Cells(1, $_).Value2 }) -join ' | ') 'Frames 0–6: pages | Frame 7: I/O, fixed | read | written'
+    Comprobar 'T31 · leyenda de la matriz' ((2, 5, 8, 10, 12, 14, 16 | ForEach-Object { [string]$leyMemT31.Cells(1, $_).Value2 }) -join ' | ') 'opcode | operand | data | free | I/O | read | written'
     # la política de T43: al abrir, la vista general al 50 % desde A1 y el
     # seguimiento apagado. Con la aplicación minimizada Excel no da el valor
     # de los controles de formulario: se restaura un momento para leerlo (T36)
@@ -2446,6 +2450,90 @@ try {
     $cpuT57.Range('B24').Value2 = [bool]$animabaT57
     Comprobar 'T57 · animado = sin animar' ("secuencia {0} | estado {1}" -f ($animadoT57 -ceq $trazaT57), ((FotoT57) -ceq $fotoT57)) 'secuencia True | estado True'
     Write-Host ("  INFO  Programa 7 animado (velocidad 10): {0:N0} s" -f $sT57)
+
+    Seccion "47. Código y datos en la matriz (EF-13)"
+    # Cada byte se tiñe según su origen, el que el cargador guarda en el swap
+    # (MemTipo): azul = opcode, azul claro = operando, verde = dato (DB, o
+    # distinto de 00h sin origen: lo escribió STORE o se editó a mano); lo
+    # libre, con el tinte de su marco (par o impar), y el marco 7 de E/S, con
+    # el suyo. El resalte del último acceso va encima. TintesEF13 recalcula la
+    # regla por COM, con MemTipo y el byte de cada celda, y la compara con el
+    # fondo de las 256 celdas tal como quedaron, sin repintar antes
+    $mgEF13 = $ws.Range('MEM_GRID'); $cpuEF13 = $wb.Worksheets.Item('_CPU')
+    $animabaEF13 = $cpuEF13.Range('B24').Value2      # sin animar (B24 = R_ANIMAR); se restaura al final
+    $cpuEF13.Range('B24').Value2 = $false
+    # los colores de MemPintar: I O D libre-par libre-impar E/S leído escrito
+    $colEF13 = @(([string]$xl.Run('Test_MatrizColores')).Split(' ') | ForEach-Object { [int]$_ })
+    $nombresEF13 = @{}
+    foreach ($par in @(@(0, 'opcode'), @(1, 'operando'), @(2, 'dato'), @(3, 'libre'), @(4, 'libre'), @(5, 'E/S'), @(6, 'leído'), @(7, 'escrito'))) { $nombresEF13[$colEF13[$par[0]]] = $par[1] }
+    function CeldaEF13([int]$d) { $mgEF13.Cells([int][Math]::Floor($d / 16) + 1, ($d % 16) + 1) }
+    function NombreEF13([int]$d) { $c = [int](CeldaEF13 $d).Interior.Color; if ($nombresEF13.ContainsKey($c)) { $nombresEF13[$c] } else { "color $c" } }
+    function TintesEF13 {
+        $ult = [int]$cpuEF13.Range('B29').Value2; $ultT = [string]$cpuEF13.Range('B30').Value2    # R_ULTMEM, R_ULTMEMT
+        $cuenta = [ordered]@{ I = 0; O = 0; D = 0; libre = 0; ES = 0 }; $mal = 0; $primera = ''
+        for ($d = 0; $d -lt 256; $d++) {
+            $marco = [int][Math]::Floor($d / 32)
+            if ($marco -eq 7) { $o = 'ES' }
+            else {
+                $t = [string]$xl.Run('MemTipo', $d)
+                if ($t -ceq 'I' -or $t -ceq 'O' -or $t -ceq 'D') { $o = $t }
+                elseif ([int]$xl.Run('Test_Mem', $d) -ne 0) { $o = 'D' }
+                else { $o = 'libre' }
+            }
+            $cuenta[$o]++
+            $esperado = switch ($o) { 'I' { $colEF13[0] } 'O' { $colEF13[1] } 'D' { $colEF13[2] } 'ES' { $colEF13[5] } default { $colEF13[3 + ($marco % 2)] } }
+            if ($d -eq $ult) { $esperado = if ($ultT -eq 'W') { $colEF13[7] } else { $colEF13[6] } }
+            $real = [int](CeldaEF13 $d).Interior.Color
+            if ($real -ne $esperado) { $mal++; if (-not $primera) { $primera = ' (primera: {0:X2}h {1}, color {2} en vez de {3})' -f $d, $o, $real, $esperado } }
+        }
+        return ("I {0} O {1} D {2} libre {3} E/S {4} | distintos {5}{6}" -f $cuenta.I, $cuenta.O, $cuenta.D, $cuenta.libre, $cuenta.ES, $mal, $primera)
+    }
+    # la leyenda, bajo la matriz: cada muestra con el color que usa MemPintar
+    $leyEF13 = $mgEF13.Rows(16).Offset(1, 0)
+    $muestrasEF13 = @(1, 4, 7, 9, 11, 13, 15 | ForEach-Object { [int]$leyEF13.Cells(1, $_).Interior.Color }) -join ' '
+    $deMemEF13 = @($colEF13[0], $colEF13[1], $colEF13[2], $colEF13[3], $colEF13[5], $colEF13[6], $colEF13[7]) -join ' '
+    Comprobar 'EF-13 · leyenda bajo la matriz' ("{0} | colores de MemPintar {1}" -f ((2, 5, 8, 10, 12, 14, 16 | ForEach-Object { [string]$leyEF13.Cells(1, $_).Value2 }) -join ' | '), ($muestrasEF13 -eq $deMemEF13)) 'opcode | operand | data | free | I/O | read | written | colores de MemPintar True'
+    # tras LOAD, ninguna página en la RAM: todo libre
+    [void]$xl.Run('Test_Cargar', '1. Multiplicación por sumas sucesivas')
+    Comprobar 'EF-13 · tras LOAD, todo libre' (TintesEF13) 'I 0 O 0 D 0 libre 224 E/S 32 | distintos 0'
+    # MOV AX, 0 y STORE [PROD], AX (13 + 14 micro-operaciones, como en T32):
+    # la página 0 (código) en el marco 0 y la 4 (datos) en el marco 1
+    [void]$xl.Run('Test_Correr', 27)
+    Comprobar 'EF-13 · ejemplo 1: código en el marco 0, datos en el 1' (TintesEF13) 'I * O * D * libre * E/S 32 | distintos 0'
+    Comprobar 'EF-13 · bytes del ejemplo 1, PC y último acceso' ("00h {0} | 01h {1} | 02h {2} | 03h {3} | 20h {4} | PC 04h {5} borde {6} | 22h {7}" -f (NombreEF13 0), (NombreEF13 1), (NombreEF13 2), (NombreEF13 3), (NombreEF13 0x20), (NombreEF13 4), (CeldaEF13 4).Borders.Item(7).Weight, (NombreEF13 0x22)) '00h opcode | 01h operando | 02h opcode | 03h operando | 20h dato | PC 04h opcode borde 4 | 22h escrito'
+    # programa 4 con FIFO hasta HLT: 20 fallos y 13 expulsiones (T54). Cada
+    # marco reutilizado debe teñirse con la página que guarda ahora
+    [void]$xl.Run('CatalogoCargar', 'Programa 4 · Presión del swap (16 páginas)')
+    [void]$xl.Run('MmuFijarPolitica', 'FIFO')
+    $finEF13 = [string]$xl.Run('Test_Correr', 20000) -replace ' micro=.*$', ''
+    Comprobar 'EF-13 · programa 4: tras fallos y expulsiones' ("{0} | {1} | {2}" -f $finEF13, $xl.Run('MmuPaginacion'), (TintesEF13)) 'HALT | F=20 E=13 W=10 | I * O * D * libre * E/S 32 | distintos 0'
+    # el borde del PC, encima del tinte, y las líneas entre marcos en una
+    # columna lejos de la del PC (el borde grueso cambia los de sus vecinas)
+    $pcEF13 = [int]$cpuEF13.Range('B31').Value2    # R_ULTPC
+    $colBordesEF13 = (($pcEF13 % 16) + 8) % 16 + 1
+    Comprobar 'EF-13 · borde del PC y líneas entre marcos' ("PC {0:X2}h borde {1} | {2}" -f $pcEF13, (CeldaEF13 $pcEF13).Borders.Item(7).Weight, ((1, 2, 8, 16 | ForEach-Object { $mgEF13.Cells($_, $colBordesEF13).Borders.Item(9).Weight }) -join ' ')) 'PC *h borde 4 | 2 -4138 -4138 2'
+    # el tinte no depende del formato: la foto de T32 en los cuatro
+    [void]$xl.Run('Test_MatrizFormato', 'Hex'); $fotoEF13 = [string]$xl.Run('Test_MatrizFoto')
+    $distintasEF13 = @('Bin', 'Dec', 'Mnem' | Where-Object { [void]$xl.Run('Test_MatrizFormato', $_); [string]$xl.Run('Test_MatrizFoto') -ne $fotoEF13 }).Count
+    Comprobar 'EF-13 · el mismo tinte en los cuatro formatos' ("fotos distintas de la hexadecimal: {0}" -f $distintasEF13) 'fotos distintas de la hexadecimal: 0'
+    # como la prueba de T49: 100 repintados seguidos de la matriz entera, con
+    # código y datos, sin excepción ni caída de Excel, y el tinte intacto
+    $repEF13 = 0; $relojEF13 = [Diagnostics.Stopwatch]::StartNew()
+    try { for ($k = 1; $k -le 25; $k++) { foreach ($f in 'Bin', 'Hex', 'Mnem', 'Dec') { [void]$xl.Run('Test_MatrizFormato', $f); $repEF13++ } } } catch { }
+    $sRepEF13 = $relojEF13.Elapsed.TotalSeconds
+    [void]$xl.Run('Test_MatrizFormato', 'Hex')
+    Comprobar 'EF-13 · 100 repintados seguidos' ("{0} repintados | {1}" -f $repEF13, (TintesEF13)) '100 repintados | I * O * D * libre * E/S 32 | distintos 0'
+    Write-Host ("  INFO  100 repintados de la matriz: {0:N1} s; {1}" -f $sRepEF13, (TintesEF13))
+    # RESET: sin páginas en la RAM todo vuelve a libre, también los bytes que
+    # ya valían 00h con origen (operandos y datos a 0, o un HLT)
+    [void]$xl.Run('Btn_Reset')
+    Comprobar 'EF-13 · RESET: todo libre otra vez' (TintesEF13) 'I 0 O 0 D 0 libre 224 E/S 32 | distintos 0'
+    # un byte escrito a mano en el marco 2 es un dato; a 00h vuelve a libre
+    $mgEF13.Cells(5, 6).Value2 = '5A'
+    $aManoEF13 = "{0} {1}" -f (NombreEF13 0x45), (TintesEF13)
+    $mgEF13.Cells(5, 6).Value2 = '00'
+    Comprobar 'EF-13 · edición a mano' ("{0} || {1} {2}" -f $aManoEF13, (NombreEF13 0x45), (TintesEF13)) 'dato I 0 O 0 D 1 libre 223 E/S 32 | distintos 0 || libre I 0 O 0 D 0 libre 224 E/S 32 | distintos 0'
+    $cpuEF13.Range('B24').Value2 = [bool]$animabaEF13
 
     if ($Guardar) {
         [void]$xl.Run('Test_Cargar', '1. Multiplicación por sumas sucesivas')
