@@ -1662,11 +1662,29 @@ powershell -ExecutionPolicy Bypass -File build\Exportar-Doc.ps1
 - `Verificar.ps1` groups the tests into numbered sections: ALU and flags,
   assembler, examples, virtual memory, MMU, page faults, caches, buses,
   control word, I/O, catalog, programs 1–3, console, matrix formats and the
-  Teoria sheet, among others. If any test fails, it exits with code 1.
+  Teoria sheet, among others. If any test fails, it exits with code 1. With
+  `-Secciones "9,28-30"` it runs only those sections; if you ask for 8, 20
+  or 25, it adds 3, 19 or 23, which they depend on. At the end it summarizes,
+  per section, passed and failed checks, seconds and memory: the system's
+  committed memory, Excel's private memory and its shared GPU memory, which
+  also comes out of RAM with integrated graphics.
 - `Exportar-Doc.ps1` regenerates, from the workbook, the ISA table and the
   example 1 trace in `README.md` and `README_EN.md`, and the control-word
   specification in `README.md`.
 - `Comprobar-Layout.ps1` checks the map geometry without opening Excel.
+- `Comprobar-Vba.ps1` checks the VBA without opening Excel: ASCII only,
+  `Option Explicit`, module-level declarations before the first procedure
+  and that every identifier is always spelled the same way. VBA unifies
+  letter case across the whole project; if `vba/` spells a name two ways, the
+  workbook no longer matches `vba/`.
+
+**Continuous integration.** On every push and pull request, GitHub Actions
+(`.github/workflows/comprobaciones.yml`) checks, without Excel, the syntax of
+the `build/` scripts, the map geometry, the palette and the VBA (on Windows),
+and the documentation once `build/Comprobar-Docs.ps1` exists (on Linux). The
+Excel test battery runs locally, because GitHub runners have no Office: a
+task only needs its own sections, and the full battery is kept for the end of
+each batch or release.
 
 ### Workbook integration rule
 
@@ -1701,6 +1719,7 @@ README.md · README_EN.md   This documentation, in Spanish and English
 docs/MANUAL.md             User manual
 assets/branding/           Team and UCB logos with provenance
 imgs/                      Local images/evidence, ignored by Git
+.github/workflows/         Checks without Excel on GitHub Actions
 build/
 ├── Layout.ps1             System map: zones, panels, views and wiring
 ├── Generar-Simulador.ps1  Builds the whole workbook
@@ -1708,6 +1727,7 @@ build/
 ├── Exportar-Doc.ps1       Regenerates the ISA table, trace and control word in the READMEs
 ├── Comprobar-Layout.ps1   Map geometry, without Excel
 ├── Comprobar-Paleta.ps1   Palette against the logo, and contrast
+├── Comprobar-Vba.ps1      VBA without Excel: ASCII, declarations and letter case
 ├── Captura.ps1            PNG image of a sheet or range
 ├── Emitir-Svg.ps1         SVG preview of the map
 ├── Probar-Vba.ps1         Reloads only the VBA into a generated workbook
