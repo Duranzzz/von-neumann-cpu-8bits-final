@@ -27,7 +27,7 @@ Option Explicit
 '
 '  Acciones:  XFER src dst | MEMREAD tipo | MEMWRITE | DECODE
 '             (src IRDIR = direccion de 9 bits de LOAD/STORE: A8 del opcode
-'              y el byte de operando)
+'              y el byte de operando; con [BX], XFER BX MAR, EF-22)
 '             ALU op (INCPC = PC + 1 sin flags) | CHK cond | JMPIF | HALT | NOTA
 '             IOREAD | IOWRITE   (src IRPORT = puerto del opcode de IN/OUT)
 '  MEMREAD y MEMWRITE pasan por la interfaz de acceso (ModAcceso); tipo =
@@ -153,14 +153,24 @@ Private Sub CompletarMicroprograma(ByVal op As Long)
             AM "STORE", "S1", d & " <- " & Nombre(src), "XFER", src, d
 
         ' E1 forma la direccion virtual de 9 bits: el bit A8 del opcode y
-        ' los 8 bits bajos del operando (IRDIR)
-        Case "MEMR"            ' LOAD reg, [dir]
-            AM "EXECUTE", "E1", "MAR <- (A8, IR.op)", "XFER", "IRDIR", "MAR"
+        ' los 8 bits bajos del operando (IRDIR). Con [BX] (EF-22), la
+        ' direccion es BX: MAR <- BX por el camino de direcciones (En_BX,
+        ' Ld_MAR), con A8 = 0
+        Case "MEMR"            ' LOAD reg, [dir] | LOAD reg, [BX]
+            If i.Op2 = "BXI" Then
+                AM "EXECUTE", "E1", "MAR <- BX", "XFER", "BX", "MAR"
+            Else
+                AM "EXECUTE", "E1", "MAR <- (A8, IR.op)", "XFER", "IRDIR", "MAR"
+            End If
             AM "EXECUTE", "E2", "MDR <- M[MAR]", "MEMREAD", ACC_DATO
             AM "STORE", "S1", d & " <- MDR", "XFER", "MDR", d
 
-        Case "MEMW"            ' STORE [dir], reg
-            AM "EXECUTE", "E1", "MAR <- (A8, IR.op)", "XFER", "IRDIR", "MAR"
+        Case "MEMW"            ' STORE [dir], reg | STORE [BX], reg
+            If i.Op1 = "BXI" Then
+                AM "EXECUTE", "E1", "MAR <- BX", "XFER", "BX", "MAR"
+            Else
+                AM "EXECUTE", "E1", "MAR <- (A8, IR.op)", "XFER", "IRDIR", "MAR"
+            End If
             AM "EXECUTE", "E2", "MDR <- " & i.Op2, "XFER", i.Op2, "MDR"
             AM "STORE", "S1", "M[MAR] <- MDR", "MEMWRITE"
 
@@ -496,6 +506,8 @@ Private Function ExplicarXfer(ByVal cod As String, ByVal src As String, ByVal ds
         Case src = "IRDIR"
             ExplicarXfer = T("el bit A8 del opcode (") & (v \ 256) & T(") y el operando (") & HexH(v And &HFF) & _
                            T(") forman la direcci~on virtual de 9 bits ") & HexV(v) & T(", que pasa al MAR.")
+        Case src = "BX" And dst = "MAR"
+            ExplicarXfer = T("direccionamiento indirecto: BX (") & HexH(v) & T(") es la direcci~on del dato; pasa al MAR por el camino de direcciones (En_BX, Ld_MAR), con A8 = 0: ") & HexV(v) & "."
         Case dst = "MAR"
             ExplicarXfer = T("la direcci~on del operando (") & HexV(v) & T(") pasa al MAR.")
         Case src = "IRARG" And EsRegGeneral(dst)

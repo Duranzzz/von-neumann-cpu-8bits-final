@@ -130,9 +130,11 @@ $Global:Triestado = @(
     @{ n = 'TRI_CX';      x = 2093; y = 442 }
     @{ n = 'TRI_DX';      x = 2197; y = 442 }
     @{ n = 'TRI_MDR';     x = 2323; y = 442 }
-    # camino interno de direcciones: PC e IR -> MAR
+    # camino interno de direcciones: PC e IR -> MAR, y BX -> MAR con [BX]
+    # (EF-22), sobre su tramo horizontal entre AX y BX
     @{ n = 'TRI_PCA';     x = 1813; y = 380 }
     @{ n = 'TRI_IRA';     x = 1771; y = 380 }
+    @{ n = 'TRI_BXA';     x = 1958; y = 455 }
     @{ n = 'TRI_MAR';     x = 1735; y = 462 }
     # bus externo: salidas del MAR y del MDR, Unidad de Control, MMU, RAM,
     # caché, teclado y LCD (junto a su enganche con los carriles)
@@ -495,6 +497,10 @@ $Global:Nodos = [ordered]@{
     # --- control / direcciones ---
     P_PC_ADDR = @(1809, 310);  P_MAR_IN_PC = @(1809, 482)
     P_IR_ADDR = @(1767, 223);  P_MAR_IN_IR = @(1767, 482)
+    # [BX] (EF-22): BX sale por la izquierda de su borde superior y entra en
+    # el MAR a la derecha de la entrada del PC; el tramo horizontal pasa
+    # bajo el bus interno y cruza el ramal de AX
+    P_BX_ADDR = @(1991, 482);  P_MAR_IN_BX = @(1823, 482)
     P_MAR_OUT = @(1811, 531);  P_SEL_IN = @(795, 778)
     P_SEL_OUT = @(732, 822);   P_MEM_IN = @(746, 933.5)
     P_MEM_OUT = @(924, 928.5); P_MDR_IN_MEM = @(2271, 531)
@@ -530,6 +536,7 @@ $Global:Nodos = [ordered]@{
 $Global:Aristas = @(
     @{ n = 'E_PC_MAR';  a = 'P_PC_ADDR';  b = 'P_MAR_IN_PC';  codos = @();             tipo = 'dir' }
     @{ n = 'E_IR_MAR';  a = 'P_IR_ADDR';  b = 'P_MAR_IN_IR';  codos = @();             tipo = 'dir' }
+    @{ n = 'E_BX_MAR';  a = 'P_BX_ADDR';  b = 'P_MAR_IN_BX';  codos = @(@(1991, 470), @(1823, 470)); tipo = 'dir' }
     # MAR y MDR salen de la CPU por los carriles del bus externo. Hasta T19
     # la dirección va directa a la RAM (traducción identidad); la guía
     # G_MAR_VA marca el camino que tomará por la MMU.
@@ -577,6 +584,7 @@ $Global:Aristas = @(
 $Global:RutasFijas = [ordered]@{
     'PC>MAR'   = @('P_PC_ADDR', 'P_MAR_IN_PC')
     'IR>MAR'   = @('P_IR_ADDR', 'P_MAR_IN_IR')
+    'BX>MAR'   = @('P_BX_ADDR', 'P_MAR_IN_BX')       # LOAD reg, [BX] y STORE [BX], reg (EF-22)
     'MAR>SEL'  = @('P_MAR_OUT', 'P_SEL_IN')
     'SEL>MEM'  = @('P_SEL_OUT', 'P_MEM_IN')
     'MEM>MDR'  = @('P_MEM_OUT', 'P_MDR_IN_MEM')

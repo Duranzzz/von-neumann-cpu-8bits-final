@@ -762,8 +762,17 @@ Public Function Test_Instr(ByVal op As Long, ByVal arg As Long, ByVal regs As St
     ' y en 190h, las dos direcciones que usan LOAD y STORE con arg = 90h
     SwapEscribir 0, op: SwapEscribir 1, arg: SwapEscribir 2, 0
     SwapEscribir &H90, dato: SwapEscribir &H190, dato
-    If IsaInfo(op).Grupo = "MEMR" Or IsaInfo(op).Grupo = "MEMW" Then dirDato = IsaDireccion(op, arg) Else dirDato = &H90
     v = Split(regs, ",")
+    ' con [BX] (EF-22) el dato esta en la direccion que da BX (fuera de los
+    ' bytes 0-2 de la instruccion)
+    If IsaIndirecto(op) Then
+        dirDato = IsaDireccionIndirecta(CLng(v(1)))
+        If dirDato > 2 Then SwapEscribir dirDato, dato
+    ElseIf IsaInfo(op).Grupo = "MEMR" Or IsaInfo(op).Grupo = "MEMW" Then
+        dirDato = IsaDireccion(op, arg)
+    Else
+        dirDato = &H90
+    End If
     CpuSet R_AX, CLng(v(0)): CpuSet R_BX, CLng(v(1)): CpuSet R_CX, CLng(v(2)): CpuSet R_DX, CLng(v(3))
     CpuSet R_ZF, CLng(Mid$(banderas, 1, 1)): CpuSet R_CF, CLng(Mid$(banderas, 2, 1))
     CpuSet R_SF, CLng(Mid$(banderas, 3, 1)): CpuSet R_OF, CLng(Mid$(banderas, 4, 1))
@@ -859,8 +868,9 @@ Public Function Doc_TrazaMarkdown(ByVal ejemplo As String, ByVal maxInstr As Lon
         texto = IsaTexto(op, arg)
         g = IsaInfo(op).Grupo
         Select Case g
-            Case "MEMW": mem = "M[" & HexV(IsaDireccion(op, arg)) & "] = " & HexH(MemRead(AccesoDireccionFisica(IsaDireccion(op, arg))))
-            Case "MEMR": mem = IsaInfo(op).Op1 & " = M[" & HexV(IsaDireccion(op, arg)) & "]"
+            ' con [BX] (EF-22) la direccion es la que quedo en el MAR
+            Case "MEMW": mem = "M[" & HexV(IIf(IsaIndirecto(op), CpuNum(R_MAR), IsaDireccion(op, arg))) & "] = " & HexH(MemRead(AccesoDireccionFisica(IIf(IsaIndirecto(op), CpuNum(R_MAR), IsaDireccion(op, arg)))))
+            Case "MEMR": mem = IsaInfo(op).Op1 & " = M[" & HexV(IIf(IsaIndirecto(op), CpuNum(R_MAR), IsaDireccion(op, arg))) & "]"
             Case "SALTO"
                 If IsaCondicion(op) = "" Then
                     mem = IIf(ingles, "jumps to ", "salta a ") & HexH(arg)
