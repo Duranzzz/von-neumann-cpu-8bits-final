@@ -19,6 +19,8 @@ Option Explicit
 '       A  saltos: JMP JZ JNZ JC JNC JS JNS (A0-A6)
 '       B  E/S: IN reg, [KBD] (B0-B3) y OUT [LCD], reg (B4-B7), de 1 byte;
 '          el puerto va implicito en el opcode: KBD = 00h, LCD = 01h
+'       C  indirecto por BX (EF-22): LOAD reg, [BX] (C0-C3) y
+'          STORE [BX], reg (C8-CB), de 1 byte; mismos bits que el grupo 2
 '  Codigos de registro: AX = 0, BX = 1, CX = 2, DX = 3.
 '  Pares reg, reg: k = nibble - 4; destino = k \ 3; fuente = k Mod 3,
 '  mas 1 si es >= destino.
@@ -28,11 +30,21 @@ Option Explicit
 '  opcode) y los 8 bits bajos en el byte de operando. A8 = 0: 000h-0FFh
 '  (20h-23h, 28h-2Bh); A8 = 1: 100h-1FFh (24h-27h, 2Ch-2Fh).
 '
-'  Ya no quedan opcodes reservados: IN y OUT (T27) completan los 157 del
-'  diseno. Ninguno de los dos toca los flags.
+'  Direccionamiento indirecto por registro (EF-22): en LOAD reg, [BX] y
+'  STORE [BX], reg la direccion efectiva es el valor de BX (8 bits). El
+'  opcode sigue la disposicion del grupo 2 (bit 3: 0 LOAD, 1 STORE; bit 2:
+'  A8; bits 1-0: registro) con el nibble alto C, y A8 vale 0: [BX] llega a
+'  000h-0FFh, las paginas 0-7, donde estan el codigo y los datos de los
+'  programas. C4-C7 y CC-CF (los de A8 = 1) quedan libres; para 100h-1FFh
+'  siguen LOAD y STORE directos. Solo BX sirve de base: [AX], [CX] y [DX]
+'  son un error del ensamblador.
+'
+'  Ya no quedan opcodes reservados: IN y OUT (T27) completaron los 157 del
+'  diseno y [BX] (EF-22) suma 8: 165. Ninguno de ellos toca los flags.
 '
 '  Tipos de operando:  AX | BX | CX | DX | IMM (inmediato) | MEM ([dir]) | DIR (destino de salto)
 '                      KBD ([KBD], puerto del teclado) | LCD ([LCD], puerto del LCD)
+'                      BXI ([BX], indirecto por BX)
 ' =====================================================================
 
 Public Type TInstr
@@ -141,6 +153,13 @@ Public Sub IsaInit()
         Def &HB4 + r, "OUT", "LCD", IsaRegistro(r), 1, "", "ES", "LCD <- " & IsaRegistro(r)
     Next r
 
+    ' indirecto por BX (EF-22): la direccion es BX, con A8 = 0 (000h-0FFh);
+    ' 1 byte y sin flags, como LOAD y STORE
+    For r = 0 To 3
+        Def &HC0 + r, "LOAD", IsaRegistro(r), "BXI", 1, "", "MEMR", IsaRegistro(r) & " <- M[BX]"
+        Def &HC8 + r, "STORE", "BXI", IsaRegistro(r), 1, "", "MEMW", "M[BX] <- " & IsaRegistro(r)
+    Next r
+
     mListo = True
 End Sub
 
@@ -207,10 +226,22 @@ Public Function IsaEsMnemonica(ByVal mn As String) As Boolean
     IsaEsMnemonica = False
 End Function
 
-' Direccion virtual de 9 bits de un LOAD/STORE: A8 (bit 2 del opcode) y
-' los 8 bits bajos del byte de operando
+' Direccion virtual de 9 bits de un LOAD/STORE directo: A8 (bit 2 del
+' opcode) y los 8 bits bajos del byte de operando
 Public Function IsaDireccion(ByVal op As Long, ByVal arg As Long) As Long
     IsaDireccion = (op And 4) * 64 + (arg And &HFF)
+End Function
+
+' True si el opcode accede a memoria por [BX] (EF-22)
+Public Function IsaIndirecto(ByVal op As Long) As Boolean
+    IsaInit
+    If op < 0 Or op > 255 Then Exit Function
+    IsaIndirecto = mDefinido(op) And (mTabla(op).Op1 = "BXI" Or mTabla(op).Op2 = "BXI")
+End Function
+
+' Direccion virtual de un acceso indirecto: BX con A8 = 0 (000h-0FFh)
+Public Function IsaDireccionIndirecta(ByVal valorBase As Long) As Long
+    IsaDireccionIndirecta = valorBase And &HFF
 End Function
 
 ' Texto de un operando para el desensamblado
@@ -221,11 +252,13 @@ Private Function TextoOperando(ByVal tipo As String, ByVal op As Long, ByVal arg
         Case "MEM": TextoOperando = "[" & HexV(IsaDireccion(op, arg)) & "]"
         Case "DIR": TextoOperando = HexH(arg)
         Case "KBD", "LCD": TextoOperando = "[" & tipo & "]"
+        Case "BXI": TextoOperando = "[BX]"
         Case Else: TextoOperando = ""
     End Select
 End Function
 
 ' Desensamblado: "ADD AX, 05h"  "LOAD BX, [080h]"  "STORE [1A0h], CX"  "JZ 0Ah"
+' "LOAD DX, [BX]"
 Public Function IsaTexto(ByVal op As Long, ByVal arg As Long) As String
     Dim s As String
     If Not IsaExiste(op) Then IsaTexto = "DB " & HexH(op): Exit Function
@@ -255,6 +288,7 @@ Private Function NombreTipo(ByVal tipo As String, ByVal op As Long) As String
         Case "MEM": NombreTipo = IIf((op And 4) <> 0, "[1xxh]", "[0xxh]")
         Case "DIR": NombreTipo = "dir"
         Case "KBD", "LCD": NombreTipo = "[" & tipo & "]"
+        Case "BXI": NombreTipo = "[BX]"
         Case Else: NombreTipo = tipo
     End Select
 End Function
@@ -283,6 +317,8 @@ Public Function IsaModo(ByVal op As Long, Optional ByVal idioma As String = "es"
             Else
                 IsaModo = "E/S (puerto " & IIf(IsaPuerto(op) = PUERTO_LCD, "LCD", "KBD") & ")"
             End If
+        ElseIf .Op1 = "BXI" Or .Op2 = "BXI" Then
+            IsaModo = IIf(ingles, "register indirect (BX), A8 = 0", "indirecto por registro (BX), A8 = 0")
         ElseIf .Op1 = "MEM" Or .Op2 = "MEM" Then
             IsaModo = IIf(ingles, "direct, A8 = ", "directo, A8 = ") & IIf((op And 4) <> 0, "1", "0")
         ElseIf .Op1 = "DIR" Then

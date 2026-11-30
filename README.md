@@ -241,6 +241,7 @@ flowchart TB
         MDR <--> BUSI
         PC -- "camino de direcciones" --> MAR
         IR -- "camino de direcciones" --> MAR
+        REG -- "BX con [BX]: camino de direcciones" --> MAR
     end
     subgraph BUSX["Bus externo"]
         VA["Dirección virtual · 9 bits"]
@@ -331,7 +332,7 @@ gris si está desconectado (alta impedancia).
 | Bus | Emisores | Receptores |
 |---|---|---|
 | Interno de datos | PC, IR, AX, BX, CX, DX, ALU y MDR | PC, IR, AX, BX, CX, DX, MDR, TMP1 y TMP2 |
-| Camino de direcciones | PC o IR | MAR |
+| Camino de direcciones | PC, IR o, con `[BX]`, BX | MAR |
 | Dirección virtual | MAR | MMU |
 | Direcciones | MMU (en `IN`/`OUT`, el MAR con el puerto) | caché y RAM |
 | Datos | en lectura, quien atiende el acceso: `L1I`, `L1D`, `L2`, la RAM o el teclado; en escritura, el MDR | en lectura, el MDR; en escritura, la RAM, la caché si tiene la línea, o el LCD |
@@ -794,6 +795,7 @@ alto del opcode es la operación** y el **nibble bajo, el modo**:
 | `6` | `INC`, `DEC`, `NOT` | `0`–`3` `INC` · `4`–`7` `DEC` · `8`–`B` `NOT` (AX, BX, CX, DX) | 1 |
 | `A` | saltos | `0` `JMP` · `1` `JZ` · `2` `JNZ` · `3` `JC` · `4` `JNC` · `5` `JS` · `6` `JNS` | 2 |
 | `B` | E/S | `0`–`3` `IN reg, [KBD]` · `4`–`7` `OUT [LCD], reg` | 1 |
+| `C` | `LOAD` / `STORE` con `[BX]` | bit 3: 0 = `LOAD`, 1 = `STORE` · bit 2: A8 = 0 · bits 1–0: registro | 1 |
 
 Códigos de registro: `AX` = 00, `BX` = 01, `CX` = 10, `DX` = 11.
 
@@ -812,6 +814,34 @@ los 8 bits bajos de la dirección y el bit A8 viaja en el opcode. Con A8 = 0
 (`24h`–`27h`, `2Ch`–`2Fh`) a `100h`–`1FFh`; en EXECUTE,
 `E1 MAR ← (A8, IR.op)`. Los saltos tienen destinos de 8 bits.
 
+**Direccionamiento indirecto por BX.** BX es el registro base que pide el
+enunciado (§2.1): `LOAD reg, [BX]` lee la celda cuya dirección es el valor
+de BX, y `STORE [BX], reg` escribe en ella.
+- **Opcodes:** ocupan 1 byte, porque la dirección no viaja en la
+  instrucción. Usan el nibble alto `C` con los mismos bits que el grupo 2.
+  Bit 3: 0 = `LOAD` (`C0h`–`C3h`) y 1 = `STORE` (`C8h`–`CBh`). Bits 1–0: el
+  registro.
+- **El bit A8.** En el modo directo, A8 sale del opcode porque el operando
+  solo lleva 8 bits. Aquí el opcode lo fija en 0 (bit 2 = 0), así que la
+  dirección efectiva es el valor de 8 bits de BX: `[BX]` llega a
+  `000h`–`0FFh`, las páginas 0–7, donde están el código y los datos de los
+  programas. `C4h`–`C7h` y `CCh`–`CFh`, los de A8 = 1, quedan libres. Para
+  `100h`–`1FFh` siguen `LOAD` y `STORE` directos.
+- **Solo BX sirve de base:** `[AX]`, `[CX]` y `[DX]` son un error del
+  ensamblador.
+
+| Micro-operación | `LOAD reg, [BX]` | `STORE [BX], reg` |
+|---|---|---|
+| `E1` | `MAR ← BX`: `En_BX` + `Ld_MAR` por el camino de direcciones (indicador `BXA`) | igual |
+| `E2` | `MDR ← M[MAR]`: ciclo `MEM_R` | `MDR ← reg` |
+| `S1` | `reg ← MDR` | `M[MAR] ← MDR`: ciclo `MEM_W` |
+
+En el mapa, el cable `BX → MAR` sale del borde superior de BX y entra en el
+MAR junto a la entrada del PC; en `E1` se enciende en naranja. Desde `E2`
+el acceso es como cualquier otro: la MMU traduce la dirección (con un
+fallo de página si su página no está en la RAM) y L1D lo atiende como un
+acceso directo a esa dirección.
+
 | Ejemplo | Bytes |
 |---|---|
 | `LOAD AX, [080h]` | `20 80` |
@@ -821,10 +851,13 @@ los 8 bits bajos de la dirección y el bit A8 viaja en el opcode. Con A8 = 0
 | `ADD BX, 05h` | `31 05` |
 | `IN AX, [KBD]` | `B0` |
 | `OUT [LCD], AX` | `B4` |
+| `LOAD DX, [BX]` | `C3` |
+| `STORE [BX], AX` | `C8` |
 
-**Opcodes.** Hay 157 definidos y 99 inválidos (`02h`–`0Fh`, `6Ch`–`6Fh`,
-`A7h`–`AFh` y `B8h`–`FFh`), que detienen la CPU. `HLT` vale `00h`: si un
-programa se sale de su código a una zona vacía, la CPU se detiene.
+**Opcodes.** Hay 165 definidos y 91 inválidos (`02h`–`0Fh`, `6Ch`–`6Fh`,
+`A7h`–`AFh`, `B8h`–`BFh`, `C4h`–`C7h` y `CCh`–`FFh`), que detienen la CPU.
+`HLT` vale `00h`: si un programa se sale de su código a una zona vacía, la
+CPU se detiene.
 
 Tabla completa, generada desde el código del libro (`ModISA`) por
 `build\Exportar-Doc.ps1`:
@@ -989,6 +1022,14 @@ Tabla completa, generada desde el código del libro (`ModISA`) por
 | `B5h` | `OUT [LCD], BX` | 1 | LCD ← BX | - | E/S (puerto LCD) |
 | `B6h` | `OUT [LCD], CX` | 1 | LCD ← CX | - | E/S (puerto LCD) |
 | `B7h` | `OUT [LCD], DX` | 1 | LCD ← DX | - | E/S (puerto LCD) |
+| `C0h` | `LOAD AX, [BX]` | 1 | AX ← M[BX] | - | indirecto por registro (BX), A8 = 0 |
+| `C1h` | `LOAD BX, [BX]` | 1 | BX ← M[BX] | - | indirecto por registro (BX), A8 = 0 |
+| `C2h` | `LOAD CX, [BX]` | 1 | CX ← M[BX] | - | indirecto por registro (BX), A8 = 0 |
+| `C3h` | `LOAD DX, [BX]` | 1 | DX ← M[BX] | - | indirecto por registro (BX), A8 = 0 |
+| `C8h` | `STORE [BX], AX` | 1 | M[BX] ← AX | - | indirecto por registro (BX), A8 = 0 |
+| `C9h` | `STORE [BX], BX` | 1 | M[BX] ← BX | - | indirecto por registro (BX), A8 = 0 |
+| `CAh` | `STORE [BX], CX` | 1 | M[BX] ← CX | - | indirecto por registro (BX), A8 = 0 |
+| `CBh` | `STORE [BX], DX` | 1 | M[BX] ← DX | - | indirecto por registro (BX), A8 = 0 |
 <!-- ISA:FIN -->
 
 ---
@@ -1010,8 +1051,11 @@ la segunda resuelve operandos y escribe los bytes).
 - Destinos de salto e instrucciones: `000h`–`0FFh` (el PC es de 8 bits).
 - Directivas: `ORG n` (seguir en la dirección `n`, hasta `1FFh`) y
   `DB a, b, …` (bytes de datos).
-- Alias x86: `MOV reg, [dir]` = `LOAD`, `MOV [dir], reg` = `STORE`,
-  `JE` = `JZ`, `JNE` = `JNZ`.
+- Indirecto por BX: `LOAD reg, [BX]` y `STORE [BX], reg`, de 1 byte; la
+  dirección es BX, en `000h`–`0FFh`. Solo BX sirve de base: `[AX]`, `[CX]`
+  y `[DX]` dan error.
+- Alias x86: `MOV reg, [dir]` = `LOAD`, `MOV [dir], reg` = `STORE` (también
+  con `[BX]`), `JE` = `JZ`, `JNE` = `JNZ`.
 - E/S: `IN reg, [KBD]` y `OUT [LCD], reg`; `KBD` y `LCD` son nombres
   reservados.
 
@@ -1123,6 +1167,7 @@ libro:
 | 1. Multiplicación por sumas sucesivas | Bucle con `CMP` + `JZ` (traza abajo) |
 | 2. c = a + b | El ejemplo de la diapositiva *Conexión con C++ y ASM* |
 | 3. Mayor de dos números | `CMP` + `JC` |
+| 4. Suma de un arreglo con [BX] | Direccionamiento indirecto: `LOAD DX, [BX]` en un bucle y `STORE [BX], AX` (traza abajo) |
 | Programa 1 · A x B con CX y DX (desborde) | Los cuatro registros, un bucle decreciente (`DEC CX` + `JNZ`) y el desborde (`CF`) |
 | Programa 2 · Eco del teclado en el LCD | Sondeo con `IN`, eco con `OUT` y la cola de 8 bytes |
 | Programa 3 · Fallos de página y caché (FIFO/LRU) | Más páginas que marcos: reemplazo, write-back y cachés |
@@ -1137,8 +1182,9 @@ libro:
 - *Programa 2 · Eco del teclado en el LCD*;
 - *Programa 3 · Fallos de página y caché (FIFO/LRU)*.
 
-Los programas 4 a 7 son demostraciones extra (#112–#115) y los ejemplos 1
-a 3, ejemplos de clase. Las pruebas automáticas cargan cada programa por su
+Los programas 4 a 7 son demostraciones extra (#112–#115); los ejemplos 1
+a 3 son ejemplos de clase y el 4 muestra el modo indirecto por BX. Las
+pruebas automáticas cargan cada programa por su
 nombre y comprueban sus resultados y que en cada ejecución se cumplen las
 reglas de los buses.
 
@@ -1146,7 +1192,8 @@ reglas de los buses.
 retiró dos ejemplos que no añadían nada:
 
 - *4. Cuenta regresiva*: el bucle con `DEC` y `JNZ` ya está en los
-  programas 1 y 2;
+  programas 1 y 2 (el número 4 lo ocupa ahora *4. Suma de un arreglo con
+  [BX]*, de EF-22);
 - *5. Fibonacci hasta desbordar 8 bits*: el desborde con `ADD` y `JC` ya
   está en el programa 1.
 
@@ -1263,6 +1310,49 @@ programa en el libro (`build\Exportar-Doc.ps1`):
 
 Total: 36 instrucciones, 470 ciclos de reloj.
 <!-- TRAZA:FIN -->
+
+### Suma de un arreglo con [BX] (ejemplo 4)
+
+Del catálogo: *4. Suma de un arreglo con [BX]*. Suma los 5 bytes de `ARR`
+recorriéndolos con BX como puntero: es el ejemplo del direccionamiento
+indirecto.
+
+```asm
+        MOV AX, 0      ; suma = 0
+        MOV BX, ARR    ; BX apunta al primero (80h)
+        MOV CX, 5      ; 5 elementos
+bucle:  LOAD DX, [BX]  ; DX = M[BX] (indirecto)
+        ADD AX, DX     ; suma += elemento
+        INC BX         ; siguiente elemento
+        DEC CX
+        JNZ bucle
+        STORE [BX], AX ; BX = 85h = SUMA
+        HLT
+
+        ORG 80h
+ARR:    DB 3, 7, 12, 20, 9
+SUMA:   DB 0
+```
+
+**Resultado, calculado a mano.** 3 + 7 + 12 + 20 + 9 = 51 (`33h`). Al
+salir del bucle, BX ya pasó del último elemento (`84h`) a `85h`, que es
+`SUMA`, así que `STORE [BX], AX` guarda allí el resultado.
+
+| Al llegar a `HLT` | Valor |
+|---|---|
+| `SUMA` (`085h`) | 51 |
+| AX · BX · CX · DX | 51 · `85h` (133) · 0 · 9 |
+| Flags | ZF = 1 (el último `DEC CX`), CF = SF = OF = 0 |
+| Instrucciones | 30: 3 `MOV`, 5 vueltas de 5 y `STORE` y `HLT` |
+| Micro-operaciones | 310 = 3 × 13 + 5 × (9 + 10 + 9 + 9 + 14) + 9 + 7 |
+| Fallos de página | 2: la página 0 (código) y la 4 (`080h`–`09Fh`), que trae el primer `LOAD DX, [BX]` |
+
+La sección 52 de `Verificar.ps1` ejecuta este ejemplo contra la tabla y
+comprueba cada micro-operación de `LOAD AX, [BX]` y `STORE [BX], CX`: el
+`E1 MAR ← BX` por su camino, con `En_BX` y `Ld_MAR` en la micro-palabra.
+También comprueba que los accesos a datos y el fallo de página son los
+mismos que con un acceso directo, y las reglas de los buses (0
+infracciones y 0 colisiones).
 
 ### Programa 1 · A x B con CX y DX (desborde)
 

@@ -170,6 +170,7 @@ cabecera *Dir · Código · Bytes*.
 | Registro | `AX`, `BX`, `CX` o `DX` | `ADD CX, DX` |
 | Inmediato | un número de un byte | `MOV AX, 5` |
 | Memoria | entre corchetes, de `000h` a `1FFh` | `LOAD AX, [80h]` · `STORE [1A0h], BX` · `LOAD CX, [NUM1]` |
+| Indirecto por BX | `[BX]`: la dirección es el valor de BX (`000h`–`0FFh`); solo BX | `LOAD DX, [BX]` · `STORE [BX], AX` |
 | Destino de salto | etiqueta o dirección, **sin** corchetes, en `000h`–`0FFh` | `JNZ bucle` |
 | Puertos de E/S | `[KBD]` y `[LCD]` | `IN AX, [KBD]` · `OUT [LCD], AX` |
 | Comentario | desde `;` hasta el final | `; producto = 0` |
@@ -186,10 +187,19 @@ porque el PC es de 8 bits. Cada dirección virtual tiene su propio byte:
 **Directivas:** `ORG n` sigue ensamblando en la dirección `n` (hasta
 `1FFh`); `DB a, b, …` reserva bytes con esos valores (`NUM1: DB 5`).
 
-**Alias de x86:** `MOV reg, [dir]` = `LOAD`, `MOV [dir], reg` = `STORE`,
-`JE` = `JZ`, `JNE` = `JNZ`. No hay registros de 32 bits, direccionamiento
-indexado, `MUL`, `DIV`, `PUSH`, `POP`, `CALL` ni `RET`: la multiplicación se
-hace con un bucle de sumas (programa 1 del catálogo).
+**Alias de x86:** `MOV reg, [dir]` = `LOAD`, `MOV [dir], reg` = `STORE`
+(también con `[BX]`), `JE` = `JZ`, `JNE` = `JNZ`. No hay registros de 32
+bits, direccionamiento indexado con desplazamiento, `MUL`, `DIV`, `PUSH`,
+`POP`, `CALL` ni `RET`: la multiplicación se hace con un bucle de sumas
+(programa 1 del catálogo).
+
+**Indirecto por BX:** `LOAD reg, [BX]` lee la celda cuya dirección es BX, y
+`STORE [BX], reg` escribe en ella. Ocupan 1 byte (`C0h`–`C3h` y
+`C8h`–`CBh`), y el bit A8 vale 0, así que llegan a `000h`–`0FFh`. Con STEP
+se ve `E1 MAR ← BX`: el cable `BX → MAR` se enciende y la micro-palabra
+lleva `En_BX` y `Ld_MAR`. `[AX]`, `[CX]` y `[DX]` son un error: solo BX
+sirve de base. Para recorrer un arreglo, se incrementa BX en un bucle
+(ejemplo 4 del catálogo).
 
 ### Instrucciones
 
@@ -197,6 +207,7 @@ hace con un bucle de sumas (programa 1 del catálogo).
 |---|---|---|
 | Transferencia | `MOV AX, 5` · `MOV DX, CX` | No alteran flags. |
 | Memoria | `LOAD CX, [80h]` · `STORE [1A0h], AX` | Direcciones `000h`–`1FFh`; no alteran flags. |
+| Memoria indirecta | `LOAD DX, [BX]` · `STORE [BX], AX` | 1 byte; la dirección es BX (`000h`–`0FFh`); no alteran flags. |
 | Aritméticas | `ADD` · `SUB` · `INC CX` · `DEC DX` | Actualizan `ZF CF SF OF`; `INC` y `DEC` no tocan `CF`. |
 | Lógicas | `AND` · `OR` · `XOR` · `NOT AX` | Ponen `CF = OF = 0`; `NOT` no toca flags. |
 | Comparación | `CMP CX, 5` | Resta sin guardar: solo deja los flags. |
@@ -207,7 +218,7 @@ hace con un bucle de sumas (programa 1 del catálogo).
 Las operaciones de dos operandos aceptan registro e inmediato (`ADD CX, 5`) o
 dos registros distintos (`SUB DX, BX`); un registro consigo mismo
 (`MOV CX, CX`) no existe. `INC`, `DEC` y `NOT` operan sobre un registro. La
-tabla completa, con los 157 opcodes, está en la hoja **Teoria** y en el
+tabla completa, con los 165 opcodes, está en la hoja **Teoria** y en el
 README.
 
 ### Colores del editor
@@ -396,6 +407,7 @@ libro guarda en una copia de fábrica oculta.
 | 1. Multiplicación por sumas sucesivas | Bucle con `CMP` + `JZ` | `PROD` (`082h`) = 15 (5 × 3) |
 | 2. c = a + b | El ejemplo de la diapositiva *Conexión con C++ y ASM* | `c` (`082h`) = 8 (5 + 3) |
 | 3. Mayor de dos números | `CMP` + `JC` | `MAYOR` (`082h`) = 42 (entre 23 y 42) |
+| 4. Suma de un arreglo con [BX] | Indirecto por BX: `LOAD DX, [BX]` en un bucle y `STORE [BX], AX` | `SUMA` (`085h`) = 51 (3 + 7 + 12 + 20 + 9), `BX` = `85h` |
 | **Programa 1** · A x B con CX y DX (desborde) | Cuatro registros, bucle decreciente (`DEC CX` + `JNZ`) y desborde (`CF`) | Con `A = 12`, `B = 10`: `DX = 120`, `PROD = 120`, `DESB = 0`, `CF = 0` |
 | **Programa 2** · Eco del teclado en el LCD | Sondeo con `IN`, eco con `OUT` | Las 8 teclas aparecen en el LCD |
 | **Programa 3** · Fallos de página y caché (FIFO/LRU) | 8 páginas con 7 marcos: reemplazo, write-back y cachés | Ver la tabla de abajo |

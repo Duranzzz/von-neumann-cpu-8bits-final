@@ -28,7 +28,8 @@ Option Explicit
 '    14     Ld_ALU    la ALU calcula y retiene el resultado
 '    13     Ld_FLG    el registro de estado carga los flags
 '    12     En_ALU    la ALU pone el resultado en el bus interno
-'    11-4   Ld_AX En_AX Ld_BX En_BX Ld_CX En_CX Ld_DX En_DX
+'    11-4   Ld_AX En_AX Ld_BX En_BX Ld_CX En_CX Ld_DX En_DX (En_BX tambien pone
+'           BX en el camino de direcciones hacia el MAR con [BX], EF-22)
 '    3      IO_R      ciclo de lectura de E/S
 '    2      IO_W      ciclo de escritura de E/S
 '    1      En_KBD    el teclado pone la cabeza de su cola en el bus de datos
@@ -221,6 +222,7 @@ Public Function ControlObservado() As String
     If EmiteTri("MDR") Or EmiteTri("MDRX") Then Activar h, "En_MDR"
     If EmiteTri("ALU") Then Activar h, "En_ALU"
     If EmiteTri("KBD_D") Then Activar h, "En_KBD"
+    If EmiteTri("BXA") Then Activar h, "En_BX"          ' MAR <- BX con [BX] (EF-22)
     For Each r In Array("AX", "BX", "CX", "DX")
         If EmiteTri(CStr(r)) Then Activar h, "En_" & r
         If TriComp(CStr(r)) = "Ld" Then Activar h, "Ld_" & r
@@ -323,6 +325,7 @@ Private Function SenalesEmisoras(ByVal bus As String) As String
         Select Case q
             Case "PC", "PCA": q = "En_PC"
             Case "IR", "IRA": q = "En_IR"
+            Case "BXA": q = "En_BX"
             Case "MDR", "MDRX": q = "En_MDR"
             Case "ALU", "AX", "BX", "CX", "DX": q = "En_" & q
             Case "KBD_D": q = "En_KBD"

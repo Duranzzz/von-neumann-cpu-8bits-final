@@ -172,6 +172,7 @@ and the *Dir · Código · Bytes* header.
 | Register | `AX`, `BX`, `CX` or `DX` | `ADD CX, DX` |
 | Immediate | a one-byte number | `MOV AX, 5` |
 | Memory | in brackets, from `000h` to `1FFh` | `LOAD AX, [80h]` · `STORE [1A0h], BX` · `LOAD CX, [NUM1]` |
+| Indirect through BX | `[BX]`: the address is the value of BX (`000h`–`0FFh`); BX only | `LOAD DX, [BX]` · `STORE [BX], AX` |
 | Jump target | label or address, **without** brackets, in `000h`–`0FFh` | `JNZ bucle` |
 | I/O ports | `[KBD]` and `[LCD]` | `IN AX, [KBD]` · `OUT [LCD], AX` |
 | Comment | from `;` to the end of the line | `; product = 0` |
@@ -188,10 +189,19 @@ different data.
 **Directives:** `ORG n` continues assembling at address `n` (up to `1FFh`);
 `DB a, b, …` reserves bytes with those values (`NUM1: DB 5`).
 
-**x86 aliases:** `MOV reg, [addr]` = `LOAD`, `MOV [addr], reg` = `STORE`,
-`JE` = `JZ`, `JNE` = `JNZ`. There are no 32-bit registers, indexed
-addressing, `MUL`, `DIV`, `PUSH`, `POP`, `CALL` or `RET`: multiplication is
-a loop of additions (catalog program 1).
+**x86 aliases:** `MOV reg, [addr]` = `LOAD`, `MOV [addr], reg` = `STORE`
+(also with `[BX]`), `JE` = `JZ`, `JNE` = `JNZ`. There are no 32-bit
+registers, indexed addressing with a displacement, `MUL`, `DIV`, `PUSH`,
+`POP`, `CALL` or `RET`: multiplication is a loop of additions (catalog
+program 1).
+
+**Indirect through BX:** `LOAD reg, [BX]` reads the cell whose address is
+BX, and `STORE [BX], reg` writes to it. They take 1 byte (`C0h`–`C3h` and
+`C8h`–`CBh`), and the A8 bit is 0, so they reach `000h`–`0FFh`. With STEP
+you see `E1 MAR ← BX`: the `BX → MAR` wire lights up and the control word
+carries `En_BX` and `Ld_MAR`. `[AX]`, `[CX]` and `[DX]` are errors: only BX
+can be the base. To walk through an array, increment BX in a loop (catalog
+example 4).
 
 ### Instructions
 
@@ -199,6 +209,7 @@ a loop of additions (catalog program 1).
 |---|---|---|
 | Transfer | `MOV AX, 5` · `MOV DX, CX` | No flags changed. |
 | Memory | `LOAD CX, [80h]` · `STORE [1A0h], AX` | Addresses `000h`–`1FFh`; no flags changed. |
+| Indirect memory | `LOAD DX, [BX]` · `STORE [BX], AX` | 1 byte; the address is BX (`000h`–`0FFh`); no flags changed. |
 | Arithmetic | `ADD` · `SUB` · `INC CX` · `DEC DX` | Update `ZF CF SF OF`; `INC` and `DEC` leave `CF`. |
 | Logic | `AND` · `OR` · `XOR` · `NOT AX` | Set `CF = OF = 0`; `NOT` leaves the flags. |
 | Compare | `CMP CX, 5` | Subtracts without storing: only the flags remain. |
@@ -209,7 +220,7 @@ a loop of additions (catalog program 1).
 Two-operand operations take a register and an immediate (`ADD CX, 5`) or two
 different registers (`SUB DX, BX`); a register with itself (`MOV CX, CX`)
 does not exist. `INC`, `DEC` and `NOT` work on one register. The full table,
-with the 157 opcodes, is on the **Teoria** sheet and in the README.
+with the 165 opcodes, is on the **Teoria** sheet and in the README.
 
 ### Editor colours
 
@@ -398,6 +409,7 @@ which the workbook keeps in a hidden factory copy.
 | 1. Multiplicación por sumas sucesivas (multiplication by repeated addition) | Loop with `CMP` + `JZ` | `PROD` (`082h`) = 15 (5 × 3) |
 | 2. c = a + b | The example from the *C++ and ASM* slide | `c` (`082h`) = 8 (5 + 3) |
 | 3. Mayor de dos números (larger of two numbers) | `CMP` + `JC` | `MAYOR` (`082h`) = 42 (of 23 and 42) |
+| 4. Suma de un arreglo con [BX] (array sum with [BX]) | Indirect through BX: `LOAD DX, [BX]` in a loop and `STORE [BX], AX` | `SUMA` (`085h`) = 51 (3 + 7 + 12 + 20 + 9), `BX` = `85h` |
 | **Programa 1** · A x B con CX y DX (desborde) | Four registers, a countdown loop (`DEC CX` + `JNZ`) and overflow (`CF`) | With `A = 12`, `B = 10`: `DX = 120`, `PROD = 120`, `DESB = 0`, `CF = 0` |
 | **Programa 2** · Eco del teclado en el LCD (keyboard echo on the LCD) | Polling with `IN`, echo with `OUT` | The 8 keys appear on the LCD |
 | **Programa 3** · Fallos de página y caché (FIFO/LRU) | 8 pages with 7 frames: replacement, write-back and caches | See the table below |

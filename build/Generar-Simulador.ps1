@@ -162,7 +162,28 @@ $Ejemplos = [ordered]@{
     )
     # T57: los ejemplos 4 (cuenta regresiva, DEC + JNZ) y 5 (Fibonacci, ADD
     # + JC) salieron del catálogo: los programas 1 y 2 hacen lo mismo. Su
-    # código sigue en v2.1.0 y en el historial
+    # código sigue en v2.1.0 y en el historial.
+    # EF-22: el nuevo ejemplo 4 recorre un arreglo con [BX]. Calculado a
+    # mano: 3 + 7 + 12 + 20 + 9 = 51 (33h); al salir del bucle BX = 85h, que
+    # es SUMA, así que STORE [BX], AX deja M[085h] = 51
+    '4. Suma de un arreglo con [BX]' = @(
+        '; SUMA = suma de los 5 bytes de ARR, con [BX]'
+        '; BX = puntero, CX = elementos que faltan, AX = suma'
+        '        MOV AX, 0      ; suma = 0'
+        '        MOV BX, ARR    ; BX apunta al primero (80h)'
+        '        MOV CX, 5      ; 5 elementos'
+        'bucle:  LOAD DX, [BX]  ; DX = M[BX] (indirecto)'
+        '        ADD AX, DX     ; suma += elemento'
+        '        INC BX         ; siguiente elemento'
+        '        DEC CX'
+        '        JNZ bucle'
+        '        STORE [BX], AX ; BX = 85h = SUMA'
+        '        HLT'
+        ''
+        '        ORG 80h'
+        'ARR:    DB 3, 7, 12, 20, 9'
+        'SUMA:   DB 0'
+    )
     # programas 1 y 2 del catálogo (enunciado 3.2, T29); los resultados
     # esperados van en sus comentarios. EF-21: el programa 1 es el
     # «aritmético con bucles decrecientes usando CX y saltos JNZ» del Final
@@ -1585,15 +1606,17 @@ try {
         @('ORG n  = seguir ensamblando en la dirección n (hasta 1FFh).     DB a, b, ...  = reservar bytes con esos valores.', 10, $false, @('ORG n', 'DB a, b, ...')),
         @('Las instrucciones van en 000h–0FFh; los datos, en cualquier dirección virtual (cada una tiene su propio byte en el swap).', 10, $false),
         @('Alias x86 aceptados: MOV reg,[dir] = LOAD · MOV [dir],reg = STORE · JE = JZ · JNE = JNZ.', 10, $false, @('Alias x86 aceptados')),
+        @('Indirecto por BX: LOAD reg, [BX] y STORE [BX], reg (también con MOV). La dirección es BX, en 000h–0FFh; solo BX sirve de registro base.', 10, $false, @('Indirecto por BX:')),
         @('E/S: IN reg, [KBD] lee la cabeza de la cola del teclado (00h si está vacía) · OUT [LCD], reg escribe en el LCD. KBD y LCD son nombres reservados.', 10, $false, @('E/S:')),
         @('', 10, $false),
         @('12. Codificación de las instrucciones', 13, $true),
-        @('Nibble alto del opcode = operación (1 MOV, 2 LOAD/STORE, 3 ADD, 4 SUB, 5 CMP, 6 INC/DEC/NOT, 7 AND, 8 OR, 9 XOR, A saltos, B E/S).', 10, $false, @('Nibble alto del opcode')),
+        @('Nibble alto del opcode = operación (1 MOV, 2 LOAD/STORE, 3 ADD, 4 SUB, 5 CMP, 6 INC/DEC/NOT, 7 AND, 8 OR, 9 XOR, A saltos, B E/S, C LOAD/STORE con [BX]).', 10, $false, @('Nibble alto del opcode')),
         @('Nibble bajo = modo: x0–x3 reg,imm (AX, BX, CX, DX) · x4–xF reg,reg.   Instrucciones con inmediato, dirección o destino ocupan 2 bytes.', 10, $false, @('Nibble bajo')),
         @('Pares reg,reg (destino, fuente), nibbles 4 a F: AX,BX · AX,CX · AX,DX · BX,AX · BX,CX · BX,DX · CX,AX · CX,BX · CX,DX · DX,AX · DX,BX · DX,CX.', 10, $false, @('Pares reg,reg')),
         @('Registro en los bits 1–0: LOAD 20h–27h · STORE 28h–2Fh (bit 2 = A8) · INC 60h–63h · DEC 64h–67h · NOT 68h–6Bh (AX = 0, BX = 1, CX = 2, DX = 3).', 10, $false, @('Registro en los bits 1–0')),
         @('LOAD y STORE llevan el bit A8 en el opcode (bit 2) y los 8 bits bajos de la dirección en el operando: LOAD AX, [1A0h] = 24 A0.', 10, $false, @('LOAD y STORE')),
         @('E/S, 1 byte: IN reg, [KBD] B0h–B3h y OUT [LCD], reg B4h–B7h. El puerto (KBD = 00h, LCD = 01h) va implícito en el opcode.', 10, $false, @('E/S, 1 byte')),
+        @('Indirecto por BX, 1 byte: LOAD reg, [BX] C0h–C3h y STORE [BX], reg C8h–CBh, con los bits de LOAD/STORE (bit 3 = STORE, bit 2 = A8 = 0). E1 hace MAR ← BX (En_BX, Ld_MAR).', 10, $false, @('Indirecto por BX, 1 byte')),
         @('', 10, $false),
         @('13. Nomenclatura', 13, $true),
         @('En la lámina RDM es el registro de DIRECCIONES y RIM el de DATOS. El audio del vídeo los intercambia en algún momento;', 10, $false, @('RDM', 'RIM')),
