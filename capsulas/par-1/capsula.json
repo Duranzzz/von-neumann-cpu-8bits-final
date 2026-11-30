@@ -1,0 +1,25 @@
+{
+  "par": 1,
+  "tema": {
+    "es": "Von Neumann, registros y ciclo de instrucción",
+    "en": "Von Neumann, registers and the instruction cycle"
+  },
+  "teoria": {
+    "tarjeta": "EF-40",
+    "estado": "reserva",
+    "expositor": "Luna Gallego",
+    "titulo": { "es": null, "en": null },
+    "duracion_s": null,
+    "video": null,
+    "subtitulos": { "es": "teoria.es.vtt", "en": "teoria.en.vtt" }
+  },
+  "practica": {
+    "tarjeta": "EF-40",
+    "estado": "reserva",
+    "expositor": "Luna Gallego",
+    "titulo": { "es": null, "en": null },
+    "duracion_s": null,
+    "video": null,
+    "subtitulos": { "es": "practica.es.vtt", "en": "practica.en.vtt" }
+  }
+}

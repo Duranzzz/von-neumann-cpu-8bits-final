@@ -1,0 +1,37 @@
+# Fichas de las cápsulas (EF-39): cada PR que toca capsulas/ pasa el
+# comprobador. Una entrada en «lista» tiene que cumplir el §4 del enunciado
+# (5:00 como máximo, títulos ES/EN y pistas ES/EN sincronizadas); las de
+# «reserva» se aceptan. La autoprueba confirma que el comprobador rechaza
+# los casos rotos.
+name: Cápsulas
+
+on:
+  push:
+    paths:
+      - 'capsulas/**'
+      - 'build/Comprobar-Capsulas.ps1'
+      - '.github/workflows/capsulas.yml'
+  pull_request:
+    paths:
+      - 'capsulas/**'
+      - 'build/Comprobar-Capsulas.ps1'
+      - '.github/workflows/capsulas.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  fichas:
+    name: Fichas y pistas (Linux)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+
+      - name: Las 8 fichas
+        shell: pwsh
+        run: ./build/Comprobar-Capsulas.ps1
+
+      - name: Autoprueba (muestra completa y casos rotos)
+        shell: pwsh
+        run: ./build/Comprobar-Capsulas.ps1 -Autoprueba
