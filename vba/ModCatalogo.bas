@@ -480,9 +480,9 @@ Private Function GuardarYa(ByVal programa As String) As String
     MarcarCambios False
     FijarNombre programa
     Elegir programa
-    ThisWorkbook.Save                       ' sobrevive a cerrar y reabrir el libro
     GuardarYa = AvisoCatalogo("OK " & programa & T(" guardado en el cat~alogo: ") & n & T(" l~ineas") & _
         IIf(origen = "edited", T(" (ejemplo modificado: Restore examples devuelve el original)"), ""))
+    ThisWorkbook.Save   ' persiste tambien el aviso final
 End Function
 
 Private Function BorrarYa(ByVal programa As String) As String
@@ -497,8 +497,8 @@ Private Function BorrarYa(ByVal programa As String) As String
     ws.Range(ws.Cells(f, COL_PROG), ws.Cells(f, COL_ORIGEN)).Delete xlShiftUp
     Application.EnableEvents = True
     If StrComp(CStr(Sim().Range("EJEMPLO_SEL").Value), programa, vbTextCompare) = 0 Then Elegir CStr(ws.Cells(2, COL_PROG).Value) Else CatalogoPintar
-    ThisWorkbook.Save
     BorrarYa = AvisoCatalogo("OK " & programa & T(" borrado del cat~alogo"))
+    ThisWorkbook.Save   ' persiste tambien el aviso final
 End Function
 
 ' Los ejemplos vuelven a su texto y a su orden de fabrica, primero en la
@@ -554,8 +554,8 @@ Private Function RestaurarYa() As String
     Application.EnableEvents = True
     Application.ScreenUpdating = True
     If FilaPrograma(CStr(Sim().Range("EJEMPLO_SEL").Value)) = 0 Then Elegir CStr(fab(0)) Else CatalogoPintar
-    ThisWorkbook.Save
     RestaurarYa = AvisoCatalogo("OK " & nFab & T(" ejemplos restaurados (") & cambiados & T(" hab~ian cambiado); tus ") & propios & T(" programas se quedan"))
+    ThisWorkbook.Save   ' persiste tambien el aviso final
 End Function
 
 ' =====================================================================

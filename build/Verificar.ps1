@@ -3168,6 +3168,7 @@ try {
     # el borrado siguen así (cada acción guarda el libro)
     ReabrirC51
     Comprobar 'EF-19 · tras cerrar y reabrir' ("{0} programas | {1} sin borrar | propio {2} líneas | NUM1 = {3} | {4}" -f (ListaC51).Count, ((ListaC51) -contains $ej2C51), @((FuenteC51 $propioC51) -split "`n").Count, ((FuenteC51 $ej1C51) -match 'NUM1:   DB 6'), ((PreguntaC51) -replace ' \| cambios \d$', '')) '10 programas | False sin borrar | propio 6 líneas | NUM1 = True | pendiente | pregunta  | botones ocultos'
+    Comprobar 'EF-19 · al reabrir tras Delete queda el aviso final' (AvisoC51) ('OK {0} borrado del catálogo' -f $ej2C51)
     # Restore examples: pregunta; Cancel no cambia nada; Confirm devuelve los
     # 10 de fábrica (texto y orden) y deja el programa propio detrás
     PulsarC51 'BTN_CAT_RESTAURAR'
@@ -3184,6 +3185,7 @@ try {
     # tras reabrir, los bytes que carga cada ejemplo restaurado son los de un
     # libro sin estrenar
     ReabrirC51
+    Comprobar 'EF-19 · al reabrir tras Restore queda el aviso final' (AvisoC51) 'OK 10 ejemplos restaurados (2 habían cambiado); tus 1 programas se quedan'
     $bytesIgualesC51 = @($fabricaC51 | Where-Object { (BytesC51 $_) -ceq $bytesC51[$_] }).Count
     Comprobar 'EF-19 · Restore: bytes de fábrica tras reabrir' ("{0} de {1} ejemplos con sus bytes | {2} programas" -f $bytesIgualesC51, $fabricaC51.Count, (ListaC51).Count) '10 de 10 ejemplos con sus bytes | 11 programas'
     # Assemble & Run: un clic ensambla el editor, lo carga y corre hasta HLT
