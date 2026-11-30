@@ -205,7 +205,7 @@ componente por componente con una QPU, usando los nombres del mapa del libro:
 | Operaciones | ALU irreversible: `AND` o `CMP` pierden información | Compuertas unitarias reversibles |
 | Memoria | Jerarquía L1I, L1D, L2, RAM de 256 B y swap de 512 B, con MMU | Sin memoria persistente: los qubits se degradan en $T_1$ y $T_2$ |
 | Interconexión | Buses de datos, direcciones y control con buffers tri-estado | Acopladores entre qubits vecinos y líneas coaxiales de control y lectura |
-| Errores | Ninguno aleatorio: misma entrada, mismo resultado | Errores de ~$10^{-3}$ por compuerta; hace falta corrección de errores |
+| Errores | Ninguno aleatorio: misma entrada, mismo resultado | Errores de aproximadamente $10^{-3}$ por compuerta; hace falta corrección de errores |
 | Temperatura | Ambiente | 10–15 mK |
 
 La comparación lleva a la idea central de la arquitectura híbrida. Un
