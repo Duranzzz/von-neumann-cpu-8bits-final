@@ -80,8 +80,8 @@ su revisión. El reparto viene de las tareas del
    macros el mapa se ve, pero ningún botón responde.
 4. El libro siempre abre en su estado inicial: registros a cero, log vacío y
    el programa elegido ya cargado. Al cerrarlo no pregunta si guardar; para
-   conservar un programa propio, usa **Save as** del catálogo (guarda el
-   libro) o **Ctrl+S**.
+   conservar un programa propio, ponle nombre en **Save as** y pulsa **Save**
+   en el catálogo (guarda el libro), o usa **Ctrl+S**.
 
 ---
 
@@ -98,7 +98,8 @@ detalle.
 
 1. Elige un programa en el **catálogo** del disco (un clic en su fila o el
    desplegable **Program**) y pulsa **Load**, o escribe el tuyo en la
-   columna *Código* del editor y pulsa **LOAD**.
+   columna *Código* del editor y pulsa **LOAD**. **Assemble & Run**, en el
+   catálogo, ensambla el editor, lo carga y arranca RUN con un solo clic.
 2. El programa se ensambla y se escribe en las **páginas virtuales** del
    swap. La RAM empieza vacía: la primera búsqueda provoca un fallo de página
    que trae la página 0 a un marco. Si hay un error, la línea se marca en rojo
@@ -183,9 +184,19 @@ detalle.
 
 ### Catálogo, teclado, LCD y consola
 
-- **Catálogo** (disco): **Open** copia el programa al editor, **Verify** lo
-  ensambla sin cargarlo, **Load** lo carga en las páginas virtuales y
-  **Save as** guarda el editor como programa del usuario.
+- **Catálogo** (disco), un editor CRUD completo:
+  - **New** vacía el editor y el nombre.
+  - **Open** copia el programa elegido al editor y pone su nombre en
+    *Save as*.
+  - **Save** guarda el editor con ese nombre, también encima de un ejemplo
+    del libro.
+  - **Delete** quita el programa elegido.
+  - **Restore examples** devuelve los 10 ejemplos originales.
+  - **Verify** ensambla sin cargar, **Load** carga el elegido y
+    **Assemble & Run** carga el editor y lo ejecuta.
+
+  Reemplazar y borrar preguntan antes en la propia hoja, con **Confirm** y
+  **Cancel** ([sección 11](#editor-crud-del-catálogo)).
 - **Teclado:** escribe en la celda *Type* y pulsa Enter, o haz clic en el
   **teclado en pantalla** (bajo el LCD y la consola: letras, cifras, `,` `.`
   `-` y **Space**, con **Caps**, **Shift** y **Backspace**); cada carácter
@@ -576,10 +587,10 @@ exactamente, se usa LOAD.
 - **Encender** es un arranque en frío, como RESET: el programa sigue en el
   swap, y STEP o RUN lo ejecutan desde el PC 0.
 - **Apagado no funcionan** LOAD, STEP, STEP INSTR, RUN, RESET, los **Load**
-  del catálogo, el teclado, la edición de la matriz ni sus órdenes de
-  consola: avisan de que hay que encender.
-- **Apagado sí funcionan** Power, las vistas, el editor, Open, Verify,
-  Save as, los formatos y las órdenes de consulta.
+  del catálogo, **Assemble & Run**, el teclado, la edición de la matriz ni
+  sus órdenes de consola: avisan de que hay que encender.
+- **Apagado sí funcionan** Power, las vistas, el editor, New, Open, Verify,
+  Save, Delete, Restore examples, los formatos y las órdenes de consulta.
 - El catálogo y el swap están en el disco, así que apagar no los cambia.
 
 ---
@@ -1079,8 +1090,9 @@ los valores en memoria sin contar accesos).
 
 ## 11. Programas del catálogo y trazas
 
-El **catálogo** del disco guarda los programas del libro y los del usuario
-(`Save as`). Los del libro:
+El **catálogo** del disco guarda los programas del libro y los del usuario,
+y se edita desde la hoja ([editor CRUD](#editor-crud-del-catálogo)). Los del
+libro:
 
 | Programa | Qué muestra |
 |---|---|
@@ -1123,8 +1135,38 @@ Su código sigue en la versión v2.1.0 y en el historial. Se conservaron:
 - **el ejemplo 3**: es el único en ensamblador con `CMP` y `JC`;
 - los tres de la rúbrica y las demostraciones 4 a 7.
 
-Los programas que guarda el usuario con *Save as* son de su libro y no se
-tocan.
+Los programas que guarda el usuario son de su libro: *Restore examples* no
+los toca.
+
+### Editor CRUD del catálogo
+
+El panel del disco permite crear, abrir, editar, guardar, borrar y ejecutar
+programas sin salir de la hoja. Cada cambio guarda el libro, así que sigue
+ahí al cerrarlo y reabrirlo.
+
+| Botón | Qué hace |
+|---|---|
+| **New** | Vacía el editor y el nombre de *Save as*. Con cambios sin guardar, el primer clic solo avisa y el segundo, o **Confirm**, los descarta |
+| **Open** | Copia el programa elegido al editor y pone su nombre en *Save as* |
+| **Save** | Guarda el editor con el nombre de *Save as*. Si ya existe (un ejemplo del libro o un programa tuyo), pregunta antes de reemplazarlo |
+| **Delete** | Pregunta y, con **Confirm**, quita el programa elegido. Un ejemplo del libro también se puede borrar |
+| **Restore examples** | Pregunta y, con **Confirm**, devuelve los 10 ejemplos de fábrica, con su texto y su orden. Tus programas se quedan |
+| **Assemble & Run** | Ensambla el editor, lo carga y arranca RUN en un clic. Con un error no carga nada y marca la línea en rojo |
+| **Confirm** / **Cancel** | Aparecen en la última fila del panel, con la pregunta, solo cuando hay algo que confirmar. **Cancel** lo deja todo como estaba |
+
+- **Sin diálogos.** La pregunta vive en la hoja: un `MsgBox` bloquearía las
+  pruebas automáticas.
+- **Cancelar sin querer.** Cualquier otro botón del catálogo, elegir otro
+  programa o escribir en el editor cancela la pregunta pendiente.
+- **Ejemplos modificados.** Un ejemplo guardado con otro texto dice
+  `edited` en la columna *Origin*, en ámbar, y el título del catálogo los
+  cuenta. **Restore examples** sale de una copia de fábrica oculta en la hoja
+  `_Ejemplos`: el libro la trae al generarse y nada la modifica.
+- **Ensamblar sin ejecutar.** STEP y STEP INSTR siguen funcionando tras un
+  **Load** o un **LOAD** normal.
+- **Pruebas:** la sección 51 de `build/Verificar.ps1` recorre el ciclo
+  completo, cierra y reabre el libro, y compara los ejemplos restaurados con
+  los de un libro nuevo, texto y bytes.
 
 ### Multiplicación por sumas sucesivas (ejemplo 1)
 

@@ -82,8 +82,9 @@ comes from the tasks on the [board](https://github.com/users/Duranzzz/projects/7
    map is visible but no button responds.
 4. The workbook always opens in its initial state: registers at zero, empty
    log and the chosen program already loaded. It does not ask to save on
-   close; to keep a program of your own, use the catalog's **Save as** (it
-   saves the workbook) or **Ctrl+S**.
+   close; to keep a program of your own, give it a name in the catalog's
+   **Save as** cell and press **Save** (it saves the workbook), or use
+   **Ctrl+S**.
 
 ---
 
@@ -100,7 +101,8 @@ explains every control in more detail.
 
 1. Choose a program in the disk **catalog** (click its row or use the
    **Program** drop-down) and press **Load**, or type your own in the
-   editor's *Código* column and press **LOAD**.
+   editor's *Código* column and press **LOAD**. **Assemble & Run**, in the
+   catalog, assembles the editor, loads it and starts RUN in one click.
 2. The program is assembled and written to the **virtual pages** of the
    swap. The RAM starts empty: the first fetch causes a page fault that
    brings page 0 into a frame. If there is an error, the line is marked in
@@ -185,9 +187,19 @@ explains every control in more detail.
 
 ### Catalog, keyboard, LCD and console
 
-- **Catalog** (disk): **Open** copies the program to the editor, **Verify**
-  assembles it without loading it, **Load** loads it into the virtual pages
-  and **Save as** stores the editor as a user program.
+- **Catalog** (disk), a complete CRUD editor:
+  - **New** empties the editor and the name.
+  - **Open** copies the chosen program to the editor and puts its name in
+    *Save as*.
+  - **Save** stores the editor under that name, also over a workbook
+    example.
+  - **Delete** removes the chosen program.
+  - **Restore examples** brings back the 10 original examples.
+  - **Verify** assembles without loading, **Load** loads the chosen
+    program and **Assemble & Run** loads the editor and runs it.
+
+  Replacing and deleting ask first on the sheet itself, with **Confirm** and
+  **Cancel** ([section 11](#catalog-crud-editor)).
 - **Keyboard:** type into the *Type* cell and press Enter, or click the
   **on-screen keyboard** (below the LCD and the console: letters, digits,
   `,` `.` `-` and **Space**, with **Caps**, **Shift** and **Backspace**);
@@ -577,10 +589,12 @@ hit counts**; to repeat a run exactly, use LOAD.
 - **Turning it on** is a cold start, like RESET: the program is still in the
   swap, and STEP or RUN execute it from PC 0.
 - **While it is off, these do nothing**: LOAD, STEP, STEP INSTR, RUN, RESET,
-  the catalog **Load** buttons, the keyboard, editing the matrix and their
-  console commands. They say that the simulator has to be turned on.
-- **While it is off, these still work**: Power, the views, the editor, Open,
-  Verify, Save as, the formats and the query commands.
+  the catalog **Load** buttons, **Assemble & Run**, the keyboard, editing
+  the matrix and their console commands. They say that the simulator has to
+  be turned on.
+- **While it is off, these still work**: Power, the views, the editor, New,
+  Open, Verify, Save, Delete, Restore examples, the formats and the query
+  commands.
 - The catalog and the swap are on the disk, so turning the simulator off
   does not change them.
 
@@ -1086,8 +1100,9 @@ accesses).
 
 ## 11. Catalog programs and traces
 
-The disk **catalog** stores the workbook's programs and the user's own
-(`Save as`). The built-in ones:
+The disk **catalog** stores the workbook's programs and the user's own, and
+it is edited from the sheet ([CRUD editor](#catalog-crud-editor)). The
+built-in ones:
 
 | Program | What it shows |
 |---|---|
@@ -1129,8 +1144,38 @@ Their code is still in release v2.1.0 and in the history. These were kept:
 - **example 3**: it is the only assembly example with `CMP` and `JC`;
 - the three rubric programs and demonstrations 4 to 7.
 
-Programs the user saves with *Save as* belong to their workbook and are not
-touched.
+Programs the user saves belong to their workbook: *Restore examples* leaves
+them alone.
+
+### Catalog CRUD editor
+
+The disk panel creates, opens, edits, saves, deletes and runs programs
+without leaving the sheet. Each change saves the workbook, so it is still
+there after closing and reopening it.
+
+| Button | What it does |
+|---|---|
+| **New** | Empties the editor and the *Save as* name. With unsaved changes, the first click only warns and the second one, or **Confirm**, discards them |
+| **Open** | Copies the chosen program to the editor and puts its name in *Save as* |
+| **Save** | Stores the editor under the *Save as* name. If it already exists (a workbook example or one of your programs), it asks before replacing it |
+| **Delete** | Asks and, with **Confirm**, removes the chosen program. A workbook example can be deleted too |
+| **Restore examples** | Asks and, with **Confirm**, brings back the 10 factory examples, with their text and their order. Your programs stay |
+| **Assemble & Run** | Assembles the editor, loads it and starts RUN in one click. With an error it loads nothing and marks the line in red |
+| **Confirm** / **Cancel** | They appear in the last row of the panel, with the question, only when there is something to confirm. **Cancel** leaves everything as it was |
+
+- **No dialogs.** The question lives on the sheet: a `MsgBox` would block
+  the automated tests.
+- **Cancelling by accident.** Any other catalog button, choosing another
+  program or typing in the editor cancels the pending question.
+- **Edited examples.** An example saved with other text says `edited` in the
+  *Origin* column, in amber, and the catalog title counts them. **Restore
+  examples** uses a factory copy hidden in the `_Ejemplos` sheet: the
+  workbook gets it when it is generated and nothing changes it.
+- **Assembling without running.** STEP and STEP INSTR still work after a
+  plain **Load** or **LOAD**.
+- **Tests:** section 51 of `build/Verificar.ps1` goes through the whole
+  cycle, closes and reopens the workbook, and compares the restored examples
+  with those of a new workbook, text and bytes.
 
 ### Repeated-addition multiplication (example 1)
 
