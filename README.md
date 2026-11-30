@@ -1087,7 +1087,7 @@ El **catálogo** del disco guarda los programas del libro y los del usuario
 | 1. Multiplicación por sumas sucesivas | Bucle con `CMP` + `JZ` (traza abajo) |
 | 2. c = a + b | El ejemplo de la diapositiva *Conexión con C++ y ASM* |
 | 3. Mayor de dos números | `CMP` + `JC` |
-| Programa 1 · A x B con CX y DX (desborde) | Los cuatro registros, un bucle y el desborde (`CF`) |
+| Programa 1 · A x B con CX y DX (desborde) | Los cuatro registros, un bucle decreciente (`DEC CX` + `JNZ`) y el desborde (`CF`) |
 | Programa 2 · Eco del teclado en el LCD | Sondeo con `IN`, eco con `OUT` y la cola de 8 bytes |
 | Programa 3 · Fallos de página y caché (FIFO/LRU) | Más páginas que marcos: reemplazo, write-back y cachés |
 | Programa 4 · Presión del swap (16 páginas) | Las 16 páginas del swap con 7 marcos: write-back y swap lleno |
@@ -1200,21 +1200,28 @@ Total: 36 instrucciones, 470 ciclos de reloj.
 
 ### Programa 1 · A x B con CX y DX (desborde)
 
-`PROD = A × B` por sumas sucesivas: `AX = A`, `BX = B`, `CX` = vueltas
-hechas y `DX` = producto. Si una suma pasa de 255, salta con `JC`: `PROD`
-queda con la suma módulo 256, `DESB = 1` y `CF = 1`.
+`PROD = A × B` por sumas sucesivas, con un **bucle decreciente**: `AX = A`,
+`BX = B`, `CX` = vueltas que faltan y `DX` = producto. `CX` empieza en `B` y
+baja con `DEC CX`; `JNZ` repite el bucle mientras no llegue a 0. Es el
+programa aritmético «con bucles decrecientes usando CX y saltos JNZ» que pide
+el enunciado del Final. Si una suma pasa de 255, salta con `JC`: `PROD` queda
+con la suma módulo 256, `DESB = 1` y `CF = 1`.
+
+Con `B = 0`, `CMP CX, 0` y `JZ` saltan el bucle. Sin esa guarda, `DEC CX`
+pasaría de `00h` a `FFh` y el bucle daría 256 vueltas.
 
 ```asm
         LOAD AX, [A]       ; AX = A
-        LOAD BX, [B]       ; BX = B (vueltas)
-        MOV CX, 0          ; CX = vueltas hechas
+        LOAD BX, [B]       ; BX = B
+        MOV CX, BX         ; CX = vueltas que faltan
         MOV DX, 0          ; DX = producto
-bucle:  CMP CX, BX         ; ZF = 1 si CX = B
+        CMP CX, 0          ; B = 0: no hay vueltas
         JZ fin
-        ADD DX, AX         ; CF = 1 si pasa de 255
+bucle:  ADD DX, AX         ; CF = 1 si pasa de 255
         JC desborde
-        INC CX             ; INC no toca CF
-        JMP bucle
+        DEC CX             ; ZF = 1 al llegar a 0; no toca CF
+        JNZ bucle          ; quedan vueltas
+        JMP fin
 desborde: MOV AX, 1        ; MOV no toca los flags
         STORE [DESB], AX
 fin:    STORE [PROD], DX
@@ -1229,8 +1236,9 @@ DESB:   DB 0
 
 | Entrada | Resultado al llegar a `HLT` |
 |---|---|
-| `A = 12`, `B = 10` | `AX = 12`, `BX = 10`, `CX = 10`, `DX = 120`; `PROD = 120`, `DESB = 0`, `CF = 0` |
-| `A = 30`, `B = 10` (se escribe 30 en `080h` tras LOAD) | la novena suma da 270: `AX = 1`, `CX = 8`, `DX = 14`; `PROD = 14`, `DESB = 1`, `CF = 1` |
+| `A = 12`, `B = 10` | `AX = 12`, `BX = 10`, `CX = 0`, `DX = 120`; `PROD = 120`, `DESB = 0`, `CF = 0` |
+| `A = 30`, `B = 10` (se escribe 30 en `080h` tras LOAD) | la novena suma da 270: `AX = 1`, `CX = 2` (quedaban 2 vueltas), `DX = 14`; `PROD = 14`, `DESB = 1`, `CF = 1` |
+| `A = 12`, `B = 0` (se escribe 0 en `081h` tras LOAD) | sin vueltas: `CX = 0`, `DX = 0`; `PROD = 0`, `DESB = 0`, `CF = 0` |
 
 ### Programa 2 · Eco del teclado en el LCD
 

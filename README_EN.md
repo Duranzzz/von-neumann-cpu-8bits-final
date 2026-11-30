@@ -1094,7 +1094,7 @@ The disk **catalog** stores the workbook's programs and the user's own
 | 1. Multiplicación por sumas sucesivas | Loop with `CMP` + `JZ` (trace below) |
 | 2. c = a + b | The example from the *Conexión con C++ y ASM* slide |
 | 3. Mayor de dos números | `CMP` + `JC` |
-| Programa 1 · A x B con CX y DX (desborde) | The four registers, a loop and overflow (`CF`) |
+| Programa 1 · A x B con CX y DX (desborde) | The four registers, a countdown loop (`DEC CX` + `JNZ`) and overflow (`CF`) |
 | Programa 2 · Eco del teclado en el LCD | Polling with `IN`, echo with `OUT` and the 8-byte queue |
 | Programa 3 · Fallos de página y caché (FIFO/LRU) | More pages than frames: replacement, write-back and caches |
 | Programa 4 · Presión del swap (16 páginas) | All 16 swap pages with 7 frames: write-back and a full swap |
@@ -1206,21 +1206,28 @@ Total: 36 instructions, 470 clock cycles.
 
 ### Program 1 · A x B with CX and DX (overflow)
 
-`PROD = A × B` by repeated addition: `AX = A`, `BX = B`, `CX` = turns done
-and `DX` = product. If an addition goes past 255 it jumps out with `JC`:
-`PROD` keeps the sum modulo 256, `DESB = 1` and `CF = 1`.
+`PROD = A × B` by repeated addition, with a **countdown loop**: `AX = A`,
+`BX = B`, `CX` = turns left and `DX` = product. `CX` starts at `B` and goes
+down with `DEC CX`; `JNZ` repeats the loop until it reaches 0. It is the
+arithmetic program «with decreasing loops using CX and JNZ jumps» required by
+the Final exam. If an addition goes past 255 it jumps out with `JC`: `PROD`
+keeps the sum modulo 256, `DESB = 1` and `CF = 1`.
+
+With `B = 0`, `CMP CX, 0` and `JZ` skip the loop. Without that guard,
+`DEC CX` would go from `00h` to `FFh` and the loop would run 256 times.
 
 ```asm
         LOAD AX, [A]       ; AX = A
-        LOAD BX, [B]       ; BX = B (turns)
-        MOV CX, 0          ; CX = turns done
+        LOAD BX, [B]       ; BX = B
+        MOV CX, BX         ; CX = turns left
         MOV DX, 0          ; DX = product
-bucle:  CMP CX, BX         ; ZF = 1 if CX = B
+        CMP CX, 0          ; B = 0: no turns
         JZ fin
-        ADD DX, AX         ; CF = 1 if it goes past 255
+bucle:  ADD DX, AX         ; CF = 1 if it goes past 255
         JC desborde
-        INC CX             ; INC leaves CF unchanged
-        JMP bucle
+        DEC CX             ; ZF = 1 at 0; CF unchanged
+        JNZ bucle          ; turns left
+        JMP fin
 desborde: MOV AX, 1        ; MOV changes no flag
         STORE [DESB], AX
 fin:    STORE [PROD], DX
@@ -1235,8 +1242,9 @@ DESB:   DB 0
 
 | Input | Result at `HLT` |
 |---|---|
-| `A = 12`, `B = 10` | `AX = 12`, `BX = 10`, `CX = 10`, `DX = 120`; `PROD = 120`, `DESB = 0`, `CF = 0` |
-| `A = 30`, `B = 10` (30 written to `080h` after LOAD) | the ninth addition gives 270: `AX = 1`, `CX = 8`, `DX = 14`; `PROD = 14`, `DESB = 1`, `CF = 1` |
+| `A = 12`, `B = 10` | `AX = 12`, `BX = 10`, `CX = 0`, `DX = 120`; `PROD = 120`, `DESB = 0`, `CF = 0` |
+| `A = 30`, `B = 10` (30 written to `080h` after LOAD) | the ninth addition gives 270: `AX = 1`, `CX = 2` (2 turns were left), `DX = 14`; `PROD = 14`, `DESB = 1`, `CF = 1` |
+| `A = 12`, `B = 0` (0 written to `081h` after LOAD) | no turns: `CX = 0`, `DX = 0`; `PROD = 0`, `DESB = 0`, `CF = 0` |
 
 ### Program 2 · Keyboard echo on the LCD
 

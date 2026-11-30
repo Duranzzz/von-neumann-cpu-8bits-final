@@ -337,8 +337,8 @@ típicos:
   Save as, los formatos de la matriz y las órdenes de consulta.
 - **Duración orientativa de RUN** sin animación y a velocidad 10, medida en
   el equipo de pruebas: unos 0,2 s por micro-operación. El ejemplo 1
-  (470 ciclos) tarda menos de 2 minutos; el programa 1 (799 ciclos), unos
-  3.
+  (470 ciclos) tarda menos de 2 minutos; el programa 1 (582 ciclos), unos
+  2.
 
 ---
 
@@ -372,7 +372,7 @@ error.
 | 1. Multiplicación por sumas sucesivas | Bucle con `CMP` + `JZ` | `PROD` (`082h`) = 15 (5 × 3) |
 | 2. c = a + b | El ejemplo de la diapositiva *Conexión con C++ y ASM* | `c` (`082h`) = 8 (5 + 3) |
 | 3. Mayor de dos números | `CMP` + `JC` | `MAYOR` (`082h`) = 42 (entre 23 y 42) |
-| **Programa 1** · A x B con CX y DX (desborde) | Cuatro registros, bucle y desborde (`CF`) | Con `A = 12`, `B = 10`: `DX = 120`, `PROD = 120`, `DESB = 0`, `CF = 0` |
+| **Programa 1** · A x B con CX y DX (desborde) | Cuatro registros, bucle decreciente (`DEC CX` + `JNZ`) y desborde (`CF`) | Con `A = 12`, `B = 10`: `DX = 120`, `PROD = 120`, `DESB = 0`, `CF = 0` |
 | **Programa 2** · Eco del teclado en el LCD | Sondeo con `IN`, eco con `OUT` | Las 8 teclas aparecen en el LCD |
 | **Programa 3** · Fallos de página y caché (FIFO/LRU) | 8 páginas con 7 marcos: reemplazo, write-back y cachés | Ver la tabla de abajo |
 | **Programa 4** · Presión del swap (16 páginas) | Las 16 páginas del swap con 7 marcos: write-back y swap lleno | Ver abajo |
@@ -382,7 +382,8 @@ error.
 
 **Programa 1, segunda entrada (desborde):** pulsa **Open**, cambia en el
 editor `A: DB 12` por `A: DB 30` y pulsa **LOAD**. La novena suma pasa de
-255: `AX = 1`, `CX = 8`, `DX = 14`; `PROD = 14`, `DESB = 1`, `CF = 1`.
+255: `AX = 1`, `CX = 2` (quedaban 2 vueltas), `DX = 14`; `PROD = 14`,
+`DESB = 1`, `CF = 1`.
 
 **Programa 2:** carga el programa, escribe `ABCDEFGH` en la celda *Type* del
 teclado (Enter) o pulsa esas teclas en el teclado en pantalla, y pulsa RUN:
