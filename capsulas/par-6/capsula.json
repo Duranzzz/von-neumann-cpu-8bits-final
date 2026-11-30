@@ -1,0 +1,25 @@
+{
+  "par": 6,
+  "tema": {
+    "es": "La ISA y el editor CRUD",
+    "en": "The ISA and the CRUD editor"
+  },
+  "teoria": {
+    "tarjeta": "EF-45",
+    "estado": "reserva",
+    "expositor": "Leonardo Durán",
+    "titulo": { "es": null, "en": null },
+    "duracion_s": null,
+    "video": null,
+    "subtitulos": { "es": "teoria.es.vtt", "en": "teoria.en.vtt" }
+  },
+  "practica": {
+    "tarjeta": "EF-45",
+    "estado": "reserva",
+    "expositor": "Leonardo Durán",
+    "titulo": { "es": null, "en": null },
+    "duracion_s": null,
+    "video": null,
+    "subtitulos": { "es": "practica.es.vtt", "en": "practica.en.vtt" }
+  }
+}

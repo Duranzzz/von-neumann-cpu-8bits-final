@@ -1,0 +1,25 @@
+{
+  "par": 2,
+  "tema": {
+    "es": "Buses, buffers tri-estado y palabra de control",
+    "en": "Buses, tri-state buffers and the control word"
+  },
+  "teoria": {
+    "tarjeta": "EF-41",
+    "estado": "reserva",
+    "expositor": "Leonardo Durán",
+    "titulo": { "es": null, "en": null },
+    "duracion_s": null,
+    "video": null,
+    "subtitulos": { "es": "teoria.es.vtt", "en": "teoria.en.vtt" }
+  },
+  "practica": {
+    "tarjeta": "EF-41",
+    "estado": "reserva",
+    "expositor": "Leonardo Durán",
+    "titulo": { "es": null, "en": null },
+    "duracion_s": null,
+    "video": null,
+    "subtitulos": { "es": "practica.es.vtt", "en": "practica.en.vtt" }
+  }
+}

@@ -1,0 +1,25 @@
+{
+  "par": 3,
+  "tema": {
+    "es": "Cachés L1I, L1D y L2",
+    "en": "The L1I, L1D and L2 caches"
+  },
+  "teoria": {
+    "tarjeta": "EF-42",
+    "estado": "reserva",
+    "expositor": "Belén Mejía",
+    "titulo": { "es": null, "en": null },
+    "duracion_s": null,
+    "video": null,
+    "subtitulos": { "es": "teoria.es.vtt", "en": "teoria.en.vtt" }
+  },
+  "practica": {
+    "tarjeta": "EF-42",
+    "estado": "reserva",
+    "expositor": "Belén Mejía",
+    "titulo": { "es": null, "en": null },
+    "duracion_s": null,
+    "video": null,
+    "subtitulos": { "es": "practica.es.vtt", "en": "practica.en.vtt" }
+  }
+}

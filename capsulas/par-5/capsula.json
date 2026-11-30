@@ -1,0 +1,25 @@
+{
+  "par": 5,
+  "tema": {
+    "es": "Teclado y LCD mapeados en memoria",
+    "en": "The memory-mapped keyboard and LCD"
+  },
+  "teoria": {
+    "tarjeta": "EF-44",
+    "estado": "reserva",
+    "expositor": "Belén Mejía",
+    "titulo": { "es": null, "en": null },
+    "duracion_s": null,
+    "video": null,
+    "subtitulos": { "es": "teoria.es.vtt", "en": "teoria.en.vtt" }
+  },
+  "practica": {
+    "tarjeta": "EF-44",
+    "estado": "reserva",
+    "expositor": "Belén Mejía",
+    "titulo": { "es": null, "en": null },
+    "duracion_s": null,
+    "video": null,
+    "subtitulos": { "es": "practica.es.vtt", "en": "practica.en.vtt" }
+  }
+}
