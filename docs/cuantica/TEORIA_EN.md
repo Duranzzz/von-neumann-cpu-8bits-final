@@ -33,10 +33,10 @@ $$
 
 with the **computational basis**
 
-$$
+```math
 \lvert 0\rangle = \begin{pmatrix} 1 \\ 0 \end{pmatrix}, \qquad
 \lvert 1\rangle = \begin{pmatrix} 0 \\ 1 \end{pmatrix}.
-$$
+```
 
 The amplitudes $\alpha$ and $\beta$ cannot be observed directly. A
 measurement gives 0 with probability $\lvert\alpha\rvert^2$ and 1 with
@@ -117,18 +117,18 @@ information is lost. This is a difference from the simulator's ALU, where
 
 Their matrices, in the computational basis:
 
-$$
+```math
 X = \begin{pmatrix} 0 & 1 \\ 1 & 0 \end{pmatrix},\quad
 Y = \begin{pmatrix} 0 & -i \\ i & 0 \end{pmatrix},\quad
 Z = \begin{pmatrix} 1 & 0 \\ 0 & -1 \end{pmatrix},\quad
 H = \frac{1}{\sqrt{2}}\begin{pmatrix} 1 & 1 \\ 1 & -1 \end{pmatrix},
-$$
+```
 
-$$
+```math
 S = \begin{pmatrix} 1 & 0 \\ 0 & i \end{pmatrix},\qquad
 T = \begin{pmatrix} 1 & 0 \\ 0 & e^{i\pi/4} \end{pmatrix},\qquad
 \mathrm{CNOT} = \begin{pmatrix} 1&0&0&0 \\ 0&1&0&0 \\ 0&0&0&1 \\ 0&0&1&0 \end{pmatrix}.
-$$
+```
 
 The CNOT is written with the first qubit as control, in the basis
 $\lvert 00\rangle, \lvert 01\rangle, \lvert 10\rangle, \lvert 11\rangle$: it
@@ -138,10 +138,10 @@ $\lvert 10\rangle$ with $\lvert 11\rangle$.
 **Checking that H is unitary.** H is real and symmetric, so $H^\dagger = H$,
 and
 
-$$
+```math
 H^\dagger H = H^2 = \frac{1}{2}\begin{pmatrix} 1+1 & 1-1 \\ 1-1 & 1+1 \end{pmatrix}
 = \begin{pmatrix} 1 & 0 \\ 0 & 1 \end{pmatrix} = I .
-$$
+```
 
 Applying H twice returns the initial state. The same holds for X, Y, Z and
 CNOT: each one is its own inverse.
@@ -220,14 +220,14 @@ $$
 **The same computation with matrices,** in the basis
 $(\lvert 00\rangle, \lvert 01\rangle, \lvert 10\rangle, \lvert 11\rangle)$:
 
-$$
+```math
 H \otimes I = \frac{1}{\sqrt{2}}
 \begin{pmatrix} 1&0&1&0 \\ 0&1&0&1 \\ 1&0&-1&0 \\ 0&1&0&-1 \end{pmatrix},
 \qquad
 (H \otimes I)\begin{pmatrix} 1\\ 0\\ 0\\ 0 \end{pmatrix} = \frac{1}{\sqrt{2}}\begin{pmatrix} 1\\ 0\\ 1\\ 0 \end{pmatrix},
 \qquad
 \mathrm{CNOT}\,\frac{1}{\sqrt{2}}\begin{pmatrix} 1\\ 0\\ 1\\ 0 \end{pmatrix} = \frac{1}{\sqrt{2}}\begin{pmatrix} 1\\ 0\\ 0\\ 1 \end{pmatrix}.
-$$
+```
 
 **Probabilities,** by the Born rule:
 

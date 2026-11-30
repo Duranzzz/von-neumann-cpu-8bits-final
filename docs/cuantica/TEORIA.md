@@ -33,10 +33,10 @@ $$
 
 con la **base computacional**
 
-$$
+```math
 \lvert 0\rangle = \begin{pmatrix} 1 \\ 0 \end{pmatrix}, \qquad
 \lvert 1\rangle = \begin{pmatrix} 0 \\ 1 \end{pmatrix}.
-$$
+```
 
 Las amplitudes $\alpha$ y $\beta$ no se observan directamente. Al medir se
 obtiene 0 con probabilidad $\lvert\alpha\rvert^2$ y 1 con probabilidad
@@ -120,18 +120,18 @@ pierde información. Es una diferencia con la ALU del simulador, donde
 
 Sus matrices, en la base computacional:
 
-$$
+```math
 X = \begin{pmatrix} 0 & 1 \\ 1 & 0 \end{pmatrix},\quad
 Y = \begin{pmatrix} 0 & -i \\ i & 0 \end{pmatrix},\quad
 Z = \begin{pmatrix} 1 & 0 \\ 0 & -1 \end{pmatrix},\quad
 H = \frac{1}{\sqrt{2}}\begin{pmatrix} 1 & 1 \\ 1 & -1 \end{pmatrix},
-$$
+```
 
-$$
+```math
 S = \begin{pmatrix} 1 & 0 \\ 0 & i \end{pmatrix},\qquad
 T = \begin{pmatrix} 1 & 0 \\ 0 & e^{i\pi/4} \end{pmatrix},\qquad
 \mathrm{CNOT} = \begin{pmatrix} 1&0&0&0 \\ 0&1&0&0 \\ 0&0&0&1 \\ 0&0&1&0 \end{pmatrix}.
-$$
+```
 
 La CNOT está escrita con el primer qubit como control, en la base
 $\lvert 00\rangle, \lvert 01\rangle, \lvert 10\rangle, \lvert 11\rangle$:
@@ -141,10 +141,10 @@ $\lvert 10\rangle$ con $\lvert 11\rangle$.
 **Comprobación de que H es unitaria.** H es real y simétrica, así que
 $H^\dagger = H$, y
 
-$$
+```math
 H^\dagger H = H^2 = \frac{1}{2}\begin{pmatrix} 1+1 & 1-1 \\ 1-1 & 1+1 \end{pmatrix}
 = \begin{pmatrix} 1 & 0 \\ 0 & 1 \end{pmatrix} = I .
-$$
+```
 
 Aplicar H dos veces devuelve el estado inicial. Lo mismo vale para X, Y, Z y
 CNOT: todas son su propia inversa.
@@ -224,14 +224,14 @@ $$
 **La misma cuenta con matrices,** en la base
 $(\lvert 00\rangle, \lvert 01\rangle, \lvert 10\rangle, \lvert 11\rangle)$:
 
-$$
+```math
 H \otimes I = \frac{1}{\sqrt{2}}
 \begin{pmatrix} 1&0&1&0 \\ 0&1&0&1 \\ 1&0&-1&0 \\ 0&1&0&-1 \end{pmatrix},
 \qquad
 (H \otimes I)\begin{pmatrix} 1\\ 0\\ 0\\ 0 \end{pmatrix} = \frac{1}{\sqrt{2}}\begin{pmatrix} 1\\ 0\\ 1\\ 0 \end{pmatrix},
 \qquad
 \mathrm{CNOT}\,\frac{1}{\sqrt{2}}\begin{pmatrix} 1\\ 0\\ 1\\ 0 \end{pmatrix} = \frac{1}{\sqrt{2}}\begin{pmatrix} 1\\ 0\\ 0\\ 1 \end{pmatrix}.
-$$
+```
 
 **Probabilidades,** por la regla de Born:
 
