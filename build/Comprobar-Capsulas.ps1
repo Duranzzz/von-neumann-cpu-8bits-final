@@ -19,8 +19,8 @@
 #         con texto, en orden y dentro de la duración (0,5 s de margen);
 #       - las dos pistas tienen los mismos cues, con el inicio y el final
 #         de cada uno a 0,5 s como mucho de su pareja;
-#       - los subtítulos cubren al menos el 85 % del video: del inicio del
-#         primer cue al final del último.
+#       - el tiempo en pantalla de los cues cubre al menos el 85 % del
+#         video. Los huecos entre cues no cuentan.
 #  -Raiz        comprueba otra copia del repositorio.
 #  -Autoprueba  crea en una carpeta temporal una ficha de muestra completa,
 #               que debe pasar, y casos rotos que deben fallar: más de 300
@@ -141,7 +141,12 @@ function ErroresEntrada([string]$carpeta, [string]$nombre, $e) {
             $c = $pistas[$idioma].cues
             $ultimo = $c[$c.Count - 1].fin
             if ($ultimo -gt $duracion + $MARGEN_S) { $err.Add(("{0}.{1}.vtt: el último cue acaba a los {2:N3} s, después del video ({3} s)" -f $nombre, $idioma, $ultimo, $duracion)) }
-            $cubre = ($ultimo - $c[0].ini) / $duracion
+            $segundosConSubtitulos = 0.0
+            foreach ($cue in $c) {
+                $fin = [Math]::Min($duracion, $cue.fin)
+                $segundosConSubtitulos += [Math]::Max(0.0, $fin - $cue.ini)
+            }
+            $cubre = $segundosConSubtitulos / $duracion
             if ($cubre -lt $COBERTURA) { $err.Add(("{0}.{1}.vtt: los subtítulos cubren el {2:P0} del video (mínimo {3:P0})" -f $nombre, $idioma, $cubre, $COBERTURA)) }
         }
     }
@@ -200,7 +205,7 @@ function Muestra([string]$dir, [scriptblock]$romper) {
             subtitulos = [ordered]@{ es = 'practica.es.vtt'; en = 'practica.en.vtt' }
         }
     }
-    # 12 cues de 18 s cada 19 s, de 2 s a 229 s: cubren el 94 % de 240 s
+    # 12 cues de 18 s cada 19 s: suman 216 s y cubren el 90 % de 240 s
     $cuesEs = @(); $cuesEn = @()
     for ($k = 0; $k -lt 12; $k++) {
         $cuesEs += , @((2 + 19 * $k), (20 + 19 * $k), "Frase $($k + 1) en español.")
@@ -224,6 +229,11 @@ if ($Autoprueba) {
         @('falta el título EN', $true, 'falta el título en inglés', { param($f, $p) $f.teoria.titulo.en = '' }),
         @('falta el título ES', $true, 'falta el título en español', { param($f, $p) $f.teoria.titulo.es = $null }),
         @('cobertura menor del 85 %', $true, 'cubren el', { param($f, $p) $f.teoria.duracion_s = 290 }),
+        @('hueco largo entre cues', $true, 'cubren el', {
+            param($f, $p)
+            $p.es = Pista 'WEBVTT' @(@(1, 3, 'Inicio'), @(237, 239, 'Final'))
+            $p.en = Pista 'WEBVTT' @(@(1, 3, 'Start'), @(237, 239, 'End'))
+        }),
         @('distinto número de cues', $true, 'ES tiene 12 cues y EN 11', { param($f, $p) $p.en = $p.en -replace '(?s)12\r\n00:03:31\.200 --> 00:03:49\.200\r\nSentence 12 in English\.\r\n\r\n', '' }),
         @('sin cabecera WEBVTT', $true, 'no empieza por WEBVTT', { param($f, $p) $p.es = $p.es -replace '^WEBVTT', 'VTT' }),
         @('sin enlace https', $true, 'falta el enlace https', { param($f, $p) $f.teoria.video = 'http://example.org/x' }),

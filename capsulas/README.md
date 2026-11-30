@@ -164,9 +164,8 @@ Empieza con FETCH: el PC pone la dirección en el bus.
   anterior y termina antes del final del video.
 - **Número de cue:** el de la línea de arriba de los tiempos es opcional,
   pero ayuda a emparejar las dos pistas.
-- **Cobertura:** del primer cue al último, los subtítulos cubren al menos el
-  85 % del video. Un silencio largo al principio o al final, o una pista a
-  medias, no pasan.
+- **Cobertura:** suma la duración de los cues que aparecen en pantalla.
+  Deben cubrir al menos el 85 % del video. Los huecos entre cues no cuentan.
 
 ## 6. El comprobador
 
@@ -186,17 +185,17 @@ entrada, la tarjeta, el expositor, el estado y las rutas de las pistas.
 - que la duración sea de 1 a 300 s;
 - que las dos pistas existan y sean WebVTT válido;
 - que tengan los mismos cues, a 0,5 s como mucho;
-- que cubran el 85 % del video.
+- que cubran al menos el 85 % del video por tiempo en pantalla.
 
 Sale con código 1 si algo falla.
 
 **Autoprueba.** `-Autoprueba` crea en una carpeta temporal una ficha de
-muestra completa, que debe pasar, y diez casos rotos, que deben fallar:
+muestra completa, que debe pasar, y once casos rotos, que deben fallar:
 - un video de más de 300 s;
 - sin la pista EN;
 - un cue desincronizado;
 - sin el título EN o sin el título ES;
-- cobertura menor del 85 %;
+- cobertura menor del 85 %, incluido un hueco largo entre el primer y el último cue;
 - distinto número de cues;
 - una pista sin la cabecera WEBVTT;
 - un enlace sin https;
