@@ -244,6 +244,7 @@ flowchart TB
         MDR <--> BUSI
         PC -- "address path" --> MAR
         IR -- "address path" --> MAR
+        REG -- "BX with [BX]: address path" --> MAR
     end
     subgraph BUSX["External bus"]
         VA["Virtual address · 9 bits"]
@@ -333,7 +334,7 @@ in grey when it is disconnected (high impedance).
 | Bus | Drivers | Receivers |
 |---|---|---|
 | Internal data | PC, IR, AX, BX, CX, DX, ALU and MDR | PC, IR, AX, BX, CX, DX, MDR, TMP1 and TMP2 |
-| Address path | PC or IR | MAR |
+| Address path | PC, IR or, with `[BX]`, BX | MAR |
 | Virtual address | MAR | MMU |
 | Address | MMU (in `IN`/`OUT`, the MAR with the port) | cache and RAM |
 | Data | on reads, whoever serves the access: `L1I`, `L1D`, `L2`, the RAM or the keyboard; on writes, the MDR | on reads, the MDR; on writes, the RAM, the cache if it holds the line, or the LCD |
@@ -778,6 +779,7 @@ the opcode is the operation** and the **low nibble, the mode**:
 | `6` | `INC`, `DEC`, `NOT` | `0`–`3` `INC` · `4`–`7` `DEC` · `8`–`B` `NOT` (AX, BX, CX, DX) | 1 |
 | `A` | jumps | `0` `JMP` · `1` `JZ` · `2` `JNZ` · `3` `JC` · `4` `JNC` · `5` `JS` · `6` `JNS` | 2 |
 | `B` | I/O | `0`–`3` `IN reg, [KBD]` · `4`–`7` `OUT [LCD], reg` | 1 |
+| `C` | `LOAD` / `STORE` with `[BX]` | bit 3: 0 = `LOAD`, 1 = `STORE` · bit 2: A8 = 0 · bits 1–0: register | 1 |
 
 Register codes: `AX` = 00, `BX` = 01, `CX` = 10, `DX` = 11.
 
@@ -796,6 +798,34 @@ low 8 bits of the address and the A8 bit travels in the opcode. With A8 = 0
 (`24h`–`27h`, `2Ch`–`2Fh`) `100h`–`1FFh`; in EXECUTE,
 `E1 MAR ← (A8, IR.op)`. Jumps keep 8-bit targets.
 
+**Register-indirect addressing through BX.** BX is the base register the
+assignment asks for (§2.1): `LOAD reg, [BX]` reads the cell whose address is
+the value of BX, and `STORE [BX], reg` writes to it.
+- **Opcodes:** they take 1 byte, because the address does not travel in
+  the instruction. They use the high nibble `C` with the same bits as group
+  2. Bit 3: 0 = `LOAD` (`C0h`–`C3h`) and 1 = `STORE` (`C8h`–`CBh`). Bits
+  1–0: the register.
+- **The A8 bit.** In direct mode A8 comes from the opcode because the
+  operand only carries 8 bits. Here the opcode sets it to 0 (bit 2 = 0), so
+  the effective address is the 8-bit value of BX: `[BX]` reaches
+  `000h`–`0FFh`, pages 0–7, where the programs' code and data live.
+  `C4h`–`C7h` and `CCh`–`CFh`, the A8 = 1 ones, stay free. For
+  `100h`–`1FFh`, direct `LOAD` and `STORE` are still used.
+- **Only BX can be the base:** `[AX]`, `[CX]` and `[DX]` are assembler
+  errors.
+
+| Micro-operation | `LOAD reg, [BX]` | `STORE [BX], reg` |
+|---|---|---|
+| `E1` | `MAR ← BX`: `En_BX` + `Ld_MAR` along the address path (`BXA` indicator) | same |
+| `E2` | `MDR ← M[MAR]`: `MEM_R` cycle | `MDR ← reg` |
+| `S1` | `reg ← MDR` | `M[MAR] ← MDR`: `MEM_W` cycle |
+
+On the map, the `BX → MAR` wire leaves the top edge of BX and enters the MAR
+next to the PC input; in `E1` it lights up in orange. From `E2` on the
+access is like any other: the MMU translates the address (with a page fault
+if its page is not in RAM) and L1D serves it like a direct access to that
+address.
+
 | Example | Bytes |
 |---|---|
 | `LOAD AX, [080h]` | `20 80` |
@@ -805,10 +835,13 @@ low 8 bits of the address and the A8 bit travels in the opcode. With A8 = 0
 | `ADD BX, 05h` | `31 05` |
 | `IN AX, [KBD]` | `B0` |
 | `OUT [LCD], AX` | `B4` |
+| `LOAD DX, [BX]` | `C3` |
+| `STORE [BX], AX` | `C8` |
 
-**Opcodes.** 157 are defined and 99 are invalid (`02h`–`0Fh`, `6Ch`–`6Fh`,
-`A7h`–`AFh` and `B8h`–`FFh`), which halt the CPU. `HLT` is `00h`: if a
-program runs out of its code into an empty area, the CPU halts.
+**Opcodes.** 165 are defined and 91 are invalid (`02h`–`0Fh`, `6Ch`–`6Fh`,
+`A7h`–`AFh`, `B8h`–`BFh`, `C4h`–`C7h` and `CCh`–`FFh`), which halt the CPU.
+`HLT` is `00h`: if a program runs out of its code into an empty area, the
+CPU halts.
 
 Full table, generated in English from the workbook's code (`ModISA`) by
 `build\Exportar-Doc.ps1` (*Operation* is the RTL operation, *Mode* the
@@ -974,6 +1007,14 @@ addressing mode):
 | `B5h` | `OUT [LCD], BX` | 1 | LCD ← BX | - | I/O (LCD port) |
 | `B6h` | `OUT [LCD], CX` | 1 | LCD ← CX | - | I/O (LCD port) |
 | `B7h` | `OUT [LCD], DX` | 1 | LCD ← DX | - | I/O (LCD port) |
+| `C0h` | `LOAD AX, [BX]` | 1 | AX ← M[BX] | - | register indirect (BX), A8 = 0 |
+| `C1h` | `LOAD BX, [BX]` | 1 | BX ← M[BX] | - | register indirect (BX), A8 = 0 |
+| `C2h` | `LOAD CX, [BX]` | 1 | CX ← M[BX] | - | register indirect (BX), A8 = 0 |
+| `C3h` | `LOAD DX, [BX]` | 1 | DX ← M[BX] | - | register indirect (BX), A8 = 0 |
+| `C8h` | `STORE [BX], AX` | 1 | M[BX] ← AX | - | register indirect (BX), A8 = 0 |
+| `C9h` | `STORE [BX], BX` | 1 | M[BX] ← BX | - | register indirect (BX), A8 = 0 |
+| `CAh` | `STORE [BX], CX` | 1 | M[BX] ← CX | - | register indirect (BX), A8 = 0 |
+| `CBh` | `STORE [BX], DX` | 1 | M[BX] ← DX | - | register indirect (BX), A8 = 0 |
 <!-- ISA:FIN -->
 
 ---
@@ -996,8 +1037,11 @@ second resolves operands and writes the bytes).
 - Jump targets and instructions: `000h`–`0FFh` (the PC is 8 bits wide).
 - Directives: `ORG n` (continue at address `n`, up to `1FFh`) and
   `DB a, b, …` (data bytes).
-- x86 aliases: `MOV reg, [addr]` = `LOAD`, `MOV [addr], reg` = `STORE`,
-  `JE` = `JZ`, `JNE` = `JNZ`.
+- Indirect through BX: `LOAD reg, [BX]` and `STORE [BX], reg`, 1 byte each;
+  the address is BX, in `000h`–`0FFh`. Only BX can be the base: `[AX]`,
+  `[CX]` and `[DX]` give an error.
+- x86 aliases: `MOV reg, [addr]` = `LOAD`, `MOV [addr], reg` = `STORE`
+  (also with `[BX]`), `JE` = `JZ`, `JNE` = `JNZ`.
 - I/O: `IN reg, [KBD]` and `OUT [LCD], reg`; `KBD` and `LCD` are reserved
   names.
 
@@ -1109,6 +1153,7 @@ built-in ones:
 | 1. Multiplicación por sumas sucesivas | Loop with `CMP` + `JZ` (trace below) |
 | 2. c = a + b | The example from the *Conexión con C++ y ASM* slide |
 | 3. Mayor de dos números | `CMP` + `JC` |
+| 4. Suma de un arreglo con [BX] | Register-indirect addressing: `LOAD DX, [BX]` in a loop and `STORE [BX], AX` (trace below) |
 | Programa 1 · A x B con CX y DX (desborde) | The four registers, a countdown loop (`DEC CX` + `JNZ`) and overflow (`CF`) |
 | Programa 2 · Eco del teclado en el LCD | Polling with `IN`, echo with `OUT` and the 8-byte queue |
 | Programa 3 · Fallos de página y caché (FIFO/LRU) | More pages than frames: replacement, write-back and caches |
@@ -1123,15 +1168,17 @@ built-in ones:
 - *Programa 2 · Eco del teclado en el LCD*;
 - *Programa 3 · Fallos de página y caché (FIFO/LRU)*.
 
-Programs 4 to 7 are extra demonstrations (#112–#115) and examples 1 to 3
-are classroom examples. The automated tests load each program by name and
+Programs 4 to 7 are extra demonstrations (#112–#115); examples 1 to 3 are
+classroom examples and example 4 shows indirect addressing through BX. The
+automated tests load each program by name and
 check its results and that the bus rules hold on every run.
 
 **What was kept and what was removed (#115).** The catalog review removed
 two examples that added nothing:
 
 - *4. Cuenta regresiva* (countdown): the `DEC` + `JNZ` loop is already in
-  programs 1 and 2;
+  programs 1 and 2 (number 4 now belongs to *4. Suma de un arreglo con
+  [BX]*, from EF-22);
 - *5. Fibonacci hasta desbordar 8 bits*: the overflow with `ADD` + `JC` is
   already in program 1.
 
@@ -1248,6 +1295,48 @@ running the program in the workbook (`build\Exportar-Doc.ps1`):
 
 Total: 36 instructions, 470 clock cycles.
 <!-- TRAZA:FIN -->
+
+### Array sum with [BX] (example 4)
+
+From the catalog: *4. Suma de un arreglo con [BX]* (array sum with `[BX]`).
+It adds the 5 bytes of `ARR`, walking through them with BX as a pointer: it
+is the example of indirect addressing.
+
+```asm
+        MOV AX, 0      ; suma = 0
+        MOV BX, ARR    ; BX apunta al primero (80h)
+        MOV CX, 5      ; 5 elementos
+bucle:  LOAD DX, [BX]  ; DX = M[BX] (indirecto)
+        ADD AX, DX     ; suma += elemento
+        INC BX         ; siguiente elemento
+        DEC CX
+        JNZ bucle
+        STORE [BX], AX ; BX = 85h = SUMA
+        HLT
+
+        ORG 80h
+ARR:    DB 3, 7, 12, 20, 9
+SUMA:   DB 0
+```
+
+**Result, computed by hand.** 3 + 7 + 12 + 20 + 9 = 51 (`33h`). When the
+loop ends, BX has gone past the last element (`84h`) to `85h`, which is
+`SUMA`, so `STORE [BX], AX` stores the result there.
+
+| At `HLT` | Value |
+|---|---|
+| `SUMA` (`085h`) | 51 |
+| AX · BX · CX · DX | 51 · `85h` (133) · 0 · 9 |
+| Flags | ZF = 1 (the last `DEC CX`), CF = SF = OF = 0 |
+| Instructions | 30: 3 `MOV`, 5 rounds of 5, `STORE` and `HLT` |
+| Micro-operations | 310 = 3 × 13 + 5 × (9 + 10 + 9 + 9 + 14) + 9 + 7 |
+| Page faults | 2: page 0 (code) and page 4 (`080h`–`09Fh`), brought in by the first `LOAD DX, [BX]` |
+
+Section 52 of `Verificar.ps1` runs this example against the table and
+checks every micro-operation of `LOAD AX, [BX]` and `STORE [BX], CX`: the
+`E1 MAR ← BX` along its path, with `En_BX` and `Ld_MAR` in the control word.
+It also checks that the data accesses and the page fault are the same as
+with a direct access, and the bus rules (0 violations and 0 collisions).
 
 ### Program 1 · A x B with CX and DX (overflow)
 

@@ -16,8 +16,11 @@ Option Explicit
 '  reservados)
 '  Numeros:  decimal 12 | hex 0Ch o 0x0C | binario 1010b | negativo -1
 '  Registros: AX, BX, CX y DX (nombres reservados: no valen como etiqueta)
+'  Indirecto por BX (EF-22): LOAD reg, [BX] y STORE [BX], reg, de 1 byte;
+'  la direccion es BX (000h-0FFh). [AX], [CX] y [DX] son un error: solo BX
+'  sirve de registro base
 '  Alias x86 aceptados:  MOV reg,[dir] = LOAD   MOV [dir],reg = STORE
-'                        JE = JZ   JNE = JNZ
+'                        (tambien con [BX])     JE = JZ   JNE = JNZ
 '
 '  Direcciones virtuales de 9 bits (000h-1FFh):
 '    datos (ORG, DB, [dir])   en todo el espacio; un [dir] >= 100h pone el
@@ -177,11 +180,17 @@ Private Function ResolverOpcode(ByVal i As Long, ByVal mn As String, ops() As St
     If n >= 1 Then t1 = TipoOperando(ops(0))
     If n >= 2 Then t2 = TipoOperando(ops(1))
 
+    ' indirecto: solo BX sirve de registro base (EF-22)
+    If t1 = "REGI" Or t2 = "REGI" Then
+        Falla i, T("Solo BX sirve para el direccionamiento indirecto: usa [BX] en lugar de ") & IIf(t1 = "REGI", ops(0), ops(1))
+        Exit Function
+    End If
+
     ' alias x86
     If mn = "JE" Then mn = "JZ"
     If mn = "JNE" Then mn = "JNZ"
-    If mn = "MOV" And t2 = "MEM" Then mn = "LOAD"
-    If mn = "MOV" And t1 = "MEM" Then mn = "STORE"
+    If mn = "MOV" And (t2 = "MEM" Or t2 = "BXI") Then mn = "LOAD"
+    If mn = "MOV" And (t1 = "MEM" Or t1 = "BXI") Then mn = "STORE"
     ' en los saltos el operando es una direccion de destino, no un dato
     If Left$(mn, 1) = "J" And t1 = "IMM" Then t1 = "DIR"
 
@@ -366,7 +375,12 @@ Private Function TipoOperando(ByVal s As String) As String
     ElseIf s = "[KBD]" Or s = "[LCD]" Then
         TipoOperando = Mid$(s, 2, 3)  ' puerto de E/S
     ElseIf Left$(s, 1) = "[" And Right$(s, 1) = "]" Then
-        TipoOperando = "MEM"
+        ' [BX]: indirecto por BX (EF-22); [AX], [CX] y [DX] no existen
+        Select Case Trim$(Mid$(s, 2, Len(s) - 2))
+            Case "BX": TipoOperando = "BXI"
+            Case "AX", "CX", "DX": TipoOperando = "REGI"
+            Case Else: TipoOperando = "MEM"
+        End Select
     ElseIf Len(s) = 0 Then
         TipoOperando = ""
     Else
@@ -394,6 +408,7 @@ Private Function NombreT(ByVal tipo As String) As String
         Case "IMM": NombreT = "inmediato"
         Case "MEM": NombreT = "[memoria]"
         Case "KBD", "LCD": NombreT = "[" & tipo & "]"
+        Case "BXI": NombreT = "[BX]"
         Case "DIR": NombreT = T("direcci~on")
         Case "": NombreT = "(nada)"
         Case Else: NombreT = tipo

@@ -380,7 +380,9 @@ Private Function TextoMnemonico(ByVal direccion As Long, ByVal v As Long, ByVal 
             If Not IsaExiste(v) Then TextoMnemonico = Hex2(v): Exit Function
             ins = IsaInfo(v)
             If ins.Op1 Like "[A-D]X" Then regs = ins.Op1
+            If ins.Op1 = "BXI" Then regs = "[BX]"                  ' STORE [BX], reg (EF-22)
             If ins.Op2 Like "[A-D]X" Then regs = regs & IIf(Len(regs) > 0, ",", "") & ins.Op2
+            If ins.Op2 = "BXI" Then regs = regs & ",[BX]"          ' LOAD reg, [BX]
             TextoMnemonico = ins.Mnem & IIf(Len(regs) > 0, vbLf & regs, "")
         Case "O"
             ins = IsaInfo(MemRead(direccion - 1))
