@@ -228,9 +228,9 @@ $$
 H \otimes I = \frac{1}{\sqrt{2}}
 \begin{pmatrix} 1&0&1&0 \\ 0&1&0&1 \\ 1&0&-1&0 \\ 0&1&0&-1 \end{pmatrix},
 \qquad
-(H \otimes I)\begin{pmatrix} 1\\0\\0\\0 \end{pmatrix} = \frac{1}{\sqrt{2}}\begin{pmatrix} 1\\0\\1\\0 \end{pmatrix},
+(H \otimes I)\begin{pmatrix} 1\\ 0\\ 0\\ 0 \end{pmatrix} = \frac{1}{\sqrt{2}}\begin{pmatrix} 1\\ 0\\ 1\\ 0 \end{pmatrix},
 \qquad
-\mathrm{CNOT}\,\frac{1}{\sqrt{2}}\begin{pmatrix} 1\\0\\1\\0 \end{pmatrix} = \frac{1}{\sqrt{2}}\begin{pmatrix} 1\\0\\0\\1 \end{pmatrix}.
+\mathrm{CNOT}\,\frac{1}{\sqrt{2}}\begin{pmatrix} 1\\ 0\\ 1\\ 0 \end{pmatrix} = \frac{1}{\sqrt{2}}\begin{pmatrix} 1\\ 0\\ 0\\ 1 \end{pmatrix}.
 $$
 
 **Probabilidades,** por la regla de Born:
