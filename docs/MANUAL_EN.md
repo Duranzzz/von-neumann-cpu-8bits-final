@@ -50,7 +50,7 @@ parentheses.
    the CPU is in its **initial state**: registers at zero, empty log and the
    selected program already loaded.
 5. When closing, it **does not ask to save**: what happened during the run
-   is not kept. To keep a program of your own, use the catalog's **Save as**
+   is not kept. To keep a program of your own, use the catalog's **Save**
    (section 6), which also saves the workbook, or **Ctrl+S**.
 
 ---
@@ -333,12 +333,13 @@ errors (the messages are in Spanish):
   STEP or RUN execute it from PC 0. To start with the editor's program, press
   LOAD.
 - **While it is off, these do nothing**: LOAD, STEP, STEP INSTR, RUN, RESET,
-  the catalog **Load** buttons, the keyboard and editing the matrix, nor
-  their console commands (`CARGAR`, `PASO`, `INSTR`, `EJECUTAR`, `RESET`,
-  `TECLA`). They say so in the status bar, the keyboard notice or the
-  console.
-- **While it is off, these still work**: Power, the views, the editor, Open,
-  Verify, Save as, the matrix formats and the query commands.
+  the catalog **Load** buttons, **Assemble & Run**, the keyboard and editing
+  the matrix, nor their console commands (`CARGAR`, `PASO`, `INSTR`,
+  `EJECUTAR`, `RESET`, `TECLA`). They say so in the status bar, the keyboard
+  notice or the console.
+- **While it is off, these still work**: Power, the views, the editor, New,
+  Open, Verify, Save, Delete, Restore examples, the matrix formats and the
+  query commands.
 - **Indicative RUN duration** without animation at speed 10, measured on the
   test computer: about 0.2 s per micro-operation. Example 1 (470 cycles)
   takes under 2 minutes; program 1 (582 cycles), about 2.
@@ -352,20 +353,43 @@ It is at the top of the **disk**:
 - **Program:** — drop-down with the selected program. Its **Load** button
   copies that program to the editor and loads it (like LOAD).
 - **Program catalog** — the list (`#`, *Program*, *Lines*, *Origin*:
-  `example` for the workbook's programs, `user` for yours). **One click on a
-  row** selects that program. With more than seven, the list scrolls so the
+  `example` for the workbook's programs, `edited` for an example saved with
+  other text, in amber, and `user` for yours). **One click on a row**
+  selects that program. With more than seven, the list scrolls so the
   selected one stays visible.
-- **Open** — copies the selected program to the editor, without loading it.
-- **Verify** — assembles the editor **without loading it**: it touches
-  neither the RAM, the swap nor the program already loaded. On an error it
-  marks the line in red and reports it in the result row.
-- **Load** — opens the selected program and loads it into the virtual pages.
-- **Save as:** — type a name in the yellow cell and press **Save**: it saves
-  the editor's program as a user program **and saves the workbook**, so it
-  is still there after reopening. A workbook example's name cannot be used;
-  with the name of another program of yours, it replaces it.
 
-The row below shows the result of the last action, in red if it is an error.
+Below the list is the **CRUD editor**: create, read, update and delete
+programs, and run them.
+
+| Button | What it does |
+|---|---|
+| **New** | Empties the editor and the *Save as* name. If the editor has unsaved changes, the first click **only warns**; a second click in a row (or **Confirm**) discards them and **Cancel** keeps them |
+| **Open** | Copies the selected program to the editor, without loading it, and puts its name in *Save as* |
+| **Delete** | Asks «¿Borrar "X"?» (delete "X"?) and, with **Confirm**, removes the selected program. It also works on a workbook example |
+| **Verify** | Assembles the editor **without loading it**: it touches neither the RAM, the swap nor the program already loaded. On an error it marks the line in red and reports it in the result row |
+| **Load** | Opens the selected program and loads it into the virtual pages |
+| **Assemble & Run** | Assembles **what is in the editor**, loads it and starts **RUN**, all in one click. On an assembly error it loads nothing, marks the line in red and does not start |
+| **Save as:** + **Save** | Saves the editor under the name in the yellow cell **and saves the workbook**, so it is still there after reopening. If the name already exists (a workbook example or one of your programs), it asks «¿Reemplazar "X" con el editor?» (replace "X" with the editor?) |
+| **Restore examples** | If any example changed or is missing, it asks and, with **Confirm**, brings back the 10 factory examples, with their text and their order. Your programs stay after them |
+
+**The question.** Replacing, deleting, restoring and discarding changes ask
+in the last row of the panel, in amber, with the **Confirm** and **Cancel**
+buttons. Those buttons only appear when there is something to confirm:
+- **Confirm** does what was asked.
+- **Cancel** leaves everything as it was.
+- Any other catalog button, choosing another program or typing in the
+  editor also cancels the question.
+
+There are no pop-up windows.
+
+The result row, above the question, shows how the last action ended: green
+if it went well, red if it is an error and amber if it is waiting for a
+confirmation.
+
+**Editing a workbook example.** Press **Open**, change the code and press
+**Save** (the name is already there); confirm the replacement. The list
+marks it as `edited`, and **Restore examples** brings back the original,
+which the workbook keeps in a hidden factory copy.
 
 ### Workbook programs
 

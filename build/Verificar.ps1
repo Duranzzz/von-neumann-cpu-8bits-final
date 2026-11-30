@@ -34,7 +34,8 @@
 #   25. RESET                write-back antes de vaciar los marcos (T46)
 #       (no hay sección 26)
 #   27. Reglas de los buses  colisiones inyectadas y programas sin ellas (T15)
-#   28. Catálogo             Open, Verify, Load, Save as y Delete (T28)
+#   28. Catálogo             Open, Verify, Load, Save as y Delete (T28); el
+#                            reemplazo y el borrado preguntan (EF-19)
 #   29. Programas 1 y 2      desborde y cola de 8 y 9 teclas (T29)
 #   30. Programa 3           contadores FIFO/LRU calculados en el README (T30)
 #   31. Consola              órdenes, alias, colores e historial (T44)
@@ -79,6 +80,11 @@
 #   49. Tablas en inglés     ISA, traza y micro-palabra de README_EN.md frente
 #                            a sus generadores; las españolas no cambian y
 #                            Comprobar-Docs.ps1 pasa (EF-14)
+#   51. Editor CRUD          New con y sin cambios, editar y reemplazar un
+#                            ejemplo y un programa propio, Delete con
+#                            Confirm y Cancel, reabrir, Restore examples
+#                            (texto, bytes y orden) y Assemble & Run con y
+#                            sin error (EF-19)
 #  -RecargarVba   reemplaza antes el código VBA con el de ..\vba\
 #  -Guardar       al final deja el ejemplo 1 cargado y guarda el libro
 #  -Exhaustiva    en la sección 6 ejecuta los 256 bytes en los dos estados
@@ -218,7 +224,7 @@ function Seccion([string]$titulo) {
 # el recorrido de T55, que repinta el mapa animado, en otro; 43: los
 # recorridos animados de la caché de T56, en otro; 44: la demostración de
 # T57, en otro)
-$reciclarAntes = 9, 19, 21, 23, 28, 34, 37, 39, 42, 43, 44, 45, 47
+$reciclarAntes = 9, 19, 21, 23, 28, 34, 37, 39, 42, 43, 44, 45, 47, 51
 function Reciclar-Excel {
     try { $script:wb.Close($false) } catch { }
     Cerrar-ExcelPropio $script:ctx
@@ -1608,11 +1614,13 @@ try {
     # Load: abre el programa y lo carga en las páginas virtuales (T21)
     Comprobar 'T28 · Load: a las páginas virtuales' ("{0} | RAM {1} | residentes {2}" -f $xl.Run('CatalogoCargar', '2. c = a + b (diapositiva C++ y ASM)'), ($ramT28.Range('A1:A224').Value2 | Measure-Object -Sum).Sum, @(0..15 | Where-Object { [int]$xl.Run('SwapResidente', $_) -ge 0 }).Count) 'OK 11 bytes cargados en las páginas virtuales: STEP o RUN | RAM 0 | residentes 0'
     Comprobar 'T28 · y se ejecuta' ("{0} | M[82h] = {1}" -f ([string]$xl.Run('Test_Correr', 20000) -replace ' micro=.*$', ''), $xl.Run('Test_MemV', 0x82)) 'HALT | M?82h? = 8'
-    # Save as: un programa editado, con nombre nuevo; los ejemplos no se pisan
+    # Save as: un programa editado, con nombre nuevo; un nombre que ya existe
+    # pregunta antes y Cancel deja el ejemplo como estaba (EF-19)
     $nomT28 = 'Prueba T28'
     EditorT28 @('LOAD AX, [80h]', 'LOAD BX, [80h]', 'ADD AX, BX', 'STORE [81h], AX', 'HLT', 'ORG 80h', 'DB 21')
     Comprobar 'T28 · Save as: nombre nuevo' ([string]$xl.Run('CatalogoGuardar', $nomT28)) 'OK Prueba T28 guardado en el catálogo: 7 líneas'
-    Comprobar 'T28 · Save as no pisa un ejemplo' ([string]$xl.Run('CatalogoGuardar', '1. Multiplicación por sumas sucesivas')) 'ERR 1. Multiplicación por sumas sucesivas es un ejemplo del libro*'
+    $fuenteT28 = [string]$xl.Run('CatalogoFuente', '1. Multiplicación por sumas sucesivas')
+    Comprobar 'T28 · Save as sobre un ejemplo pregunta' ("{0} || {1} | sin cambios {2}" -f $xl.Run('CatalogoGuardar', '1. Multiplicación por sumas sucesivas'), $xl.Run('CatalogoCancelar'), ([string]$xl.Run('CatalogoFuente', '1. Multiplicación por sumas sucesivas') -ceq $fuenteT28)) 'ASK 1. Multiplicación por sumas sucesivas ya existe: Confirm lo reemplaza*|| OK cancelado: 1. Multiplicación por sumas sucesivas no ha cambiado | sin cambios True'
     Comprobar 'T28 · Save as sin nombre' ([string]$xl.Run('CatalogoGuardar', '  ')) 'ERR escribe un nombre*'
     $panelT28 = [string]$xl.Run('Test_CatalogoPanel')
     Comprobar 'T28 · el panel lo lista' ("{0} | {1}" -f ($panelT28 -match '\d+ Prueba T28 7 user'), ($panelT28 -notmatch 'elegida 0$')) 'True | True'
@@ -1623,8 +1631,9 @@ try {
     $ramT28 = $wb.Worksheets.Item('_RAM'); $swpT28 = $wb.Worksheets.Item('_Swap')
     Comprobar 'T28 · tras cerrar y reabrir sigue' ("{0} | {1}" -f ([string]$xl.Run('CatalogoListar') -replace '^.*\|', ''), $xl.Run('CatalogoCargar', $nomT28)) 'Prueba T28 | OK * bytes cargados en las páginas virtuales: STEP o RUN'
     Comprobar 'T28 · el programa guardado se ejecuta' ("{0} | M[81h] = {1}" -f ([string]$xl.Run('Test_Correr', 20000) -replace ' micro=.*$', ''), $xl.Run('Test_MemV', 0x81)) 'HALT | M?81h? = 42'
-    # limpieza: el libro vuelve a su catálogo de ejemplos
-    Comprobar 'T28 · Delete (limpieza)' ("{0} | {1}" -f $xl.Run('CatalogoBorrar', $nomT28), @(([string]$xl.Run('CatalogoListar')).Split('|')).Count) ("OK Prueba T28 borrado del catálogo | {0}" -f $nT28)
+    # limpieza: el libro vuelve a su catálogo de ejemplos (Delete pregunta
+    # y Confirm borra, EF-19)
+    Comprobar 'T28 · Delete (limpieza)' ("{0} || {1} | {2}" -f $xl.Run('CatalogoBorrar', $nomT28), $xl.Run('CatalogoConfirmar'), @(([string]$xl.Run('CatalogoListar')).Split('|')).Count) ("ASK ¿borrar Prueba T28? Confirm lo quita del catálogo; Cancel lo deja || OK Prueba T28 borrado del catálogo | {0}" -f $nT28)
     Comprobar 'T28 · botones del panel' ((@('BTN_CAT_ABRIR', 'BTN_CAT_VERIFICAR', 'BTN_CAT_CARGAR', 'BTN_CAT_GUARDAR') | ForEach-Object { $ws.Shapes.Item($_).OnAction -replace '^.*!', '' }) -join ' ') 'Btn_CatAbrir Btn_CatVerificar Btn_CatCargar Btn_CatGuardar'
     # una marca de RUN huérfana (VBA detenido a mitad del bucle, p. ej. con
     # Esc) no bloquea los botones: el siguiente la limpia y hace su trabajo
@@ -2264,7 +2273,8 @@ try {
     $sigueT53 = '{0} | en la lista {1} | {2}' -f $guardaT53, (@(([string]$xl.Run('CatalogoListar')).Split('|')) -contains $nomT53), (([string]$xl.Run('CatalogoAbrir', $nomT53)) -replace ' abierto.*$', '')
     [void]$xl.Run('Test_Cargar', $p1T53)
     $pasoT53 = ([string]$xl.Run('Test_Consola', 'PASO 2')) -replace ' micro-operaci.*$', ''
-    [void]$xl.Run('CatalogoBorrar', $nomT53)
+    # limpieza: Delete pregunta y Confirm borra (EF-19)
+    [void]$xl.Run('CatalogoBorrar', $nomT53); [void]$xl.Run('CatalogoConfirmar')
     Comprobar 'T53 · 6 cambios; catálogo y consola' ("{0} | {1} | {2}" -f (PowerT53), $sigueT53, $pasoT53) 'True | Power: ON | color 3506772 | SEC * | reloj T * | OK Prueba T53 | en la lista True | OK Prueba T53 | OK: PASO → 2'
 
     Seccion "40. Subconjunto C/C++ (T42)"
@@ -3069,6 +3079,146 @@ try {
     $zCpuEF145 = [Math]::Floor([Math]::Max([double]25, [Math]::Min([double]400, [Math]::Min(100 * 0.97 * $uwEF145 / [double]$cpuEF145.Width, 100 * 0.97 * $uhEF145 / [double]$cpuEF145.Height))))
     Comprobar 'EF-145 · Vista CPU vuelve a una sola vista' ([string]$xl.Run('Test_VistaVentana')) ("dividida no | zoom {0} | fila {1} | paneles 1 | columna {2}" -f $zCpuEF145, $cpuEF145.Row, $cpuEF145.Column)
     $xl.ActiveWindow.Zoom = 50; $xl.ActiveWindow.ScrollRow = 1; $xl.ActiveWindow.ScrollColumn = 1
+
+    Seccion "51. Editor CRUD del catálogo (EF-19)"
+    # El ciclo completo del panel del disco con las macros de sus botones,
+    # como un clic: New con y sin cambios, guardar un programa propio y
+    # reemplazarlo, editar un ejemplo del libro, Delete con Cancel y Confirm,
+    # cerrar y reabrir, Restore examples (texto, bytes y orden) y Assemble &
+    # Run con y sin error. La pregunta vive en la hoja (CATALOGO_PREGUNTA,
+    # Confirm y Cancel), sin diálogos. Al final el catálogo es el de fábrica
+    $swpC51 = $wb.Worksheets.Item('_Swap'); $ramC51 = $wb.Worksheets.Item('_RAM'); $cpuC51 = $wb.Worksheets.Item('_CPU')
+    $ej1C51 = '1. Multiplicación por sumas sucesivas'; $ej2C51 = '2. c = a + b (diapositiva C++ y ASM)'; $ej3C51 = '3. Mayor de dos números (CMP + JC)'
+    $propioC51 = 'Prueba EF-19'
+    function AvisoC51 { [string]$ws.Range('CATALOGO_AVISO').Text }
+    function PreguntaC51 { [string]$xl.Run('Test_CatalogoPregunta') }
+    function PulsarC51([string]$boton) { [void]$xl.Run(($ws.Shapes.Item($boton).OnAction -replace '^.*!', '').Trim("'")) }
+    function EditorC51([string[]]$lineas) { $ws.Range('EDITOR_COD').ClearContents(); for ($k = 0; $k -lt $lineas.Count; $k++) { Set-Valor ($ws.Range('EDITOR_COD').Cells($k + 1, 1)) $lineas[$k] } }
+    function LineasC51 { @(1..40 | ForEach-Object { [string]$ws.Range('EDITOR_COD').Cells($_, 1).Text } | Where-Object { $_.Trim() -ne '' }).Count }
+    function ListaC51 { @(([string]$xl.Run('CatalogoListar')).Split('|')) }
+    function FuenteC51([string]$p) { [string]$xl.Run('CatalogoFuente', $p) }
+    function BytesC51([string]$p) { [void]$xl.Run('CatalogoCargar', $p); (($swpC51.Range('A1:A512').Value2 | ForEach-Object { [int]$_ }) -join ',') }
+    function FotoC51 { "{0}|{1}|{2}" -f (($ramC51.Range('A1:A256').Value2 | ForEach-Object { [int]$_ }) -join ','), (($swpC51.Range('A1:A512').Value2 | ForEach-Object { [int]$_ }) -join ','), $cpuC51.Range('B18').Value2 }
+    function ReabrirC51 {
+        $script:wb.Close($false)
+        $script:wb = $xl.Workbooks.Open($Libro)
+        $script:ws = $script:wb.Worksheets.Item('Simulador')
+        $script:swpC51 = $script:wb.Worksheets.Item('_Swap'); $script:ramC51 = $script:wb.Worksheets.Item('_RAM'); $script:cpuC51 = $script:wb.Worksheets.Item('_CPU')
+    }
+    # la fábrica, en un libro sin estrenar: lista, texto y bytes de cada ejemplo
+    $fabricaC51 = ListaC51
+    $fuentesC51 = @{}; $bytesC51 = @{}
+    foreach ($pC51 in $fabricaC51) { $fuentesC51[$pC51] = FuenteC51 $pC51; $bytesC51[$pC51] = BytesC51 $pC51 }
+    $botonesC51 = 'BTN_CAT_NUEVO', 'BTN_CAT_ABRIR', 'BTN_CAT_BORRAR', 'BTN_CAT_VERIFICAR', 'BTN_CAT_CARGAR', 'BTN_CAT_EJECUTAR', 'BTN_CAT_GUARDAR', 'BTN_CAT_RESTAURAR', 'BTN_CAT_CONFIRMAR', 'BTN_CAT_CANCELAR'
+    $accionesC51 = ($botonesC51 | ForEach-Object { "{0}={1}" -f $ws.Shapes.Item($_).TextFrame2.TextRange.Text, ($ws.Shapes.Item($_).OnAction -replace '^.*!', '').Trim("'") }) -join ' '
+    Comprobar 'EF-19 · botones del panel' ("{0} | {1} ejemplos | {2}" -f $accionesC51, $fabricaC51.Count, ((PreguntaC51) -replace ' \| cambios \d$', '')) 'New=Btn_CatNuevo Open=Btn_CatAbrir Delete=Btn_CatBorrar Verify=Btn_CatVerificar Load=Btn_CatCargar Assemble & Run=Btn_CatEnsamblarCorrer Save=Btn_CatGuardar Restore examples=Btn_CatRestaurar Confirm=Btn_CatConfirmar Cancel=Btn_CatCancelar | 10 ejemplos | pendiente | pregunta  | botones ocultos'
+    # New sin cambios: Open pone el nombre en Save as; New vacía editor y nombre
+    [void]$xl.Run('CatalogoAbrir', $ej3C51)
+    $abiertoC51 = "{0} | {1} líneas" -f $ws.Range('CATALOGO_NOMBRE').Text, (LineasC51)
+    PulsarC51 'BTN_CAT_NUEVO'
+    Comprobar 'EF-19 · New sin cambios: vacía' ("{0} || {1} | {2} líneas | nombre «{3}» | {4}" -f $abiertoC51, (AvisoC51), (LineasC51), $ws.Range('CATALOGO_NOMBRE').Text, (PreguntaC51)) ('{0} | * líneas || OK editor vacío: escribe el programa, ponle nombre en Save as y pulsa Save | 0 líneas | nombre «» | pendiente | pregunta  | botones ocultos | cambios 0' -f $ej3C51)
+    # New con cambios: el primer clic avisa y no pierde nada; Cancel los
+    # conserva; el segundo clic seguido los descarta
+    EditorC51 @('MOV AX, 1', 'HLT')
+    PulsarC51 'BTN_CAT_NUEVO'
+    $avisoNuevoC51 = "{0} | {1} líneas | {2}" -f (AvisoC51), (LineasC51), (PreguntaC51)
+    PulsarC51 'BTN_CAT_CANCELAR'
+    Comprobar 'EF-19 · New con cambios: avisa; Cancel' ("{0} || {1} | {2} líneas | {3}" -f $avisoNuevoC51, (AvisoC51), (LineasC51), (PreguntaC51)) 'ASK el editor tiene cambios sin guardar: New otra vez (o Confirm) los descarta; Cancel los conserva | 2 líneas | pendiente NUEVO | pregunta ¿Descartar los cambios del editor? | botones visibles | cambios 1 || OK cancelado: el editor conserva sus cambios | 2 líneas | pendiente | pregunta  | botones ocultos | cambios 1'
+    PulsarC51 'BTN_CAT_NUEVO'
+    $primeroC51 = "{0} líneas" -f (LineasC51)
+    PulsarC51 'BTN_CAT_NUEVO'
+    Comprobar 'EF-19 · New: el segundo clic descarta' ("{0} || {1} | {2} líneas | {3}" -f $primeroC51, (AvisoC51), (LineasC51), (PreguntaC51)) '2 líneas || OK editor vacío* | 0 líneas | pendiente | pregunta  | botones ocultos | cambios 0'
+    # un programa propio nuevo con Save, y después reemplazado: Save
+    # pregunta; Cancel no lo toca y Confirm lo reemplaza
+    EditorC51 @('MOV AX, 5', 'MOV BX, 7', 'ADD AX, BX', 'STORE [80h], AX', 'HLT')
+    Set-Valor $ws.Range('CATALOGO_NOMBRE') $propioC51
+    PulsarC51 'BTN_CAT_GUARDAR'
+    Comprobar 'EF-19 · Save: programa propio nuevo' ("{0} | {1} | {2}" -f (AvisoC51), (([string]$xl.Run('Test_CatalogoPanel')) -match ('\d+ {0} 5 user' -f $propioC51)), (PreguntaC51)) ('OK {0} guardado en el catálogo: 5 líneas | True | pendiente | pregunta  | botones ocultos | cambios 0' -f $propioC51)
+    EditorC51 @('MOV AX, 5', 'MOV BX, 7', 'ADD AX, BX', 'ADD AX, BX', 'STORE [80h], AX', 'HLT')
+    PulsarC51 'BTN_CAT_GUARDAR'
+    $preguntaC51 = "{0} | {1}" -f (AvisoC51), (PreguntaC51)
+    PulsarC51 'BTN_CAT_CANCELAR'
+    Comprobar 'EF-19 · Save sobre un nombre: pregunta; Cancel' ("{0} || {1} | {2} líneas guardadas" -f $preguntaC51, (AvisoC51), @((FuenteC51 $propioC51) -split "`n").Count) ('ASK {0} ya existe: Confirm lo reemplaza con el editor; Cancel lo deja como estaba | pendiente GUARDAR {0} | pregunta ¿Reemplazar "{0}" con el editor? | botones visibles | cambios 1 || OK cancelado: {0} no ha cambiado | 5 líneas guardadas' -f $propioC51)
+    PulsarC51 'BTN_CAT_GUARDAR'
+    PulsarC51 'BTN_CAT_CONFIRMAR'
+    Comprobar 'EF-19 · Save y Confirm: reemplazado' ("{0} | {1} líneas guardadas | {2}" -f (AvisoC51), @((FuenteC51 $propioC51) -split "`n").Count, (PreguntaC51)) ('OK {0} guardado en el catálogo: 6 líneas | 6 líneas guardadas | pendiente | pregunta  | botones ocultos | cambios 0' -f $propioC51)
+    # editar un ejemplo del libro: Open, cambiar NUM1 (5 -> 6) y Save con su
+    # nombre; la lista lo marca como «edited» y el título lo cuenta
+    [void]$xl.Run('CatalogoAbrir', $ej1C51)
+    Set-Valor ($ws.Range('EDITOR_COD').Cells(18, 1)) 'NUM1:   DB 6'
+    PulsarC51 'BTN_CAT_GUARDAR'
+    $askEjC51 = AvisoC51
+    PulsarC51 'BTN_CAT_CONFIRMAR'
+    Comprobar 'EF-19 · editar un ejemplo del libro' ("{0} || {1} | {2} | {3}" -f $askEjC51, (AvisoC51), ([string]$xl.Run('Test_CatalogoPanel') -replace ' \| 2 .*$', ''), $ws.Range('CATALOGO_TITULO').Text) ('ASK {0} ya existe* || OK {0} guardado en el catálogo: 20 líneas (ejemplo modificado: Restore examples devuelve el original) | 1 {0} 20 edited | Program catalog · 11 programs (10 examples, 1 edited, 1 yours)' -f $ej1C51)
+    Comprobar 'EF-19 · el ejemplo editado se ejecuta' ("{0} | {1} | PROD = {2}" -f $xl.Run('CatalogoCargar', $ej1C51), ([string]$xl.Run('Test_Correr', 20000) -replace ' micro=.*$', ''), $xl.Run('Test_MemV', 0x82)) 'OK * bytes cargados en las páginas virtuales: STEP o RUN | HALT | PROD = 18'
+    # Delete de un ejemplo: pregunta en la hoja; Cancel, y otro botón, lo
+    # dejan; Confirm lo quita y elige el primero
+    Set-Valor $ws.Range('EJEMPLO_SEL') $ej2C51
+    PulsarC51 'BTN_CAT_BORRAR'
+    $borrarC51 = "{0} | {1}" -f (AvisoC51), (PreguntaC51)
+    PulsarC51 'BTN_CAT_CANCELAR'
+    $cancelC51 = "{0} | sigue {1}" -f (AvisoC51), ((ListaC51) -contains $ej2C51)
+    PulsarC51 'BTN_CAT_BORRAR'
+    PulsarC51 'BTN_CAT_VERIFICAR'
+    Comprobar 'EF-19 · Delete: pregunta; Cancel u otro botón' ("{0} || {1} || {2} | sigue {3}" -f $borrarC51, $cancelC51, ((PreguntaC51) -replace ' \| cambios \d$', ''), ((ListaC51) -contains $ej2C51)) ('ASK ¿borrar {0}? Confirm lo quita del catálogo; Cancel lo deja (es un ejemplo: Restore examples lo devuelve) | pendiente BORRAR {0} | pregunta ¿Borrar "{0}"? | botones visibles | cambios 0 || OK cancelado: {0} sigue en el catálogo | sigue True || pendiente | pregunta  | botones ocultos | sigue True' -f $ej2C51)
+    PulsarC51 'BTN_CAT_BORRAR'
+    PulsarC51 'BTN_CAT_CONFIRMAR'
+    Comprobar 'EF-19 · Delete y Confirm: borrado' ("{0} | {1} programas | sigue {2} | elegido {3} | {4}" -f (AvisoC51), (ListaC51).Count, ((ListaC51) -contains $ej2C51), $ws.Range('EJEMPLO_SEL').Text, ((PreguntaC51) -replace ' \| cambios \d$', '')) ('OK {0} borrado del catálogo | 10 programas | sigue False | elegido {1} | pendiente | pregunta  | botones ocultos' -f $ej2C51, $ej1C51)
+    # cerrar sin guardar y reabrir: el programa propio, el ejemplo editado y
+    # el borrado siguen así (cada acción guarda el libro)
+    ReabrirC51
+    Comprobar 'EF-19 · tras cerrar y reabrir' ("{0} programas | {1} sin borrar | propio {2} líneas | NUM1 = {3} | {4}" -f (ListaC51).Count, ((ListaC51) -contains $ej2C51), @((FuenteC51 $propioC51) -split "`n").Count, ((FuenteC51 $ej1C51) -match 'NUM1:   DB 6'), ((PreguntaC51) -replace ' \| cambios \d$', '')) '10 programas | False sin borrar | propio 6 líneas | NUM1 = True | pendiente | pregunta  | botones ocultos'
+    Comprobar 'EF-19 · al reabrir tras Delete queda el aviso final' (AvisoC51) ('OK {0} borrado del catálogo' -f $ej2C51)
+    # Restore examples: pregunta; Cancel no cambia nada; Confirm devuelve los
+    # 10 de fábrica (texto y orden) y deja el programa propio detrás
+    PulsarC51 'BTN_CAT_RESTAURAR'
+    $restC51 = "{0} | {1}" -f (AvisoC51), (PreguntaC51)
+    PulsarC51 'BTN_CAT_CANCELAR'
+    Comprobar 'EF-19 · Restore: pregunta; Cancel' ("{0} || {1} | {2} programas" -f $restC51, (AvisoC51), (ListaC51).Count) 'ASK 2 ejemplos cambiados o borrados vuelven a su versión original; tus programas se quedan. Confirm o Cancel | pendiente RESTAURAR | pregunta ¿Restaurar los 10 ejemplos originales? | botones visibles | cambios * || OK cancelado: el catálogo no ha cambiado | 10 programas'
+    PulsarC51 'BTN_CAT_RESTAURAR'
+    PulsarC51 'BTN_CAT_CONFIRMAR'
+    $listaRestC51 = ListaC51
+    $igualesC51 = @($fabricaC51 | Where-Object { (FuenteC51 $_) -ceq $fuentesC51[$_] }).Count
+    Comprobar 'EF-19 · Restore y Confirm: los 10 de fábrica' ("{0} | orden {1} | texto {2} de 10 | propio {3} líneas | {4}" -f (AvisoC51), (($listaRestC51 -join '|') -ceq ((@($fabricaC51) + $propioC51) -join '|')), $igualesC51, @((FuenteC51 $propioC51) -split "`n").Count, $ws.Range('CATALOGO_TITULO').Text) 'OK 10 ejemplos restaurados (2 habían cambiado); tus 1 programas se quedan | orden True | texto 10 de 10 | propio 6 líneas | Program catalog · 11 programs (10 examples, 1 yours)'
+    PulsarC51 'BTN_CAT_RESTAURAR'
+    Comprobar 'EF-19 · Restore sin nada que restaurar' ("{0} | {1}" -f (AvisoC51), ((PreguntaC51) -replace ' \| cambios \d$', '')) 'OK 10 ejemplos ya están como en el libro original: nada que restaurar | pendiente | pregunta  | botones ocultos'
+    # tras reabrir, los bytes que carga cada ejemplo restaurado son los de un
+    # libro sin estrenar
+    ReabrirC51
+    Comprobar 'EF-19 · al reabrir tras Restore queda el aviso final' (AvisoC51) 'OK 10 ejemplos restaurados (2 habían cambiado); tus 1 programas se quedan'
+    $bytesIgualesC51 = @($fabricaC51 | Where-Object { (BytesC51 $_) -ceq $bytesC51[$_] }).Count
+    Comprobar 'EF-19 · Restore: bytes de fábrica tras reabrir' ("{0} de {1} ejemplos con sus bytes | {2} programas" -f $bytesIgualesC51, $fabricaC51.Count, (ListaC51).Count) '10 de 10 ejemplos con sus bytes | 11 programas'
+    # Assemble & Run: un clic ensambla el editor, lo carga y corre hasta HLT
+    # (sin animación, velocidad 10, como T36)
+    $velocidadC51 = $cpuC51.Range('B23').Value2; $animabaC51 = $cpuC51.Range('B24').Value2
+    Set-Valor $cpuC51.Range('B24') $false
+    Set-Valor $cpuC51.Range('B23') 10
+    PulsarC51 'BTN_CAT_NUEVO'; if ((LineasC51) -gt 0) { PulsarC51 'BTN_CAT_NUEVO' }
+    EditorC51 @('MOV AX, 5', 'MOV BX, 7', 'ADD AX, BX', 'STORE [80h], AX', 'HLT')
+    PulsarC51 'BTN_CAT_EJECUTAR'
+    Comprobar 'EF-19 · Assemble & Run hasta HLT' ("{0} | HALT {1} | corriendo {2} | M[80h] = {3}" -f (AvisoC51), $cpuC51.Range('B20').Value2, $cpuC51.Range('B21').Value2, $xl.Run('Test_MemV', 0x80)) 'OK * bytes ensamblados desde el editor y cargados: RUN | HALT 1 | corriendo 0 | M?80h? = 12'
+    # con un error de ensamblado no carga nada (RAM, swap y ciclos igual), no
+    # corre y marca la línea
+    EditorC51 @('MOV AX, 1', 'MOV BX, 2', 'MULT AX, BX', 'HLT')
+    $antesC51 = FotoC51
+    PulsarC51 'BTN_CAT_EJECUTAR'
+    Comprobar 'EF-19 · Assemble & Run con un error' ("{0} | nada cambia {1} | línea 3 marcada {2} | corriendo {3}" -f (AvisoC51), ((FotoC51) -eq $antesC51), ($ws.Range('EDITOR_COD').Cells(3, 1).Interior.Color -eq 13551615), $cpuC51.Range('B21').Value2) 'ERR linea 3: * | nada cambia True | línea 3 marcada True | corriendo 0'
+    # apagado, Assemble & Run no hace nada y lo dice
+    [void]$xl.Run('Btn_Power')
+    EditorC51 @('MOV AX, 1', 'HLT')
+    PulsarC51 'BTN_CAT_EJECUTAR'
+    $apagadoC51 = [string]$ws.Range('ESTADO').Text
+    [void]$xl.Run('Btn_Power')
+    Comprobar 'EF-19 · Assemble & Run apagado' ("{0} | encendido {1}" -f $apagadoC51, $xl.Run('SimEncendido')) 'Simulador apagado: Assemble & Run no hace nada. Pulsa Power para encenderlo. | encendido True'
+    Set-Valor $cpuC51.Range('B23') $velocidadC51
+    $cpuC51.Range('B24').Value2 = [bool]$animabaC51
+    # limpieza: sin el programa propio, el catálogo es el de fábrica, y el
+    # libro queda guardado con el ejemplo 1 en el editor y elegido
+    [void]$xl.Run('CatalogoAbrir', $ej1C51)
+    Set-Valor $ws.Range('EJEMPLO_SEL') $propioC51
+    PulsarC51 'BTN_CAT_BORRAR'
+    PulsarC51 'BTN_CAT_CONFIRMAR'
+    Comprobar 'EF-19 · limpieza: catálogo de fábrica' ("{0} | {1} | {2}" -f ((ListaC51) -join '|' -ceq ($fabricaC51 -join '|')), ($xl.Run('CatalogoRestaurar') -replace ':.*$', ''), $ws.Range('CATALOGO_TITULO').Text) 'True | OK 10 ejemplos ya están como en el libro original | Program catalog · 10 programs (10 examples, 0 yours)'
 
 
     if ($Guardar) {

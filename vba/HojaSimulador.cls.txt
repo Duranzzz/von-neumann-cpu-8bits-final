@@ -17,7 +17,9 @@ Option Explicit
 '   - Consola del sistema (T44): Enter en CONSOLA_ENTRADA ejecuta la orden
 '     (ModConsola) y la celda queda vacia para la siguiente.
 '   - Catalogo del disco (T28): elegir un programa en el desplegable o
-'     hacer clic en su fila de la lista lo marca como el elegido.
+'     hacer clic en su fila de la lista lo marca como el elegido. Editar
+'     el editor marca cambios sin guardar para New (EF-19); las dos cosas
+'     cancelan la pregunta pendiente del catalogo.
 '   - Tabla de marcos (EF-12): seleccionar una de sus 16 filas resalta la
 '     pagina en el swap y, si esta en la RAM, su marco; solo consulta.
 ' =====================================================================
@@ -90,6 +92,7 @@ Private Sub Worksheet_Change(ByVal Target As Range)
     Set zona = Intersect(Target, Me.Range("EJEMPLO_SEL").MergeArea)
     If Not zona Is Nothing Then
         CpuSet R_ELEGIDO, 1             ' LOAD (ModInterfaz) cargara el elegido
+        CatalogoOlvidarPregunta         ' otro programa: la pregunta pendiente se cancela (EF-19)
         CatalogoPintar
         GoTo fin
     End If
@@ -97,6 +100,7 @@ Private Sub Worksheet_Change(ByVal Target As Range)
     Set zona = Intersect(Target, Me.Range("EDITOR_COD"))
     If Not zona Is Nothing Then
         CpuSet R_ELEGIDO, 0             ' el editor manda: LOAD ensambla lo escrito
+        CatalogoMarcarEditor True       ' cambios sin guardar; cancela la pregunta (EF-19)
         Application.EnableEvents = False
         For Each c In zona.Cells
             EditorColorear c.Row - Me.Range("EDITOR_COD").Row + 1

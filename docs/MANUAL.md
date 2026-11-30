@@ -45,7 +45,7 @@ en el [README](../README.md).
    la CPU, en su **estado inicial**: registros a cero, log vacío y el
    programa elegido ya cargado.
 5. Al cerrar **no pregunta si guardar**: lo que pasó durante la ejecución no
-   se guarda. Para conservar un programa propio usa **Save as** del catálogo
+   se guarda. Para conservar un programa propio usa **Save** del catálogo
    (apartado 6), que guarda también el libro, o **Ctrl+S**.
 
 ---
@@ -330,11 +330,13 @@ típicos:
   RUN lo ejecutan desde el PC 0. Para empezar con el programa del editor,
   pulsa LOAD.
 - **Apagado no hacen nada** LOAD, STEP, STEP INSTR, RUN, RESET, los **Load**
-  del catálogo, el teclado ni la edición de la matriz, ni sus órdenes de
-  consola (`CARGAR`, `PASO`, `INSTR`, `EJECUTAR`, `RESET`, `TECLA`). Lo
-  avisan en la barra de estado, en el aviso del teclado o en la consola.
-- **Apagado siguen funcionando** Power, las vistas, el editor, Open, Verify,
-  Save as, los formatos de la matriz y las órdenes de consulta.
+  del catálogo, **Assemble & Run**, el teclado ni la edición de la matriz,
+  ni sus órdenes de consola (`CARGAR`, `PASO`, `INSTR`, `EJECUTAR`, `RESET`,
+  `TECLA`). Lo avisan en la barra de estado, en el aviso del teclado o en la
+  consola.
+- **Apagado siguen funcionando** Power, las vistas, el editor, New, Open,
+  Verify, Save, Delete, Restore examples, los formatos de la matriz y las
+  órdenes de consulta.
 - **Duración orientativa de RUN** sin animación y a velocidad 10, medida en
   el equipo de pruebas: unos 0,2 s por micro-operación. El ejemplo 1
   (470 ciclos) tarda menos de 2 minutos; el programa 1 (582 ciclos), unos
@@ -349,21 +351,43 @@ Está arriba, en el **disco**:
 - **Program:** — desplegable con el programa elegido. Su botón **Load**
   copia ese programa al editor y lo carga (como LOAD).
 - **Program catalog** — la lista (`#`, *Program*, *Lines*, *Origin*:
-  `example` los del libro, `user` los guardados por ti). **Un clic en una
-  fila** elige ese programa. Si hay más de siete, la lista se desplaza para
-  que el elegido se vea.
-- **Open** — copia el programa elegido al editor, sin cargarlo.
-- **Verify** — ensambla el editor **sin cargarlo**: no toca la RAM, el swap
-  ni el programa que ya estaba cargado. Si hay un error, marca la línea en
-  rojo y lo dice en la fila de resultado.
-- **Load** — abre el programa elegido y lo carga en las páginas virtuales.
-- **Save as:** — escribe un nombre en la celda amarilla y pulsa **Save**:
-  guarda el programa del editor como programa del usuario **y guarda el
-  libro**, así sigue ahí al reabrirlo. No se puede usar el nombre de un
-  ejemplo del libro; con el nombre de otro programa tuyo, lo reemplaza.
+  `example` los del libro, `edited` un ejemplo guardado con otro texto, en
+  ámbar, y `user` los guardados por ti). **Un clic en una fila** elige ese
+  programa. Si hay más de siete, la lista se desplaza para que el elegido se
+  vea.
 
-La fila de debajo muestra el resultado de la última acción, en rojo si es un
-error.
+Debajo de la lista está el **editor CRUD**: crear, leer, modificar y borrar
+programas, y ejecutarlos.
+
+| Botón | Qué hace |
+|---|---|
+| **New** | Vacía el editor y el nombre de *Save as*. Si el editor tiene cambios sin guardar, el primer clic **solo avisa**; el segundo seguido (o **Confirm**) los descarta y **Cancel** los conserva |
+| **Open** | Copia el programa elegido al editor, sin cargarlo, y pone su nombre en *Save as* |
+| **Delete** | Pregunta «¿Borrar "X"?» y, con **Confirm**, quita el programa elegido. También vale para un ejemplo del libro |
+| **Verify** | Ensambla el editor **sin cargarlo**: no toca la RAM, el swap ni el programa que ya estaba cargado. Si hay un error, marca la línea en rojo y lo dice en la fila de resultado |
+| **Load** | Abre el programa elegido y lo carga en las páginas virtuales |
+| **Assemble & Run** | Ensambla **lo que hay en el editor**, lo carga y arranca **RUN**, todo en un clic. Con un error de ensamblado no carga nada, marca la línea en rojo y no arranca |
+| **Save as:** + **Save** | Guarda el editor con el nombre de la celda amarilla **y guarda el libro**, así sigue ahí al reabrirlo. Si el nombre ya existe (un ejemplo del libro o un programa tuyo), pregunta «¿Reemplazar "X" con el editor?» |
+| **Restore examples** | Si algún ejemplo cambió o falta, pregunta y, con **Confirm**, devuelve los 10 ejemplos de fábrica, con su texto y su orden. Tus programas se quedan detrás |
+
+**La pregunta.** Reemplazar, borrar, restaurar y descartar cambios preguntan
+en la última fila del panel, en ámbar, con los botones **Confirm** y
+**Cancel**. Esos botones solo aparecen cuando hay algo que confirmar:
+- **Confirm** hace lo que se preguntó.
+- **Cancel** lo deja todo como estaba.
+- Cualquier otro botón del catálogo, elegir otro programa o escribir en el
+  editor también cancela la pregunta.
+
+No hay ventanas emergentes.
+
+La fila de resultado, encima de la pregunta, muestra cómo terminó la última
+acción: en verde si fue bien, en rojo si es un error y en ámbar si espera
+una confirmación.
+
+**Editar un ejemplo del libro.** Pulsa **Open**, cambia el código y pulsa
+**Save** (el nombre ya está puesto); confirma el reemplazo. La lista lo
+marca como `edited`, y **Restore examples** devuelve el original, que el
+libro guarda en una copia de fábrica oculta.
 
 ### Programas del libro
 

@@ -514,8 +514,10 @@ try {
 
     # --- catálogo de programas (T28), bajo el programa elegido: título,
     #     cabecera, 7 filas de la lista (# | programa | líneas | origen),
-    #     Open / Verify / Load, Save as con su nombre y el resultado.
-    #     ModCatalogo pinta la lista y resalta el elegido ---
+    #     New / Open / Delete / Verify / Load / Assemble & Run, Save as con
+    #     su nombre y Restore examples, el resultado y la pregunta del
+    #     editor CRUD (EF-19) con Confirm y Cancel, ocultos mientras no hay
+    #     nada que confirmar. ModCatalogo pinta la lista y resalta el elegido ---
     $p = $pc['CELDAS_CATALOGO']; $c0 = $p.col; $f0 = $p.fila
     $r = RangoMapa $c0 $f0 ($c0 + 17) $f0; $r.Merge(); $r.Value2 = 'Program catalog'
     $r.Font.Bold = $true; $r.Font.Size = 10.5; $r.Font.Color = (Hex2Rgb '1F3864')
@@ -535,23 +537,32 @@ try {
     $lista.Font.Size = 8.5; $lista.ShrinkToFit = $true
     $lista.Borders.Item(12).LineStyle = 1; $lista.Borders.Item(12).Color = (Hex2Rgb 'D9D9D9')
     [void]$wb.Names.Add('CATALOGO_LISTA', "='Simulador'!" + $lista.Address(), $false)
-    $botonesCat = @(@('BTN_CAT_ABRIR', 'Open', 'Btn_CatAbrir', '44546A', 0, 5), @('BTN_CAT_VERIFICAR', 'Verify', 'Btn_CatVerificar', '2E75B6', 6, 11), @('BTN_CAT_CARGAR', 'Load', 'Btn_CatCargar', '1F3864', 12, 17))
+    # botones: nombre, rótulo, macro, color, fila del panel, primera y última columna
+    $botonesCat = @(
+        @('BTN_CAT_NUEVO', 'New', 'Btn_CatNuevo', '44546A', 9, 0, 2), @('BTN_CAT_ABRIR', 'Open', 'Btn_CatAbrir', '44546A', 9, 3, 5),
+        @('BTN_CAT_BORRAR', 'Delete', 'Btn_CatBorrar', 'C00000', 9, 6, 8), @('BTN_CAT_VERIFICAR', 'Verify', 'Btn_CatVerificar', '2E75B6', 9, 9, 11),
+        @('BTN_CAT_CARGAR', 'Load', 'Btn_CatCargar', '1F3864', 9, 12, 14), @('BTN_CAT_EJECUTAR', 'Assemble & Run', 'Btn_CatEnsamblarCorrer', '375623', 9, 15, 17),
+        @('BTN_CAT_GUARDAR', 'Save', 'Btn_CatGuardar', '548235', 10, 11, 13), @('BTN_CAT_RESTAURAR', 'Restore examples', 'Btn_CatRestaurar', '595959', 10, 14, 17),
+        @('BTN_CAT_CONFIRMAR', 'Confirm', 'Btn_CatConfirmar', 'C00000', 12, 12, 14), @('BTN_CAT_CANCELAR', 'Cancel', 'Btn_CatCancelar', '595959', 12, 15, 17))
     foreach ($bc in $botonesCat) {
-        $rb = RangoMapa ($c0 + $bc[4]) ($f0 + 9) ($c0 + $bc[5]) ($f0 + 9)
+        $rb = RangoMapa ($c0 + $bc[5]) ($f0 + $bc[4]) ($c0 + $bc[6]) ($f0 + $bc[4])
         $sh = Nuevo-Boton $ws $bc[0] ([double]$rb.Left + 2) ([double]$rb.Top + 1) ([double]$rb.Width - 4) ([double]$rb.Height - 2) $bc[1] $bc[2] $bc[3]
         $sh.TextFrame2.TextRange.Font.Size = 8.5
     }
     $r = RangoMapa $c0 ($f0 + 10) ($c0 + 2) ($f0 + 10); $r.Merge(); $r.Value2 = 'Save as:'; $r.Font.Bold = $true
-    $r = RangoMapa ($c0 + 3) ($f0 + 10) ($c0 + 13) ($f0 + 10); $r.Merge()
+    $r = RangoMapa ($c0 + 3) ($f0 + 10) ($c0 + 10) ($f0 + 10); $r.Merge()
     $r.Interior.Color = (Hex2Rgb 'FFF2CC'); $r.Borders.LineStyle = 1; $r.ShrinkToFit = $true
     [void]$wb.Names.Add('CATALOGO_NOMBRE', "='Simulador'!" + $r.Cells(1, 1).Address(), $false)
-    $rb = RangoMapa ($c0 + 14) ($f0 + 10) ($c0 + 17) ($f0 + 10)
-    $sh = Nuevo-Boton $ws 'BTN_CAT_GUARDAR' ([double]$rb.Left + 2) ([double]$rb.Top + 1) ([double]$rb.Width - 4) ([double]$rb.Height - 2) 'Save' 'Btn_CatGuardar' '548235'
-    $sh.TextFrame2.TextRange.Font.Size = 8.5
     $r = RangoMapa $c0 ($f0 + 11) ($c0 + 17) ($f0 + 11); $r.Merge(); $r.Font.Size = 8; $r.ShrinkToFit = $true
-    $r.Value2 = 'Open copies the program to the editor · Verify assembles it without loading · Load puts it in the virtual pages · Save as keeps your version'
+    $r.Value2 = 'New empties the editor · Open copies a program to it · Save keeps it (asks before replacing) · Delete asks first · Restore examples brings back the originals'
     $r.Font.Color = (Hex2Rgb '595959')
     [void]$wb.Names.Add('CATALOGO_AVISO', "='Simulador'!" + $r.Cells(1, 1).Address(), $false)
+    # la pregunta del editor CRUD (EF-19): ModCatalogo la escribe y muestra
+    # Confirm y Cancel; vacía, con sus dos botones ocultos
+    $r = RangoMapa $c0 ($f0 + 12) ($c0 + 11) ($f0 + 12); $r.Merge(); $r.Font.Size = 8.5; $r.ShrinkToFit = $true
+    $r.IndentLevel = 1
+    [void]$wb.Names.Add('CATALOGO_PREGUNTA', "='Simulador'!" + $r.Cells(1, 1).Address(), $false)
+    foreach ($n in 'BTN_CAT_CONFIRMAR', 'BTN_CAT_CANCELAR') { $ws.Shapes.Item($n).Visible = 0 }
 
     # --- matriz de memoria 16 x 16, en la zona de la RAM: 8 marcos de 32 B ---
     #   columna c0 = rótulos de fila, c0+1..c0+16 = bytes, c0+17 = marco y
@@ -1417,12 +1428,20 @@ try {
     # ejemplos
     $ej = $wb.Worksheets.Item('_Ejemplos')
     Set-Valor $ej.Range('A1') 'ejemplo'; Set-Valor $ej.Range('B1') 'linea'; Set-Valor $ej.Range('D1') 'lista'; Set-Valor $ej.Range('E1') 'origen'
+    # editor CRUD (EF-19): la pregunta pendiente (G2, H2), los cambios sin
+    # guardar del editor (I2) y la copia de fábrica de los ejemplos (K:L
+    # líneas, N lista), de donde Restore examples los devuelve
+    Set-Valor $ej.Range('G1') 'pendiente'; Set-Valor $ej.Range('H1') 'programa'; Set-Valor $ej.Range('I1') 'cambios'
+    Set-Valor $ej.Range('I2') 0
+    Set-Valor $ej.Range('K1') 'fabrica'; Set-Valor $ej.Range('L1') 'linea'; Set-Valor $ej.Range('N1') 'ejemplos'
     $fe = 2; $fl2 = 2
     foreach ($nom in $Ejemplos.Keys) {
-        Set-Valor $ej.Cells($fl2, 4) $nom; Set-Valor $ej.Cells($fl2, 5) 'example'; $fl2++
+        Set-Valor $ej.Cells($fl2, 4) $nom; Set-Valor $ej.Cells($fl2, 5) 'example'; Set-Valor $ej.Cells($fl2, 14) $nom; $fl2++
         foreach ($linea in $Ejemplos[$nom]) {
             Set-Valor $ej.Cells($fe, 1) $nom
             Set-Valor $ej.Cells($fe, 2) ("'" + $linea)
+            Set-Valor $ej.Cells($fe, 11) $nom
+            Set-Valor $ej.Cells($fe, 12) ("'" + $linea)
             $fe++
         }
     }

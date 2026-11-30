@@ -166,7 +166,7 @@ $Global:PanelesCeldas = @(
     @{ n = 'CELDAS_L2';        col = 52; fila = 49; cols = 14; filas = 10 }   # caché L2 (T24): título, cabecera, 4 líneas, último acceso, RAM y leyenda
     @{ n = 'CELDAS_CACHE_RUTA'; col = 52; fila = 59; cols = 14; filas = 6 }   # recorridos de la caché (T56): título, 4 últimos sucesos y detalle del último acceso
     @{ n = 'CELDAS_EJEMPLO';   col = 2;  fila = 2;  cols = 18; filas = 1 }    # programa elegido del catálogo (EJEMPLO_SEL) y Load
-    @{ n = 'CELDAS_CATALOGO';  col = 2;  fila = 4;  cols = 18; filas = 12 }   # catálogo (T28): título, cabecera, 7 programas, Open/Verify/Load, Save as y resultado
+    @{ n = 'CELDAS_CATALOGO';  col = 2;  fila = 4;  cols = 18; filas = 13 }   # catálogo (T28) y editor CRUD (EF-19): título, cabecera, 7 programas, New/Open/Delete/Verify/Load/Assemble & Run, Save as y Restore examples, resultado y pregunta con Confirm/Cancel
     @{ n = 'CELDAS_SWAP';      col = 2;  fila = 17; cols = 18; filas = 34 }   # swap (T16): título, cabecera y 16 páginas × 2 filas
     @{ n = 'CELDAS_TABLA';     col = 23; fila = 2;  cols = 12; filas = 19 }   # tabla de marcos (T18): título, cabecera, 16 entradas y nota
     @{ n = 'CELDAS_MMU';       col = 23; fila = 22; cols = 12; filas = 6 }    # MMU (T19): título y cuenta, cabecera, VA/VPN/offset/PFN/PA en hex y binario, cálculo y aviso
