@@ -534,7 +534,7 @@ sequenceDiagram
     alt P = 1
         Table-->>MMU: PFN
     else P = 0: page fault
-        MMU->>Table: lowest free frame (0–6) or FIFO / LRU victim
+        MMU->>Table: lowest free frame (0–6) or FIFO / LRU / Clock victim
         opt the victim has D = 1
             RAM->>Swap: write-back of its 32 bytes
         end
@@ -552,12 +552,35 @@ instruction finishes normally:
 1. The MMU panel marks the fault in red and the narration explains it.
 2. The page takes the **lowest-numbered free frame** (0–6). If none is free,
    the victim chosen by the panel's policy (*Policy*) leaves: **FIFO**, the
-   one that entered first, or **LRU**, the one used longest ago.
+   one that entered first; **LRU**, the one used longest ago; or **Clock**,
+   the first one the hand finds with `R = 0`.
 3. If the victim has `D = 1`, its 32 bytes go back to the swap first
    (*write-back*); with `D = 0` it is simply dropped.
 4. The 32 bytes of the page are copied from the swap into the frame.
 5. The table marks the page (`P = 1`) and the caches invalidate the frame's
    lines.
+
+**Clock (second chance).** A hand points to one of frames 0–6 and goes round
+them in a circle; frame 7, the I/O frame, never joins the rotation.
+- **With a free frame,** the page takes the lowest-numbered one and the hand
+  does not move.
+- **Without a free frame,** the hand looks at the page in its frame. If it
+  has `R = 1`, it was used since the last pass: it gets a **second chance**,
+  goes to `R = 0` and the hand moves on to the next frame. The first page
+  with `R = 0` is the victim, and the hand stays on the next frame.
+- **Every access sets R,** so a page still in use, like the code page, is
+  back at `R = 1` before the hand reaches it.
+- **LOAD, RESET and Power** put the hand back on frame 0. With *Clock*, the
+  *Policy* panel says which frame it points to (`hand → frame 3`).
+
+Example with program 4. When it writes to page 8, the seven frames are full
+and all their pages have `R = 1`. The hand goes all the way round, leaving
+`R = 0` in frames 0–6, and comes back to frame 0. Its page, code page 0,
+already has `R = 0`: it is the victim. Page 8 enters frame 0 and the hand
+moves to 1. Later, `LOAD BX, [040h]` finds code page 1 in frame 3 with
+`R = 1`, because it was just used. That page is saved, and page 10 leaves
+frame 4. The full table is in
+[program 4](#program-4--swap-pressure-16-pages-112).
 
 With *Animar datos* each step is shown separately. The *Policy* panel counts
 evictions and write-backs; the MMU panel, translations and faults.
@@ -1354,11 +1377,11 @@ fetches, 14 data reads and 2 writes.
 **Page faults** (lowest-numbered free frame; if none is free, the policy's
 victim):
 
-| Turn | FIFO | LRU |
-|---|---|---|
-| 1 | P0–P6 enter M0–M6 (7 faults, no eviction). P8 → M0, evicts P0 (the oldest). The fetch of `DEC` (`012h`) faults: P0 → M1, evicts P1 | P0–P6 enter M0–M6. P8 → M1, evicts P1 (P0 was just used by the fetch) |
-| 2 | P1 → M2 (P2 leaves), P2 → M3 (P3 leaves), P3 → M4 (P4 leaves, dirty: write-back), P4 → M5 (P5 leaves), P5 → M6 (P6 leaves), P6 → M0 (P8 leaves), P8 → M1 (P0 leaves) and once more P0 → M2 at `012h` (P1 leaves) | P1 → M2 (P2 leaves), P2 → M3 (P3 leaves), P3 → M4 (P4 leaves, dirty: write-back), P4 → M5 (P5 leaves), P5 → M6 (P6 leaves), P6 → M1 (P8 leaves), P8 → M2 (P1 leaves) |
-| **Total** | **17 faults, 10 evictions, 1 write-back** | **15 faults, 8 evictions, 1 write-back** |
+| Turn | FIFO | LRU | Clock |
+|---|---|---|---|
+| 1 | P0–P6 enter M0–M6 (7 faults, no eviction). P8 → M0, evicts P0 (the oldest). The fetch of `DEC` (`012h`) faults: P0 → M1, evicts P1 | P0–P6 enter M0–M6. P8 → M1, evicts P1 (P0 was just used by the fetch) | P0–P6 enter M0–M6. P8: the hand goes round setting `R = 0` and comes back to M0: P8 → M0, P0 leaves. The fetch of `012h` faults: P0 → M1 (P1 leaves) |
+| 2 | P1 → M2 (P2 leaves), P2 → M3 (P3 leaves), P3 → M4 (P4 leaves, dirty: write-back), P4 → M5 (P5 leaves), P5 → M6 (P6 leaves), P6 → M0 (P8 leaves), P8 → M1 (P0 leaves) and once more P0 → M2 at `012h` (P1 leaves) | P1 → M2 (P2 leaves), P2 → M3 (P3 leaves), P3 → M4 (P4 leaves, dirty: write-back), P4 → M5 (P5 leaves), P5 → M6 (P6 leaves), P6 → M1 (P8 leaves), P8 → M2 (P1 leaves) | P1 → M2 (P2 leaves), P2 → M3 (P3 leaves), P3 → M4 (P4 leaves, dirty: write-back), P4 → M5 (P5 leaves), P5 → M6 (P6 leaves). P6: another round setting `R = 0`; P6 → M0 (P8 leaves). P8: M1 holds P0 with `R = 1` (second chance), so P8 → M2 (P1 leaves). The hand ends on M3 |
+| **Total** | **17 faults, 10 evictions, 1 write-back** | **15 faults, 8 evictions, 1 write-back** | **16 faults, 9 evictions, 1 write-back** |
 
 **Caches** (hits/misses; rules of the [cache hierarchy](#7-cache-hierarchy)).
 Every page entering a frame invalidates that frame's lines, so no data is
@@ -1427,14 +1450,39 @@ victim):
   **20 faults and 13 evictions**.
 - **LRU keeps the code page in use.** Page 0 only leaves once it is no
   longer used, and page 1 never does. Total: **18 faults and 11 evictions**.
+- **Clock gives a second chance.** The hand's first round leaves `R = 0`
+  everywhere, so at first it behaves like FIFO and evicts the code. But at
+  fault 18 code page 1 has `R = 1` and is saved. Total: **19 faults and 12
+  evictions**, between FIFO and LRU (table below).
 - **`LOAD BX, [040h]` proves the write-back:** page 2 is no longer in RAM and
-  comes back from the swap with the `22h` written to it. Both policies end
-  with `BX = 22h`, `CX = 88h` and `AX = FFh`.
+  comes back from the swap with the `22h` written to it. The three policies
+  end with `BX = 22h`, `CX = 88h` and `AX = FFh`.
 
 | After LOAD | Faults | Evictions | Write-backs | Translations | Pages in RAM at `HLT` |
 |---|:---:|:---:|:---:|:---:|---|
 | FIFO | 20 | 13 | 10 | 77 | 1, 2, 8 and 12–15 (12–15 with `D = 1`) |
 | LRU | 18 | 11 | 10 | 77 | 1, 2, 8 and 12–15 (12–15 with `D = 1`) |
+| Clock | 19 | 12 | 10 | 77 | 1, 2, 8 and 12–15 (12–15 with `D = 1`) |
+
+**Clock, fault by fault** (computed by hand: M = frame; the hand, after the
+fault):
+
+| # | Access | Page → frame | Victim | Write-back | Hand |
+|---:|---|---|---|:---:|:---:|
+| 1 | fetch of `000h` | P0 → M0 | — (free frame) | — | 0 |
+| 2–7 | `STORE` to pages 2–7 | P2 → M1 … P7 → M6 | — (free frames) | — | 0 |
+| 8 | `STORE [100h]` | P8 → M0 | P0, after a round that leaves `R = 0` in M0–M6 | no | 1 |
+| 9 | fetch of `01Ch` | P0 → M1 | P2 | yes | 2 |
+| 10 | `STORE [120h]` | P9 → M2 | P3 | yes | 3 |
+| 11 | fetch of `020h` | P1 → M3 | P4 | yes | 4 |
+| 12 | `STORE [140h]` | P10 → M4 | P5 | yes | 5 |
+| 13 | `STORE [160h]` | P11 → M5 | P6 | yes | 6 |
+| 14 | `STORE [180h]` | P12 → M6 | P7 | yes | 0 |
+| 15 | `STORE [1A0h]` | P13 → M0 | P8, after another round with `R = 0` in M0–M6 | yes | 1 |
+| 16 | `STORE [1C0h]` | P14 → M1 | P0 | no | 2 |
+| 17 | `STORE [1E0h]` | P15 → M2 | P9 | yes | 3 |
+| 18 | `LOAD BX, [040h]` | P2 → M4 | P10 (in M3, code page 1 has `R = 1`: second chance) | yes | 5 |
+| 19 | `LOAD CX, [100h]` | P8 → M5 | P11 | yes | 6 |
 
 **The swap only receives a page when it leaves the RAM.** At `HLT`, the first
 byte of pages 2–15 in the swap is `22 33 44 55 66 77 88 99 AA BB 00 00 00 00`:
@@ -1460,8 +1508,9 @@ INSTR) with the **Disco** view, which shows the swap and the frame table. At
 `HLT`, compare the swap with the table, then press RESET.
 
 Section 41 of `Verificar.ps1` checks the counters, the pages in RAM, the swap
-bytes before and after RESET, and the limits. Section 37 runs it with RUN:
-413 micro-operations.
+bytes before and after RESET, and the limits. Section 53 checks this table
+under Clock, fault by fault, and the one of program 3. Section 37 runs it
+with RUN: 413 micro-operations.
 
 ### Program 5 · From the keyboard to the swap (write-back) (#113)
 

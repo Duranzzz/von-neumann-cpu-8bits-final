@@ -531,7 +531,7 @@ sequenceDiagram
     alt P = 1
         Tabla-->>MMU: PFN
     else P = 0: fallo de página
-        MMU->>Tabla: marco libre de número más bajo (0–6) o víctima FIFO / LRU
+        MMU->>Tabla: marco libre de número más bajo (0–6) o víctima FIFO / LRU / Reloj
         opt la víctima tiene D = 1
             RAM->>Swap: write-back de sus 32 bytes
         end
@@ -549,12 +549,36 @@ termina con normalidad:
 1. El panel MMU marca el fallo en rojo y la narración lo explica.
 2. La página ocupa el **marco libre de número más bajo** (0–6). Si no queda
    ninguno, sale la víctima que elige la política del panel (*Policy*):
-   **FIFO**, la que entró antes, o **LRU**, la usada hace más tiempo.
+   **FIFO**, la que entró antes; **LRU**, la usada hace más tiempo; o
+   **Reloj** (*Clock*), la primera que la manecilla encuentra con `R = 0`.
 3. Si la víctima tiene `D = 1`, sus 32 bytes vuelven antes al swap
    (*write-back*); con `D = 0` basta con olvidarla.
 4. Los 32 bytes de la página pasan del swap al marco.
 5. La tabla marca la página (`P = 1`) y las cachés invalidan las líneas del
    marco.
+
+**Reloj (*Clock*, segunda oportunidad).** Una manecilla apunta a uno de los
+marcos 0–6 y los recorre en círculo; el marco 7, el de E/S, nunca entra en la
+rotación.
+- **Con un marco libre,** la página ocupa el de número más bajo y la
+  manecilla no se mueve.
+- **Sin marco libre,** la manecilla mira la página de su marco. Si tiene
+  `R = 1`, se usó desde la última pasada: recibe una **segunda oportunidad**,
+  pasa a `R = 0` y la manecilla avanza al marco siguiente. La primera página
+  con `R = 0` es la víctima, y la manecilla queda en el marco siguiente.
+- **R lo pone cada acceso,** así que una página que se sigue usando,
+  como la del código, vuelve a `R = 1` antes de que la manecilla la alcance.
+- **LOAD, RESET y Power** vuelven la manecilla al marco 0. Con *Clock*, el
+  panel *Policy* dice a qué marco apunta (`hand → frame 3`).
+
+Ejemplo con el programa 4. Cuando escribe en la página 8, los siete marcos
+están llenos y todas sus páginas tienen `R = 1`. La manecilla da una vuelta
+entera, dejando `R = 0` en los marcos 0–6, y vuelve al marco 0. Su página, la
+0 del código, ya tiene `R = 0`: es la víctima. La 8 entra en el marco 0 y la
+manecilla pasa al 1. Más adelante, `LOAD BX, [040h]` encuentra en el marco 3
+la página 1 del código con `R = 1`, porque se acaba de usar. Esa página se
+salva, y sale la 10 del marco 4. La tabla completa está en el
+[programa 4](#programa-4--presión-del-swap-16-páginas-112).
 
 Con *Animar datos* cada paso se ve por separado. El panel *Policy* cuenta las
 expulsiones y los write-back; el de la MMU, las traducciones y los fallos.
@@ -1345,11 +1369,11 @@ lecturas de dato y 2 escrituras.
 **Fallos de página** (marco libre de número más bajo; si no queda, la
 víctima de la política):
 
-| Vuelta | FIFO | LRU |
-|---|---|---|
-| 1 | P0–P6 entran en M0–M6 (7 fallos sin expulsión). P8 → M0, expulsa P0 (la más antigua). La búsqueda de `DEC` (`012h`) falla: P0 → M1, expulsa P1 | P0–P6 entran en M0–M6. P8 → M1, expulsa P1 (P0 se acaba de usar en la búsqueda) |
-| 2 | P1 → M2 (sale P2), P2 → M3 (sale P3), P3 → M4 (sale P4, sucia: write-back), P4 → M5 (sale P5), P5 → M6 (sale P6), P6 → M0 (sale P8), P8 → M1 (sale P0) y otra vez P0 → M2 en `012h` (sale P1) | P1 → M2 (sale P2), P2 → M3 (sale P3), P3 → M4 (sale P4, sucia: write-back), P4 → M5 (sale P5), P5 → M6 (sale P6), P6 → M1 (sale P8), P8 → M2 (sale P1) |
-| **Total** | **17 fallos, 10 expulsiones, 1 write-back** | **15 fallos, 8 expulsiones, 1 write-back** |
+| Vuelta | FIFO | LRU | Reloj (*Clock*) |
+|---|---|---|---|
+| 1 | P0–P6 entran en M0–M6 (7 fallos sin expulsión). P8 → M0, expulsa P0 (la más antigua). La búsqueda de `DEC` (`012h`) falla: P0 → M1, expulsa P1 | P0–P6 entran en M0–M6. P8 → M1, expulsa P1 (P0 se acaba de usar en la búsqueda) | P0–P6 entran en M0–M6. P8: la manecilla da una vuelta poniendo `R = 0` y vuelve a M0: P8 → M0, sale P0. La búsqueda de `012h` falla: P0 → M1 (sale P1) |
+| 2 | P1 → M2 (sale P2), P2 → M3 (sale P3), P3 → M4 (sale P4, sucia: write-back), P4 → M5 (sale P5), P5 → M6 (sale P6), P6 → M0 (sale P8), P8 → M1 (sale P0) y otra vez P0 → M2 en `012h` (sale P1) | P1 → M2 (sale P2), P2 → M3 (sale P3), P3 → M4 (sale P4, sucia: write-back), P4 → M5 (sale P5), P5 → M6 (sale P6), P6 → M1 (sale P8), P8 → M2 (sale P1) | P1 → M2 (sale P2), P2 → M3 (sale P3), P3 → M4 (sale P4, sucia: write-back), P4 → M5 (sale P5), P5 → M6 (sale P6). P6: otra vuelta poniendo `R = 0`; P6 → M0 (sale P8). P8: M1 tiene P0 con `R = 1` (segunda oportunidad), así que P8 → M2 (sale P1). La manecilla acaba en M3 |
+| **Total** | **17 fallos, 10 expulsiones, 1 write-back** | **15 fallos, 8 expulsiones, 1 write-back** | **16 fallos, 9 expulsiones, 1 write-back** |
 
 **Cachés** (aciertos/fallos; reglas de la [jerarquía de caché](#7-jerarquía-de-caché)). Cada página
 que entra en un marco invalida las líneas de ese marco, así que ningún
@@ -1424,14 +1448,40 @@ la víctima de la política):
   falla. Total: **20 fallos y 13 expulsiones**.
 - **LRU conserva la página del código en uso.** La 0 solo sale cuando ya no
   se usa, y la 1 nunca. Total: **18 fallos y 11 expulsiones**.
+- **Reloj da segunda oportunidad.** La primera vuelta de la manecilla deja
+  `R = 0` en todo, así que al principio se comporta como FIFO y saca el
+  código. Pero en el fallo 18 la página 1 del código tiene `R = 1` y se
+  salva. Total: **19 fallos y 12 expulsiones**, entre FIFO y LRU (tabla de
+  abajo).
 - **`LOAD BX, [040h]` demuestra el write-back:** la página 2 ya no está en la
-  RAM y vuelve del swap con el `22h` escrito. Las dos políticas terminan con
-  `BX = 22h`, `CX = 88h` y `AX = FFh`.
+  RAM y vuelve del swap con el `22h` escrito. Las tres políticas terminan
+  con `BX = 22h`, `CX = 88h` y `AX = FFh`.
 
 | Tras LOAD | Fallos | Expulsiones | Write-back | Traducciones | Páginas en RAM al llegar a `HLT` |
 |---|:---:|:---:|:---:|:---:|---|
 | FIFO | 20 | 13 | 10 | 77 | 1, 2, 8 y 12–15 (12–15 con `D = 1`) |
 | LRU | 18 | 11 | 10 | 77 | 1, 2, 8 y 12–15 (12–15 con `D = 1`) |
+| Reloj (*Clock*) | 19 | 12 | 10 | 77 | 1, 2, 8 y 12–15 (12–15 con `D = 1`) |
+
+**Reloj, fallo a fallo** (calculado a mano: M = marco; la manecilla, después
+del fallo):
+
+| # | Acceso | Página → marco | Víctima | Write-back | Manecilla |
+|---:|---|---|---|:---:|:---:|
+| 1 | búsqueda de `000h` | P0 → M0 | — (marco libre) | — | 0 |
+| 2–7 | `STORE` en las páginas 2–7 | P2 → M1 … P7 → M6 | — (marcos libres) | — | 0 |
+| 8 | `STORE [100h]` | P8 → M0 | P0, tras una vuelta que deja `R = 0` en M0–M6 | no | 1 |
+| 9 | búsqueda de `01Ch` | P0 → M1 | P2 | sí | 2 |
+| 10 | `STORE [120h]` | P9 → M2 | P3 | sí | 3 |
+| 11 | búsqueda de `020h` | P1 → M3 | P4 | sí | 4 |
+| 12 | `STORE [140h]` | P10 → M4 | P5 | sí | 5 |
+| 13 | `STORE [160h]` | P11 → M5 | P6 | sí | 6 |
+| 14 | `STORE [180h]` | P12 → M6 | P7 | sí | 0 |
+| 15 | `STORE [1A0h]` | P13 → M0 | P8, tras otra vuelta con `R = 0` en M0–M6 | sí | 1 |
+| 16 | `STORE [1C0h]` | P14 → M1 | P0 | no | 2 |
+| 17 | `STORE [1E0h]` | P15 → M2 | P9 | sí | 3 |
+| 18 | `LOAD BX, [040h]` | P2 → M4 | P10 (en M3, la página 1 del código tiene `R = 1`: segunda oportunidad) | sí | 5 |
+| 19 | `LOAD CX, [100h]` | P8 → M5 | P11 | sí | 6 |
 
 **El swap solo recibe una página cuando sale de la RAM.** Al llegar a `HLT`,
 el primer byte de las páginas 2–15 en el swap es
@@ -1458,7 +1508,8 @@ Al llegar a `HLT`, comparar el swap con la tabla y pulsar RESET.
 
 La sección 41 de `Verificar.ps1` comprueba los contadores, las páginas en
 RAM, los bytes del swap antes y después de RESET y los límites. La sección
-37 lo ejecuta con RUN: 413 micro-operaciones.
+53 comprueba con Reloj esta tabla, fallo a fallo, y la del programa 3. La
+sección 37 lo ejecuta con RUN: 413 micro-operaciones.
 
 ### Programa 5 · Del teclado al swap (write-back) (#113)
 

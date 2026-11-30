@@ -85,6 +85,10 @@
 #                            Confirm y Cancel, reabrir, Restore examples
 #                            (texto, bytes y orden) y Assemble & Run con y
 #                            sin error (EF-19)
+#   53. Política Reloj       programas 3 y 4 con Clock frente a las tablas
+#                            del README (fallos, víctimas, write-back y
+#                            manecilla), R borrado al pasar, marco 7 fuera,
+#                            panel, RESET y Power (EF-23)
 #  -RecargarVba   reemplaza antes el código VBA con el de ..\vba\
 #  -Guardar       al final deja el ejemplo 1 cargado y guarda el libro
 #  -Exhaustiva    en la sección 6 ejecuta los 256 bytes en los dos estados
@@ -224,7 +228,7 @@ function Seccion([string]$titulo) {
 # el recorrido de T55, que repinta el mapa animado, en otro; 43: los
 # recorridos animados de la caché de T56, en otro; 44: la demostración de
 # T57, en otro)
-$reciclarAntes = 9, 19, 21, 23, 28, 34, 37, 39, 42, 43, 44, 45, 47, 51
+$reciclarAntes = 9, 19, 21, 23, 28, 34, 37, 39, 42, 43, 44, 45, 47, 51, 53
 function Reciclar-Excel {
     try { $script:wb.Close($false) } catch { }
     Cerrar-ExcelPropio $script:ctx
@@ -3219,6 +3223,56 @@ try {
     PulsarC51 'BTN_CAT_BORRAR'
     PulsarC51 'BTN_CAT_CONFIRMAR'
     Comprobar 'EF-19 · limpieza: catálogo de fábrica' ("{0} | {1} | {2}" -f ((ListaC51) -join '|' -ceq ($fabricaC51 -join '|')), ($xl.Run('CatalogoRestaurar') -replace ':.*$', ''), $ws.Range('CATALOGO_TITULO').Text) 'True | OK 10 ejemplos ya están como en el libro original | Program catalog · 10 programs (10 examples, 0 yours)'
+
+
+    Seccion "53. Política Reloj (EF-23)"
+    # Reloj (segunda oportunidad) sobre los marcos 0-6: los programas 3 y 4
+    # con Clock frente a las tablas calculadas a mano en el README (cada
+    # fallo con su marco, su víctima, el write-back y la manecilla después),
+    # R borrado al pasar la manecilla, el marco 7 fuera de la rotación, el
+    # panel Policy y RESET y Power, que vuelven la manecilla al marco 0. FIFO
+    # y LRU no cambian (secciones 19, 30 y 41). Sin animación («Animar datos»
+    # y la política se restauran al final)
+    $cpuR53 = $wb.Worksheets.Item('_CPU'); $swpR53 = $wb.Worksheets.Item('_Swap')
+    $animabaR53 = $cpuR53.Range('B24').Value2
+    Set-Valor $cpuR53.Range('B24') $false
+    $p3R53 = 'Programa 3 · Fallos de página y caché (FIFO/LRU)'
+    $p4R53 = 'Programa 4 · Presión del swap (16 páginas)'
+    function ResidentesR53 { @(0..15 | Where-Object { $xl.Run('TablaPresente', $_) } | ForEach-Object { '{0}{1}' -f $_, $(if ($xl.Run('TablaSucia', $_)) { 'D' } else { '' }) }) -join ' ' }
+    # la lista Policy ofrece Clock; «Reloj» también vale al fijarla
+    [void]$xl.Run('MmuFijarPolitica', 'Reloj')
+    Comprobar 'R53 · Policy ofrece Clock' ("{0} | {1} | {2}" -f $ws.Range('MMU_POLITICA').Validation.Formula1, $xl.Run('MmuPolitica'), $ws.Range('MMU_POLITICA').Text) 'FIFO,LRU,Clock | Clock | Clock'
+    # programa 4 (tabla del README): 19 fallos, 12 expulsiones y 10
+    # write-back; la manecilla termina en el marco 6
+    [void]$xl.Run('CatalogoCargar', $p4R53); [void]$xl.Run('MmuFijarPolitica', 'Clock')
+    $fin4R53 = [string]$xl.Run('Test_Correr', 20000) -replace ' micro=.*$', ''
+    Comprobar 'R53 · programa 4: contadores a mano' ("{0} | {1} | {2} | {3} | en RAM {4} | manecilla {5} | {6}" -f $fin4R53, $xl.Run('MmuPaginacion'), $xl.Run('MmuContadores'), $xl.Run('Test_Regs'), (ResidentesR53), $xl.Run('MmuManecilla'), $ws.Range('MMU_REEMPLAZOS').Text) 'HALT | F=19 E=12 W=10 | T=77 F=19 | AX=255 BX=34 CX=136 DX=0 | en RAM 1 2 8 12D 13D 14D 15D | manecilla 6 | Evicted 12 · written back 10 · hand → frame 6'
+    Comprobar 'R53 · programa 4: cada fallo' ([string]$xl.Run('MmuTrazaFallos')) 'P0>M0 h0 | P2>M1 h0 | P3>M2 h0 | P4>M3 h0 | P5>M4 h0 | P6>M5 h0 | P7>M6 h0 | P8>M0 -P0 h1 | P0>M1 -P2* h2 | P9>M2 -P3* h3 | P1>M3 -P4* h4 | P10>M4 -P5* h5 | P11>M5 -P6* h6 | P12>M6 -P7* h0 | P13>M0 -P8* h1 | P14>M1 -P0 h2 | P15>M2 -P9* h3 | P2>M4 -P10* h5 | P8>M5 -P11* h6'
+    # R se borra al pasar la manecilla: en el fallo 8 (STORE [100h]) la
+    # primera vuelta deja R = 0 en las páginas 2-7, saca la 0 y la 8 entra
+    # en el marco 0 con R = 1; la manecilla queda en el marco 1
+    [void]$xl.Run('CatalogoCargar', $p4R53); [void]$xl.Run('MmuFijarPolitica', 'Clock')
+    for ($k = 0; $k -lt 400 -and [int]$swpR53.Range('I4').Value2 -lt 8; $k++) { [void]$xl.Run('Test_Correr', 1) }
+    $rR53 = (2..7 | ForEach-Object { [int][bool]$xl.Run('TablaReferida', $_) }) -join ' '
+    Comprobar 'R53 · R se borra al pasar la manecilla' ("F={0} | R de las páginas 2-7: {1} | página 8 en el marco {2} con R = {3} | página 0 presente {4} | manecilla {5}" -f $swpR53.Range('I4').Value2, $rR53, $xl.Run('SwapResidente', 8), [int][bool]$xl.Run('TablaReferida', 8), $xl.Run('TablaPresente', 0), $xl.Run('MmuManecilla')) 'F=8 | R de las páginas 2-7: 0 0 0 0 0 0 | página 8 en el marco 0 con R = 1 | página 0 presente False | manecilla 1'
+    # programa 3 (tabla del README): 16 fallos, 9 expulsiones y 1 write-back;
+    # los mismos resultados que con FIFO y LRU
+    [void]$xl.Run('CatalogoCargar', $p3R53); [void]$xl.Run('MmuFijarPolitica', 'Clock')
+    $fin3R53 = [string]$xl.Run('Test_Correr', 20000) -replace ' micro=.*$', ''
+    Comprobar 'R53 · programa 3: contadores a mano' ("{0} | {1} | {2} | M[080h] = {3} | manecilla {4} | infracciones {5}" -f $fin3R53, $xl.Run('MmuPaginacion'), $xl.Run('Test_Regs'), $xl.Run('Test_MemV', 0x80), $xl.Run('MmuManecilla'), $xl.Run('ControlInfracciones')) 'HALT | F=16 E=9 W=1 | AX=119 BX=34 CX=0 DX=0 | M?080h? = 34 | manecilla 3 | infracciones 0'
+    Comprobar 'R53 · programa 3: cada fallo' ([string]$xl.Run('MmuTrazaFallos')) 'P0>M0 h0 | P1>M1 h0 | P2>M2 h0 | P3>M3 h0 | P4>M4 h0 | P5>M5 h0 | P6>M6 h0 | P8>M0 -P0 h1 | P0>M1 -P1 h2 | P1>M2 -P2 h3 | P2>M3 -P3 h4 | P3>M4 -P4* h5 | P4>M5 -P5 h6 | P5>M6 -P6 h0 | P6>M0 -P8 h1 | P8>M2 -P1 h3'
+    # el marco 7 (E/S) nunca entra en la rotación: ningún fallo de las dos
+    # trazas usa M7, y la RAM de E/S sigue fuera de la tabla
+    Comprobar 'R53 · el marco 7 no rota' ("M7 en la traza: {0} | página en el marco 7: {1}" -f ([string]$xl.Run('MmuTrazaFallos') -match 'M7'), $xl.Run('SwapPaginaEnMarco', 7)) 'M7 en la traza: False | página en el marco 7: -1'
+    # RESET y Power vuelven la manecilla al marco 0
+    [void]$xl.Run('Btn_Reset')
+    $resetR53 = '{0} | {1} | «{2}»' -f $xl.Run('MmuManecilla'), $ws.Range('MMU_REEMPLAZOS').Text, $xl.Run('MmuTrazaFallos')
+    [void]$xl.Run('CatalogoCargar', $p4R53); [void]$xl.Run('MmuFijarPolitica', 'Clock'); [void]$xl.Run('Test_Correr', 20000)
+    $antesR53 = $xl.Run('MmuManecilla')
+    [void]$xl.Run('Btn_Power'); [void]$xl.Run('Btn_Power')
+    Comprobar 'R53 · RESET y Power: marco 0' ("RESET {0} || antes de Power {1} | después {2} | {3} | encendido {4}" -f $resetR53, $antesR53, $xl.Run('MmuManecilla'), $ws.Range('MMU_REEMPLAZOS').Text, $xl.Run('SimEncendido')) 'RESET 0 | Evicted 0 · written back 0 · hand → frame 0 | «» || antes de Power 6 | después 0 | Evicted 0 · written back 0 · hand → frame 0 | encendido True'
+    [void]$xl.Run('MmuFijarPolitica', 'FIFO')
+    $cpuR53.Range('B24').Value2 = [bool]$animabaR53
 
 
     if ($Guardar) {
