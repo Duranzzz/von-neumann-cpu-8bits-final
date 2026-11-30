@@ -72,7 +72,9 @@ $Global:Cabecera = @{
     textos = @(
         @{ n = 'LBL_EQUIPO';      x = 100; y = 12; w = 460; h = 32; t = 'En mi compu sí le daba'; size = 20; bold = $true; color = $PAL.EQ_CREMA }
         @{ n = 'LBL_INTEGRANTES'; x = 100; y = 46; w = 460; h = 18; t = 'Leonardo Durán · Luna Gallego · Belén Mejía'; size = 10.5; bold = $false; color = $PAL.EQ_GRIS }
-        @{ n = 'LBL_PROYECTO';    x = 100; y = 66; w = 620; h = 16; t = 'Simulador de CPU de 8 bits · Von Neumann · Arquitectura de Computadoras, Segundo Parcial'; size = 9; bold = $false; color = $PAL.EQ_VERDE }
+        @{ n = 'LBL_PROYECTO';    x = 100; y = 66; w = 620; h = 16; t = 'Simulador de CPU de 8 bits · Von Neumann · Arquitectura de Computadoras (SIS-131) · Examen Final'; size = 9; bold = $false; color = $PAL.EQ_VERDE }
+        # EF-26: la cátedra, a la derecha del proyecto y en la misma línea
+        @{ n = 'LBL_CATEDRA';     x = 760; y = 66; w = 520; h = 16; t = 'UCB «San Pablo» · Santa Cruz · Ing. Paulo César Loayza Carrasco · II-2026'; size = 9; bold = $false; color = $PAL.EQ_GRIS }
     )
 }
 

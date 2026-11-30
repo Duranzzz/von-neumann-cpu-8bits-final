@@ -1472,7 +1472,7 @@ try {
     $lineas = @(
         @('Simulador de CPU de 8 bits — guía de referencia', 16, $true),
         @('', 10, $false),
-        @('1. Componentes (nombres de la lámina y del parcial)', 13, $true),
+        @('1. Componentes (nombres de la lámina y del enunciado)', 13, $true),
         @('C.P. = PC (Program Counter): dirección de la siguiente instrucción.', 10, $false, @('C.P. = PC (Program Counter)')),
         @('R.I. = IR (Instruction Register): opcode + operando de la instrucción en curso.', 10, $false, @('R.I. = IR (Instruction Register)')),
         @('RDM = MAR (Memory Address Register): dirección de la celda que se lee o escribe.', 10, $false, @('RDM = MAR (Memory Address Register)')),
@@ -1480,7 +1480,7 @@ try {
         @('Acumulador = AX (Accumulator), BX, CX (Counter) y DX (Data): registros de propósito general de 8 bits.', 10, $false, @('Acumulador = AX (Accumulator), BX, CX (Counter) y DX (Data)')),
         @('REN1 y REN2 = TMP1 y TMP2: registros temporales de entrada de la ALU.', 10, $false, @('REN1 y REN2 = TMP1 y TMP2')),
         @('Operand 1, Operand 2 y Operation: las tres señales del Sequencer a la ALU. Los selectores eligen los operandos (TMP1 o PC; TMP2 o la constante 1) y Operation, la operación (ADD, SUB, INC, DEC, AND, OR, XOR, NOT).', 10, $false, @('Operand 1, Operand 2 y Operation')),
-        @('R. Estado = Flags (Status Register): ZF, CF, SF (exigidos por el parcial) y OF (de las diapositivas).', 10, $false, @('R. Estado = Flags (Status Register)')),
+        @('R. Estado = Flags (Status Register): ZF, CF, SF (exigidos por el enunciado) y OF (de las diapositivas).', 10, $false, @('R. Estado = Flags (Status Register)')),
         @('Decodificador = Decoder y Secuenciador = Sequencer: forman la Control Unit; interpretan el opcode y emiten las control signals.', 10, $false, @('Decodificador = Decoder y Secuenciador = Sequencer')),
         @('Internal data bus: conecta PC, IR, AX, BX, CX, DX, MDR, ALU y TMP1/TMP2 (como en los diagramas del 8085/8086).', 10, $false, @('Internal data bus')),
         @('', 10, $false),

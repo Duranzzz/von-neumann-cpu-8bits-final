@@ -1474,13 +1474,25 @@ try {
     $pfT31 = $logoT31.PictureFormat
     $margenT31 = [Math]::Min([Math]::Min($logoT31.Top, $logoT31.Left), [double]$ws.Rows(1).Height - $logoT31.Top - $logoT31.Height)
     Comprobar 'T31 · logo entero, cuadrado y con margen' ("tipo {0} | {1:N0} x {2:N0} pt | recorte {3} {4} {5} {6} | margen >= 10 %: {7} | >= 2,5 cm: {8}" -f $logoT31.Type, $logoT31.Width, $logoT31.Height, $pfT31.CropLeft, $pfT31.CropTop, $pfT31.CropRight, $pfT31.CropBottom, ($margenT31 -ge 0.1 * $logoT31.Width), ($logoT31.Width -ge 70.9)) 'tipo 13 | 74 x 74 pt | recorte 0 0 0 0 | margen >= 10 %: True | >= 2,5 cm: True'
-    $textosT31 = @(@('LBL_EQUIPO', 'EDEBDE', 'En mi compu sí le daba'), @('LBL_INTEGRANTES', 'BCBEB1', 'Leonardo Durán · Luna Gallego · Belén Mejía'), @('LBL_PROYECTO', '2DA865', 'Simulador de CPU de 8 bits*'))
+    # EF-26: la banda identifica el Examen Final y suma la línea de la cátedra
+    $textosT31 = @(@('LBL_EQUIPO', 'EDEBDE', 'En mi compu sí le daba'), @('LBL_INTEGRANTES', 'BCBEB1', 'Leonardo Durán · Luna Gallego · Belén Mejía'),
+        @('LBL_PROYECTO', '2DA865', 'Simulador de CPU de 8 bits · Von Neumann · Arquitectura de Computadoras (SIS-131) · Examen Final'),
+        @('LBL_CATEDRA', 'BCBEB1', 'UCB «San Pablo» · Santa Cruz · Ing. Paulo César Loayza Carrasco · II-2026'))
     foreach ($tx in $textosT31) {
         $tr = $ws.Shapes.Item($tx[0]).TextFrame2.TextRange
         $colorT31 = [int]$tr.Font.Fill.ForeColor.RGB
         Comprobar ("T31 · {0}: paleta y contraste" -f $tx[0]) ("{0} | color {1} | {2:N2}:1 >= 4,5: {3}" -f $tr.Text, ($colorT31 -eq (BgrT31 $tx[1])), (ContrasteT31 $colorT31 $fondoT31), ((ContrasteT31 $colorT31 $fondoT31) -ge 4.5)) ("{0} | color True | *:1 >= 4,5: True" -f $tx[2])
     }
     Comprobar 'T31 · sin la reserva del logo' (@($ws.Shapes | ForEach-Object { $_.Name }) -contains 'RES_LOGO') 'False'
+    # EF-26: ninguna celda de ninguna hoja ni ninguna forma de Simulador dice
+    # «Segundo Parcial» o «Second Partial» (el libro es el del Examen Final).
+    # Se leen los valores de golpe (UsedRange) para no recorrer celda a celda
+    $parcialT31 = @()
+    foreach ($hojaT31 in $wb.Worksheets) {
+        foreach ($valT31 in @($hojaT31.UsedRange.Value2)) { if ($valT31 -is [string] -and $valT31 -match 'Segundo Parcial|Second Partial') { $parcialT31 += "$($hojaT31.Name): $valT31" } }
+    }
+    foreach ($formaT31 in $ws.Shapes) { try { $txtT31 = [string]$formaT31.TextFrame2.TextRange.Text } catch { $txtT31 = '' }; if ($txtT31 -match 'Segundo Parcial|Second Partial') { $parcialT31 += "forma $($formaT31.Name)" } }
+    Comprobar 'T31 · el libro no dice «Segundo Parcial»' ("{0} apariciones" -f $parcialT31.Count) '0 apariciones'
     # una sola leyenda de buses y estados, con los colores del mapa, y la
     # de la matriz de RAM en el mismo idioma
     Comprobar 'T31 · leyenda única del mapa' ([string]$ws.Shapes.Item('LBL_LEYENDA_DIAG').TextFrame2.TextRange.Text) 'Legend · buses: blue address · light blue virtual address · green data · purple control · orange = path in use · dashed = idle or reserved · amber = register just changed · navy = current value · tri-state: value = En, Ld, Z, X = collision'
