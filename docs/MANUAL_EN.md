@@ -341,7 +341,7 @@ errors (the messages are in Spanish):
   Verify, Save as, the matrix formats and the query commands.
 - **Indicative RUN duration** without animation at speed 10, measured on the
   test computer: about 0.2 s per micro-operation. Example 1 (470 cycles)
-  takes under 2 minutes; program 1 (799 cycles), about 3.
+  takes under 2 minutes; program 1 (582 cycles), about 2.
 
 ---
 
@@ -374,7 +374,7 @@ The row below shows the result of the last action, in red if it is an error.
 | 1. Multiplicación por sumas sucesivas (multiplication by repeated addition) | Loop with `CMP` + `JZ` | `PROD` (`082h`) = 15 (5 × 3) |
 | 2. c = a + b | The example from the *C++ and ASM* slide | `c` (`082h`) = 8 (5 + 3) |
 | 3. Mayor de dos números (larger of two numbers) | `CMP` + `JC` | `MAYOR` (`082h`) = 42 (of 23 and 42) |
-| **Programa 1** · A x B con CX y DX (desborde) | Four registers, a loop and overflow (`CF`) | With `A = 12`, `B = 10`: `DX = 120`, `PROD = 120`, `DESB = 0`, `CF = 0` |
+| **Programa 1** · A x B con CX y DX (desborde) | Four registers, a countdown loop (`DEC CX` + `JNZ`) and overflow (`CF`) | With `A = 12`, `B = 10`: `DX = 120`, `PROD = 120`, `DESB = 0`, `CF = 0` |
 | **Programa 2** · Eco del teclado en el LCD (keyboard echo on the LCD) | Polling with `IN`, echo with `OUT` | The 8 keys appear on the LCD |
 | **Programa 3** · Fallos de página y caché (FIFO/LRU) | 8 pages with 7 frames: replacement, write-back and caches | See the table below |
 | **Programa 4** · Presión del swap (16 páginas) | All 16 swap pages with 7 frames: write-back and a full swap | See below |
@@ -384,7 +384,8 @@ The row below shows the result of the last action, in red if it is an error.
 
 **Program 1, second input (overflow):** press **Open**, change `A: DB 12`
 to `A: DB 30` in the editor and press **LOAD**. The ninth addition passes
-255: `AX = 1`, `CX = 8`, `DX = 14`; `PROD = 14`, `DESB = 1`, `CF = 1`.
+255: `AX = 1`, `CX = 2` (2 turns were left), `DX = 14`; `PROD = 14`,
+`DESB = 1`, `CF = 1`.
 
 **Program 2:** load the program, type `ABCDEFGH` in the keyboard's *Type*
 cell (Enter) or click those keys on the on-screen keyboard, and press RUN:

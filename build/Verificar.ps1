@@ -168,7 +168,8 @@ if ($Secciones) {
     }
     for ($i = $cierre; $i -lt $lineasScript.Count; $i++) { $copia.Add($lineasScript[$i]) }
     $tmp = Join-Path $env:TEMP ("Verificar-secciones-{0}.ps1" -f [guid]::NewGuid().ToString('N'))
-    [IO.File]::WriteAllText($tmp, ($copia -join "`r`n"), (New-Object System.Text.UTF8Encoding $true))
+    [IO.File]::WriteAllText($tmp, ($copia -join "
+"), (New-Object System.Text.UTF8Encoding $true))
     Write-Host ("Secciones: {0}" -f ($orden -join ', '))
     $argumentos = @('-NoProfile', '-ExecutionPolicy', 'Bypass', '-File', $tmp, '-Libro', $Libro)
     if ($RecargarVba) { $argumentos += '-RecargarVba' }
@@ -702,7 +703,8 @@ try {
     foreach ($nom in $fuentes.Keys) {
         $fuente = SinBlancosFinales @(Get-Content $fuentes[$nom].ruta -Encoding UTF8 | Where-Object { $_ -notmatch '^Attribute\s+VB_' })
         $cm = $fuentes[$nom].comp.CodeModule
-        $enLibro = SinBlancosFinales @(if ($cm.CountOfLines -gt 0) { $cm.Lines(1, $cm.CountOfLines) -split "`r`n" })
+        $enLibro = SinBlancosFinales @(if ($cm.CountOfLines -gt 0) { $cm.Lines(1, $cm.CountOfLines) -split "
+" })
         if ($fuente.Count -ne $enLibro.Count) { $otrasLineas += ('{0}: {1} líneas en vba/ y {2} en el libro' -f $nom, $fuente.Count, $enLibro.Count) }
         for ($i = 0; $i -lt [Math]::Min($fuente.Count, $enLibro.Count); $i++) {
             if ([string]$fuente[$i] -ceq [string]$enLibro[$i]) { continue }
@@ -1393,7 +1395,8 @@ try {
     [void]$xl.Run('Btn_Reset')
     Comprobar 'T14 · RESET: panel a cero' ([string]$xl.Run('Test_ControlPanel')) '- | H 0x00000000 · 0000 0000 0000 0000 0000 0000 0000 0000 | V 0x0000 = EMISOR -, DESTINO -, ALU -, MEM/IO 0000'
     # la especificación del README es la de ModControl
-    $readmeT14 = (Get-Content "$RaizProyecto\README.md" -Raw -Encoding UTF8) -replace "`r`n", "`n"
+    $readmeT14 = (Get-Content "$RaizProyecto\README.md" -Raw -Encoding UTF8) -replace "
+", "`n"
     Comprobar 'T14 · especificación en el README' ($readmeT14.Contains([string]$xl.Run('Doc_ControlMarkdown'))) 'True'
 
     Seccion "23. Cargador en las páginas virtuales (T21)"
@@ -1652,16 +1655,31 @@ try {
     function FinT29 { "{0} | {1} | infracciones {2} | colisiones {3}" -f ([string]$xl.Run('Test_Correr', 20000) -replace ' micro=.*$', ''), ([string]$xl.Run('Test_Regs') -replace ' ZF=.*$', ''), $xl.Run('ControlInfracciones'), $xl.Run('TriColisiones') }
     $catT29 = @(([string]$xl.Run('CatalogoListar')).Split('|'))
     Comprobar 'T29 · los dos en el catálogo' ("{0} {1}" -f ($catT29 -contains $p1T29), ($catT29 -contains $p2T29)) 'True True'
-    # programa 1, entrada 1: A = 12, B = 10 -> 120 sin desborde
+    # EF-21: el programa 1 es el «aritmético con bucles decrecientes usando
+    # CX y saltos JNZ» del Final (§2.6). Usa los cuatro registros (AX = A,
+    # BX = B, CX cuenta hacia atrás, DX = producto). En su código, sin
+    # comentarios, CX baja con DEC CX y el bucle cierra con JNZ; ya no hay
+    # INC CX, CMP CX, BX ni un JMP hacia atrás
+    [void]$xl.Run('CatalogoAbrir', $p1T29)
+    $codT29 = (@($ws.Range('EDITOR_COD').Value2) | ForEach-Object { ([string]$_ -replace ';.*$', '').Trim() } | Where-Object { $_ }) -join "`n"
+    Comprobar 'T29 · P1: bucle decreciente con CX' ("DEC CX {0} | JNZ bucle {1} | INC CX {2} | CMP CX, BX {3} | JMP bucle {4}" -f ($codT29 -match '(?m)\bDEC CX$'), ($codT29 -match '(?m)\bJNZ bucle$'), ($codT29 -match '\bINC CX\b'), ($codT29 -match 'CMP CX, BX'), ($codT29 -match '\bJMP bucle\b')) 'DEC CX True | JNZ bucle True | INC CX False | CMP CX, BX False | JMP bucle False'
+    # programa 1, entrada 1: A = 12, B = 10 -> 120 sin desborde; CX termina en 0
     Comprobar 'T29 · P1: carga' ([string]$xl.Run('CatalogoCargar', $p1T29)) 'OK * bytes cargados en las páginas virtuales*'
     $finT29 = FinT29
-    Comprobar 'T29 · P1 entrada 1 (12 x 10)' ("{0} | PROD {1} DESB {2} | CF {3}" -f $finT29, $xl.Run('Test_MemV', 0x82), $xl.Run('Test_MemV', 0x83), [int][bool]$xl.Run('FlagLeer', 'CF')) 'HALT | AX=12 BX=10 CX=10 DX=120 | infracciones 0 | colisiones 0 | PROD 120 DESB 0 | CF 0'
+    Comprobar 'T29 · P1 entrada 1 (12 x 10)' ("{0} | PROD {1} DESB {2} | CF {3}" -f $finT29, $xl.Run('Test_MemV', 0x82), $xl.Run('Test_MemV', 0x83), [int][bool]$xl.Run('FlagLeer', 'CF')) 'HALT | AX=12 BX=10 CX=0 DX=120 | infracciones 0 | colisiones 0 | PROD 120 DESB 0 | CF 0'
     # entrada 2 (documentada en el programa): A = 30 en el swap tras LOAD; la
-    # novena suma da 270 -> PROD = 14, DESB = 1 y CF = 1 al terminar
+    # novena suma da 270 -> PROD = 14, DESB = 1 y CF = 1 al terminar. Tras 8
+    # sumas CX bajó de 10 a 2: quedaban 2 vueltas cuando saltó a desborde
     [void]$xl.Run('CatalogoCargar', $p1T29)
     [void]$xl.Run('SwapEscribir', 0x80, 30)
     $finT29 = FinT29
-    Comprobar 'T29 · P1 entrada 2 (30 x 10, desborde)' ("{0} | PROD {1} DESB {2} | CF {3}" -f $finT29, $xl.Run('Test_MemV', 0x82), $xl.Run('Test_MemV', 0x83), [int][bool]$xl.Run('FlagLeer', 'CF')) 'HALT | AX=1 BX=10 CX=8 DX=14 | infracciones 0 | colisiones 0 | PROD 14 DESB 1 | CF 1'
+    Comprobar 'T29 · P1 entrada 2 (30 x 10, desborde)' ("{0} | PROD {1} DESB {2} | CF {3}" -f $finT29, $xl.Run('Test_MemV', 0x82), $xl.Run('Test_MemV', 0x83), [int][bool]$xl.Run('FlagLeer', 'CF')) 'HALT | AX=1 BX=10 CX=2 DX=14 | infracciones 0 | colisiones 0 | PROD 14 DESB 1 | CF 1'
+    # entrada 3: B = 0. CMP CX, 0 salta a fin antes del bucle; sin la guarda,
+    # DEC CX pasaría de 00h a FFh y daría 256 vueltas
+    [void]$xl.Run('CatalogoCargar', $p1T29)
+    [void]$xl.Run('SwapEscribir', 0x81, 0)
+    $finT29 = FinT29
+    Comprobar 'T29 · P1 entrada 3 (12 x 0, sin bucle)' ("{0} | PROD {1} DESB {2} | CF {3}" -f $finT29, $xl.Run('Test_MemV', 0x82), $xl.Run('Test_MemV', 0x83), [int][bool]$xl.Run('FlagLeer', 'CF')) 'HALT | AX=12 BX=0 CX=0 DX=0 | infracciones 0 | colisiones 0 | PROD 0 DESB 0 | CF 0'
     # programa 2 con 8 teclas: caben en la cola de 8 B y el LCD las repite
     Comprobar 'T29 · P2: carga' ([string]$xl.Run('CatalogoCargar', $p2T29)) 'OK * bytes cargados en las páginas virtuales*'
     [void]$xl.Run('TecladoEscribir', 'ABCDEFGH')
@@ -2954,7 +2972,8 @@ try {
     # Cada generador frente a su bloque, las dos tablas de la ISA con las
     # mismas filas y Comprobar-Docs.ps1, que no necesita Excel
     function BloqueEF14([string]$archivo, [string]$marca) {
-        $md = [IO.File]::ReadAllText("$RaizProyecto\$archivo", [Text.UTF8Encoding]::new($false)) -replace "`r`n", "`n"
+        $md = [IO.File]::ReadAllText("$RaizProyecto\$archivo", [Text.UTF8Encoding]::new($false)) -replace "
+", "`n"
         $ini = "<!-- $($marca):INICIO -->"; $fin = "<!-- $($marca):FIN -->"
         $a = $md.IndexOf($ini); $b = $md.IndexOf($fin)
         if ($a -lt 0 -or $b -lt $a) { return "sin marcadores $marca" }

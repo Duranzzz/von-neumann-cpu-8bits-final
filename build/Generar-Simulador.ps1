@@ -164,24 +164,28 @@ $Ejemplos = [ordered]@{
     # + JC) salieron del catálogo: los programas 1 y 2 hacen lo mismo. Su
     # código sigue en v2.1.0 y en el historial
     # programas 1 y 2 del catálogo (enunciado 3.2, T29); los resultados
-    # esperados van en sus comentarios
+    # esperados van en sus comentarios. EF-21: el programa 1 es el
+    # «aritmético con bucles decrecientes usando CX y saltos JNZ» del Final
+    # (§2.6): CX cuenta hacia atrás con DEC CX + JNZ
     'Programa 1 · A x B con CX y DX (desborde)' = @(
         '; PROD = A x B por sumas sucesivas. AX = A, BX = B,'
-        '; CX = vueltas hechas, DX = producto. Si una suma pasa'
-        '; de 255: DESB = 1, PROD = resto mod 256 y CF = 1'
+        '; CX = vueltas que faltan (baja con DEC CX + JNZ),'
+        '; DX = producto. Si una suma pasa de 255: DESB = 1,'
+        '; PROD = resto mod 256 y CF = 1. B = 0: sin bucle'
         '; Entrada 1 (A=12, B=10): PROD = 120, DESB = 0, CF = 0'
         '; Entrada 2 (A=30, B=10): 9a suma = 270, PROD = 14,'
-        ';   DESB = 1, CF = 1, CX = 8'
+        ';   DESB = 1, CF = 1, CX = 2 (vueltas que faltaban)'
         '        LOAD AX, [A]   ; AX = A'
-        '        LOAD BX, [B]   ; BX = B (vueltas)'
-        '        MOV CX, 0      ; CX = vueltas hechas'
+        '        LOAD BX, [B]   ; BX = B'
+        '        MOV CX, BX     ; CX = vueltas que faltan'
         '        MOV DX, 0      ; DX = producto'
-        'bucle:  CMP CX, BX     ; ZF=1 si CX = B'
+        '        CMP CX, 0      ; B = 0: no hay vueltas'
         '        JZ fin'
-        '        ADD DX, AX     ; CF=1 si pasa de 255'
+        'bucle:  ADD DX, AX     ; CF=1 si pasa de 255'
         '        JC desborde'
-        '        INC CX         ; INC no toca CF'
-        '        JMP bucle'
+        '        DEC CX         ; ZF=1 al llegar a 0; CF igual'
+        '        JNZ bucle      ; quedan vueltas'
+        '        JMP fin'
         'desborde: MOV AX, 1    ; MOV no toca los flags'
         '        STORE [DESB], AX'
         'fin:    STORE [PROD], DX'
