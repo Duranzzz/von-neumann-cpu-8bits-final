@@ -13,3 +13,8 @@ build/preview.html
 
 # imagenes y evidencias locales; recursos de marca requeridos en assets/branding
 /imgs/
+
+# modulo cuantico (EF-49): el entorno virtual y las caches de Python
+cuantica/.venv/
+__pycache__/
+.pytest_cache/
