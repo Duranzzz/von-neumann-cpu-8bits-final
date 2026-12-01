@@ -54,6 +54,12 @@ Public Const R_CX As Long = 34
 Public Const R_DX As Long = 35
 Public Const R_ELEGIDO As Long = 36    ' 1 si se acaba de elegir un programa del catalogo: LOAD lo carga
 Public Const R_ENCENDIDO As Long = 37  ' 1 encendido, 0 apagado (boton Power, T53)
+' FAULT (EF-24): la causa del fallo que detuvo la CPU ("" ninguno) y su
+' direccion (-1 ninguna); 1 si el PC paso de FFh a 00h al incrementarse y
+' ningun salto lo cargo despues
+Public Const R_FALLO As Long = 38
+Public Const R_FALLODIR As Long = 39
+Public Const R_PCVUELTA As Long = 40
 
 ' =====================================================================
 '  ESTADO
@@ -288,6 +294,10 @@ Public Sub CpuReset()
     CpuSet R_SALTO, 0
     CpuSet R_PCINSTR, 0
     CpuSet R_SEL, 0
+    CpuSet R_FALLO, ""
+    CpuSet R_FALLODIR, -1
+    CpuSet R_PCVUELTA, 0
+    FalloApagar                        ' la lampara FAULT y el recuadro de su celda (EF-24)
     CpuPintarTodo
 End Sub
 

@@ -124,6 +124,12 @@ detalle.
 - La **línea amarilla del editor** es la instrucción en ejecución; el
   **indicador de fases** y la lista **Microprogram** marcan la
   micro-operación actual, y el panel **Control word** su micro-palabra.
+- La lámpara **FAULT**, bajo el reloj de la Unidad de Control, se enciende
+  en rojo si un fallo detiene la CPU: opcode inválido, E/S sin dispositivo,
+  el PC más allá de `FFh`, un dato ejecutado, un acceso al marco 7 o una
+  colisión de buses. Dice la causa y la dirección, rodea la celda en la
+  matriz y añade una fila `FAULT` al log; RESET, LOAD y Power la apagan
+  ([manual, apartado 13](docs/MANUAL.md#13-mensajes-de-error)).
 - Los buses tienen el color de su tipo (**azul** direcciones, **celeste**
   dirección virtual, **verde** datos, **morado** control). La ruta activa se
   ilumina en **naranja** y cada carril del bus externo muestra su valor.
@@ -358,7 +364,7 @@ stateDiagram-v2
     EXECUTE --> STORE: ALU, acceso a memoria, E/S o salto
     STORE --> FETCH: write-back al registro o a la memoria
     EXECUTE --> FETCH: salto o instrucción sin write-back
-    FETCH --> HALT: HLT, opcode inválido o regla de buses incumplida
+    FETCH --> HALT: HLT o FAULT (opcode inválido, PC más allá de FFh, dato ejecutado, colisión...)
     HALT --> [*]
 ```
 

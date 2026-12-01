@@ -571,8 +571,15 @@ una pausa invalida su línea, y el panel lo anota.
   hay colisión.
 - **Reglas de los buses:** si en un pulso hubiera dos emisores en un bus, o
   dos líneas `MEM`/`IO` a la vez, la CPU se detiene, la barra de estado dice
-  qué señales chocan y el panel de la micro-palabra muestra `BUS COLLISION`.
-  Ningún programa de la ISA lo provoca; LOAD o RESET permiten seguir.
+  qué señales chocan, el panel de la micro-palabra muestra `BUS COLLISION` y
+  la lámpara FAULT se enciende. Ningún programa de la ISA lo provoca; LOAD o
+  RESET permiten seguir.
+- **Lámpara FAULT** (Unidad de Control, bajo el reloj): gris (`FAULT · none`)
+  mientras no hay fallo. Un fallo de ejecución detiene la CPU y la enciende
+  en rojo con la causa y la dirección: opcode inválido, E/S sin dispositivo,
+  el PC más allá de `FFh`, un dato ejecutado, un acceso al marco 7 o una
+  colisión. Un recuadro rojo rodea la celda en la matriz y el log añade una
+  fila `FAULT`. RESET, LOAD y Power la apagan (apartado 13).
 - **Registros:** chips azul marino con su valor; parpadean en ámbar al
   recibir uno nuevo. **Flags**: `1` en azul marino cuando están activos.
 - **ALU:** los selectores **Op 1** (TMP1 o el PC) y **Op 2** (TMP2 o la
@@ -807,10 +814,34 @@ salida de los programas: la consola no la sustituye.
 
 | Mensaje | Qué pasó |
 |---|---|
-| `Opcode inválido XXh en YYh. ¿Se está ejecutando un dato?` | El PC llegó a una zona que no es código; suele faltar un `HLT`. |
-| `Colisión de buses en XXh: … La CPU se detiene.` | Se incumplió una regla de los buses (apartado 7). |
+| `Opcode inválido XXh en YYh. ¿Se está ejecutando un dato?` | El byte no es una instrucción de la ISA (FAULT `OPCODE`). |
+| `FAULT en XXh: opcode YYh de E/S sin dispositivo (solo KBD y LCD tienen puerto).` | Un byte `B8h`–`BFh` (FAULT `PUERTO`). |
+| `FAULT: el PC pasó de FFh a 00h sin un salto. ¿Falta un HLT al final del código?` | El código siguió más allá de `0FFh` (FAULT `PC`). |
+| `FAULT en XXh: el PC busca un dato (DB) como instrucción. ¿Falta un HLT o un salto antes de los datos?` | El PC llegó a un `DB` (FAULT `DATO`). |
+| `FAULT: acceso de memoria a XXh (VA YYYh), en el marco 7 de E/S.` | Guarda del marco 7 (FAULT `RESERVADA`). |
+| `Colisión de buses en XXh: … La CPU se detiene.` | Se incumplió una regla de los buses (apartado 7; FAULT `BUS`). |
+| `CPU detenida por un FAULT (…). RESET, LOAD o Power lo apagan.` | STEP o RUN con la CPU detenida por un fallo. |
 | `RUN detenido tras N ciclos: ¿el programa tiene un bucle infinito?` | RUN pasó de 20 000 ciclos sin `HLT`. |
 | `Valor inválido '…': escribe un byte en hexadecimal…` | Lo escrito en la matriz no es un byte válido; la celda vuelve a su valor. |
+
+**Lámpara FAULT.** Cada fallo de ejecución detiene la CPU y enciende en rojo
+la lámpara de la Unidad de Control, bajo el reloj (se ve en las vistas CPU y
+Demo), con la causa y la dirección. Un recuadro rojo rodea la celda de la
+matriz, si su página está en la RAM, y la hoja Log añade una fila `FAULT`,
+en rojo, detrás de la micro-operación que lo vio. RESET, LOAD y Power la
+apagan.
+
+| Causa | Lámpara | Cuándo |
+|---|---|---|
+| `OPCODE` | `Invalid opcode XXh` · `at YYh` | `D1` decodifica un byte que no es una instrucción de la ISA. |
+| `PUERTO` | `No I/O port: XXh` · `at YYh` | `D1` decodifica `B8h`–`BFh`: el nibble `B` es el grupo de E/S, pero solo `B0h`–`B7h` tienen puerto (`KBD` = 00h para `IN`, `LCD` = 01h para `OUT`). |
+| `PC` | `PC ran past FFh` · `FFh → 00h` | El PC de 8 bits pasó de `FFh` a `00h` al incrementarse y ningún salto lo cargó. La búsqueda siguiente (`F1`, o `D2` si en `FFh` había una instrucción de 2 bytes) no sale al bus. |
+| `DATO` | `Fetched data` · `at XXh` | `F2` trae un byte que el cargador marcó como dato (`DB`, verde en la matriz). |
+| `RESERVADA` | `Reserved area XXh` · `VA YYYh` | Un acceso de memoria (`E2` de `LOAD`, `S1` de `STORE`, también con `[BX]`) a una página que estuviera en el marco 7. `F0h`–`FFh` es la zona reservada, y `E0h`–`EFh`, la cola y el búfer del LCD, solo se usan con `IN` y `OUT`. La MMU nunca asigna el marco 7, así que un programa no llega aquí: es una guarda, que la sección 54 de `Verificar.ps1` prueba forzando la tabla. |
+| `BUS` | `Bus collision` · `at XXh` | Se incumple una regla de los buses (apartado 7). |
+
+Ningún programa del catálogo ni ejemplo del editor que termina en `HLT`
+enciende la lámpara (sección 54).
 
 ---
 

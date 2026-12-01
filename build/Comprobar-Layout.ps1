@@ -48,6 +48,7 @@ foreach ($ln in $BusExterno.lineas) { $hojas += Rect $ln.n $ln.x $BusExterno.lin
 foreach ($tb in $Triestado) { $hojas += Rect $tb.n $tb.x $tb.y $(if ($tb.w) { $tb.w } else { $TriGeo.w }) $TriGeo.h }
 $hojas += Rect $TriNota.n $TriNota.x $TriNota.y $TriNota.w $TriNota.h
 $hojas += Rect $PanelControl.n $PanelControl.x $PanelControl.y $PanelControl.w $PanelControl.h
+$hojas += Rect $LamparaFault.n $LamparaFault.x $LamparaFault.y $LamparaFault.w $LamparaFault.h   # EF-24
 
 # 1. sin solapes
 for ($i = 0; $i -lt $hojas.Count; $i++) {

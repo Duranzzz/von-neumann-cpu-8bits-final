@@ -576,8 +576,14 @@ pause invalidates its line, and the panel records it.
   collision.
 - **Bus rules:** if a pulse ever had two drivers on one bus, or two
   `MEM`/`IO` lines at once, the CPU stops, the status bar names the signals
-  that collide and the control word panel shows `BUS COLLISION`. No ISA
-  program causes it; LOAD or RESET lets you continue.
+  that collide, the control word panel shows `BUS COLLISION` and the FAULT
+  lamp lights up. No ISA program causes it; LOAD or RESET lets you continue.
+- **FAULT lamp** (Control Unit, below the clock): grey (`FAULT · none`)
+  while there is no fault. A runtime fault stops the CPU and lights it red
+  with the cause and the address: an invalid opcode, I/O with no device, the
+  PC past `FFh`, executed data, an access to frame 7 or a collision. A red
+  box outlines the cell in the matrix and the log adds a `FAULT` row. RESET,
+  LOAD and Power turn it off (section 13).
 - **Registers:** navy chips with their value; they flash amber when they
   receive a new one. **Flags**: `1` in navy when set.
 - **ALU:** the **Op 1** (TMP1 or the PC) and **Op 2** (TMP2 or the constant
@@ -810,10 +816,33 @@ messages are in Spanish):
 
 | Message | What happened |
 |---|---|
-| `Opcode inválido XXh en YYh. ¿Se está ejecutando un dato?` | The PC reached an area that is not code; usually a missing `HLT`. |
-| `Colisión de buses en XXh: … La CPU se detiene.` | A bus rule was broken (section 7). |
+| `Opcode inválido XXh en YYh. ¿Se está ejecutando un dato?` | The byte is not an ISA instruction (FAULT `OPCODE`). |
+| `FAULT en XXh: opcode YYh de E/S sin dispositivo (solo KBD y LCD tienen puerto).` | A `B8h`–`BFh` byte (FAULT `PUERTO`). |
+| `FAULT: el PC pasó de FFh a 00h sin un salto. ¿Falta un HLT al final del código?` | The code went on past `0FFh` (FAULT `PC`). |
+| `FAULT en XXh: el PC busca un dato (DB) como instrucción. ¿Falta un HLT o un salto antes de los datos?` | The PC reached a `DB` (FAULT `DATO`). |
+| `FAULT: acceso de memoria a XXh (VA YYYh), en el marco 7 de E/S.` | Frame 7 guard (FAULT `RESERVADA`). |
+| `Colisión de buses en XXh: … La CPU se detiene.` | A bus rule was broken (section 7; FAULT `BUS`). |
+| `CPU detenida por un FAULT (…). RESET, LOAD o Power lo apagan.` | STEP or RUN while a fault keeps the CPU stopped. |
 | `RUN detenido tras N ciclos: ¿el programa tiene un bucle infinito?` | RUN passed 20,000 cycles without `HLT`. |
 | `Valor inválido '…': escribe un byte en hexadecimal…` | What was typed into the matrix is not a valid byte; the cell returns to its value. |
+
+**FAULT lamp.** Every runtime fault stops the CPU and lights the Control
+Unit's lamp red, below the clock (it shows in the CPU and Demo views), with
+the cause and the address. A red box outlines the matrix cell, if its page
+is in RAM, and the Log sheet adds a red `FAULT` row after the
+micro-operation that saw it. RESET, LOAD and Power turn it off.
+
+| Cause | Lamp | When |
+|---|---|---|
+| `OPCODE` | `Invalid opcode XXh` · `at YYh` | `D1` decodes a byte that is not an ISA instruction. |
+| `PUERTO` | `No I/O port: XXh` · `at YYh` | `D1` decodes `B8h`–`BFh`: nibble `B` is the I/O group, but only `B0h`–`B7h` have a port (`KBD` = 00h for `IN`, `LCD` = 01h for `OUT`). |
+| `PC` | `PC ran past FFh` · `FFh → 00h` | The 8-bit PC went from `FFh` to `00h` when incremented and no jump loaded it. The next fetch (`F1`, or `D2` if a 2-byte instruction was at `FFh`) does not reach the bus. |
+| `DATO` | `Fetched data` · `at XXh` | `F2` brings a byte the loader marked as data (`DB`, green in the matrix). |
+| `RESERVADA` | `Reserved area XXh` · `VA YYYh` | A memory access (`E2` of `LOAD`, `S1` of `STORE`, also with `[BX]`) to a page that sat in frame 7. `F0h`–`FFh` is the reserved area, and `E0h`–`EFh`, the queue and the LCD buffer, are only used through `IN` and `OUT`. The MMU never assigns frame 7, so no program gets here: it is a guard, which section 54 of `Verificar.ps1` tests by forcing the table. |
+| `BUS` | `Bus collision` · `at XXh` | A bus rule is broken (section 7). |
+
+No catalog program or editor example that ends in `HLT` lights the lamp
+(section 54).
 
 ---
 
