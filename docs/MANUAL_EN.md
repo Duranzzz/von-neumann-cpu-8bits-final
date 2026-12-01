@@ -613,8 +613,23 @@ pause invalidates its line, and the panel records it.
   binary, `PA = PFN × 32 + offset` and the count of translations (`T`) and
   faults (`F`). A fault is marked in red and the notice says it, for example
   `Page fault: page 8 -> frame 0, evicts page 0 (FIFO)`.
-- **Policy**: **FIFO** or **LRU** drop-down and the count of evictions and
-  write-backs. Change it before RUN; it applies to the next faults.
+- **Policy**: **FIFO**, **LRU** or **Clock** drop-down and the count of
+  evictions and write-backs; with Clock, also the frame the hand points to
+  (`hand → frame 3`). Change it before RUN; it applies to the next faults.
+
+**Clock.** A hand goes round frames 0–6 in a circle; frame 7, the I/O frame,
+never joins.
+- Without a free frame, it looks at the page in the frame it points to.
+- With `R = 1` (used since the last pass), the page goes to `R = 0` and the
+  hand moves on: that is the second chance.
+- The first page with `R = 0` leaves, and the hand stays on the next frame.
+
+Example, in program 4: when it writes to page 8, every page has `R = 1`.
+The hand goes round clearing R and page 0, the one in frame 0, leaves.
+Later, `LOAD BX, [040h]` finds code page 1 with `R = 1`, saves it and
+evicts page 10. Watch the `R` column of the frame table during a fault, with
+STEP: you can see the hand clear it. LOAD, RESET and Power put it back on
+frame 0.
 
 The first fetch after LOAD faults on page 0. With *Animar datos* each step of
 the fault is shown: choosing a frame (the lowest-numbered free one or the

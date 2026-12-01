@@ -608,8 +608,25 @@ una pausa invalida su línea, y el panel lo anota.
   `PA = PFN × 32 + offset` y la cuenta de traducciones (`T`) y fallos
   (`F`). Un fallo se marca en rojo y el aviso lo dice, por ejemplo
   `Page fault: page 8 -> frame 0, evicts page 0 (FIFO)`.
-- **Policy**: desplegable **FIFO** o **LRU** y la cuenta de expulsiones y
-  write-back. Cámbialo antes de RUN; vale para los fallos siguientes.
+- **Policy**: desplegable **FIFO**, **LRU** o **Clock** (Reloj) y la cuenta
+  de expulsiones y write-back; con Clock, también el marco al que apunta la
+  manecilla (`hand → frame 3`). Cámbialo antes de RUN; vale para los fallos
+  siguientes.
+
+**Reloj (Clock).** Una manecilla recorre en círculo los marcos 0–6; el 7, el
+de E/S, nunca entra.
+- Sin marco libre, mira la página del marco al que apunta.
+- Con `R = 1` (se usó desde la última pasada), la página pasa a `R = 0` y la
+  manecilla avanza: es la segunda oportunidad.
+- La primera página con `R = 0` sale, y la manecilla queda en el marco
+  siguiente.
+
+Ejemplo, en el programa 4: al escribir en la página 8 todas tienen `R = 1`.
+La manecilla da una vuelta borrando R y sale la página 0, la del marco 0.
+Más tarde, `LOAD BX, [040h]` encuentra la página 1 del código con `R = 1`,
+la salva y saca la 10. Mira la columna `R` de la tabla de marcos durante un
+fallo, con STEP: se ve cómo la manecilla la borra. LOAD, RESET y Power la
+vuelven al marco 0.
 
 La primera búsqueda tras LOAD falla en la página 0. Con *Animar datos* se ve
 cada paso del fallo: elegir marco (el libre de número más bajo o la

@@ -242,7 +242,7 @@ $Ejemplos = [ordered]@{
     'Programa 3 · Fallos de página y caché (FIFO/LRU)' = @(
         '; Dos vueltas por 8 páginas virtuales (código en la 0 y'
         '; datos en 1-6 y 8) con solo 7 marcos: hay sustituciones.'
-        '; FIFO echa también la página del código; LRU la guarda.'
+        '; FIFO echa el código; LRU lo guarda (Clock: 16/9/1).'
         '; Esperado tras LOAD (README, programa 3):'
         '; FIFO: 17 fallos, 10 expulsiones, 1 write-back'
         ';       L1I 33/8, L1D 2/14, L2 0/22 (aciertos/fallos)'
@@ -286,7 +286,7 @@ $Ejemplos = [ordered]@{
         '; Las sucias que salen vuelven al swap (write-back);'
         '; 12-15 siguen en RAM hasta RESET. Esperado tras LOAD:'
         '; FIFO: 20 fallos, 13 expulsiones, 10 write-back'
-        '; LRU:  18 fallos, 11 expulsiones, 10 write-back'
+        '; LRU 18/11/10 y Clock 19/12/10 (igual orden)'
         '; BX = 22h (la página 2 vuelve del swap), CX = 88h'
         '        MOV AX, 22h'
         '        STORE [040h], AX  ; página 2'
@@ -977,14 +977,15 @@ try {
     }
 
     # --- fallos de página (T20), bajo el panel MMU: la política de reemplazo
-    #     (MMU_POLITICA, FIFO o LRU) y la cuenta de expulsiones y write-back
+    #     (MMU_POLITICA, FIFO, LRU o Clock, EF-23) y la cuenta de expulsiones y
+    #     write-back, con la manecilla del Reloj
     #     (MMU_REEMPLAZOS, la pinta ModVirtual) ---
     $p = $pc['CELDAS_POLITICA']; $c0 = $p.col; $f0 = $p.fila
     $r = RangoMapa $c0 $f0 ($c0 + 1) $f0; $r.Merge(); $r.Value2 = 'Policy'; $r.Font.Bold = $true; $r.Font.Size = 8.5
     $r = RangoMapa ($c0 + 2) $f0 ($c0 + 3) $f0; $r.Merge()
     $r.Font.Name = 'Consolas'; $r.Font.Bold = $true; $r.HorizontalAlignment = -4108
     $r.Interior.Color = (Hex2Rgb 'FFF2CC'); $r.Borders.LineStyle = 1; $r.Borders.Color = (Hex2Rgb 'BF8F00')
-    $vp = $r.Validation; $vp.Delete(); $vp.Add(3, 1, 1, 'FIFO,LRU')
+    $vp = $r.Validation; $vp.Delete(); $vp.Add(3, 1, 1, 'FIFO,LRU,Clock')
     Set-Valor $r.Cells(1, 1) 'FIFO'
     [void]$wb.Names.Add('MMU_POLITICA', "='Simulador'!" + $r.Cells(1, 1).Address(), $false)
     $r = RangoMapa ($c0 + 4) $f0 ($c0 + $p.cols - 1) $f0; $r.Merge()
@@ -1441,6 +1442,8 @@ try {
     $swp.Range('I3:I4').Value2 = 0
     # fallos de página (T20): I5 = expulsiones, I6 = write-back
     $swp.Range('I5:I6').Value2 = 0
+    # Reloj (EF-23): la manecilla, en el marco 0
+    $swp.Range('I7').Value2 = 0
 
     $mic = $wb.Worksheets.Item('_Micro')
     $enc = @('fase', 'codigo', 'texto', 'accion', 'arg1', 'arg2')
@@ -1566,7 +1569,7 @@ try {
         @('Tabla de marcos: por página, P (presente), PFN, D (modificada: solo la pone una escritura), R (referenciada), el orden de carga (FIFO) y el último uso en ciclos T (LRU).', 10, $false, @('Tabla de marcos')),
         @('Una celda vacía vale 00h, que es el opcode de HLT: si el programa se sale de su código, la CPU se detiene.', 10, $false),
         @('', 10, $false),
-        @('7. Fallos de página y reemplazo (FIFO / LRU)', 13, $true),
+        @('7. Fallos de página y reemplazo (FIFO / LRU / Reloj)', 13, $true),
         @('Un acceso a una página con P = 0 detiene la micro-operación mientras la MMU la trae del swap; después el acceso sigue y la instrucción termina con normalidad:', 10, $false, @('P = 0')),
         @('   1. El panel MMU marca el fallo en rojo y la narración lo explica.', 10, $false),
         @('   2. La página ocupa el marco libre de número más bajo (0–6). Si no queda ninguno, sale la víctima de la política elegida en el panel (Policy).', 10, $false),
@@ -1574,7 +1577,8 @@ try {
         @('   4. Los 32 bytes de la página pasan del swap al marco.', 10, $false),
         @('   5. La tabla marca la página (P = 1) y las cachés invalidan las 4 líneas de ese marco.', 10, $false),
         @('FIFO (por defecto): sale la página que entró antes, aunque se use mucho. LRU: sale la usada hace más tiempo (el último uso de la tabla). Con más páginas que marcos, los dos pueden dar distinto número de fallos.', 10, $false, @('FIFO (por defecto)', 'LRU')),
-        @('El panel Policy cuenta las expulsiones y los write-back; el de la MMU, las traducciones y los fallos de página.', 10, $false),
+        @('Reloj (Clock, segunda oportunidad): una manecilla recorre en círculo los marcos 0–6 (el 7 de E/S no entra). Si la página del marco tiene R = 1, pasa a R = 0 y la manecilla avanza; la primera con R = 0 es la víctima y la manecilla queda en el marco siguiente. LOAD, RESET y Power la vuelven al marco 0.', 10, $false, @('Reloj (Clock, segunda oportunidad)')),
+        @('El panel Policy cuenta las expulsiones y los write-back (con Clock, también dice a qué marco apunta la manecilla); el de la MMU, las traducciones y los fallos de página.', 10, $false),
         @('', 10, $false),
         @('8. Jerarquía de caché', 13, $true),
         @('Entre la MMU y la RAM, con la dirección física y líneas de 8 B: L1I (1 línea: búsquedas de instrucción, F2 y D3), L1D (1 línea: el E2 de LOAD y el S1 de STORE) y L2 común (4 líneas, totalmente asociativa).', 10, $false, @('L1I', 'L1D', 'L2')),
