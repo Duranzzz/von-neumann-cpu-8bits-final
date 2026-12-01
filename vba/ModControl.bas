@@ -303,11 +303,13 @@ Public Function ControlUltimaInfraccion() As String
     ControlUltimaInfraccion = mUltimaInfraccion
 End Function
 
-' La CPU se detiene y dice que senales chocan
+' La CPU se detiene y dice que senales chocan; la lampara FAULT se enciende
+' (EF-24)
 Private Sub ControlDetener(ByVal choque As String)
     mInfracciones = mInfracciones + 1
     mUltimaInfraccion = choque
-    CpuSet R_HALT, 1
+    FalloDisparar FALLO_BUS, CpuNum(R_PCINSTR), AccesoDireccionFisica(CpuNum(R_PCINSTR)), _
+                  "Bus collision" & vbCr & "at " & HexH(CpuNum(R_PCINSTR)), T("Colisi~on de buses: ") & choque
     Estado T("Colisi~on de buses en ") & HexH(CpuNum(R_PCINSTR)) & ": " & choque & T(". La CPU se detiene."), True
     Narrar T("Colisi~on de buses: ") & choque & T(". Con dos emisores en un bus, o dos l~ineas de memoria o E/S a la vez, ") & _
            T("el valor ser~ia indeterminado: la CPU se detiene (l~amina 17). LOAD o RESET para seguir.")

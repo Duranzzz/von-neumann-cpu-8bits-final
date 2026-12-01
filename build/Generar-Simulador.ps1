@@ -1322,6 +1322,16 @@ try {
     foreach ($e in $ControlTextos) {
         [void](Nueva-Etiqueta $ws $e.n (PX $e.x) (PY $e.y) (PL $e.w) (PL $e.h) $e.t ($e.size * $FS) $e.bold $e.color 1 $false 3)
     }
+    # --- lámpara FAULT (EF-24): apagada; ModSecuenciador la enciende en rojo
+    # con la causa y la dirección ---
+    $lf = $LamparaFault
+    $sh = Nueva-Caja $ws $lf.n (PX $lf.x) (PY $lf.y) (PL $lf.w) (PL $lf.h) 'F2F2F2' 'BFBFBF' 1 5
+    $sh.Adjustments.Item(1) = 0.08
+    # las líneas, separadas con CR (párrafos), como las repinta el VBA; el
+    # título son los 5 caracteres de «FAULT»
+    Set-Texto $sh "FAULT`rnone" (7 * $FS) $false '595959' 2 $true 3
+    $sh.TextFrame2.TextRange.Characters(1, 5).Font.Bold = -1
+    $sh.TextFrame2.TextRange.Characters(1, 5).Font.Size = 9 * $FS
 
     # --- ARISTAS DEL CABLEADO (encima de todo lo anterior) ---
     $puntas = PuntasReposo
@@ -1389,7 +1399,8 @@ try {
     $cpu = $wb.Worksheets.Item('_CPU')
     $nombresCpu = @('PC', 'IR_OP', 'IR_ARG', 'MAR', 'MDR', 'AX', 'BX', 'REN1', 'REN2', 'ALU', 'ZF', 'CF', 'SF', 'OF',
         'FASE', 'MICRO', 'NMICRO', 'CICLOS', 'INSTR', 'HALT', 'CORRIENDO', 'PAUSA', 'VELOCIDAD', 'ANIMAR',
-        'SALTO', 'PROG_OK', 'LOG_N', 'PC_INSTR', 'ULT_MEM', 'ULT_MEM_T', 'ULT_PC', 'ULT_LINEA', 'SEL', 'CX', 'DX', 'ELEGIDO', 'ENCENDIDO')
+        'SALTO', 'PROG_OK', 'LOG_N', 'PC_INSTR', 'ULT_MEM', 'ULT_MEM_T', 'ULT_PC', 'ULT_LINEA', 'SEL', 'CX', 'DX', 'ELEGIDO', 'ENCENDIDO',
+        'FALLO', 'FALLO_DIR', 'PC_VUELTA')                # EF-24: la lámpara FAULT
     for ($k = 0; $k -lt $nombresCpu.Count; $k++) {
         Set-Valor $cpu.Cells(($k + 1), 1) $nombresCpu[$k]
         Set-Valor $cpu.Cells(($k + 1), 2) ([double]0)
@@ -1501,7 +1512,8 @@ try {
     $banda = $lg.Range('A2:V5000').FormatConditions.Add(2, 0, '=AND($A2<>"",MOD(ROW(),2)=0)')
     $banda.Interior.Color = (Hex2Rgb 'F3F5F9')
     $banda.StopIfTrue = $false
-    foreach ($fz in @(@('FETCH', '2E75B6'), @('DECODE', 'B7791F'), @('EXECUTE', '6B4FA0'), @('STORE', '3F7D32'))) {
+    # EF-24: la fila FAULT, en rojo
+    foreach ($fz in @(@('FETCH', '2E75B6'), @('DECODE', 'B7791F'), @('EXECUTE', '6B4FA0'), @('STORE', '3F7D32'), @('FAULT', 'C00000'))) {
         $fc = $lg.Range('C2:C5000').FormatConditions.Add(1, 3, ('="' + $fz[0] + '"'))
         $fc.Font.Color = (Hex2Rgb $fz[1]); $fc.Font.Bold = $true
     }

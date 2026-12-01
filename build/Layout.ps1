@@ -404,6 +404,13 @@ $Global:ControlTextos = @(
 )
 $Global:ControlFlecha = @{ n = 'CW_FLECHA'; pts = @(@(1645, 184), @(1645, 228)) }
 
+# --- lámpara FAULT (EF-24): en la Unidad de Control, bajo el reloj --------
+#   Gris («FAULT / none») mientras no hay fallo. Un fallo de ejecución la
+#   enciende en rojo con la causa y la dirección (ModSecuenciador), y RESET,
+#   LOAD y Power la apagan. Cabe en las vistas CPU y Demo, que encuadran
+#   PANEL_UC.
+$Global:LamparaFault = @{ n = 'FAULT_LAMP'; x = 1467; y = 160; w = 98; h = 60 }
+
 # =====================================================================
 #  CAMINOS RESERVADOS: puntos de conexión, guías y flujos
 # =====================================================================

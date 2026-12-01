@@ -127,6 +127,12 @@ explains every control in more detail.
 - The **yellow editor line** is the instruction being executed; the **phase
   indicator** and the **Microprogram** list mark the current
   micro-operation, and the **Control word** panel shows its control word.
+- The **FAULT** lamp, below the Control Unit's clock, lights red when a
+  fault stops the CPU: an invalid opcode, I/O with no device, the PC past
+  `FFh`, executed data, an access to frame 7 or a bus collision. It shows the
+  cause and the address, outlines the cell in the matrix and adds a `FAULT`
+  row to the log; RESET, LOAD and Power turn it off
+  ([manual, section 13](docs/MANUAL_EN.md#13-error-messages)).
 - Buses have the color of their type (**blue** addresses, **light blue**
   virtual address, **green** data, **purple** control). The active path
   lights up in **orange** and each external bus lane shows its value.
@@ -360,7 +366,7 @@ stateDiagram-v2
     EXECUTE --> STORE: ALU, memory access, I/O or jump
     STORE --> FETCH: write-back to the register or to memory
     EXECUTE --> FETCH: jump or instruction without write-back
-    FETCH --> HALT: HLT, invalid opcode or broken bus rule
+    FETCH --> HALT: HLT or FAULT (invalid opcode, PC past FFh, executed data, collision...)
     HALT --> [*]
 ```
 

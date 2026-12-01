@@ -762,6 +762,9 @@ Public Function Test_Instr(ByVal op As Long, ByVal arg As Long, ByVal regs As St
     ' y en 190h, las dos direcciones que usan LOAD y STORE con arg = 90h
     SwapEscribir 0, op: SwapEscribir 1, arg: SwapEscribir 2, 0
     SwapEscribir &H90, dato: SwapEscribir &H190, dato
+    ' los bytes 0-2 son codigo: el origen que dejo un LOAD anterior (un DB en
+    ' 000h, por ejemplo) haria que F2 los tomara por un dato (FAULT, EF-24)
+    SwapMarcarOrigen 0, 0, "I": SwapMarcarOrigen 1, 0, "O": SwapMarcarOrigen 2, 0, "I"
     v = Split(regs, ",")
     ' con [BX] (EF-22) el dato esta en la direccion que da BX (fuera de los
     ' bytes 0-2 de la instruccion)
