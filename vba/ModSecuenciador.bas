@@ -91,6 +91,12 @@ End Sub
 Private Sub AM(ByVal fase As String, ByVal codigo As String, ByVal texto As String, _
                ByVal accion As String, Optional ByVal a1 As String = "", Optional ByVal a2 As String = "")
     Dim f As Long
+    ' MicroprogramaDe (EF-29): con la lista de ModControl abierta, la fila va
+    ' a ella y no a la hoja _Micro
+    If ControlListando() Then
+        ControlAnotarFila Array(fase, codigo, texto, accion, a1, a2)
+        Exit Sub
+    End If
     f = CpuNum(R_NMICRO) + 2
     With Hoja(HOJA_MICRO)
         .Cells(f, 1).Value = fase
@@ -108,11 +114,7 @@ Private Sub IniciarInstruccion()
     pc = CpuNum(R_PC)
     CpuSet R_PCINSTR, pc
     LimpiarMicro
-    AM "FETCH", "F1", "MAR <- PC", "XFER", "PC", "MAR"
-    AM "FETCH", "F2", "MDR <- M[MAR]", "MEMREAD", ACC_INSTR
-    AM "FETCH", "F3", "IR <- MDR", "XFER", "MDR", "IROP"
-    AgregarIncPC "FETCH", "F", 4
-    AM "DECODE", "D1", "Decodificar el opcode del IR", "DECODE"
+    AgregarBusqueda
     CpuSet R_MICRO, 1
 
     fila = MemFilaEditor(pc)
@@ -122,6 +124,35 @@ Private Sub IniciarInstruccion()
     MicroTitulo T("Microprogram: instrucci~on en ") & HexH(pc)
     MicroListaMostrar
 End Sub
+
+' FETCH y D1, iguales en todas las instrucciones
+Private Sub AgregarBusqueda()
+    AM "FETCH", "F1", "MAR <- PC", "XFER", "PC", "MAR"
+    AM "FETCH", "F2", "MDR <- M[MAR]", "MEMREAD", ACC_INSTR
+    AM "FETCH", "F3", "IR <- MDR", "XFER", "MDR", "IROP"
+    AgregarIncPC "FETCH", "F", 4
+    AM "DECODE", "D1", "Decodificar el opcode del IR", "DECODE"
+End Sub
+
+' El microprograma completo de un opcode, sin ejecutarlo ni tocar la hoja
+' _Micro (EF-29): las mismas filas que escriben IniciarInstruccion y
+' CompletarMicroprograma, cada una Array(fase, codigo, texto, accion, a1,
+' a2), con el texto sin T(). Un opcode invalido o reservado se queda en D1,
+' como en la CPU. Lo usan las ecuaciones de la micro-palabra (ModControl)
+Public Function MicroprogramaDe(ByVal op As Long) As Collection
+    Dim lista As Collection
+    On Error GoTo fallo
+    Set lista = New Collection
+    ControlListaAbrir lista
+    AgregarBusqueda
+    If IsaExiste(op) And Len(IsaReservado(op)) = 0 Then CompletarMicroprograma op
+    ControlListaAbrir Nothing
+    Set MicroprogramaDe = lista
+    Exit Function
+fallo:
+    ControlListaAbrir Nothing
+    Err.Raise Err.Number, "MicroprogramaDe", Err.Description
+End Function
 
 ' Se llama al ejecutar D1: ya se conoce el opcode, se completa el resto
 Private Sub CompletarMicroprograma(ByVal op As Long)

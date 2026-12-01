@@ -4,7 +4,8 @@
 #  PowerShell 7 de Linux, donde la ejecuta el workflow de GitHub Actions:
 #    1. Pares README.md / README_EN.md y docs/MANUAL.md / docs/MANUAL_EN.md:
 #       las mismas secciones numeradas («## N. …»), en el mismo orden.
-#    2. Bloques generados por Exportar-Doc.ps1 (ISA, TRAZA y MICROPALABRA):
+#    2. Bloques generados por Exportar-Doc.ps1 (ISA, TRAZA, MICROPALABRA y,
+#       desde EF-29, ECUACIONES):
 #       una vez en cada README, el inicio antes del fin, las mismas filas en
 #       los dos idiomas y la cabecera en el idioma de cada README.
 #    3. Enlaces relativos de los cuatro documentos: el archivo existe y, si
@@ -27,12 +28,13 @@ function Falla([string]$t) { $script:fallos++; Write-Host "  FALLA $t" }
 function Bien([string]$t) { $script:correctas++; Write-Host "  OK    $t" }
 
 $Pares = @(@('README.md', 'README_EN.md'), @('docs/MANUAL.md', 'docs/MANUAL_EN.md'))
-$Bloques = 'ISA', 'TRAZA', 'MICROPALABRA'
+$Bloques = 'ISA', 'TRAZA', 'MICROPALABRA', 'ECUACIONES'
 # la cabecera de cada tabla generada, en español y en inglés
 $Cabeceras = @{
     ISA          = @('| Opcode | Instrucción |', '| Opcode | Instruction |')
     TRAZA        = @('| # | Dir | Instrucción |', '| # | Addr | Instruction |')
     MICROPALABRA = @('| Bit | Señal |', '| Bit | Signal |')
+    ECUACIONES   = @('| Bit | Señal | Ecuación de activación |', '| Bit | Signal | Activation equation |')
 }
 # palabras de las tablas en español que no deben aparecer en las inglesas
 $TerminosEs = @('Instrucción', 'Operación', 'Modo', 'Señal', 'Significado', 'Nivel activo', 'alto',

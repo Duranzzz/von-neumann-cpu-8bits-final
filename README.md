@@ -465,6 +465,70 @@ con sus códigos; al decodificarla sale exactamente el vector horizontal.
 | F4 | `ALU INC` (PC + 1) | `0x000D4000` | `0x0090` | `SEL_A`, `SEL_B`, `ALU_OP1`, `Ld_ALU` |
 | F5 | `PC ← ALU` | `0x40001000` | `0x4500` | `Ld_PC`, `En_ALU` |
 
+### Ecuaciones de activación
+
+Cada bit de la micro-palabra es una **función booleana** del micro-paso en
+curso y de las líneas que el Decoder saca del opcode: una suma de productos,
+donde `+` es O y `·` es Y. Por ejemplo, `MEM_R` vale 1 en `F2` y `D3` (las
+búsquedas) y en el `E2` de un `LOAD`. Las ecuaciones salen de los
+microprogramas del libro (`ModControl.Doc_EcuacionesMarkdown`) con
+`build\Exportar-Doc.ps1`, así que no pueden desincronizarse del código. La
+sección 55 de `Verificar.ps1` evalúa este mismo texto en cada micro-paso de
+los 256 opcodes, con la condición de salto a 0 y a 1, y comprueba que da
+exactamente la palabra de control, también con `[BX]`.
+
+<!-- ECUACIONES:INICIO -->
+| Bit | Señal | Ecuación de activación |
+|---:|---|---|
+| 31 | `En_PC` | `F1 + D2` |
+| 30 | `Ld_PC` | `F5 + D6 + E1·JMP + E2·JCC·COND` |
+| 29 | `Ld_MAR` | `F1 + D2 + E1·(LOAD + STORE + IN + OUT)` |
+| 28 | `MEM_R` | `F2 + D3 + E2·LOAD` |
+| 27 | `MEM_W` | `S1·STORE` |
+| 26 | `Ld_MDR` | `F2 + D3 + E2·(LOAD + STORE + IN + OUT)` |
+| 25 | `En_MDR` | `F3 + D4 + S1·(LOAD + STORE + IN + OUT)` |
+| 24 | `Ld_IR` | `F3` |
+| 23 | `Ld_IRop` | `D4` |
+| 22 | `En_IR` | `E1·(JMP + IN + OUT + MEM) + E2·(IMM + JCC·COND) + S1·MOV·IMM` |
+| 21 | `Ld_TMP1` | `E1·(ALU + CMP + UNARY)` |
+| 20 | `Ld_TMP2` | `E2·(ALU + CMP)` |
+| 19 | `SEL_A` | `F4 + D5` |
+| 18 | `SEL_B` | `F4 + D5 + E2·(INC + DEC)` |
+| 17 | `ALU_OP2` | `E2·NOT + E3·(AND + OR + XOR)` |
+| 16 | `ALU_OP1` | `F4 + D5 + E2·UNARY + E3·XOR` |
+| 15 | `ALU_OP0` | `E2·(DEC + NOT) + E3·(CMP + SUB + OR)` |
+| 14 | `Ld_ALU` | `F4 + D5 + E2·UNARY + E3` |
+| 13 | `Ld_FLG` | `E2·(INC + DEC) + E3` |
+| 12 | `En_ALU` | `F5 + D6 + S1·(ALU + UNARY)` |
+| 11 | `Ld_AX` | `S1·dAX·(MOV + LOAD + ALU + UNARY + IN)` |
+| 10 | `En_AX` | `E1·dAX·(ALU + CMP + UNARY) + E2·sAX + S1·MOV·sAX` |
+| 9 | `Ld_BX` | `S1·dBX·(MOV + LOAD + ALU + UNARY + IN)` |
+| 8 | `En_BX` | `E1·(BXI + dBX·(ALU + CMP + UNARY)) + E2·sBX + S1·MOV·sBX` |
+| 7 | `Ld_CX` | `S1·dCX·(MOV + LOAD + ALU + UNARY + IN)` |
+| 6 | `En_CX` | `E1·dCX·(ALU + CMP + UNARY) + E2·sCX + S1·MOV·sCX` |
+| 5 | `Ld_DX` | `S1·dDX·(MOV + LOAD + ALU + UNARY + IN)` |
+| 4 | `En_DX` | `E1·dDX·(ALU + CMP + UNARY) + E2·sDX + S1·MOV·sDX` |
+| 3 | `IO_R` | `E2·IN` |
+| 2 | `IO_W` | `S1·OUT` |
+| 1 | `En_KBD` | `E2·IN` |
+| 0 | `Ld_LCD` | `S1·OUT` |
+| — | `En_MAR` | `MEM_R + MEM_W + IO_R + IO_W` |
+
+| Término | Vale 1 cuando |
+|---|---|
+| `F1`–`F5`, `D1`–`D6`, `E1`–`E3`, `S1` | Es el micro-paso en curso (la tabla de fases de arriba). `D2`–`D6` solo existen en las instrucciones de 2 bytes, y `E3`, en `ALU` y `CMP`. |
+| `HLT`, `NOP`, `MOV`, `LOAD`, `STORE`, `CMP`, `JMP`, `IN`, `OUT` | El Decoder reconoce esa instrucción (`LOAD` y `STORE`, con `[dir]` o con `[BX]`). |
+| `ALU` | Una operación de dos operandos que guarda el resultado: `ADD`, `SUB`, `AND`, `OR` o `XOR`. |
+| `UNARY` | `INC`, `DEC` o `NOT`. |
+| `JCC` | Un salto condicional: `JZ`, `JNZ`, `JC`, `JNC`, `JS` o `JNS`. |
+| `ADD`, `SUB`, `AND`, `OR`, `XOR`, `INC`, `DEC`, `NOT` | Esa operación de la ALU (`CMP` resta como `SUB`). |
+| `IMM` · `MEM` · `BXI` | El segundo operando es inmediato · un operando es una dirección directa `[dir]` · un operando es `[BX]`. |
+| `dAX`–`dDX` · `sAX`–`sDX` | El destino (primer operando) · la fuente (segundo operando) es ese registro. |
+| `COND` | Se cumple la condición que evaluó `CHK` en `E1`; solo cuenta en el `E2` de `JCC`. |
+| `·` · `+` | Y · O lógicos. |
+| `En_MAR` | No ocupa un bit: es el buffer del MAR hacia el bus externo, activo en cada ciclo de memoria o de E/S. |
+<!-- ECUACIONES:FIN -->
+
 ---
 
 ## 6. Memoria virtual
@@ -1887,23 +1951,19 @@ powershell -ExecutionPolicy Bypass -File build\Exportar-Doc.ps1
   ensamblador, ejemplos, memoria virtual, MMU, fallos de página, cachés,
   buses, micro-palabra, E/S, catálogo, programas 1–3, consola, formatos de
   la matriz y hoja Teoria, entre otras. Si alguna falla, termina con código
-  de salida 1.
-- `Exportar-Doc.ps1` regenera, desde el libro, la tabla de la ISA, la traza
-  del ejemplo 1 y la especificación de la micro-palabra: en español en
-  `README.md` y en inglés en `README_EN.md`.
-- `Comprobar-Docs.ps1` comprueba, sin Excel, que los documentos en español e
-  inglés coinciden: las mismas secciones numeradas, los bloques generados,
-  los enlaces relativos y sus anclas, que los documentos en inglés enlacen
-  los de inglés y que las tablas generadas en inglés no tengan términos en
-  español.
   de salida 1. Con `-Secciones "9,28-30"` corre solo esas secciones; si
   pides la 8, la 20 o la 25, añade sola la 3, la 19 o la 23, de las que
   dependen. Al final resume, por sección, las correctas, las fallidas, los
   segundos y la memoria: la comprometida del sistema, la privada de Excel y
   la de GPU compartida, que con gráficos integrados también sale de la RAM.
-- `Exportar-Doc.ps1` regenera, desde el libro, la tabla de la ISA y la traza
-  del ejemplo 1 en `README.md` y `README_EN.md`, y la especificación de la
-  micro-palabra en `README.md`.
+- `Exportar-Doc.ps1` regenera, desde el libro, la tabla de la ISA, la traza
+  del ejemplo 1, la especificación de la micro-palabra y sus ecuaciones de
+  activación: en español en `README.md` y en inglés en `README_EN.md`.
+- `Comprobar-Docs.ps1` comprueba, sin Excel, que los documentos en español e
+  inglés coinciden: las mismas secciones numeradas, los bloques generados,
+  los enlaces relativos y sus anclas, que los documentos en inglés enlacen
+  los de inglés y que las tablas generadas en inglés no tengan términos en
+  español.
 - `Comprobar-Layout.ps1` comprueba la geometría del mapa sin abrir Excel.
 - `Comprobar-Vba.ps1` revisa el VBA sin abrir Excel: solo ASCII,
   `Option Explicit`, las declaraciones de módulo antes del primer
@@ -1957,7 +2017,7 @@ build/
 ├── Layout.ps1             Mapa del sistema: zonas, paneles, vistas y cableado
 ├── Generar-Simulador.ps1  Construye el libro completo
 ├── Verificar.ps1          Pruebas por secciones
-├── Exportar-Doc.ps1       Regenera la tabla ISA, la traza y la micro-palabra de los README
+├── Exportar-Doc.ps1       Regenera la tabla ISA, la traza, la micro-palabra y sus ecuaciones en los README
 ├── Comprobar-Layout.ps1   Geometría del mapa, sin Excel
 ├── Comprobar-Paleta.ps1   Paleta frente al logo y contraste
 ├── Comprobar-Docs.ps1     Paridad de la documentación en español e inglés, sin Excel
