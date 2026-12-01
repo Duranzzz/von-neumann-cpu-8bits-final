@@ -93,6 +93,12 @@
 #                            del README (fallos, víctimas, write-back y
 #                            manecilla), R borrado al pasar, marco 7 fuera,
 #                            panel, RESET y Power (EF-23)
+#   54. Lámpara FAULT        una prueba por causa (opcode inválido, E/S sin
+#                            dispositivo, PC más allá de FFh, dato ejecutado,
+#                            marco 7 directo y con [BX], colisión): lámpara,
+#                            celda, fila del Log y CPU detenida; RESET, LOAD
+#                            y Power la apagan y el catálogo llega a HLT sin
+#                            ella (EF-24)
 #  -RecargarVba   reemplaza antes el código VBA con el de ..\vba\
 #  -Guardar       al final deja el ejemplo 1 cargado y guarda el libro
 #  -Exhaustiva    en la sección 6 ejecuta los 256 bytes en los dos estados
@@ -232,7 +238,7 @@ function Seccion([string]$titulo) {
 # el recorrido de T55, que repinta el mapa animado, en otro; 43: los
 # recorridos animados de la caché de T56, en otro; 44: la demostración de
 # T57, en otro)
-$reciclarAntes = 9, 19, 21, 23, 28, 34, 37, 39, 42, 43, 44, 45, 47, 51, 52, 53
+$reciclarAntes = 9, 19, 21, 23, 28, 34, 37, 39, 42, 43, 44, 45, 47, 51, 52, 53, 54
 function Reciclar-Excel {
     try { $script:wb.Close($false) } catch { }
     Cerrar-ExcelPropio $script:ctx
@@ -3360,6 +3366,124 @@ try {
     Comprobar 'R53 · RESET y Power: marco 0' ("RESET {0} || antes de Power {1} | después {2} | {3} | encendido {4}" -f $resetR53, $antesR53, $xl.Run('MmuManecilla'), $ws.Range('MMU_REEMPLAZOS').Text, $xl.Run('SimEncendido')) 'RESET 0 | Evicted 0 · written back 0 · hand → frame 0 | «» || antes de Power 6 | después 0 | Evicted 0 · written back 0 · hand → frame 0 | encendido True'
     [void]$xl.Run('MmuFijarPolitica', 'FIFO')
     $cpuR53.Range('B24').Value2 = [bool]$animabaR53
+
+    Seccion "54. Lámpara FAULT (EF-24)"
+    # Un programa por causa. Cada fallo enciende en rojo la lámpara FAULT de
+    # la Unidad de Control con su causa y su dirección, rodea la celda de la
+    # matriz, escribe una fila FAULT en el Log detrás de su micro-operación y
+    # detiene la CPU:
+    #   - opcode inválido y E/S sin dispositivo, con el byte cambiado en el
+    #     swap tras el LOAD (el ensamblador no los genera);
+    #   - el PC que pasa de FFh, en F1 y en D2, y un salto en FEh-FFh que no
+    #     falla;
+    #   - un dato ejecutado;
+    #   - el marco 7 de E/S, que la MMU nunca asigna, forzado en la tabla para
+    #     probar la guarda, directo y con [BX];
+    #   - una colisión inyectada.
+    # RESET, LOAD y Power la apagan, y ningún programa del catálogo la
+    # enciende. Sin animación («Animar datos» se restaura al final)
+    $cpuF54 = $wb.Worksheets.Item('_CPU'); $swpF54 = $wb.Worksheets.Item('_Swap'); $lgF54 = $wb.Worksheets.Item('Log')
+    $animabaF54 = $cpuF54.Range('B24').Value2
+    Set-Valor $cpuF54.Range('B24') $false
+    $apagadaF54 = '- | - | FAULT / none (grey) | - | -'
+    # carga sin ejecutar; la fila del Log anterior a la última: la micro-operación que vio el fallo
+    function CargarF54([string]$lineas) { [string]$xl.Run('Test_Programa', $lineas, 0) -replace ' \|.*$', '' }
+    function CorrerF54 { [string]$xl.Run('Test_Correr', 20000) -replace ' instr=.*$', '' }
+    function PreviaF54 { $n = [int]$cpuF54.Range('B27').Value2; '{0} {1}' -f $lgF54.Cells($n, 3).Value2, $lgF54.Cells($n, 4).Value2 }
+    function FalloF54 { "{0} | {1} | {2} | {3}" -f (CorrerF54), $xl.Run('Test_Fallo'), (PreviaF54), $xl.Run('Test_Accesos') }
+
+    [void]$xl.Run('Test_Cargar', '1. Multiplicación por sumas sucesivas')
+    $lampF54 = $ws.Shapes.Item('FAULT_LAMP')
+    function DentroF54($r) { ($lampF54.Left -ge $r.Left) -and ($lampF54.Top -ge $r.Top) -and ($lampF54.Left + $lampF54.Width -le $r.Left + $r.Width) -and ($lampF54.Top + $lampF54.Height -le $r.Top + $r.Height) }
+    Comprobar 'F54 · apagada tras LOAD' ([string]$xl.Run('Test_Fallo')) $apagadaF54
+    Comprobar 'F54 · en la Control Unit, vistas CPU y Demo' ("PANEL_UC {0} | CPU {1} | Demo {2}" -f (DentroF54 $ws.Shapes.Item('PANEL_UC')), (DentroF54 $ws.Range('VISTA_CPU')), (DentroF54 $ws.Range('VISTA_DEMO_UC'))) 'PANEL_UC True | CPU True | Demo True'
+
+    # opcode inválido: 02h en 001h, donde el cargador dejó un NOP (origen I).
+    # NOP: 8 micro-operaciones; la segunda instrucción se detiene en D1
+    $cargaF54 = CargarF54 'NOP|NOP|HLT'
+    Set-Valor $swpF54.Cells(2, 1) 2
+    Comprobar 'F54 · opcode inválido 02h' ("{0} | {1}" -f $cargaF54, (FalloF54)) 'OK | HALT micro=14 | OPCODE | 01h | FAULT / Invalid opcode 02h / at 01h (red) | 01h | FAULT OPCODE Opcode inválido 02h en 01h | DECODE D1 | I=2 D=0 W=0'
+    $estadoF54 = $ws.Range('ESTADO').Text
+    $pasoF54 = [string]$xl.Run('Test_Correr', 1) -replace ' instr=.*$', ''
+    $nF54 = [int]$cpuF54.Range('B27').Value2
+    Comprobar 'F54 · aviso, CPU detenida y fila en rojo' ("{0} || {1} || {2} | R_HALT {3} | {4} {5}" -f $estadoF54, $pasoF54, $ws.Range('ESTADO').Text, $cpuF54.Range('B20').Value2, $lgF54.Cells($nF54 + 1, 3).Value2, $lgF54.Cells($nF54 + 1, 3).DisplayFormat.Font.Color) 'Opcode inválido 02h en 01h. ¿Se está ejecutando un dato? || HALT micro=0 || CPU detenida por un FAULT (opcode inválido). RESET, LOAD o Power lo apagan. | R_HALT 1 | FAULT 192'
+
+    # E/S sin dispositivo: B8h es del grupo de E/S, pero solo B0h-B7h tienen
+    # puerto (KBD y LCD)
+    $cargaF54 = CargarF54 'NOP|NOP|HLT'
+    # ([int]...): un 0xB8 suelto llega a COM envuelto en un PSObject que
+    # guarda su texto, y Excel lo rechaza (0x800A03EC)
+    Set-Valor $swpF54.Cells(2, 1) ([int]0xB8)
+    Comprobar 'F54 · E/S sin dispositivo (B8h)' ("{0} | {1}" -f $cargaF54, (FalloF54)) 'OK | HALT micro=14 | PUERTO | 01h | FAULT / No I/O port: B8h / at 01h (red) | 01h | FAULT PUERTO Opcode B8h de E/S sin dispositivo en 01h | DECODE D1 | I=2 D=0 W=0'
+
+    # el PC pasa de FFh: JMP (13) a MOV AX, BX en 0FEh (8) y NOP en 0FFh
+    # (8), cuyo F5 deja el PC en 00h; la búsqueda siguiente (F1) no sale al
+    # bus. La página 7 entra en el marco 1: 0FFh es la celda 3Fh
+    $cargaF54 = CargarF54 'JMP fin|ORG 0FEh|fin: MOV AX, BX|NOP'
+    Comprobar 'F54 · el PC pasa de FFh (F1)' ("{0} | {1} | PC {2}" -f $cargaF54, (FalloF54), $cpuF54.Range('B1').Value2) 'OK | HALT micro=30 | PC | FFh | FAULT / PC ran past FFh / FFh → 00h (red) | 3Fh | FAULT PC El PC pasó de FFh a 00h sin un salto | FETCH F1 | I=4 D=0 W=0 | PC 0'
+    # en D2: un MOV AX, imm (10h, 2 bytes) puesto en 0FFh; su operando
+    # estaría en 00h
+    $cargaF54 = CargarF54 'JMP fin|ORG 0FFh|fin: NOP'
+    Set-Valor $swpF54.Cells(256, 1) ([int]0x10)
+    Comprobar 'F54 · el PC pasa de FFh (D2)' ("{0} | {1}" -f $cargaF54, (FalloF54)) 'OK | HALT micro=20 | PC | FFh | FAULT / PC ran past FFh / FFh → 00h (red) | 3Fh | FAULT PC El PC pasó de FFh a 00h sin un salto | DECODE D2 | I=3 D=0 W=0'
+    # un JMP en 0FEh-0FFh: D6 deja el PC en 00h, pero E1 lo carga con el destino
+    $cargaF54 = CargarF54 'JMP salto|fin: HLT|ORG 0FEh|salto: JMP fin'
+    Comprobar 'F54 · salto en FEh-FFh: sin FAULT' ("{0} | {1} | {2}" -f $cargaF54, (CorrerF54), ([string]$xl.Run('Test_Fallo') -replace ' \| [^|]*$', '')) 'OK | HALT micro=33 | - | - | FAULT / none (grey) | -'
+
+    # un dato ejecutado: falta el HLT y el PC llega al DB de 002h. F2 lo trae
+    # y la CPU se detiene antes de decodificarlo
+    $cargaF54 = CargarF54 'MOV AX, 1|DB 7'
+    Comprobar 'F54 · dato ejecutado' ("{0} | {1} | IR {2}" -f $cargaF54, (FalloF54), $cpuF54.Range('B2').Value2) 'OK | HALT micro=15 | DATO | 02h | FAULT / Fetched data / at 02h (red) | 02h | FAULT DATO El PC busca el dato (DB) de 02h como si fuera una instrucción | FETCH F2 | I=3 D=0 W=0 | IR 16'
+
+    # el marco 7 de E/S: la MMU nunca le asigna una página, así que la
+    # prueba fuerza la tabla (la página en el marco 7) para comprobar la
+    # guarda. El acceso no se hace: ni lectura de dato ni escritura
+    $cargaF54 = CargarF54 'LOAD AX, [110h]|HLT'
+    Set-Valor $swpF54.Cells(9, 3) 7
+    Comprobar 'F54 · marco 7: LOAD directo (F0h)' ("{0} | {1}" -f $cargaF54, (FalloF54)) 'OK | HALT micro=13 | RESERVADA | F0h | FAULT / Reserved area F0h / VA 110h (red) | F0h | FAULT RESERVADA Acceso de memoria al marco 7 de E/S: PA F0h, VA 110h | EXECUTE E2 | I=2 D=0 W=0'
+    $cargaF54 = CargarF54 'MOV BX, 0F5h|STORE [BX], AX|HLT'
+    Set-Valor $swpF54.Cells(8, 3) 7
+    Comprobar 'F54 · marco 7: STORE [BX] (F5h)' ("{0} | {1} | RAM F5h {2}" -f $cargaF54, (FalloF54), $xl.Run('Test_Mem', 0xF5)) 'OK | HALT micro=22 | RESERVADA | F5h | FAULT / Reserved area F5h / VA 0F5h (red) | F5h | FAULT RESERVADA Acceso de memoria al marco 7 de E/S: PA F5h, VA 0F5h | STORE S1 | I=3 D=0 W=0 | RAM F5h 0'
+    $cargaF54 = CargarF54 'MOV BX, 0E3h|LOAD AX, [BX]|HLT'
+    Set-Valor $swpF54.Cells(8, 3) 7
+    Comprobar 'F54 · marco 7: LOAD [BX] (cola, E3h)' ("{0} | {1}" -f $cargaF54, (FalloF54)) 'OK | HALT micro=21 | RESERVADA | E3h | FAULT / I/O buffer E3h / VA 0E3h (red) | E3h | FAULT RESERVADA Acceso de memoria al marco 7 de E/S: PA E3h, VA 0E3h | EXECUTE E2 | I=3 D=0 W=0'
+    [void]$xl.Run('Btn_Reset')
+
+    # colisión inyectada tras F1-F3 (la página 0 ya está en el marco 0)
+    [void]$xl.Run('Test_Cargar', '2. c = a + b (diapositiva C++ y ASM)')
+    [void]$xl.Run('Test_Correr', 3)
+    Comprobar 'F54 · colisión de buses' ("{0} | {1} | {2}" -f $xl.Run('Test_ControlInyectar', 'En_AX En_BX Ld_MDR'), $xl.Run('Test_Fallo'), (PreviaF54)) 'bus INT: En_AX + En_BX | HALT | BUS | 00h | FAULT / Bus collision / at 00h (red) | 00h | FAULT BUS Colisión de buses: bus INT: En_AX + En_BX | FETCH F3'
+
+    # RESET, LOAD y Power la apagan
+    [void]$xl.Run('Btn_Reset')
+    $resetF54 = [string]$xl.Run('Test_Fallo')
+    [void](CargarF54 'MOV AX, 1|DB 7'); [void](CorrerF54)
+    $antesF54 = [string]$xl.Run('Test_Fallo') -replace ' \|.*$', ''
+    Set-Valor $cpuF54.Range('B36') 0          # LOAD ensambla el editor, no un programa elegido en el catálogo
+    [void]$xl.Run('Btn_Load')
+    $loadF54 = [string]$xl.Run('Test_Fallo')
+    [void]$xl.Run('Test_Correr', 20000)
+    $antes2F54 = [string]$xl.Run('Test_Fallo') -replace ' \|.*$', ''
+    [void]$xl.Run('Btn_Power')
+    $offF54 = [string]$xl.Run('Test_Fallo')
+    [void]$xl.Run('Btn_Power')
+    Comprobar 'F54 · RESET, LOAD y Power la apagan' ("RESET {0} || {1} -> LOAD {2} || {3} -> Power OFF {4} | ON {5} | encendido {6}" -f $resetF54, $antesF54, $loadF54, $antes2F54, $offF54, $xl.Run('Test_Fallo'), $xl.Run('SimEncendido')) ("RESET {0} || DATO -> LOAD {0} || DATO -> Power OFF {0} | ON {0} | encendido True" -f $apagadaF54)
+
+    # ningún programa del catálogo (ejemplos y programas) la enciende: cada
+    # uno hasta HLT, con las teclas que espera (como en la sección 37)
+    $programasF54 = @(([string]$xl.Run('CatalogoListar')).Split('|'))
+    $malosF54 = @()
+    foreach ($pF54 in $programasF54) {
+        [void]$xl.Run('CatalogoCargar', $pF54)
+        if ($pF54 -like 'Programa 2*') { [void]$xl.Run('TecladoEscribir', 'ABCDEFGH') }
+        if ($pF54 -like 'Programa 5*') { [void]$xl.Run('TecladoEscribir', 'A') }
+        if ($pF54 -like 'Programa 7*') { [void]$xl.Run('TecladoEscribir', 'AB') }
+        $finF54 = (CorrerF54) -replace ' micro=.*$', ''
+        $causaF54 = [string]$cpuF54.Range('B38').Value2
+        if ($finF54 -ne 'HALT' -or $causaF54) { $malosF54 += ('{0}: {1} {2}' -f $pF54, $finF54, $causaF54) }
+    }
+    Comprobar 'F54 · el catálogo llega a HLT sin FAULT' ("{0} de {1}{2}" -f ($programasF54.Count - $malosF54.Count), $programasF54.Count, $(if ($malosF54) { ' (' + ($malosF54 -join '; ') + ')' })) ("{0} de {0}" -f $programasF54.Count)
+    $cpuF54.Range('B24').Value2 = [bool]$animabaF54
 
 
     if ($Guardar) {

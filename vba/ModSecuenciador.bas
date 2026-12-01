@@ -43,9 +43,47 @@ Option Explicit
 '  (ModControl) deriva de su accion el vector horizontal de 32 senales,
 '  pinta el panel y la fila del Log lleva la palabra en hex, binario y
 '  vertical.
+'
+'  FAULT (EF-24): un fallo de ejecucion detiene la CPU, enciende en rojo la
+'  lampara FAULT de la Unidad de Control con la causa y la direccion,
+'  rodea en rojo la celda de la matriz y escribe una fila FAULT en el Log,
+'  detras de la de su micro-operacion. Causas (R_FALLO):
+'    OPCODE     opcode invalido o reservado (D1)
+'    PUERTO     opcode B8h-BFh: del grupo de E/S, pero sin dispositivo; solo
+'               B0h-B7h tienen puerto (KBD = 00h, LCD = 01h) (D1)
+'    PC         el PC de 8 bits paso de FFh a 00h al incrementarse y ningun
+'               salto lo cargo: la busqueda siguiente (F1 o D2) no sale al bus
+'    DATO       F2 trae un byte que el cargador marco como dato (DB, el
+'               origen de EF-13): el PC entro en la zona de datos
+'    RESERVADA  un acceso de memoria (E2 de LOAD, S1 de STORE, tambien con
+'               [BX]) cuya pagina estuviera en el marco 7 de E/S. La MMU
+'               nunca le asigna una pagina, asi que es una guarda: no sale al
+'               bus. F0h-FFh es la zona reservada; E0h-EFh, la cola y el
+'               bufer del LCD, solo se usan con IN y OUT
+'    BUS        colision de buses (T15, ModControl)
+'  PC y RESERVADA se ven antes de la micro-operacion, que se sustituye por
+'  FAULT (palabra a cero); las demas, al terminarla. RESET, LOAD y Power
+'  la apagan (CpuReset -> FalloApagar).
 ' =====================================================================
 
 Private Const N_MAX_MICRO As Long = 40
+
+' FAULT (EF-24): causas (R_FALLO)
+Public Const FALLO_OPCODE As String = "OPCODE"
+Public Const FALLO_PUERTO As String = "PUERTO"
+Public Const FALLO_PC As String = "PC"
+Public Const FALLO_DATO As String = "DATO"
+Public Const FALLO_RESERVADA As String = "RESERVADA"
+Public Const FALLO_BUS As String = "BUS"
+' colores de la lampara (BGR)
+Private Const C_FALLO_ON As Long = 192            ' C00000 rojo
+Private Const C_FALLO_ON_LINEA As Long = 127      ' 7F0000
+Private Const C_FALLO_OFF As Long = 15921906      ' F2F2F2 gris
+Private Const C_FALLO_OFF_LINEA As Long = 12566463   ' BFBFBF
+Private Const C_FALLO_OFF_TEXTO As Long = 5855577    ' 595959
+' una micro-operacion en curso: la fila FAULT del Log espera a la suya
+Private mEnMicro As Boolean
+Private mFalloLog As String
 
 ' =====================================================================
 '  UN PULSO DE RELOJ = UNA MICRO-OPERACION
@@ -53,7 +91,11 @@ Private Const N_MAX_MICRO As Long = 40
 ' =====================================================================
 Public Function MicroPaso() As Boolean
     If CpuNum(R_HALT) = 1 Then
-        Estado T("CPU detenida por HLT. Pulsa RESET (o LOAD para recargar el programa)."), False
+        If Len(FalloCausa()) > 0 Then
+            Estado T("CPU detenida por un FAULT (") & FalloNombre(FalloCausa()) & T("). RESET, LOAD o Power lo apagan."), True
+        Else
+            Estado T("CPU detenida por HLT. Pulsa RESET (o LOAD para recargar el programa)."), False
+        End If
         MicroPaso = False: Exit Function
     End If
     If CpuNum(R_PROGOK) <> 1 Then
@@ -274,8 +316,16 @@ Private Sub MicroEjecutar(ByVal k As Long)
     EsReposo                           ' En_KBD y Ld_LCD a 0 (ModES)
     AluSenalesReposo
     MemVentanaResaltar ""
+    mEnMicro = True
+    mFalloLog = ""
+    ' EF-24: un fallo que se ve antes de la micro-operacion la sustituye y
+    ' no sale nada a los buses (el PC que paso de FFh y la guarda del marco 7)
+    If FalloAntes(fase, texto, accion, a1, a2) Then accion = "FAULT"
 
     Select Case accion
+        Case "FAULT"
+            detalle = "FAULT " & FalloCausa() & " " & HexH(CpuNum(R_FALLODIR))
+
         Case "XFER"
             Select Case a1
                 Case "ALU": v = CpuNum(R_ALU)
@@ -286,6 +336,9 @@ Private Sub MicroEjecutar(ByVal k As Long)
             Narrar fase & " | " & texto & ": " & ExplicarXfer(codigo, a1, a2, v)
             ' el MAR lleva direcciones virtuales de 9 bits: tres cifras
             If a2 = "MAR" Then txt = HexV(v) Else txt = HexH(v)
+            ' EF-24: el PC de 8 bits pasa de FFh a 00h si F5 o D6 lo incrementan
+            ' desde FFh; un salto que lo carga despues lo deja en su destino
+            If a2 = "PC" Then CpuSet R_PCVUELTA, IIf(a1 = "ALU" And CpuNum(R_PC) = &HFF, 1, 0)
             Transferir Comp(a1) & ">" & Comp(a2), txt
             If a2 = "IROP" Then
                 CpuSet R_IROP, v: RegPintar "IR"
@@ -328,6 +381,14 @@ Private Sub MicroEjecutar(ByVal k As Long)
             RegEscribir "MDR", v
             Destello "VAL_MDR"
             detalle = "MAR=" & Hex0xV(d) & ", MDR=" & Hex0x(v) & "  Read(" & Hex0x(pa) & ")"
+            ' EF-24: F2 trae un byte que el cargador marco como dato (DB)
+            If codigo = "F2" And SwapTipo(d) = "D" Then
+                Narrar fase & " | " & texto & T(": el byte de ") & HexH(d) & " (" & HexH(v) & T(") es un dato (DB), no una instrucci~on: ") & _
+                       T("el PC entr~o en la zona de datos. FAULT: la CPU se detiene.")
+                Estado T("FAULT en ") & HexH(d) & T(": el PC busca un dato (DB) como instrucci~on. ~?Falta un HLT o un salto antes de los datos?"), True
+                FalloDisparar FALLO_DATO, d, pa, "Fetched data" & vbCr & "at " & HexH(d), _
+                              T("El PC busca el dato (DB) de ") & HexH(d) & T(" como si fuera una instrucci~on")
+            End If
 
         Case "MEMWRITE"
             d = CpuNum(R_MAR)
@@ -360,16 +421,30 @@ Private Sub MicroEjecutar(ByVal k As Long)
             If Len(IsaReservado(op)) > 0 Then
                 ' en la ISA, pero todavia sin microprograma: se detiene igual
                 Narrar fase & " | Opcode " & HexH(op) & " = " & IsaReservado(op) & _
-                       T(": est~a reservado en la ISA y a~un no se ejecuta. La CPU se detiene.")
-                CpuSet R_HALT, 1
+                       T(": est~a reservado en la ISA y a~un no se ejecuta. FAULT: la CPU se detiene.")
                 Estado "Opcode " & HexH(op) & " (" & IsaReservado(op) & T(") reservado, a~un sin implementar, en ") & _
                        HexH(CpuNum(R_PCINSTR)) & ".", True
                 detalle = "opcode reservado " & Hex0x(op)
+                FalloDisparar FALLO_OPCODE, CpuNum(R_PCINSTR), AccesoDireccionFisica(CpuNum(R_PCINSTR)), _
+                              "Reserved opcode " & HexH(op) & vbCr & "at " & HexH(CpuNum(R_PCINSTR)), _
+                              "Opcode " & HexH(op) & " (" & IsaReservado(op) & T(") reservado en ") & HexH(CpuNum(R_PCINSTR))
+            ElseIf Not IsaExiste(op) And (op And &HF8) = &HB8 Then
+                ' EF-24: el nibble alto B es el grupo de E/S, pero solo B0h-B7h
+                ' tienen puerto: IN con el KBD (00h) y OUT con el LCD (01h)
+                Narrar fase & " | Opcode " & HexH(op) & T(": es del grupo de E/S (Bxh), pero solo B0h-B7h tienen puerto, ") & _
+                       T("KBD = 00h para IN y LCD = 01h para OUT. Ning~un dispositivo responde: FAULT, la CPU se detiene.")
+                Estado T("FAULT en ") & HexH(CpuNum(R_PCINSTR)) & ": opcode " & HexH(op) & T(" de E/S sin dispositivo (solo KBD y LCD tienen puerto)."), True
+                detalle = "E/S sin puerto " & Hex0x(op)
+                FalloDisparar FALLO_PUERTO, CpuNum(R_PCINSTR), AccesoDireccionFisica(CpuNum(R_PCINSTR)), _
+                              "No I/O port: " & HexH(op) & vbCr & "at " & HexH(CpuNum(R_PCINSTR)), _
+                              "Opcode " & HexH(op) & T(" de E/S sin dispositivo en ") & HexH(CpuNum(R_PCINSTR))
             ElseIf Not IsaExiste(op) Then
-                Narrar fase & " | Opcode " & HexH(op) & T(" desconocido: la CPU se detiene.")
-                CpuSet R_HALT, 1
+                Narrar fase & " | Opcode " & HexH(op) & T(" desconocido: FAULT, la CPU se detiene.")
                 Estado T("Opcode inv~alido ") & HexH(op) & " en " & HexH(CpuNum(R_PCINSTR)) & T(". ~?Se est~a ejecutando un dato?"), True
                 detalle = "opcode invalido " & Hex0x(op)
+                FalloDisparar FALLO_OPCODE, CpuNum(R_PCINSTR), AccesoDireccionFisica(CpuNum(R_PCINSTR)), _
+                              "Invalid opcode " & HexH(op) & vbCr & "at " & HexH(CpuNum(R_PCINSTR)), _
+                              T("Opcode inv~alido ") & HexH(op) & " en " & HexH(CpuNum(R_PCINSTR))
             Else
                 ' el Decodificador comunica al Secuenciador QUE operacion
                 ' hay que secuenciar: el dato que viaja es la mnemonica
@@ -431,6 +506,7 @@ Private Sub MicroEjecutar(ByVal k As Long)
                 v = CpuNum(R_IRARG)
                 Narrar fase & " | " & T("Salto tomado: PC <- IR.op = ") & HexH(v) & "."
                 Transferir "IR>PC", HexH(v)
+                CpuSet R_PCVUELTA, 0           ' el salto deja el PC en su destino (EF-24)
                 RegEscribir "PC", v
                 MemMarcarPC v
                 Destello "VAL_PC"
@@ -482,6 +558,8 @@ Private Sub MicroEjecutar(ByVal k As Long)
     RecorridoPaso accion, a1, a2, v, d     ' por donde va la tecla que leyo IN (T55, ModRecorrido)
     ControlEmitir accion, a1, a2           ' micro-palabra de este pulso (ModControl)
     LogAgregar fase, codigo, texto, detalle
+    mEnMicro = False
+    FalloLogPendiente                      ' la fila FAULT, detras de la de su micro-operacion (EF-24)
 End Sub
 
 Private Function TextoFlagsCorto() As String
@@ -582,3 +660,139 @@ Public Sub LogLimpiar()
     End With
     CpuSet R_LOGN, 0
 End Sub
+
+' =====================================================================
+'  FAULT (EF-24)
+' =====================================================================
+' Antes de la micro-operacion: el PC que paso de FFh (F1 o D2 irian a
+' buscar codigo en 00h) y la guarda del marco 7 (E2 de LOAD, S1 de STORE).
+' True si hay fallo: la micro-operacion no se hace
+Private Function FalloAntes(ByVal fase As String, ByVal texto As String, ByVal accion As String, _
+                            ByVal a1 As String, ByVal a2 As String) As Boolean
+    Dim d As Long, pa As Long, zona As String
+    If accion = "XFER" And a1 = "PC" And a2 = "MAR" Then
+        If CpuNum(R_PCVUELTA) <> 1 Then Exit Function
+        Narrar fase & " | " & texto & T(": el PC de 8 bits pas~o de FFh a 00h y ninguna instrucci~on salt~o. ") & _
+               T("El c~odigo termina en 0FFh, as~i que la b~usqueda no sale al bus. FAULT: la CPU se detiene.")
+        Estado T("FAULT: el PC pas~o de FFh a 00h sin un salto. ~?Falta un HLT al final del c~odigo?"), True
+        FalloDisparar FALLO_PC, &HFF, AccesoDireccionFisica(&HFF), "PC ran past FFh" & vbCr & "FFh " & ChrW(8594) & " 00h", _
+                      T("El PC pas~o de FFh a 00h sin un salto")
+        FalloAntes = True
+    ElseIf accion = "MEMREAD" Or accion = "MEMWRITE" Then
+        d = CpuNum(R_MAR)
+        pa = AccesoDireccionFisica(d)
+        If pa < KBD_BASE Then Exit Function          ' -1 (la pagina no esta en la RAM) o los marcos 0-6
+        If pa >= &HF0 Then zona = T("la zona reservada F0h-FFh") Else zona = T("la cola o el b~ufer del LCD, que solo se usan con IN y OUT")
+        Narrar fase & " | " & texto & T(": la direcci~on virtual ") & HexV(d) & T(" cae en el marco 7 (PA ") & HexH(pa) & _
+               T("), el de E/S, que la MMU no pagina: es ") & zona & T(". El acceso no sale al bus. FAULT: la CPU se detiene.")
+        Estado T("FAULT: acceso de memoria a ") & HexH(pa) & T(" (VA ") & HexV(d) & T("), en el marco 7 de E/S."), True
+        FalloDisparar FALLO_RESERVADA, pa, pa, IIf(pa >= &HF0, "Reserved area ", "I/O buffer ") & HexH(pa) & vbCr & "VA " & HexV(d), _
+                      T("Acceso de memoria al marco 7 de E/S: PA ") & HexH(pa) & ", VA " & HexV(d)
+        FalloAntes = True
+    End If
+End Function
+
+' Detiene la CPU por un fallo: la causa y su direccion, la lampara en rojo
+' ("FAULT" y debajo lampara, dos lineas), el recuadro de la celda pa de la
+' matriz (-1: ninguna, su pagina no esta en la RAM) y la fila FAULT del Log
+' con el texto (dentro de una micro-operacion, detras de la suya)
+Public Sub FalloDisparar(ByVal causa As String, ByVal direccion As Long, ByVal pa As Long, _
+                         ByVal lampara As String, ByVal texto As String)
+    CpuSet R_HALT, 1
+    CpuSet R_FALLO, causa
+    CpuSet R_FALLODIR, direccion
+    FalloPintar "FAULT" & vbCr & lampara
+    MemSenalarFallo pa
+    mFalloLog = texto
+    If Not mEnMicro Then FalloLogPendiente
+End Sub
+
+' La fila FAULT del Log, si hay una pendiente
+Public Sub FalloLogPendiente()
+    If Len(mFalloLog) = 0 Then Exit Sub
+    LogAgregar "FAULT", FalloCausa(), mFalloLog, "FAULT " & FalloCausa() & " @ " & HexH(CpuNum(R_FALLODIR))
+    mFalloLog = ""
+End Sub
+
+' RESET, LOAD y Power (CpuReset): la lampara apagada y sin recuadro. Solo
+' repinta si estaba encendida: CpuReset se llama cientos de veces en la
+' seccion 6 de las pruebas
+Public Sub FalloApagar()
+    Dim sh As Shape
+    mFalloLog = ""
+    Set sh = Forma("FAULT_LAMP")
+    If Not sh Is Nothing Then
+        If sh.Fill.ForeColor.RGB <> C_FALLO_OFF Then FalloPintar ""
+    End If
+    MemSenalarFallo -1
+End Sub
+
+' La lampara: con texto, en rojo; sin el, gris y "FAULT / none". Las lineas
+' van separadas por vbCr (parrafos de la forma). Conserva los tamanos que le
+' dio el generador: el del titulo (los 5 caracteres de "FAULT") y el del resto
+Private Sub FalloPintar(ByVal texto As String)
+    Dim sh As Shape, encendida As Boolean, tamTitulo As Single, tamTexto As Single
+    Set sh = Forma("FAULT_LAMP")
+    If sh Is Nothing Then Exit Sub
+    encendida = (Len(texto) > 0)
+    If Not encendida Then texto = "FAULT" & vbCr & "none"
+    sh.Fill.ForeColor.RGB = IIf(encendida, C_FALLO_ON, C_FALLO_OFF)
+    sh.Line.ForeColor.RGB = IIf(encendida, C_FALLO_ON_LINEA, C_FALLO_OFF_LINEA)
+    With sh.TextFrame2.TextRange
+        tamTitulo = .Characters(1, 1).Font.Size
+        tamTexto = .Characters(.Length, 1).Font.Size
+        .Text = texto
+        .Font.Size = tamTexto
+        .Font.Bold = msoFalse
+        .Font.Fill.ForeColor.RGB = IIf(encendida, RGB(255, 255, 255), C_FALLO_OFF_TEXTO)
+        .Characters(1, 5).Font.Size = tamTitulo
+        .Characters(1, 5).Font.Bold = msoTrue
+    End With
+End Sub
+
+' Causa del fallo que detuvo la CPU ("" ninguno)
+Public Function FalloCausa() As String
+    FalloCausa = CStr(CpuGet(R_FALLO))
+End Function
+
+' La causa para la barra de estado
+Public Function FalloNombre(ByVal causa As String) As String
+    Select Case causa
+        Case FALLO_OPCODE: FalloNombre = T("opcode inv~alido")
+        Case FALLO_PUERTO: FalloNombre = T("E/S sin dispositivo")
+        Case FALLO_PC: FalloNombre = T("el PC pas~o de FFh")
+        Case FALLO_DATO: FalloNombre = T("un dato ejecutado")
+        Case FALLO_RESERVADA: FalloNombre = T("acceso al marco 7 de E/S")
+        Case FALLO_BUS: FalloNombre = T("colisi~on de buses")
+        Case Else: FalloNombre = causa
+    End Select
+End Function
+
+' Pruebas (seccion 54): "causa | direccion | lampara (color) | celda
+' rodeada | ultima fila del Log", con "-" donde no hay nada. La lampara en
+' una linea: "FAULT / Invalid opcode 02h / at 00h (red)"
+Public Function Test_Fallo() As String
+    Dim sh As Shape, lampara As String, ultima As String, n As Long
+    On Error GoTo fallo
+    Set sh = Forma("FAULT_LAMP")
+    If sh Is Nothing Then
+        lampara = "sin lampara"
+    Else
+        lampara = Replace(Replace(Replace(sh.TextFrame2.TextRange.Text, vbCrLf, " / "), vbCr, " / "), vbLf, " / ") & _
+                  IIf(sh.Fill.ForeColor.RGB = C_FALLO_ON, " (red)", IIf(sh.Fill.ForeColor.RGB = C_FALLO_OFF, " (grey)", " (?)"))
+    End If
+    n = CpuNum(R_LOGN)
+    If n > 0 Then
+        With Hoja(HOJA_LOG)
+            ultima = CStr(.Cells(n + 1, 3).Value) & " " & CStr(.Cells(n + 1, 4).Value) & " " & CStr(.Cells(n + 1, 5).Value)
+        End With
+    Else
+        ultima = "-"
+    End If
+    Test_Fallo = IIf(Len(FalloCausa()) > 0, FalloCausa(), "-") & " | " & _
+                 IIf(CpuNum(R_FALLODIR) >= 0, HexH(CpuNum(R_FALLODIR)), "-") & " | " & lampara & " | " & _
+                 MemFalloCelda() & " | " & ultima
+    Exit Function
+fallo:
+    Test_Fallo = "ERR " & Err.Description
+End Function
