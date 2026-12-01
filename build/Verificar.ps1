@@ -99,6 +99,11 @@
 #                            celda, fila del Log y CPU detenida; RESET, LOAD
 #                            y Power la apagan y el catálogo llega a HLT sin
 #                            ella (EF-24)
+#   55. Ecuaciones           el texto de las 32 ecuaciones de la micro-palabra
+#                            y En_MAR evaluado en cada micro-paso de los 256
+#                            opcodes (y [BX]) frente a ControlDerivar; cinco
+#                            a mano, control negativo, En_MAR frente al buffer
+#                            MARX y los dos README (EF-29)
 #  -RecargarVba   reemplaza antes el código VBA con el de ..\vba\
 #  -Guardar       al final deja el ejemplo 1 cargado y guarda el libro
 #  -Exhaustiva    en la sección 6 ejecuta los 256 bytes en los dos estados
@@ -238,7 +243,7 @@ function Seccion([string]$titulo) {
 # el recorrido de T55, que repinta el mapa animado, en otro; 43: los
 # recorridos animados de la caché de T56, en otro; 44: la demostración de
 # T57, en otro)
-$reciclarAntes = 9, 19, 21, 23, 28, 34, 37, 39, 42, 43, 44, 45, 47, 51, 52, 53, 54
+$reciclarAntes = 9, 19, 21, 23, 28, 34, 37, 39, 42, 43, 44, 45, 47, 51, 52, 53, 54, 55
 function Reciclar-Excel {
     try { $script:wb.Close($false) } catch { }
     Cerrar-ExcelPropio $script:ctx
@@ -3484,6 +3489,73 @@ try {
     }
     Comprobar 'F54 · el catálogo llega a HLT sin FAULT' ("{0} de {1}{2}" -f ($programasF54.Count - $malosF54.Count), $programasF54.Count, $(if ($malosF54) { ' (' + ($malosF54 -join '; ') + ')' })) ("{0} de {0}" -f $programasF54.Count)
     $cpuF54.Range('B24').Value2 = [bool]$animabaF54
+
+    Seccion "55. Ecuaciones de la micro-palabra (EF-29)"
+    # Cada bit de la micro-palabra como suma de productos del micro-paso y de
+    # las líneas del Decoder, generadas desde los microprogramas (ModControl).
+    # Se evalúa el TEXTO de las 33 ecuaciones (los 32 bits y En_MAR) en cada
+    # micro-paso de los 256 opcodes con COND = 0 y 1, y se compara con
+    # ControlDerivar; [BX] también por separado. Además:
+    #   - cinco ecuaciones frente a las calculadas a mano en los microprogramas;
+    #   - un control negativo (MEM_R sin E2·LOAD);
+    #   - En_MAR frente al buffer MARX del bus externo, al ejecutar el ejemplo 4
+    #     (memoria) y el programa 2 (E/S);
+    #   - el generador frente a los bloques de README.md y README_EN.md, y
+    #     Comprobar-Docs.ps1.
+    # Sin animación («Animar datos» se restaura al final)
+    $cpuE55 = $wb.Worksheets.Item('_CPU')
+    $animabaE55 = $cpuE55.Range('B24').Value2
+    Set-Valor $cpuE55.Range('B24') $false
+    $relojE55 = [Diagnostics.Stopwatch]::StartNew()
+    Comprobar 'E55 · las 33 ecuaciones en los 256 opcodes' ([string]$xl.Run('Test_EcuacionesRevisar')) 'OK 256 opcodes, * micro-pasos (COND = 0 y 1), 33 ecuaciones: 0 diferencias'
+    Write-Host ("  INFO  generación y evaluación de las ecuaciones: {0:N1} s" -f $relojE55.Elapsed.TotalSeconds)
+    # [BX] (EF-22): LOAD reg, [BX] y STORE [BX], reg, 9 micro-pasos cada uno
+    Comprobar 'E55 · [BX]: C0h-C3h y C8h-CBh' ([string]$xl.Run('Test_EcuacionesRevisar', 'C0 C1 C2 C3 C8 C9 CA CB')) 'OK 8 opcodes, 144 micro-pasos (COND = 0 y 1), 33 ecuaciones: 0 diferencias'
+    # a mano, desde los microprogramas: el PC sale en F1 y D2; se lee la
+    # memoria en las búsquedas (F2, D3) y en el E2 de LOAD; el PC carga el
+    # incremento (F5, D6), el destino de JMP (E1) y el de un salto
+    # condicional que se cumple (E2); el IR pone su operando, dirección o
+    # puerto en E1 (JMP, IN, OUT y [dir]), el inmediato en E2 (ALU y CMP) y en
+    # S1 (MOV), y el destino de un JCC tomado; BX sale hacia el MAR con [BX],
+    # hacia TMP1 como destino de ALU, CMP y UNARY, como fuente en E2 y en S1
+    # de MOV
+    $pE55 = [char]0xB7
+    $manoE55 = [ordered]@{
+        En_PC  = 'F1 + D2'
+        MEM_R  = "F2 + D3 + E2${pE55}LOAD"
+        Ld_PC  = "F5 + D6 + E1${pE55}JMP + E2${pE55}JCC${pE55}COND"
+        En_IR  = "E1${pE55}(JMP + IN + OUT + MEM) + E2${pE55}(IMM + JCC${pE55}COND) + S1${pE55}MOV${pE55}IMM"
+        En_BX  = "E1${pE55}(BXI + dBX${pE55}(ALU + CMP + UNARY)) + E2${pE55}sBX + S1${pE55}MOV${pE55}sBX"
+        En_MAR = 'MEM_R + MEM_W + IO_R + IO_W'
+    }
+    $difE55 = @($manoE55.Keys | Where-Object { [string]$xl.Run('ControlEcuacion', $_) -cne $manoE55[$_] } | ForEach-Object { '{0} = {1}' -f $_, $xl.Run('ControlEcuacion', $_) })
+    Comprobar 'E55 · cinco ecuaciones y En_MAR a mano' ("{0} de {1} iguales{2}" -f ($manoE55.Count - $difE55.Count), $manoE55.Count, $(if ($difE55) { ' (' + ($difE55 -join '; ') + ')' })) '6 de 6 iguales'
+    # control negativo: sin E2·LOAD, MEM_R falla en los 12 LOAD con COND = 0 y 1
+    Comprobar 'E55 · control negativo: MEM_R sin E2·LOAD' ([string]$xl.Run('Test_EcuacionEvaluar', 'MEM_R', 'F2 + D3')) '24 diferencias en * micro-pasos (primera: MEM_R en 20h E2 COND=0: la ecuacion da 0 y la palabra 1)'
+    # En_MAR frente al buffer MARX: un ciclo del bus externo por cada acceso
+    # a memoria (I + D + W) y por cada IN u OUT
+    [void]$xl.Run('CatalogoCargar', '4. Suma de un arreglo con [BX]')
+    $marE55 = [string]$xl.Run('Test_EnMarRevisar', 20000)
+    $accE55 = @(([string]$xl.Run('Test_Accesos')) -split '[ =]' | Where-Object { $_ -match '^\d+$' } | ForEach-Object { [int]$_ })
+    Comprobar 'E55 · En_MAR = MARX (ejemplo 4, memoria)' ("{0} | accesos {1}" -f $marE55, ($accE55 | Measure-Object -Sum).Sum) ("OK 310 pasos, {0} con En_MAR | accesos {0}" -f ($accE55 | Measure-Object -Sum).Sum)
+    [void]$xl.Run('CatalogoCargar', 'Programa 2 · Eco del teclado en el LCD')
+    [void]$xl.Run('TecladoEscribir', 'ABCDEFGH')
+    Comprobar 'E55 · En_MAR = MARX (programa 2, E/S)' ("{0} | {1}" -f $xl.Run('Test_EnMarRevisar', 20000), $xl.Run('LcdTexto')) 'OK * pasos, * con En_MAR | ABCDEFGH'
+    # el generador frente a los bloques de los dos README (Exportar-Doc.ps1)
+    function BloqueE55([string]$archivo) {
+        $md = [IO.File]::ReadAllText("$RaizProyecto\$archivo", [Text.UTF8Encoding]::new($false)) -replace "`r", ''
+        $ini = '<!-- ECUACIONES:INICIO -->'; $fin = '<!-- ECUACIONES:FIN -->'
+        $a = $md.IndexOf($ini); $b = $md.IndexOf($fin)
+        if ($a -lt 0 -or $b -lt $a) { return 'sin marcadores ECUACIONES' }
+        return $md.Substring($a + $ini.Length, $b - $a - $ini.Length).Trim()
+    }
+    $esE55 = (([string]$xl.Run('Doc_EcuacionesMarkdown')) -replace "`r", '').Trim()
+    $enE55 = (([string]$xl.Run('Doc_EcuacionesMarkdown', 'en')) -replace "`r", '').Trim()
+    $filasE55 = @($esE55, $enE55 | ForEach-Object { @($_.Split("`n") | Where-Object { $_.StartsWith('|') }).Count }) -join ' y '
+    Comprobar 'E55 · README.md y README_EN.md = generador' ("ES {0} | EN {1} | filas {2} | {3}" -f ($esE55 -ceq (BloqueE55 'README.md')), ($enE55 -ceq (BloqueE55 'README_EN.md')), $filasE55, $enE55.Split("`n")[0]) 'ES True | EN True | filas 48 y 48 | | Bit | Signal | Activation equation |'
+    $docsE55 = @(& powershell -NoProfile -ExecutionPolicy Bypass -File "$RaizProyecto\build\Comprobar-Docs.ps1" 2>&1)
+    Comprobar 'E55 · Comprobar-Docs.ps1 con ECUACIONES' ("salida {0} | {1} | {2}" -f $LASTEXITCODE, (@($docsE55 | Where-Object { "$_" -like '*ECUACIONES*' }) -join ' / '), ($docsE55 | Where-Object { "$_" -like 'RESUMEN*' })) 'salida 0 | *OK    ECUACIONES: 48 filas en los dos, cabecera en el idioma de cada README / *OK    README_EN.md, ECUACIONES: sin términos en español | RESUMEN: * correctas, 0 fallos'
+    $cpuE55.Range('B24').Value2 = [bool]$animabaE55
 
 
     if ($Guardar) {

@@ -475,6 +475,70 @@ horizontal vector.
 | F4 | `ALU INC` (PC + 1) | `0x000D4000` | `0x0090` | `SEL_A`, `SEL_B`, `ALU_OP1`, `Ld_ALU` |
 | F5 | `PC ← ALU` | `0x40001000` | `0x4500` | `Ld_PC`, `En_ALU` |
 
+### Activation equations
+
+Each control-word bit is a **Boolean function** of the current micro-step and
+of the lines the Decoder derives from the opcode: a sum of products, where
+`+` is OR and `·` is AND. For example, `MEM_R` is 1 in `F2` and `D3` (the
+fetches) and in `E2` of a `LOAD`. The equations come from the workbook's
+microprograms (`ModControl.Doc_EcuacionesMarkdown`) through
+`build\Exportar-Doc.ps1`, so they cannot drift from the code. Section 55 of
+`Verificar.ps1` evaluates this same text in every micro-step of the 256
+opcodes, with the jump condition at 0 and at 1, and checks that it gives
+exactly the control word, `[BX]` included.
+
+<!-- ECUACIONES:INICIO -->
+| Bit | Signal | Activation equation |
+|---:|---|---|
+| 31 | `En_PC` | `F1 + D2` |
+| 30 | `Ld_PC` | `F5 + D6 + E1·JMP + E2·JCC·COND` |
+| 29 | `Ld_MAR` | `F1 + D2 + E1·(LOAD + STORE + IN + OUT)` |
+| 28 | `MEM_R` | `F2 + D3 + E2·LOAD` |
+| 27 | `MEM_W` | `S1·STORE` |
+| 26 | `Ld_MDR` | `F2 + D3 + E2·(LOAD + STORE + IN + OUT)` |
+| 25 | `En_MDR` | `F3 + D4 + S1·(LOAD + STORE + IN + OUT)` |
+| 24 | `Ld_IR` | `F3` |
+| 23 | `Ld_IRop` | `D4` |
+| 22 | `En_IR` | `E1·(JMP + IN + OUT + MEM) + E2·(IMM + JCC·COND) + S1·MOV·IMM` |
+| 21 | `Ld_TMP1` | `E1·(ALU + CMP + UNARY)` |
+| 20 | `Ld_TMP2` | `E2·(ALU + CMP)` |
+| 19 | `SEL_A` | `F4 + D5` |
+| 18 | `SEL_B` | `F4 + D5 + E2·(INC + DEC)` |
+| 17 | `ALU_OP2` | `E2·NOT + E3·(AND + OR + XOR)` |
+| 16 | `ALU_OP1` | `F4 + D5 + E2·UNARY + E3·XOR` |
+| 15 | `ALU_OP0` | `E2·(DEC + NOT) + E3·(CMP + SUB + OR)` |
+| 14 | `Ld_ALU` | `F4 + D5 + E2·UNARY + E3` |
+| 13 | `Ld_FLG` | `E2·(INC + DEC) + E3` |
+| 12 | `En_ALU` | `F5 + D6 + S1·(ALU + UNARY)` |
+| 11 | `Ld_AX` | `S1·dAX·(MOV + LOAD + ALU + UNARY + IN)` |
+| 10 | `En_AX` | `E1·dAX·(ALU + CMP + UNARY) + E2·sAX + S1·MOV·sAX` |
+| 9 | `Ld_BX` | `S1·dBX·(MOV + LOAD + ALU + UNARY + IN)` |
+| 8 | `En_BX` | `E1·(BXI + dBX·(ALU + CMP + UNARY)) + E2·sBX + S1·MOV·sBX` |
+| 7 | `Ld_CX` | `S1·dCX·(MOV + LOAD + ALU + UNARY + IN)` |
+| 6 | `En_CX` | `E1·dCX·(ALU + CMP + UNARY) + E2·sCX + S1·MOV·sCX` |
+| 5 | `Ld_DX` | `S1·dDX·(MOV + LOAD + ALU + UNARY + IN)` |
+| 4 | `En_DX` | `E1·dDX·(ALU + CMP + UNARY) + E2·sDX + S1·MOV·sDX` |
+| 3 | `IO_R` | `E2·IN` |
+| 2 | `IO_W` | `S1·OUT` |
+| 1 | `En_KBD` | `E2·IN` |
+| 0 | `Ld_LCD` | `S1·OUT` |
+| — | `En_MAR` | `MEM_R + MEM_W + IO_R + IO_W` |
+
+| Term | Equals 1 when |
+|---|---|
+| `F1`–`F5`, `D1`–`D6`, `E1`–`E3`, `S1` | It is the micro-step being executed (the phase table above). `D2`–`D6` exist only for 2-byte instructions, and `E3` only for `ALU` and `CMP`. |
+| `HLT`, `NOP`, `MOV`, `LOAD`, `STORE`, `CMP`, `JMP`, `IN`, `OUT` | The Decoder recognizes that instruction (`LOAD` and `STORE`, with `[dir]` or `[BX]`). |
+| `ALU` | A two-operand operation that keeps its result: `ADD`, `SUB`, `AND`, `OR` or `XOR`. |
+| `UNARY` | `INC`, `DEC` or `NOT`. |
+| `JCC` | A conditional jump: `JZ`, `JNZ`, `JC`, `JNC`, `JS` or `JNS`. |
+| `ADD`, `SUB`, `AND`, `OR`, `XOR`, `INC`, `DEC`, `NOT` | That ALU operation (`CMP` subtracts like `SUB`). |
+| `IMM` · `MEM` · `BXI` | The second operand is immediate · an operand is a direct address `[dir]` · an operand is `[BX]`. |
+| `dAX`–`dDX` · `sAX`–`sDX` | The destination (first operand) · the source (second operand) is that register. |
+| `COND` | The condition tested by `CHK` in `E1` holds; it only matters in `E2` of `JCC`. |
+| `·` · `+` | Logical AND · OR. |
+| `En_MAR` | It takes no bit: it is the MAR buffer towards the external bus, active in every memory or I/O cycle. |
+<!-- ECUACIONES:FIN -->
+
 ---
 
 ## 6. Virtual memory
@@ -1890,23 +1954,19 @@ powershell -ExecutionPolicy Bypass -File build\Exportar-Doc.ps1
 - `Verificar.ps1` groups the tests into numbered sections: ALU and flags,
   assembler, examples, virtual memory, MMU, page faults, caches, buses,
   control word, I/O, catalog, programs 1–3, console, matrix formats and the
-  Teoria sheet, among others. If any test fails, it exits with code 1.
-- `Exportar-Doc.ps1` regenerates, from the workbook, the ISA table, the
-  example 1 trace and the control-word specification: in Spanish in
-  `README.md` and in English in `README_EN.md`.
-- `Comprobar-Docs.ps1` checks, without Excel, that the Spanish and English
-  documents match: the same numbered sections, the generated blocks, the
-  relative links and their anchors, English documents linking to English
-  documents, and no Spanish terms in the English generated tables.
   Teoria sheet, among others. If any test fails, it exits with code 1. With
   `-Secciones "9,28-30"` it runs only those sections; if you ask for 8, 20
   or 25, it adds 3, 19 or 23, which they depend on. At the end it summarizes,
   per section, passed and failed checks, seconds and memory: the system's
   committed memory, Excel's private memory and its shared GPU memory, which
   also comes out of RAM with integrated graphics.
-- `Exportar-Doc.ps1` regenerates, from the workbook, the ISA table and the
-  example 1 trace in `README.md` and `README_EN.md`, and the control-word
-  specification in `README.md`.
+- `Exportar-Doc.ps1` regenerates, from the workbook, the ISA table, the
+  example 1 trace, the control-word specification and its activation
+  equations: in Spanish in `README.md` and in English in `README_EN.md`.
+- `Comprobar-Docs.ps1` checks, without Excel, that the Spanish and English
+  documents match: the same numbered sections, the generated blocks, the
+  relative links and their anchors, English documents linking to English
+  documents, and no Spanish terms in the English generated tables.
 - `Comprobar-Layout.ps1` checks the map geometry without opening Excel.
 - `Comprobar-Vba.ps1` checks the VBA without opening Excel: ASCII only,
   `Option Explicit`, module-level declarations before the first procedure
@@ -1961,7 +2021,7 @@ build/
 ├── Layout.ps1             System map: zones, panels, views and wiring
 ├── Generar-Simulador.ps1  Builds the whole workbook
 ├── Verificar.ps1          Tests, by section
-├── Exportar-Doc.ps1       Regenerates the ISA table, trace and control word in the READMEs
+├── Exportar-Doc.ps1       Regenerates the ISA table, trace, control word and its equations in the READMEs
 ├── Comprobar-Layout.ps1   Map geometry, without Excel
 ├── Comprobar-Paleta.ps1   Palette against the logo, and contrast
 ├── Comprobar-Docs.ps1     Spanish/English documentation parity, without Excel
