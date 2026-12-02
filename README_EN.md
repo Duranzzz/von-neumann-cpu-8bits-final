@@ -65,7 +65,7 @@ them in English for this document.
 
 <p align="center"><img src="assets/branding/team-logo.jpeg" alt="«En mi compu sí le daba» logo: an 8 × 8 cell chip with a green check mark" width="200"></p>
 
-<p align="center"><a href="https://www.ucb.edu.bo/"><picture><source media="(prefers-color-scheme: dark)" srcset="assets/branding/ucb-white.png"><img src="assets/branding/ucb-60-blue.png" alt="Universidad Católica Boliviana San Pablo" width="239"></picture></a></p>
+<p align="center"><a href="https://www.ucb.edu.bo/"><picture><source media="(prefers-color-scheme: dark)" srcset="assets/branding/ucb-horizontal-oscuro.png"><img src="assets/branding/ucb-horizontal-claro.png" alt="Universidad Católica Boliviana San Pablo" width="239"></picture></a></p>
 
 Official UCB identity: the 60th-anniversary variant on light backgrounds and the white logo on dark backgrounds. [Sources and usage](assets/branding/README.md).
 

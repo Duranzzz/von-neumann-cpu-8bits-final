@@ -61,7 +61,7 @@ se entregó como v2.2.0. La v2.3.0 cerró sus pendientes antes del Final.
 
 <p align="center"><img src="assets/branding/team-logo.jpeg" alt="Logo de «En mi compu sí le daba»: un chip de 8 × 8 celdas con una marca de verificación verde" width="200"></p>
 
-<p align="center"><a href="https://www.ucb.edu.bo/"><picture><source media="(prefers-color-scheme: dark)" srcset="assets/branding/ucb-white.png"><img src="assets/branding/ucb-60-blue.png" alt="Universidad Católica Boliviana San Pablo" width="239"></picture></a></p>
+<p align="center"><a href="https://www.ucb.edu.bo/"><picture><source media="(prefers-color-scheme: dark)" srcset="assets/branding/ucb-horizontal-oscuro.png"><img src="assets/branding/ucb-horizontal-claro.png" alt="Universidad Católica Boliviana San Pablo" width="239"></picture></a></p>
 
 Identidad institucional UCB: variante oficial del 60 aniversario sobre claro y logo blanco sobre oscuro. [Fuentes y normas de uso](assets/branding/README.md).
 
