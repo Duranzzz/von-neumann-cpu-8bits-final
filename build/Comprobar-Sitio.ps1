@@ -20,7 +20,9 @@
 #       existe en su página; documentacion.html?doc= nombra un documento.
 #    4. Los documentos que muestra Documentación (js/markdown.js): sus
 #       imágenes existen en el sitio y sus enlaces relativos, en el
-#       repositorio. Las 8 fichas de capsulas/ se pueden leer.
+#       repositorio. Las 8 fichas de capsulas/ se pueden leer y, en cada
+#       entrada en «lista» (EF-37), el video es https y sus dos pistas .vtt
+#       están en el sitio y empiezan por WEBVTT.
 #  -Montar <dir>  carpeta donde se arma el sitio. Si no se da, se usa una
 #                 temporal que se borra al terminar.
 #  -Red           además pide cada enlace https (GitHub, la UCB, jsDelivr).
@@ -294,9 +296,27 @@ function ErroresSitio([string]$raiz, [string]$sitio, [bool]$conRed) {
     for ($n = 1; $n -le $PARES; $n++) {
         $ficha = Join-Path $sitio "capsulas/par-$n/capsula.json"
         if (-not (Test-Path -LiteralPath $ficha)) { $err.Add("Videos: falta capsulas/par-$n/capsula.json"); continue }
-        try { [void]((Leer $ficha) | ConvertFrom-Json) } catch { $err.Add("Videos: capsulas/par-$n/capsula.json no es JSON válido") }
+        try { $datos = (Leer $ficha) | ConvertFrom-Json } catch { $err.Add("Videos: capsulas/par-$n/capsula.json no es JSON válido"); continue }
+        foreach ($entrada in 'teoria', 'practica') {
+            $p = $datos.PSObject.Properties[$entrada]
+            if ($null -eq $p) { $err.Add("Videos: par-$n no tiene la entrada $entrada"); continue }
+            $e = $p.Value
+            if ([string]$e.estado -ne 'lista') { continue }
+            if ([string]$e.video -notmatch '^https://') { $err.Add("Videos: par-$n/$entrada está en lista sin enlace https al video") }
+            foreach ($l in 'es', 'en') {
+                $nombre = [string]$e.subtitulos.$l
+                $pista = Join-Path $sitio "capsulas/par-$n/$nombre"
+                if (-not $nombre -or -not (Test-Path -LiteralPath $pista -PathType Leaf)) { $err.Add("Videos: par-$n/$entrada está en lista y falta la pista $l ($nombre)"); continue }
+                if (-not (Leer $pista).TrimStart([char]0xFEFF).StartsWith('WEBVTT')) { $err.Add("Videos: la pista par-$n/$nombre no empieza por WEBVTT") }
+            }
+        }
     }
-    foreach ($m in [regex]::Matches($js, "https://[^'""\s``)]+")) { [void]$externos.Add($m.Value.TrimEnd('/')) }
+    # las URL fijas de los scripts; no las que se arman con ${…} ni un «https://» suelto
+    foreach ($m in [regex]::Matches($js, "https://[^'""\s``)]+")) {
+        $u = $m.Value.TrimEnd('/')
+        if ($u.Contains('${') -or $u -notmatch '^https://[^/]+\.[^/]+') { continue }
+        [void]$externos.Add($u)
+    }
 
     # --- 5. enlaces externos (con -Red) ------------------------------
     $script:externos = $externos
@@ -338,6 +358,15 @@ if ($Autoprueba) {
     New-Item -ItemType Directory -Force $copia | Out-Null
     Get-ChildItem -LiteralPath $Raiz -Force | Where-Object { $_.Name -notin '.git', '.worktrees', '_site', 'node_modules', 'parciales', 'imgs' } |
         ForEach-Object { Copy-Item -LiteralPath $_.FullName -Destination $copia -Recurse -Force }
+    # una ficha de muestra en «lista» (EF-37), que solo existe en la copia
+    $muestra = @('capsulas/par-1/capsula.json', 'capsulas/par-1/teoria.es.vtt', 'capsulas/par-1/teoria.en.vtt')
+    $fichaMuestra = '{ "par": 1, "tema": { "es": "Muestra", "en": "Sample" }, ' +
+        '"teoria": { "tarjeta": "EF-40", "estado": "lista", "expositor": "Muestra", "titulo": { "es": "Muestra", "en": "Sample" }, ' +
+        '"duracion_s": 6, "video": "https://example.org/muestra.webm", "subtitulos": { "es": "teoria.es.vtt", "en": "teoria.en.vtt" } }, ' +
+        '"practica": { "tarjeta": "EF-40", "estado": "reserva", "expositor": "Muestra", "titulo": { "es": null, "en": null }, ' +
+        '"duracion_s": null, "video": null, "subtitulos": { "es": "practica.es.vtt", "en": "practica.en.vtt" } } }'
+    $vttEs = "WEBVTT`r`n`r`n1`r`n00:00:00.500 --> 00:00:05.500`r`nFrase de muestra.`r`n"
+    $vttEn = "WEBVTT`r`n`r`n1`r`n00:00:00.500 --> 00:00:05.500`r`nSample sentence.`r`n"
     # nombre, archivo de la copia, texto que se busca, por qué se cambia, texto que debe salir
     $casos = @(
         @('copia sin cambios', $null, $null, $null, ''),
@@ -353,6 +382,8 @@ if ($Autoprueba) {
         @('cabecera distinta', 'site/equipo.html', '<div><dt data-i18n="comun.semestre_t">Semestre</dt><dd>II-2026</dd></div>', '', 'la cabecera no es idéntica'),
         @('ancla inexistente', 'site/index.html', 'href="#contenido"', 'href="#principal"', 'el ancla #principal no existe'),
         @('enlace roto al repositorio', 'site/i18n/cuantica.en.json', 'docs/cuantica/TEORIA_EN.md', 'docs/cuantica/THEORY.md', 'apunta a un archivo que no está en el repositorio'),
+        @('cápsula lista con sus pistas', $muestra, '*crear*', @($fichaMuestra, $vttEs, $vttEn), ''),
+        @('cápsula lista sin pista EN', $muestra[0..1], '*crear*', @($fichaMuestra, $vttEs), 'falta la pista en'),
         @('imagen rota en el README', 'README_EN.md', '](docs/img/vista-cpu.png)', '](docs/img/vista-cpu2.png)', 'vista-cpu2.png')
     )
     Write-Host "Autoprueba en $tmp"
@@ -362,7 +393,9 @@ if ($Autoprueba) {
             if (Test-Path -LiteralPath $caso) { Remove-Item -LiteralPath $caso -Recurse -Force }
             Copy-Item -LiteralPath $copia -Destination $caso -Recurse -Force
             $cambiado = $true
-            if ($c[1]) {
+            if ($c[2] -eq '*crear*') {
+                for ($k = 0; $k -lt $c[1].Count; $k++) { Escribir (Unir $caso $c[1][$k]) $c[3][$k] }
+            } elseif ($c[1]) {
                 $ruta = Unir $caso $c[1]
                 if ($null -eq $c[2]) { Remove-Item -LiteralPath $ruta -Force }
                 else {
