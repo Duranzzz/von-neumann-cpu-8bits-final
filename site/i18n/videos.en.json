@@ -1,0 +1,13 @@
+{
+  "titulo": "Videos · 8-bit CPU Simulator",
+  "descripcion": "The library of 16 video capsules in 8 theory and practice pairs, with Spanish and English subtitles.",
+  "h1": "Videos",
+  "entradilla": "16 capsules of 5 minutes at most, in 8 pairs: each pair has a theory video and a practice video on the simulator. Every video has a title and subtitles in Spanish and English.",
+  "estado_texto": "The videos are published in batches. The ones not yet available show as «Coming soon».",
+  "error": "The list of capsules could not be loaded.",
+  "par": "Pair {n}",
+  "teoria": "Theory",
+  "practica": "Practice",
+  "en_preparacion": "Coming soon",
+  "ver_video": "Watch the video"
+}
