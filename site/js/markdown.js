@@ -110,6 +110,7 @@ function ponerAnclas(articulo) {
 async function dibujarDiagramas(articulo, turno) {
   const bloques = articulo.querySelectorAll('pre > code.language-mermaid');
   if (!bloques.length) return;
+  const nodos = [];
   for (const codigo of bloques) {
     const caja = document.createElement('div');
     caja.className = 'mermaid-caja';
@@ -118,6 +119,7 @@ async function dibujarDiagramas(articulo, turno) {
     pre.textContent = codigo.textContent;
     caja.appendChild(pre);
     codigo.parentElement.replaceWith(caja);
+    nodos.push(pre);
   }
   try {
     if (!mermaid) {
@@ -125,16 +127,28 @@ async function dibujarDiagramas(articulo, turno) {
       mermaid.initialize({ startOnLoad: false, securityLevel: 'strict', theme: 'default', fontFamily: 'system-ui, sans-serif' });
     }
     if (turno !== renderizado) return;
-    await mermaid.run({ nodes: articulo.querySelectorAll('pre.mermaid'), suppressErrors: true });
+    await mermaid.run({ nodes: nodos, suppressErrors: true });
   } catch (error) {
     console.warn('Mermaid:', error);
   }
-  for (const pre of articulo.querySelectorAll('pre.mermaid:not([data-processed])')) {
+  // Mermaid atiende las llamadas en cola. Si mientras dibujaba llegó otra
+  // renderización (un cambio de idioma o de documento), el artículo ya tiene
+  // otros diagramas, todavía en cola: no son de esta renderización y no hay
+  // que avisar de nada. Solo se revisan los nodos propios que siguen en la página.
+  if (turno !== renderizado) return;
+  for (const pre of nodos) {
+    if (!pre.isConnected || dibujado(pre)) continue;
     const aviso = document.createElement('p');
     aviso.className = 'doc-aviso';
     aviso.textContent = t('diagrama_error');
     pre.before(aviso);
   }
+}
+
+/* Un diagrama está dibujado si Mermaid dejó su SVG, y no el de error. */
+function dibujado(pre) {
+  const svg = pre.querySelector('svg');
+  return !!svg && svg.getAttribute('aria-roledescription') !== 'error' && !svg.querySelector('.error-icon');
 }
 
 function marcarPestana(doc) {
