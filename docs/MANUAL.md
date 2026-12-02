@@ -29,14 +29,25 @@ en el [README](../README.md).
 
 ## 1. Abrir el simulador
 
-1. Descarga `SimuladorCPU8bits.xlsm` y, **antes de abrirlo**, desbloquéalo:
-   clic derecho en el archivo → **Propiedades** → marca **Desbloquear** →
-   **Aceptar**. Windows marca los archivos descargados y Office bloquea sus
-   macros (barra roja *Riesgo de seguridad*).
-2. Ábrelo con **Excel de escritorio para Windows** (Excel para la web no
-   ejecuta VBA). Si aparece *Vista protegida*, pulsa **Habilitar edición**;
-   después, en la barra amarilla, **Habilitar contenido**. Sin macros el
-   mapa se ve, pero ningún botón responde.
+1. Descarga **SimuladorCPU8bits.xlsm** desde el enlace del README. Antes
+   de abrirlo, haz clic derecho en el archivo, abre **Propiedades**, marca
+   **Desbloquear** y pulsa **Aceptar**.
+
+   ![Propiedades de Windows con la casilla Desbloquear marcada](img/instalacion-1-desbloquear.png)
+
+   Si Excel muestra la barra roja *Riesgo de seguridad*, cierra el libro y
+   repite el desbloqueo.
+
+   ![Aviso rojo Riesgo de seguridad de Excel que indica que las macros están bloqueadas](img/instalacion-2-riesgo.png)
+2. Ábrelo con **Excel de escritorio para Windows**. Si aparece *Vista
+   protegida*, pulsa **Habilitar edición**.
+
+   ![Barra Vista protegida de Excel con el botón Habilitar edición](img/instalacion-3-vista-protegida.png)
+
+   Pulsa **Habilitar contenido** en la barra amarilla. Sin macros, el mapa
+   se ve y los botones quedan inactivos. Excel para la web no ejecuta VBA.
+
+   ![Barra amarilla de Excel con el botón Habilitar contenido](img/instalacion-4-habilitar-contenido.png)
 3. Trabaja en la hoja **Simulador**. Las hojas **Log** (la traza completa de
    micro-operaciones) y **Teoria** (resumen teórico y tabla de la ISA) son de
    consulta. La hoja **C++ (subconjunto)** traduce un subconjunto de C/C++ a
@@ -71,6 +82,8 @@ La hoja **Simulador** es un mapa plano y grande, sin paneles inmovilizados.
 Los rótulos del mapa están en inglés (`MAR`, `Sequencer`, `Cache
 hierarchy`…); los mensajes y la narración, en español.
 
+![El mapa completo de la hoja Simulador con el ejemplo 1 a mitad de camino: arriba la banda del equipo, los mandos con el editor, el disco, la MMU, la CPU y la traza; en medio el bus externo; abajo la RAM, las cachés y la entrada/salida](img/vista-todo.png)
+
 ---
 
 ## 3. Navegar y leer
@@ -94,6 +107,10 @@ otras pantallas el zoom será otro: las vistas Memoria y Demo acercan su
 contenido todo lo que quepa (hasta el 400 % de Excel) y las demás quedan por
 debajo del 100 %.
 
+![Vista CPU con el ejemplo 1 en la micro-operación D5: la lista Microprogram, la Unidad de Control con la lámpara FAULT apagada, la ALU, los registros, el bus interno y, a la derecha, el log y la narración](img/vista-cpu.png)
+
+![Vista Disco: el programa elegido con su Load, el catálogo, el área de swap con sus 16 páginas, la tabla de marcos y el panel MMU](img/vista-disco.png)
+
 ### Vista recomendada para la demostración: Demo
 
 Para explicar el ciclo de instrucción con **STEP**, usa la vista **Demo**.
@@ -107,6 +124,8 @@ Divide la ventana en dos paneles que comparten las filas:
 - **Encima de la Unidad de Control:** los botones **STEP**, **STEP INSTR** y
   **Vista CPU**. Son los mismos mandos de siempre, así que no hace falta salir
   de la vista.
+
+![Vista Demo: a la izquierda la Unidad de Control con el reloj en T 23, el Decoder, el IR, el PC y la palabra de control; a la derecha el log, con la micro-operación más reciente arriba](img/vista-demo.png)
 
 Con 1360×768, Excel maximizado y la cinta visible abrió al **121 %**. A ese
 zoom, la palabra en hexadecimal se lee a unos 8 pt, las señales a unos 7 pt y
@@ -308,6 +327,8 @@ típicos:
 
 ## 5. Mandos de ejecución
 
+![Los mandos (Power, LOAD, STEP, STEP INSTR, RUN, PAUSE, RESET, la velocidad, Animar datos y los botones de vista), el editor con el ejemplo 1 y, a la derecha, el catálogo de programas](img/crud-catalogo.png)
+
 | Mando | Qué hace |
 |---|---|
 | **LOAD** | Ensambla el editor y carga el programa en las **páginas virtuales** del swap. Si acabas de elegir otro programa en el catálogo y no has tocado el editor después, carga ese, como el **Load** del catálogo. Registros y PC a 0, RAM a `00h`, todas las páginas fuera de la RAM, cachés vacías y contadores a 0, cola y LCD vacíos. La primera búsqueda provocará un fallo de página. |
@@ -379,7 +400,7 @@ programas, y ejecutarlos.
 | **Load** | Abre el programa elegido y lo carga en las páginas virtuales |
 | **Assemble & Run** | Ensambla **lo que hay en el editor**, lo carga y arranca **RUN**, todo en un clic. Con un error de ensamblado no carga nada, marca la línea en rojo y no arranca |
 | **Save as:** + **Save** | Guarda el editor con el nombre de la celda amarilla **y guarda el libro**, así sigue ahí al reabrirlo. Si el nombre ya existe (un ejemplo del libro o un programa tuyo), pregunta «¿Reemplazar "X" con el editor?» |
-| **Restore examples** | Si algún ejemplo cambió o falta, pregunta y, con **Confirm**, devuelve los 10 ejemplos de fábrica, con su texto y su orden. Tus programas se quedan detrás |
+| **Restore examples** | Si algún ejemplo cambió o falta, pregunta y, con **Confirm**, devuelve los 11 ejemplos de fábrica, con su texto y su orden. Tus programas se quedan detrás |
 
 **La pregunta.** Reemplazar, borrar, restaurar y descartar cambios preguntan
 en la última fila del panel, en ámbar, con los botones **Confirm** y
@@ -394,6 +415,22 @@ No hay ventanas emergentes.
 La fila de resultado, encima de la pregunta, muestra cómo terminó la última
 acción: en verde si fue bien, en rojo si es un error y en ámbar si espera
 una confirmación.
+
+**Un ciclo completo**, paso a paso:
+
+1. **New** vacía el editor y el nombre de *Save as*:
+
+   ![Tras New: el editor vacío, Save as en blanco y la fila de resultado en verde](img/crud-nuevo.png)
+
+2. Escribe el programa en la columna *Código*, ponle nombre en **Save as**
+   («Mi programa») y pulsa **Save**. La lista lo añade con el origen `user`:
+
+   ![Tras Save: «Mi programa» en la fila 12 del catálogo, con 5 líneas y origen user, y el editor con su código](img/crud-guardar.png)
+
+3. Elígelo y pulsa **Delete**: la pregunta aparece en ámbar con **Confirm**
+   y **Cancel**. **Cancel** lo deja en el catálogo:
+
+   ![Tras Delete: la pregunta «¿Borrar "Mi programa"?» en ámbar con los botones Confirm y Cancel](img/crud-borrar.png)
 
 **Editar un ejemplo del libro.** Pulsa **Open**, cambia el código y pulsa
 **Save** (el nombre ya está puesto); confirma el reemplazo. La lista lo
@@ -599,6 +636,8 @@ una pausa invalida su línea, y el panel lo anota.
 
 ## 8. Memoria virtual: MMU, tabla de marcos y política
 
+![Zona de memoria virtual con el programa 4 y la política Clock, tras el octavo fallo de página: la tabla de marcos con R = 0 en las páginas 2 a 7, la página 8 en el marco 0, el panel MMU y la política Clock con la manecilla en el marco 1](img/clock-politica.png)
+
 - **Swap area** (disco): 16 páginas de 32 B, dos filas de 16 bytes por
   página; a la derecha, cada página y el marco en el que está, o `-`. Es solo
   de lectura: lo llenan LOAD y la paginación.
@@ -644,6 +683,8 @@ invalidar sus líneas de caché.
 
 ## 9. Paneles de caché
 
+![Paneles L1I, L1D y L2 tras el programa 6: sus líneas, los aciertos y fallos de cada nivel y, debajo, Cache path con el recorrido real de los últimos accesos](img/caches.png)
+
 Tres tablas, **L1I** (búsquedas de instrucción), **L1D** (datos) y **L2**
 (común, 4 líneas, LRU):
 
@@ -661,6 +702,17 @@ marco de E/S (`E0h`–`FFh`) no pasa por ellas. LOAD y RESET las vacían.
 ---
 
 ## 10. Matriz de la RAM e inspector
+
+La vista **Memoria** con el ejemplo 1 cargado, en los cuatro formatos de la
+matriz:
+
+| Hexadecimal | Binario |
+|---|---|
+| ![Matriz de la RAM en hexadecimal: el código en azul, los datos en verde y el borde del PC](img/memoria-hex.png) | ![La misma matriz en binario, con dos líneas por casilla](img/memoria-bin.png) |
+
+| Decimal | Mnemónico |
+|---|---|
+| ![La misma matriz en decimal](img/memoria-dec.png) | ![La misma matriz en mnemónico: cada opcode con su instrucción](img/memoria-mnem.png) |
 
 - **256 bytes** físicos: la fila es la decena hexadecimal (`00`…`F0`) y la
   columna la unidad (`0`–`F`); la celda de la fila `80`, columna `2`, es
@@ -701,6 +753,8 @@ marco de E/S (`E0h`–`FFh`) no pasa por ellas. LOAD y RESET las vacían.
 ---
 
 ## 11. Teclado, cola y LCD
+
+![Vista E/S tras el programa 2 con «HOLA CPU» en la cola: el teclado con la cola ya leída, el LCD mostrando HOLA CPU, la consola y el teclado en pantalla](img/vista-es.png)
 
 **Teclado** (*Keyboard · 8-byte queue in RAM (E0h–E7h)*):
 
@@ -748,6 +802,8 @@ LOAD y RESET vacían la cola y el búfer y ponen el cursor en `E8h`.
 ---
 
 ## 12. Consola del sistema
+
+![La consola tras las órdenes ESTADO, REG, MEM 80h 4 y PAGINAS: cada orden en verde y sus respuestas en cian](img/consola.png)
 
 Junto al teclado y el LCD: fondo negro, **19 líneas** a la vista y un
 historial de 400. Escribe la orden tras el `>` y pulsa **Enter** o
@@ -842,6 +898,13 @@ apagan.
 
 Ningún programa del catálogo ni ejemplo del editor que termina en `HLT`
 enciende la lámpara (sección 54).
+
+Ejemplo: `MOV AX, 1` seguido de un `DB 7`, sin `HLT`. El PC llega al dato y
+`F2` lo trae:
+
+![Vista CPU tras el FAULT DATO: la lámpara roja con «Fetched data at 02h», la narración y la fila FAULT arriba del log](img/fault-lampara.png)
+
+![La matriz de la RAM con la celda 02h rodeada en rojo: el dato que el PC intentó ejecutar](img/fault-celda.png)
 
 ---
 
