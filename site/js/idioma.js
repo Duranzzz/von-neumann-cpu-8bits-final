@@ -135,9 +135,18 @@
     } catch (e) { /* navegadores antiguos */ }
   }
 
+  // Con cambios rápidos (ES, EN, ES) las respuestas pueden llegar en otro
+  // orden: solo se aplica el último idioma pedido, y el selector compara con
+  // ese pedido, no con el idioma que ya se ve.
+  var ultimoPedido = 0;
+  var objetivo = pedido;
+
   function cambiar(idioma) {
     idioma = idiomaValido(idioma) || 'es';
+    var numero = ++ultimoPedido;
+    objetivo = idioma;
     return cargarTextos(idioma).then(function (nuevos) {
+      if (numero !== ultimoPedido) return actual;
       textos = nuevos;
       actual = idioma;
       raiz.lang = idioma;
@@ -149,6 +158,7 @@
       document.dispatchEvent(new CustomEvent('portal:idioma', { detail: { idioma: idioma } }));
       return idioma;
     }).catch(function (error) {
+      if (numero !== ultimoPedido) return actual;
       // Sin los JSON (por ejemplo, al abrir el archivo sin servidor) queda el español del HTML.
       raiz.classList.remove('i18n-cargando');
       if (window.console) console.warn('Idioma: no se pudieron cargar los textos.', error);
@@ -162,7 +172,7 @@
   function iniciar() {
     document.addEventListener('click', function (evento) {
       var boton = evento.target.closest ? evento.target.closest('[data-idioma]') : null;
-      if (boton && boton.getAttribute('data-idioma') !== actual) cambiar(boton.getAttribute('data-idioma'));
+      if (boton && boton.getAttribute('data-idioma') !== objetivo) cambiar(boton.getAttribute('data-idioma'));
     });
     cambiar(pedido).then(resolverListo);
   }
