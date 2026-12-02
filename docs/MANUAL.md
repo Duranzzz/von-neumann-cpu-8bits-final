@@ -5,7 +5,9 @@
 Guía práctica del libro `SimuladorCPU8bits.xlsm`: qué hay en la hoja, dónde
 se escribe el código, qué hace cada control y cómo se lee cada panel. La
 arquitectura (buses, micro-palabra, memoria virtual, cachés, ISA) se explica
-en el [README](../README.md).
+en el [README](../README.md). El [portal del proyecto](https://duranzzz.github.io/von-neumann-cpu-8bits-final/)
+reúne este manual, la descarga, los videos y el módulo cuántico, en español
+e inglés.
 
 ## Contenido
 
@@ -29,9 +31,11 @@ en el [README](../README.md).
 
 ## 1. Abrir el simulador
 
-1. Descarga **SimuladorCPU8bits.xlsm** desde el enlace del README. Antes
-   de abrirlo, haz clic derecho en el archivo, abre **Propiedades**, marca
-   **Desbloquear** y pulsa **Aceptar**.
+1. Descarga **SimuladorCPU8bits.xlsm** con el
+   [enlace directo](https://github.com/Duranzzz/von-neumann-cpu-8bits-final/releases/latest/download/SimuladorCPU8bits.xlsm),
+   que lleva siempre a la última versión. Antes de abrirlo, haz clic derecho
+   en el archivo, abre **Propiedades**, marca **Desbloquear** y pulsa
+   **Aceptar**.
 
    ![Propiedades de Windows con la casilla Desbloquear marcada](img/instalacion-1-desbloquear.png)
 
@@ -678,6 +682,24 @@ La primera búsqueda tras LOAD falla en la página 0. Con *Animar datos* se ve
 cada paso del fallo: elegir marco (el libre de número más bajo o la
 víctima), write-back si la víctima tenía `D = 1`, traer la página e
 invalidar sus líneas de caché.
+
+**Comparar las tres políticas.** Usa el programa 3, que recorre dos veces
+las mismas páginas con solo 7 marcos:
+1. Pulsa **Load** en *Programa 3 · Fallos de página y caché (FIFO/LRU)*.
+2. Elige la política en **Policy** y pulsa **RUN**.
+3. Al llegar a `HLT`, lee los fallos (`F`) en el panel MMU y las
+   expulsiones y los write-back en *Policy*.
+4. Repite desde **Load** con las otras dos políticas. RESET no vale para
+   comparar: conserva en el swap lo que escribió la ejecución anterior.
+
+| Policy | Fallos | Expulsiones | Write-back |
+|---|:---:|:---:|:---:|
+| FIFO | 17 | 10 | 1 |
+| LRU | 15 | 8 | 1 |
+| Clock | 16 | 9 | 1 |
+
+El README compara las tres políticas [fallo a fallo](../README.md#las-tres-políticas-sobre-la-misma-cadena),
+con los bits `R` y `D` de cada marco y el write-back de la página 4.
 
 ---
 
