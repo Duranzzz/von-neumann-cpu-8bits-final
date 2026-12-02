@@ -264,6 +264,9 @@ figcaption { font-size: 0.9rem; color: var(--texto-suave); margin-top: 0.5rem; }
   overflow: hidden;
 }
 .perfil__foto img { width: 100%; height: 100%; object-fit: cover; }
+.perfil h2 { font-size: 1.25rem; margin: 0.5rem 0 0; }
+.perfil .perfil__rol { font-weight: 700; color: var(--texto); }
+.perfil .perfil__bio { text-align: left; margin-top: 0.5rem; line-height: 1.55; }
 .perfil h3 { margin: 0.5rem 0 0; }
 .perfil p { margin: 0; color: var(--texto-suave); }
 
