@@ -3,11 +3,18 @@
   "descripcion": "The library of 16 video capsules in 8 theory and practice pairs, with Spanish and English subtitles.",
   "h1": "Videos",
   "entradilla": "16 capsules of 5 minutes at most, in 8 pairs: each pair has a theory video and a practice video on the simulator. Every video has a title and subtitles in Spanish and English.",
-  "estado_texto": "The videos are published in batches. The ones not yet available show as «Coming soon».",
+  "estado_texto": "The videos are published in batches. The ones not yet available show as «Coming soon». Each video has Spanish and English subtitles and its transcript.",
   "error": "The list of capsules could not be loaded.",
   "par": "Pair {n}",
   "teoria": "Theory",
   "practica": "Practice",
-  "en_preparacion": "Coming soon",
-  "ver_video": "Watch the video"
+  "proximamente": "Coming soon",
+  "presenta": "Presented by {nombre}",
+  "duracion": "Length {tiempo}",
+  "subtitulos": "Subtitles",
+  "transcripcion": "Transcript",
+  "transcripcion_error": "The transcript could not be loaded.",
+  "ir_a": "Go to {tiempo}",
+  "abrir_video": "Open the video",
+  "youtube_cc": "Choose Spanish or English subtitles with the player's CC button."
 }

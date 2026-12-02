@@ -1,14 +1,14 @@
 /*
  * Comportamiento común del portal (EF-34): la página activa del menú, el
  * botón de menú en pantallas estrechas y los contenedores que se llenan con
- * datos del repositorio (la versión publicada y las fichas de las cápsulas).
+ * datos del repositorio (la versión publicada). La galería de cápsulas está
+ * en js/galeria.js (EF-37).
  * Depende de js/idioma.js (window.portal).
  */
 (function () {
   'use strict';
 
   var REPO_API = 'https://api.github.com/repos/Duranzzz/von-neumann-cpu-8bits-final';
-  var PARES = 8;
 
   function t(clave, valores) { return window.portal.t(clave, valores); }
 
@@ -55,92 +55,13 @@
       .catch(function () { /* queda el texto general del enlace */ });
   }
 
-  /* ---- Videos: las fichas de capsulas/par-N/capsula.json --------------- */
-
-  var fichas = null;
-
-  function textoDe(objeto, idioma) {
-    if (!objeto) return null;
-    return objeto[idioma] || objeto.es || null;
-  }
-
-  function entrada(nombre, datos, idioma) {
-    var li = document.createElement('li');
-    var etiqueta = document.createElement('span');
-    var titulo = textoDe(datos && datos.titulo, idioma);
-    etiqueta.textContent = t(nombre) + (titulo ? ': ' + titulo : '');
-    li.appendChild(etiqueta);
-    if (datos && datos.estado === 'lista' && datos.video) {
-      var enlace = document.createElement('a');
-      enlace.href = datos.video;
-      enlace.textContent = t('ver_video');
-      li.appendChild(enlace);
-    } else {
-      var estado = document.createElement('span');
-      estado.className = 'estado';
-      estado.textContent = t('en_preparacion');
-      li.appendChild(estado);
-    }
-    return li;
-  }
-
-  function mostrarFichas() {
-    var lista = document.getElementById('pares');
-    if (!lista || !fichas) return;
-    var idioma = window.portal.idioma();
-    lista.textContent = '';
-    fichas.forEach(function (ficha) {
-      var par = document.createElement('li');
-      par.className = 'par';
-      var numero = document.createElement('p');
-      numero.className = 'antetitulo';
-      numero.textContent = t('par', { n: ficha.par });
-      var tema = document.createElement('h3');
-      tema.textContent = textoDe(ficha.tema, idioma);
-      var entradas = document.createElement('ul');
-      entradas.appendChild(entrada('teoria', ficha.teoria, idioma));
-      entradas.appendChild(entrada('practica', ficha.practica, idioma));
-      par.appendChild(numero);
-      par.appendChild(tema);
-      par.appendChild(entradas);
-      lista.appendChild(par);
-    });
-    lista.setAttribute('aria-busy', 'false');
-  }
-
-  function cargarFichas() {
-    var lista = document.getElementById('pares');
-    if (!lista) return;
-    var pedidos = [];
-    for (var n = 1; n <= PARES; n++) {
-      pedidos.push(fetch('capsulas/par-' + n + '/capsula.json').then(function (r) {
-        if (!r.ok) throw new Error('HTTP ' + r.status);
-        return r.json();
-      }));
-    }
-    Promise.all(pedidos).then(function (datos) {
-      fichas = datos;
-      mostrarFichas();
-    }).catch(function () {
-      var aviso = document.getElementById('pares-error');
-      if (aviso) aviso.hidden = false;
-      lista.setAttribute('aria-busy', 'false');
-    });
-  }
-
   /* ---- Arranque --------------------------------------------------------- */
 
   function iniciar() {
     marcarPagina();
     prepararMenu();
-    window.portal.listo.then(function () {
-      cargarVersion();
-      cargarFichas();
-    });
-    document.addEventListener('portal:idioma', function () {
-      mostrarVersion();
-      mostrarFichas();
-    });
+    window.portal.listo.then(cargarVersion);
+    document.addEventListener('portal:idioma', mostrarVersion);
   }
 
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', iniciar);
