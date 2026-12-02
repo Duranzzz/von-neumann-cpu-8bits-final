@@ -1,0 +1,125 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title data-i18n="titulo">Simulador de CPU de 8 bits · «En mi compu sí le daba»</title>
+  <meta name="description" content="Portal del simulador Von Neumann de 8 bits en Excel y VBA: descarga, documentación bilingüe, cápsulas de video y módulo cuántico." data-i18n-content="descripcion">
+  <link rel="icon" href="assets/branding/team-logo.jpeg" type="image/jpeg">
+  <link rel="stylesheet" href="css/estilo.css">
+  <script src="js/idioma.js"></script>
+  <script src="js/portal.js" defer></script>
+</head>
+<body data-pagina="inicio">
+<!-- CABECERA:INICIO -->
+<a class="saltar" href="#contenido" data-i18n="comun.saltar">Saltar al contenido</a>
+<header class="cabecera">
+  <div class="membrete" id="membrete">
+    <div class="envoltura membrete__fila">
+      <a class="membrete__ucb" href="https://www.ucb.edu.bo/"><img src="assets/branding/ucb-horizontal-claro.png" width="171" height="72" alt="Universidad Católica Boliviana «San Pablo»" data-i18n-alt="comun.ucb_alt"></a>
+      <div class="membrete__sede">
+        <p class="membrete__unidad" data-i18n="comun.sede">Sede Santa Cruz</p>
+        <p data-i18n="comun.departamento">Departamento de Ingenierías y Ciencias Exactas</p>
+        <p data-i18n="comun.carrera">Carrera de Ingeniería de Software</p>
+      </div>
+      <dl class="catedra" aria-label="Datos de la cátedra" data-i18n-aria-label="comun.catedra">
+        <div><dt data-i18n="comun.asignatura_t">Asignatura</dt><dd data-i18n="comun.asignatura">Arquitectura de Computadoras (SIS-131)</dd></div>
+        <div><dt data-i18n="comun.docente_t">Docente</dt><dd>Ing. Paulo César Loayza Carrasco</dd></div>
+        <div><dt data-i18n="comun.semestre_t">Semestre</dt><dd>II-2026</dd></div>
+        <div><dt data-i18n="comun.evaluacion_t">Evaluación</dt><dd data-i18n="comun.evaluacion">Examen Final · Proyecto integrador</dd></div>
+      </dl>
+    </div>
+  </div>
+  <div class="banda">
+    <div class="envoltura banda__fila">
+      <a class="equipo-marca" href="index.html">
+        <img src="assets/branding/team-logo.jpeg" width="100" height="100" alt="Logo de «En mi compu sí le daba»: un chip de 8 × 8 celdas con una marca de verificación verde" data-i18n-alt="comun.logo_alt">
+        <span class="equipo-marca__texto">
+          <span class="equipo-marca__nombre">«En mi compu sí le daba»</span>
+          <span class="equipo-marca__lema" data-i18n="comun.lema">Simulador de CPU de 8 bits en Excel y VBA</span>
+        </span>
+      </a>
+      <div class="idioma" role="group" aria-label="Idioma" data-i18n-aria-label="comun.idioma">
+        <button type="button" data-idioma="es" lang="es" aria-label="Español" aria-pressed="true">ES</button>
+        <button type="button" data-idioma="en" lang="en" aria-label="English" aria-pressed="false">EN</button>
+      </div>
+      <button type="button" class="menu-boton" aria-expanded="false" aria-controls="navegacion" data-i18n="comun.menu">Menú</button>
+    </div>
+    <nav id="navegacion" class="navegacion" aria-label="Principal" data-i18n-aria-label="comun.nav">
+      <ul class="envoltura">
+        <li><a href="index.html" data-pagina="inicio" data-i18n="comun.nav_inicio">Inicio</a></li>
+        <li><a href="simulador.html" data-pagina="simulador" data-i18n="comun.nav_simulador">Simulador</a></li>
+        <li><a href="documentacion.html" data-pagina="documentacion" data-i18n="comun.nav_documentacion">Documentación</a></li>
+        <li><a href="videos.html" data-pagina="videos" data-i18n="comun.nav_videos">Videos</a></li>
+        <li><a href="cuantica.html" data-pagina="cuantica" data-i18n="comun.nav_cuantica">Cuántica</a></li>
+        <li><a href="equipo.html" data-pagina="equipo" data-i18n="comun.nav_equipo">Equipo</a></li>
+        <li><a href="enlaces.html" data-pagina="enlaces" data-i18n="comun.nav_enlaces">Enlaces</a></li>
+      </ul>
+    </nav>
+  </div>
+</header>
+<!-- CABECERA:FIN -->
+
+<main id="contenido" tabindex="-1">
+  <div class="envoltura">
+    <section class="portada">
+      <div>
+        <p class="antetitulo" data-i18n="antetitulo">Arquitectura de Computadoras · Examen Final</p>
+        <h1 data-i18n="h1">Simulador de CPU de 8 bits y memoria principal</h1>
+        <p class="entradilla" data-i18n="entradilla">Una computadora Von Neumann completa dentro de un libro de Excel. Cada instrucción se ve por dentro: la búsqueda, la decodificación y la ejecución, los buses con sus buffers tri-estado, la micro-palabra de control, la memoria virtual paginada, las cachés y la entrada/salida.</p>
+        <p class="acciones">
+          <a class="boton boton--principal" href="simulador.html#descarga" data-i18n="boton_descargar">Descargar el simulador</a>
+          <a class="boton boton--secundario" href="documentacion.html" data-i18n="boton_documentacion">Leer la documentación</a>
+        </p>
+      </div>
+      <figure>
+        <img src="docs/img/vista-todo.png" width="2037" height="841" alt="La hoja Simulador completa: los mandos y el editor, el disco, la MMU, la CPU y la traza arriba; el bus externo en medio; la RAM, las cachés y la entrada/salida abajo" data-i18n-alt="figura_alt">
+        <figcaption data-i18n="figura_pie">La hoja Simulador con el ejemplo 1 a mitad de camino.</figcaption>
+      </figure>
+    </section>
+
+    <section class="seccion seccion--alterna" aria-labelledby="regalo">
+      <h2 id="regalo" data-i18n="regalo_titulo">Un regalo para la comunidad</h2>
+      <p data-i18n="regalo_texto">Este portal es el proyecto integrador del Examen Final. Está pensado para cualquier estudiante o docente que quiera entender cómo funciona un computador a nivel de microarquitectura. El simulador, su código y su documentación son abiertos, bajo la licencia MIT.</p>
+    </section>
+
+    <section class="seccion" aria-labelledby="claves">
+      <h2 id="claves" data-i18n="claves_titulo">Qué simula</h2>
+      <ul class="lista-claves">
+        <li data-i18n-html="clave_cpu"><strong>CPU de 8 bits</strong> con los registros AX, BX, CX y DX, el PC, el IR, el MAR y el MDR, y las banderas ZF, CF y SF.</li>
+        <li data-i18n-html="clave_buses"><strong>Buses</strong> de direcciones, datos y control, con buffers tri-estado y una micro-palabra de control que se ve bit a bit.</li>
+        <li data-i18n-html="clave_memoria"><strong>Memoria virtual</strong> de 16 páginas de 32 bytes sobre una RAM de 256 bytes en 8 marcos, con las políticas de reemplazo FIFO, LRU y Reloj.</li>
+        <li data-i18n-html="clave_cache"><strong>Cachés</strong> L1I, L1D y L2, con cada acierto y cada fallo en pantalla.</li>
+        <li data-i18n-html="clave_es"><strong>Entrada/salida</strong> mapeada en memoria: un teclado y una pantalla LCD de 8 × 1.</li>
+        <li data-i18n-html="clave_editor"><strong>Editor de programas</strong> en ensamblador: crear, editar, borrar y ejecutar.</li>
+      </ul>
+    </section>
+
+    <section class="seccion" aria-labelledby="explora">
+      <h2 id="explora" data-i18n="explora_titulo">Explora el portal</h2>
+      <ul class="tarjetas">
+        <li class="tarjeta"><h3><a href="simulador.html" data-i18n="comun.nav_simulador">Simulador</a></h3><p data-i18n="tarjeta_simulador">Descarga la última versión del libro y sigue los pasos para abrirlo con las macros activadas.</p></li>
+        <li class="tarjeta"><h3><a href="documentacion.html" data-i18n="comun.nav_documentacion">Documentación</a></h3><p data-i18n="tarjeta_documentacion">El README y el manual de uso, en español o en inglés, con diagramas y capturas.</p></li>
+        <li class="tarjeta"><h3><a href="videos.html" data-i18n="comun.nav_videos">Videos</a></h3><p data-i18n="tarjeta_videos">16 cápsulas en 8 pares de teoría y práctica, con subtítulos en español y en inglés.</p></li>
+        <li class="tarjeta"><h3><a href="cuantica.html" data-i18n="comun.nav_cuantica">Cuántica</a></h3><p data-i18n="tarjeta_cuantica">El estado de Bell con Qiskit: el circuito, la simulación y la teoría que lo explica.</p></li>
+        <li class="tarjeta"><h3><a href="equipo.html" data-i18n="comun.nav_equipo">Equipo</a></h3><p data-i18n="tarjeta_equipo">Quiénes hicimos el simulador y qué hizo cada integrante.</p></li>
+        <li class="tarjeta"><h3><a href="enlaces.html" data-i18n="comun.nav_enlaces">Enlaces</a></h3><p data-i18n="tarjeta_enlaces">El repositorio, el tablero Kanban, las descargas y los issues.</p></li>
+      </ul>
+    </section>
+  </div>
+</main>
+
+<!-- PIE:INICIO -->
+<footer class="pie">
+  <div class="envoltura pie__fila">
+    <a class="pie__ucb" href="https://www.ucb.edu.bo/"><img src="assets/branding/ucb-horizontal-oscuro.png" width="152" height="64" alt="Universidad Católica Boliviana «San Pablo»" data-i18n-alt="comun.ucb_alt"></a>
+    <div>
+      <p data-i18n="comun.pie_proyecto">Proyecto integrador del Examen Final de Arquitectura de Computadoras (SIS-131) · Semestre II-2026 · UCB Sede Santa Cruz.</p>
+      <p data-i18n-html="comun.pie_licencia">El código y la documentación del equipo están bajo la <a href="https://github.com/Duranzzz/von-neumann-cpu-8bits-final/blob/develop/LICENSE">licencia MIT</a>. Las marcas de la UCB, el logo del equipo y las fotos de sus integrantes tienen sus propias condiciones: consulta el <a href="documentacion.html?doc=aviso">aviso de licencias</a>.</p>
+      <p><a href="https://github.com/Duranzzz/von-neumann-cpu-8bits-final" data-i18n="comun.pie_repo">Código fuente en GitHub</a></p>
+    </div>
+  </div>
+</footer>
+<!-- PIE:FIN -->
+</body>
+</html>
