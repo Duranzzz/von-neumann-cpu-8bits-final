@@ -1,0 +1,57 @@
+# Portal en GitHub Pages (EF-34). En cada PR y en cada push a develop monta
+# el sitio (site/ más README, NOTICE, docs/, capsulas/, cuantica/salida/ y
+# assets/branding/) y lo comprueba: enlaces, recursos, textos ES/EN y
+# enlaces externos. La autoprueba confirma que el comprobador rechaza los
+# casos rotos. Solo un push a develop (D-3) publica el sitio en
+# https://duranzzz.github.io/von-neumann-cpu-8bits-final/.
+name: Portal (GitHub Pages)
+
+on:
+  push:
+    branches: [develop]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: sitio-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  comprobar:
+    name: Montar y comprobar el sitio (Linux)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+
+      - name: Sitio, textos ES/EN y enlaces
+        shell: pwsh
+        run: ./build/Comprobar-Sitio.ps1 -Montar _site -Red
+
+      - name: Autoprueba (casos rotos)
+        shell: pwsh
+        run: ./build/Comprobar-Sitio.ps1 -Autoprueba
+
+      - name: Artefacto de Pages
+        if: github.event_name != 'pull_request' && github.ref == 'refs/heads/develop'
+        uses: actions/upload-pages-artifact@v5
+        with:
+          path: _site
+
+  desplegar:
+    name: Publicar en GitHub Pages
+    needs: comprobar
+    if: github.event_name != 'pull_request' && github.ref == 'refs/heads/develop'
+    runs-on: ubuntu-latest
+    permissions:
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.despliegue.outputs.page_url }}
+    steps:
+      - name: Desplegar
+        id: despliegue
+        uses: actions/deploy-pages@v5

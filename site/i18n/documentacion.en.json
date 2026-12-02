@@ -1,0 +1,14 @@
+{
+  "titulo": "Documentation · 8-bit CPU Simulator",
+  "descripcion": "The README and the user manual of the 8-bit CPU simulator, in Spanish or English, with their Mermaid diagrams.",
+  "h1": "Documentation",
+  "entradilla": "The README and the user manual of the simulator, in the language you choose. They are the same files as in the repository, with their diagrams and screenshots.",
+  "pestanas": "Documents",
+  "pestana_readme": "README",
+  "pestana_manual": "User manual",
+  "pestana_aviso": "Licenses and notices",
+  "ver_github": "View this document on GitHub",
+  "cargando": "Loading the document…",
+  "error": "The document could not be loaded. You can read it on GitHub:",
+  "diagrama_error": "This diagram could not be drawn. Its code is below."
+}

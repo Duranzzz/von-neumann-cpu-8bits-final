@@ -54,7 +54,12 @@ apartados siguientes, no la licencia MIT.
      dependencias con `cuantica/requirements.txt`; no van copiados en el
      repositorio y conservan sus licencias.
    - Los workflows usan acciones de GitHub (`actions/checkout`,
-     `actions/setup-python`, `actions/upload-artifact`) con las suyas.
+     `actions/setup-python`, `actions/upload-artifact`,
+     `actions/upload-pages-artifact`, `actions/deploy-pages`) con las suyas.
+   - El portal carga [Marked](https://github.com/markedjs/marked) y
+     [Mermaid](https://github.com/mermaid-js/mermaid), las dos con licencia
+     MIT, desde jsDelivr y con la versión fijada. No van copiadas en el
+     repositorio.
    - El libro necesita Microsoft Excel para Windows, que es software
      propietario y no forma parte del repositorio.
 
@@ -115,7 +120,12 @@ MIT license.
      dependencies through `cuantica/requirements.txt`; they are not copied
      into the repository and keep their own licenses.
    - The workflows use GitHub actions (`actions/checkout`,
-     `actions/setup-python`, `actions/upload-artifact`) under theirs.
+     `actions/setup-python`, `actions/upload-artifact`,
+     `actions/upload-pages-artifact`, `actions/deploy-pages`) under theirs.
+   - The portal loads [Marked](https://github.com/markedjs/marked) and
+     [Mermaid](https://github.com/mermaid-js/mermaid), both under the MIT
+     license, from jsDelivr with a pinned version. They are not copied into
+     the repository.
    - The workbook needs Microsoft Excel for Windows, which is proprietary
      software and not part of the repository.
 

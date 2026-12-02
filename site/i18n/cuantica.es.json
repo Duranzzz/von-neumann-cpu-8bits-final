@@ -1,0 +1,22 @@
+{
+  "titulo": "Computación cuántica · Simulador de CPU de 8 bits",
+  "descripcion": "El estado de Bell con Qiskit: el circuito, 1024 disparos en AerSimulator y los capítulos de teoría y hardware cuántico.",
+  "antetitulo": "Python y Qiskit",
+  "h1": "Computación cuántica",
+  "entradilla": "Un módulo aparte, en Python con Qiskit, prepara el estado de Bell |Φ⁺⟩ = (|00⟩ + |11⟩)/√2 con una compuerta H y una CNOT, lo mide 1024 veces en AerSimulator y compara el resultado con la teoría.",
+  "circuito_alt": "Circuito de dos qubits: una compuerta H en q0, una CNOT de q0 a q1, una barrera y la medida de q0 y q1 en los bits clásicos 0 y 1",
+  "circuito_pie": "El circuito: H en q0, CNOT de q0 a q1 y la medida de los dos qubits.",
+  "histograma_alt": "Histograma de 1024 disparos: 516 resultados 00, 508 resultados 11 y ninguno 01 ni 10",
+  "histograma_pie": "1024 disparos con la semilla 2026: 516 veces 00 y 508 veces 11. Nunca sale 01 ni 10.",
+  "leer_titulo": "Para leer más",
+  "teoria_href": "https://github.com/Duranzzz/von-neumann-cpu-8bits-final/blob/develop/docs/cuantica/TEORIA.md",
+  "teoria": "Teoría: del bit al qubit y al estado de Bell",
+  "teoria_texto": "Los qubits, las compuertas, la medida y la derivación del resultado que muestra el histograma.",
+  "hardware_href": "https://github.com/Duranzzz/von-neumann-cpu-8bits-final/blob/develop/docs/cuantica/HARDWARE.md",
+  "hardware": "Hardware y arquitectura híbrida",
+  "hardware_texto": "Cómo se construye un qubit físico, por qué hay que enfriarlo y cómo lo gobierna un computador clásico.",
+  "modulo_href": "https://github.com/Duranzzz/von-neumann-cpu-8bits-final/blob/develop/cuantica/README.md",
+  "modulo": "El módulo en Python",
+  "modulo_texto": "La instalación, las pruebas y cómo reproducir el histograma en tu computadora.",
+  "pendiente": "Esta página crecerá con la explicación completa del módulo y su cápsula de video."
+}

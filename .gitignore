@@ -21,6 +21,9 @@ build/preview.html
 .env.*
 *.accounts.json
 
+# portal (EF-34): el sitio que monta build/Comprobar-Sitio.ps1 -Montar _site
+/_site/
+
 # modulo cuantico (EF-49): el entorno virtual y las caches de Python
 cuantica/.venv/
 __pycache__/

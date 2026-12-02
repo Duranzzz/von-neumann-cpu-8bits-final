@@ -1,0 +1,22 @@
+{
+  "titulo": "Quantum computing · 8-bit CPU Simulator",
+  "descripcion": "The Bell state with Qiskit: the circuit, 1024 shots on AerSimulator and the chapters on quantum theory and hardware.",
+  "antetitulo": "Python and Qiskit",
+  "h1": "Quantum computing",
+  "entradilla": "A separate module, in Python with Qiskit, prepares the Bell state |Φ⁺⟩ = (|00⟩ + |11⟩)/√2 with an H gate and a CNOT, measures it 1024 times on AerSimulator and compares the result with the theory.",
+  "circuito_alt": "Two-qubit circuit: an H gate on q0, a CNOT from q0 to q1, a barrier and the measurement of q0 and q1 into classical bits 0 and 1",
+  "circuito_pie": "The circuit: H on q0, CNOT from q0 to q1 and the measurement of both qubits.",
+  "histograma_alt": "Histogram of 1024 shots: 516 results 00, 508 results 11 and none 01 or 10",
+  "histograma_pie": "1024 shots with seed 2026: 516 times 00 and 508 times 11. 01 and 10 never appear.",
+  "leer_titulo": "Further reading",
+  "teoria_href": "https://github.com/Duranzzz/von-neumann-cpu-8bits-final/blob/develop/docs/cuantica/TEORIA_EN.md",
+  "teoria": "Theory: from the bit to the qubit and the Bell state",
+  "teoria_texto": "Qubits, gates, measurement and the derivation of the result the histogram shows.",
+  "hardware_href": "https://github.com/Duranzzz/von-neumann-cpu-8bits-final/blob/develop/docs/cuantica/HARDWARE_EN.md",
+  "hardware": "Hardware and hybrid architecture",
+  "hardware_texto": "How a physical qubit is built, why it has to be cooled and how a classical computer drives it.",
+  "modulo_href": "https://github.com/Duranzzz/von-neumann-cpu-8bits-final/blob/develop/cuantica/README_EN.md",
+  "modulo": "The Python module",
+  "modulo_texto": "Installation, tests and how to reproduce the histogram on your computer.",
+  "pendiente": "This page will grow with the full explanation of the module and its video capsule."
+}

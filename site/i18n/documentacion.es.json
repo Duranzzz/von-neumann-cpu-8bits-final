@@ -1,0 +1,14 @@
+{
+  "titulo": "Documentación · Simulador de CPU de 8 bits",
+  "descripcion": "El README y el manual de uso del simulador de CPU de 8 bits, en español o en inglés, con sus diagramas Mermaid.",
+  "h1": "Documentación",
+  "entradilla": "El README y el manual de uso del simulador, en el idioma que elijas. Son los mismos archivos del repositorio, con sus diagramas y sus capturas.",
+  "pestanas": "Documentos",
+  "pestana_readme": "README",
+  "pestana_manual": "Manual de uso",
+  "pestana_aviso": "Licencias y avisos",
+  "ver_github": "Ver este documento en GitHub",
+  "cargando": "Cargando el documento…",
+  "error": "No se pudo cargar el documento. Puedes leerlo en GitHub:",
+  "diagrama_error": "No se pudo dibujar este diagrama. Su código está debajo."
+}
