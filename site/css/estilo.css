@@ -276,6 +276,13 @@ figcaption { font-size: 0.9rem; color: var(--texto-suave); margin-top: 0.5rem; }
 
 /* Cuántica */
 .figuras { display: grid; gap: 1.5rem; grid-template-columns: repeat(auto-fit, minmax(17rem, 1fr)); align-items: start; }
+.derivacion { padding-left: 1.4rem; display: grid; gap: 0.5rem; }
+.formula { font-family: var(--letra-mono); font-size: 0.95em; white-space: nowrap; }
+.tabla { border-collapse: collapse; font-size: 0.95rem; margin: 1rem 0; }
+.tabla th, .tabla td { border: 1px solid var(--linea); padding: 0.4rem 0.7rem; text-align: left; vertical-align: top; }
+.tabla th { background: var(--papel); }
+pre.codigo { background: var(--fondo); color: var(--crema); padding: 1rem 1.15rem; border-radius: 8px; overflow-x: auto; line-height: 1.45; }
+pre.codigo code { background: none; padding: 0; color: inherit; }
 
 /* Enlaces */
 .enlaces { list-style: none; padding: 0; display: grid; gap: 0.85rem; }
