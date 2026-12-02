@@ -73,6 +73,8 @@ The **Simulador** sheet is a large, flat map with no frozen panes.
 | **Caches** | Bottom centre | The **L1I**, **L1D** and **L2** panels and the traffic with the RAM. |
 | **Input / Output** | Bottom right | **Keyboard** (8-byte queue), **LCD 8×1**, **system console** and, below them, the **on-screen keyboard**. |
 
+![The whole Simulador sheet with example 1 halfway through: the team band, the controls with the editor, the disk, the MMU, the CPU and the trace at the top; the external bus in the middle; RAM, caches and input/output at the bottom](img/vista-todo.png)
+
 ---
 
 ## 3. Navigating and reading
@@ -95,6 +97,10 @@ changes from one computer to another.
 screens give other zooms: the Memoria and Demo views bring their content as
 close as it fits (up to Excel's 400 %) and the other views stay below 100 %.
 
+![CPU view with example 1 at micro-operation D5: the Microprogram list, the Control Unit with the FAULT lamp off, the ALU, the registers, the internal bus and, on the right, the log and the narration](img/vista-cpu.png)
+
+![Disco view: the chosen program with its Load, the catalog, the swap area with its 16 pages, the frame table and the MMU panel](img/vista-disco.png)
+
 ### Recommended view for the demonstration: Demo
 
 To explain the instruction cycle with **STEP**, use the **Demo** view. It
@@ -109,6 +115,8 @@ splits the window into two panes that share the rows:
 - **Above the Control Unit:** the **STEP**, **STEP INSTR** and **Vista CPU**
   (CPU view) buttons. They are the usual controls, so you do not need to
   leave the view.
+
+![Demo view: on the left the Control Unit with the clock at T 23, the Decoder, the IR, the PC and the control word; on the right the log, with the latest micro-operation on top](img/vista-demo.png)
 
 On 1360×768, with Excel maximized and the ribbon shown, it opened at
 **121 %**. At that zoom the hexadecimal word reads at about 8 pt, the signals
@@ -311,6 +319,8 @@ errors (the messages are in Spanish):
 
 ## 5. Execution controls
 
+![The controls (Power, LOAD, STEP, STEP INSTR, RUN, PAUSE, RESET, the speed, Animar datos and the view buttons), the editor with example 1 and, on the right, the program catalog](img/crud-catalogo.png)
+
 | Control | What it does |
 |---|---|
 | **LOAD** | Assembles the editor and loads the program into the swap's **virtual pages**. If you have just chosen another program in the catalog and have not edited the editor since, it loads that one, like the catalog's **Load**. Registers and PC at 0, RAM at `00h`, every page out of RAM, caches empty and counters at 0, keyboard queue and LCD empty. The first fetch will cause a page fault. |
@@ -381,7 +391,7 @@ programs, and run them.
 | **Load** | Opens the selected program and loads it into the virtual pages |
 | **Assemble & Run** | Assembles **what is in the editor**, loads it and starts **RUN**, all in one click. On an assembly error it loads nothing, marks the line in red and does not start |
 | **Save as:** + **Save** | Saves the editor under the name in the yellow cell **and saves the workbook**, so it is still there after reopening. If the name already exists (a workbook example or one of your programs), it asks «¿Reemplazar "X" con el editor?» (replace "X" with the editor?) |
-| **Restore examples** | If any example changed or is missing, it asks and, with **Confirm**, brings back the 10 factory examples, with their text and their order. Your programs stay after them |
+| **Restore examples** | If any example changed or is missing, it asks and, with **Confirm**, brings back the 11 factory examples, with their text and their order. Your programs stay after them |
 
 **The question.** Replacing, deleting, restoring and discarding changes ask
 in the last row of the panel, in amber, with the **Confirm** and **Cancel**
@@ -396,6 +406,22 @@ There are no pop-up windows.
 The result row, above the question, shows how the last action ended: green
 if it went well, red if it is an error and amber if it is waiting for a
 confirmation.
+
+**A full cycle**, step by step:
+
+1. **New** empties the editor and the *Save as* name:
+
+   ![After New: the editor empty, Save as blank and the result row in green](img/crud-nuevo.png)
+
+2. Type the program in the *Código* column, name it in **Save as** («Mi
+   programa») and press **Save**. The list adds it with origin `user`:
+
+   ![After Save: «Mi programa» in row 12 of the catalog, with 5 lines and origin user, and the editor with its code](img/crud-guardar.png)
+
+3. Choose it and press **Delete**: the question appears in amber with
+   **Confirm** and **Cancel**. **Cancel** keeps it in the catalog:
+
+   ![After Delete: the question «¿Borrar "Mi programa"?» in amber with the Confirm and Cancel buttons](img/crud-borrar.png)
 
 **Editing a workbook example.** Press **Open**, change the code and press
 **Save** (the name is already there); confirm the replacement. The list
@@ -603,6 +629,8 @@ pause invalidates its line, and the panel records it.
 
 ## 8. Virtual memory: MMU, frame table and policy
 
+![Virtual memory zone with program 4 and the Clock policy, after the eighth page fault: the frame table with R = 0 on pages 2 to 7, page 8 in frame 0, the MMU panel and the Clock policy with the hand on frame 1](img/clock-politica.png)
+
 - **Swap area** (disk): 16 pages of 32 B, two rows of 16 bytes per page; on
   the right, each page and the frame holding it, or `-`. It is read-only:
   LOAD and paging fill it.
@@ -646,6 +674,8 @@ invalidating its cache lines.
 
 ## 9. Cache panels
 
+![The L1I, L1D and L2 panels after program 6: their lines, the hits and misses of each level and, below, Cache path with the real path of the latest accesses](img/caches.png)
+
 Three tables, **L1I** (instruction fetches), **L1D** (data) and **L2**
 (unified, 4 lines, LRU):
 
@@ -664,6 +694,16 @@ the I/O frame (`E0h`–`FFh`) bypasses them. LOAD and RESET empty them.
 ---
 
 ## 10. RAM matrix and inspector
+
+The **Memoria** view with example 1 loaded, in the four matrix formats:
+
+| Hexadecimal | Binary |
+|---|---|
+| ![The RAM matrix in hexadecimal: code in blue, data in green and the PC border](img/memoria-hex.png) | ![The same matrix in binary, two lines per cell](img/memoria-bin.png) |
+
+| Decimal | Mnemonic |
+|---|---|
+| ![The same matrix in decimal](img/memoria-dec.png) | ![The same matrix in mnemonic form: each opcode with its instruction](img/memoria-mnem.png) |
 
 - **256 physical bytes**: the row is the high hexadecimal digit (`00`…`F0`)
   and the column the low digit (`0`–`F`); the cell in row `80`, column `2`
@@ -703,6 +743,8 @@ the I/O frame (`E0h`–`FFh`) bypasses them. LOAD and RESET empty them.
 ---
 
 ## 11. Keyboard, queue and LCD
+
+![E/S view after program 2 with «HOLA CPU» in the queue: the keyboard with the queue already read, the LCD showing HOLA CPU, the console and the on-screen keyboard](img/vista-es.png)
 
 **Keyboard** (*Keyboard · 8-byte queue in RAM (E0h–E7h)*):
 
@@ -752,6 +794,8 @@ LOAD and RESET empty the queue and the buffer and put the cursor at `E8h`.
 ---
 
 ## 12. System console
+
+![The console after the commands ESTADO, REG, MEM 80h 4 and PAGINAS: each command in green and its answers in cyan](img/consola.png)
 
 Next to the keyboard and the LCD: black background, **19 lines** in view and
 a 400-line history. Type the command after `>` and press **Enter** or
@@ -843,6 +887,13 @@ micro-operation that saw it. RESET, LOAD and Power turn it off.
 
 No catalog program or editor example that ends in `HLT` lights the lamp
 (section 54).
+
+Example: `MOV AX, 1` followed by a `DB 7`, with no `HLT`. The PC reaches the
+data and `F2` brings it:
+
+![CPU view after the DATO fault: the red lamp with «Fetched data at 02h», the narration and the FAULT row on top of the log](img/fault-lampara.png)
+
+![The RAM matrix with cell 02h outlined in red: the data the PC tried to execute](img/fault-celda.png)
 
 ---
 

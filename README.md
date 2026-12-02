@@ -94,6 +94,8 @@ abajo, la RAM, las cachés y la E/S. Las hojas **Log** y **Teoria** son de
 consulta. El [manual de uso](docs/MANUAL.md) explica cada control con más
 detalle.
 
+![El mapa completo de la hoja Simulador con el ejemplo 1 a mitad de camino: arriba la banda del equipo, los mandos con el editor, el disco, la MMU, la CPU y la traza; en medio el bus externo; abajo la RAM, las cachés y la entrada/salida](docs/img/vista-todo.png)
+
 ### Programa y ejecución
 
 1. Elige un programa en el **catálogo** del disco (un clic en su fila o el
@@ -118,6 +120,8 @@ detalle.
 4. **Velocidad y animación:** el deslizador va de 1 (lento) a 10 (máximo).
    Con **Animar datos** el dato viaja por los buses; sin animar, RUN solo
    ilumina rutas y registros y va mucho más rápido.
+
+![Los mandos (Power, LOAD, STEP, STEP INSTR, RUN, PAUSE, RESET, la velocidad, Animar datos y los botones de vista), el editor con el ejemplo 1 y, a la derecha, el catálogo de programas](docs/img/crud-catalogo.png)
 
 ### Qué se ve mientras corre
 
@@ -151,6 +155,10 @@ detalle.
   micro-operación con los registros, la micro-palabra en hex, binario y
   vertical.
 
+![Vista CPU con el ejemplo 1 en la micro-operación D5: la lista Microprogram, la Unidad de Control con la lámpara FAULT apagada, la ALU, los registros, el bus interno y, a la derecha, el log y la narración](docs/img/vista-cpu.png)
+
+![Vista CPU tras el FAULT DATO de un programa sin HLT: la lámpara roja con «Fetched data at 02h», la narración y la fila FAULT arriba del log](docs/img/fault-lampara.png)
+
 ### Matriz, inspector y edición en vivo
 
 - Selecciona una celda de la matriz para verla en el **inspector**: dirección
@@ -162,6 +170,8 @@ detalle.
 - Escribe un byte en una celda (`3F`, `#63` en decimal, `00111111b` en
   binario, `0x3F`) para cambiar un dato o una instrucción sin reensamblar;
   la línea de caché de esa dirección se invalida.
+
+![Vista Memoria: la matriz de la RAM en hexadecimal con el ejemplo 1, el código en azul, los datos en verde y el borde del PC](docs/img/memoria-hex.png)
 
 ### Navegación y lectura
 
@@ -188,6 +198,8 @@ detalle.
 - Para leer los textos pequeños de un panel, acerca el zoom de Excel en esa
   zona; la hoja no tiene paneles inmovilizados.
 
+![Vista Demo: a la izquierda la Unidad de Control con el reloj en T 23, el Decoder, el IR, el PC y la palabra de control; a la derecha el log, con la micro-operación más reciente arriba](docs/img/vista-demo.png)
+
 ### Catálogo, teclado, LCD y consola
 
 - **Catálogo** (disco), un editor CRUD completo:
@@ -197,7 +209,7 @@ detalle.
   - **Save** guarda el editor con ese nombre, también encima de un ejemplo
     del libro.
   - **Delete** quita el programa elegido.
-  - **Restore examples** devuelve los 10 ejemplos originales.
+  - **Restore examples** devuelve los 11 ejemplos originales.
   - **Verify** ensambla sin cargar, **Load** carga el elegido y
     **Assemble & Run** carga el editor y lo ejecuta.
 
@@ -211,6 +223,8 @@ detalle.
 - **Consola del sistema** (junto al teclado): órdenes en español con alias en
   inglés para cargar, ejecutar y consultar el estado
   ([sección 12](#12-consola-del-sistema)).
+
+![Vista E/S tras el programa 2 con «HOLA CPU» en la cola: el teclado, el LCD mostrando HOLA CPU, la consola con unas órdenes y el teclado en pantalla](docs/img/vista-es.png)
 
 ---
 
@@ -1291,7 +1305,7 @@ ahí al cerrarlo y reabrirlo.
 | **Open** | Copia el programa elegido al editor y pone su nombre en *Save as* |
 | **Save** | Guarda el editor con el nombre de *Save as*. Si ya existe (un ejemplo del libro o un programa tuyo), pregunta antes de reemplazarlo |
 | **Delete** | Pregunta y, con **Confirm**, quita el programa elegido. Un ejemplo del libro también se puede borrar |
-| **Restore examples** | Pregunta y, con **Confirm**, devuelve los 10 ejemplos de fábrica, con su texto y su orden. Tus programas se quedan |
+| **Restore examples** | Pregunta y, con **Confirm**, devuelve los 11 ejemplos de fábrica, con su texto y su orden. Tus programas se quedan |
 | **Assemble & Run** | Ensambla el editor, lo carga y arranca RUN en un clic. Con un error no carga nada y marca la línea en rojo |
 | **Confirm** / **Cancel** | Aparecen en la última fila del panel, con la pregunta, solo cuando hay algo que confirmar. **Cancel** lo deja todo como estaba |
 
@@ -1968,8 +1982,12 @@ powershell -ExecutionPolicy Bypass -File build\Exportar-Doc.ps1
 - `Comprobar-Docs.ps1` comprueba, sin Excel, que los documentos en español e
   inglés coinciden: las mismas secciones numeradas, los bloques generados,
   los enlaces relativos y sus anclas, que los documentos en inglés enlacen
-  los de inglés y que las tablas generadas en inglés no tengan términos en
-  español.
+  los de inglés, que las tablas generadas en inglés no tengan términos en
+  español y que cada imagen de `docs/img` exista, pese 250 KB o menos, lleve
+  texto alternativo y se use en los dos idiomas.
+- `Capturas-Manual.ps1` regenera con un solo comando las capturas del libro
+  que ilustran este README y los manuales (`docs/img`). Las de la instalación
+  se hacen a mano en Windows.
 - `Comprobar-Layout.ps1` comprueba la geometría del mapa sin abrir Excel.
 - `Comprobar-Vba.ps1` revisa el VBA sin abrir Excel: solo ASCII,
   `Option Explicit`, las declaraciones de módulo antes del primer
@@ -2016,6 +2034,7 @@ SimuladorCPU8bits.xlsm     El simulador (libro generado; ver la regla de integra
 README.md · README_EN.md   Esta documentación, en español e inglés
 docs/MANUAL.md             Manual de uso
 docs/MANUAL_EN.md          Manual de uso en inglés
+docs/img/                  Capturas del README y los manuales (Capturas-Manual.ps1)
 assets/branding/           Logos del equipo y UCB con su procedencia
 imgs/                      Imágenes/evidencias locales, ignoradas por Git
 .github/workflows/         Comprobaciones sin Excel en GitHub Actions
@@ -2029,10 +2048,11 @@ build/
 ├── Comprobar-Docs.ps1     Paridad de la documentación en español e inglés, sin Excel
 ├── Comprobar-Vba.ps1      VBA sin Excel: ASCII, declaraciones y mayúsculas
 ├── Captura.ps1            Imagen PNG de una hoja o de un rango
+├── Capturas-Manual.ps1    Las capturas de docs/img, con un solo comando
 ├── Emitir-Svg.ps1         Vista previa SVG del mapa
 ├── Probar-Vba.ps1         Recarga solo el VBA sobre un libro generado
 ├── Diagnosticar-Vba.ps1   Localiza el módulo que rompe la compilación
-├── Pdf-A-Png.ps1          Rasteriza un PDF (lo usa Captura.ps1)
+├── Pdf-A-Png.ps1          Rasteriza un PDF (lo usan Captura.ps1 y Capturas-Manual.ps1)
 └── Comun.ps1              Instancia de Excel propia y utilidades
 vba/
 ├── ModISA.bas             Tabla de instrucciones (ROM de decodificación)

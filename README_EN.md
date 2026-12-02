@@ -97,6 +97,8 @@ and, at the bottom, the RAM, the caches and the I/O. The **Log** and
 **Teoria** sheets are for reference. The [user manual](docs/MANUAL_EN.md)
 explains every control in more detail.
 
+![The whole Simulador sheet with example 1 halfway through: the team band, the controls with the editor, the disk, the MMU, the CPU and the trace at the top; the external bus in the middle; RAM, caches and input/output at the bottom](docs/img/vista-todo.png)
+
 ### Program and execution
 
 1. Choose a program in the disk **catalog** (click its row or use the
@@ -121,6 +123,8 @@ explains every control in more detail.
 4. **Speed and animation:** the slider goes from 1 (slow) to 10 (fastest).
    With **Animar datos** the data travels along the buses; without it, RUN
    only lights up paths and registers and is much faster.
+
+![The controls (Power, LOAD, STEP, STEP INSTR, RUN, PAUSE, RESET, the speed, Animar datos and the view buttons), the editor with example 1 and, on the right, the program catalog](docs/img/crud-catalogo.png)
 
 ### What you see while it runs
 
@@ -155,6 +159,10 @@ explains every control in more detail.
   micro-operation with the registers and the control word in hex, binary and
   vertical form.
 
+![CPU view with example 1 at micro-operation D5: the Microprogram list, the Control Unit with the FAULT lamp off, the ALU, the registers, the internal bus and, on the right, the log and the narration](docs/img/vista-cpu.png)
+
+![CPU view after the DATO fault of a program with no HLT: the red lamp with «Fetched data at 02h», the narration and the FAULT row on top of the log](docs/img/fault-lampara.png)
+
 ### Matrix, inspector and live editing
 
 - Select a matrix cell to see it in the **inspector**: physical and virtual
@@ -166,6 +174,8 @@ explains every control in more detail.
 - Type a byte into a cell (`3F`, `#63` in decimal, `00111111b` in binary,
   `0x3F`) to change data or an instruction without reassembling; the cache
   line of that address is invalidated.
+
+![Memoria view: the RAM matrix in hexadecimal with example 1, code in blue, data in green and the PC border](docs/img/memoria-hex.png)
 
 ### Navigation and reading
 
@@ -191,6 +201,8 @@ explains every control in more detail.
 - To read the small text of a panel, zoom Excel in on that area; the sheet
   has no frozen panes.
 
+![Demo view: on the left the Control Unit with the clock at T 23, the Decoder, the IR, the PC and the control word; on the right the log, with the latest micro-operation on top](docs/img/vista-demo.png)
+
 ### Catalog, keyboard, LCD and console
 
 - **Catalog** (disk), a complete CRUD editor:
@@ -200,7 +212,7 @@ explains every control in more detail.
   - **Save** stores the editor under that name, also over a workbook
     example.
   - **Delete** removes the chosen program.
-  - **Restore examples** brings back the 10 original examples.
+  - **Restore examples** brings back the 11 original examples.
   - **Verify** assembles without loading, **Load** loads the chosen
     program and **Assemble & Run** loads the editor and runs it.
 
@@ -214,6 +226,8 @@ explains every control in more detail.
 - **System console** (next to the keyboard): Spanish commands with English
   aliases to load, run and inspect the state
   ([section 12](#12-system-console)).
+
+![E/S view after program 2 with «HOLA CPU» in the queue: the keyboard, the LCD showing HOLA CPU, the console with some commands and the on-screen keyboard](docs/img/vista-es.png)
 
 ---
 
@@ -1299,7 +1313,7 @@ there after closing and reopening it.
 | **Open** | Copies the chosen program to the editor and puts its name in *Save as* |
 | **Save** | Stores the editor under the *Save as* name. If it already exists (a workbook example or one of your programs), it asks before replacing it |
 | **Delete** | Asks and, with **Confirm**, removes the chosen program. A workbook example can be deleted too |
-| **Restore examples** | Asks and, with **Confirm**, brings back the 10 factory examples, with their text and their order. Your programs stay |
+| **Restore examples** | Asks and, with **Confirm**, brings back the 11 factory examples, with their text and their order. Your programs stay |
 | **Assemble & Run** | Assembles the editor, loads it and starts RUN in one click. With an error it loads nothing and marks the line in red |
 | **Confirm** / **Cancel** | They appear in the last row of the panel, with the question, only when there is something to confirm. **Cancel** leaves everything as it was |
 
@@ -1966,7 +1980,12 @@ powershell -ExecutionPolicy Bypass -File build\Exportar-Doc.ps1
 - `Comprobar-Docs.ps1` checks, without Excel, that the Spanish and English
   documents match: the same numbered sections, the generated blocks, the
   relative links and their anchors, English documents linking to English
-  documents, and no Spanish terms in the English generated tables.
+  documents, no Spanish terms in the English generated tables, and that each
+  image in `docs/img` exists, weighs 250 KB or less, has alt text and is used
+  in both languages.
+- `Capturas-Manual.ps1` regenerates with one command the workbook screenshots
+  that illustrate this README and the manuals (`docs/img`). The installation
+  ones are taken by hand in Windows.
 - `Comprobar-Layout.ps1` checks the map geometry without opening Excel.
 - `Comprobar-Vba.ps1` checks the VBA without opening Excel: ASCII only,
   `Option Explicit`, module-level declarations before the first procedure
@@ -2014,6 +2033,7 @@ SimuladorCPU8bits.xlsm     The simulator (generated workbook; see the integratio
 README.md · README_EN.md   This documentation, in Spanish and English
 docs/MANUAL.md             User manual (Spanish)
 docs/MANUAL_EN.md          User manual (English)
+docs/img/                  Screenshots of the README and manuals (Capturas-Manual.ps1)
 assets/branding/           Team and UCB logos with provenance
 imgs/                      Local images/evidence, ignored by Git
 .github/workflows/         Checks without Excel on GitHub Actions
@@ -2027,10 +2047,11 @@ build/
 ├── Comprobar-Docs.ps1     Spanish/English documentation parity, without Excel
 ├── Comprobar-Vba.ps1      VBA without Excel: ASCII, declarations and letter case
 ├── Captura.ps1            PNG image of a sheet or range
+├── Capturas-Manual.ps1    The docs/img screenshots, with one command
 ├── Emitir-Svg.ps1         SVG preview of the map
 ├── Probar-Vba.ps1         Reloads only the VBA into a generated workbook
 ├── Diagnosticar-Vba.ps1   Finds the module that breaks compilation
-├── Pdf-A-Png.ps1          Rasterizes a PDF (used by Captura.ps1)
+├── Pdf-A-Png.ps1          Rasterizes a PDF (used by Captura.ps1 and Capturas-Manual.ps1)
 └── Comun.ps1              Dedicated Excel instance and utilities
 vba/
 ├── ModISA.bas             Instruction table (decoding ROM)
