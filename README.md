@@ -8,16 +8,29 @@ simplificado, buses del sistema con buffers tri-estado y micro-palabra de
 control, memoria virtual paginada, caché de dos niveles y periféricos de
 entrada/salida (teclado y pantalla LCD 8×1).
 
-Proyecto del **Segundo Parcial de Arquitectura de Computadoras (SIS-131)**,
-Universidad Católica Boliviana «San Pablo». Parte del simulador del Primer
-Parcial (CPU, ensamblador y RAM de 256 bytes) y lo amplía con todo lo que se
-describe aquí.
+Proyecto integrador del **Examen Final de Arquitectura de Computadoras
+(SIS-131)**, Universidad Católica Boliviana «San Pablo», Sede Santa Cruz,
+semestre II-2026, cátedra del Ing. Paulo César Loayza Carrasco. El Final
+consolida en un solo libro el simulador de los dos parciales, sin la deuda
+técnica que arrastraban, y le añade un editor CRUD de programas, el
+direccionamiento indirecto por BX, la política de reemplazo Reloj y la
+lámpara FAULT. Alrededor del libro están el portal bilingüe en GitHub Pages,
+la biblioteca de cápsulas de video con subtítulos en español e inglés, que se
+publica por tandas, y un módulo de computación cuántica en Python con Qiskit.
+
+**Historia.** El Primer Parcial construyó la CPU, el ensamblador y una RAM de
+256 bytes. El Segundo Parcial añadió los buses con buffers tri-estado, la
+micro-palabra de control, la memoria virtual paginada, las cachés y la E/S, y
+se entregó como v2.2.0. La v2.3.0 cerró sus pendientes antes del Final.
 
 | | |
 |---|---|
-| **Descarga directa** | [`SimuladorCPU8bits.xlsm`](https://github.com/Duranzzz/von-neumann-simulador-cpu-8bits-excel-vba-parcial-2/raw/main/SimuladorCPU8bits.xlsm) (ver [Descargar y abrir](#2-descargar-y-abrir)) |
+| **Portal** | [duranzzz.github.io/von-neumann-cpu-8bits-final](https://duranzzz.github.io/von-neumann-cpu-8bits-final/), en español e inglés |
+| **Descarga directa** | [`SimuladorCPU8bits.xlsm`](https://github.com/Duranzzz/von-neumann-cpu-8bits-final/releases/latest/download/SimuladorCPU8bits.xlsm), de la última versión (ver [Descargar y abrir](#2-descargar-y-abrir)) |
 | **Manual de uso** | [`docs/MANUAL.md`](docs/MANUAL.md) |
-| **Tablero Kanban** | [GitHub Projects](https://github.com/users/Duranzzz/projects/7) |
+| **Tablero Kanban** | [Project 9 en GitHub Projects](https://github.com/users/Duranzzz/projects/9) |
+| **Módulo cuántico** | [`cuantica/`](cuantica/README.md): el estado de Bell con Qiskit, con su [teoría](docs/cuantica/TEORIA.md) y su [hardware](docs/cuantica/HARDWARE.md) |
+| **Licencia** | [MIT](LICENSE) para el código y la documentación; las marcas, el logo y las fotos, en [`NOTICE.md`](NOTICE.md) |
 | **Equipo** | «En mi compu sí le daba» |
 
 ---
@@ -48,9 +61,11 @@ describe aquí.
 
 <p align="center"><img src="assets/branding/team-logo.jpeg" alt="Logo de «En mi compu sí le daba»: un chip de 8 × 8 celdas con una marca de verificación verde" width="200"></p>
 
-<p align="center"><a href="https://www.ucb.edu.bo/"><picture><source media="(prefers-color-scheme: dark)" srcset="assets/branding/ucb-white.png"><img src="assets/branding/ucb-60-blue.png" alt="Universidad Católica Boliviana San Pablo" width="239"></picture></a></p>
+<p align="center"><a href="https://www.ucb.edu.bo/"><picture><source media="(prefers-color-scheme: dark)" srcset="assets/branding/ucb-horizontal-oscuro.png"><img src="assets/branding/ucb-horizontal-claro.png" alt="Universidad Católica Boliviana San Pablo" width="239"></picture></a></p>
 
 Identidad institucional UCB: variante oficial del 60 aniversario sobre claro y logo blanco sobre oscuro. [Fuentes y normas de uso](assets/branding/README.md).
+
+**En el Segundo Parcial:**
 
 | Integrante | GitHub | Responsabilidades (tareas asignadas en el tablero) |
 |---|---|---|
@@ -58,19 +73,26 @@ Identidad institucional UCB: variante oficial del 60 aniversario sobre claro y l
 | Luna Gallego | [@Luugallego17](https://github.com/Luugallego17) | Paleta e identidad; formato de direcciones virtuales y mapa de memoria; mapa del sistema en la hoja; swap, marcos, tabla de marcos, MMU, fallos de página con FIFO/LRU y cargador virtual; RESET con write-back; programa 3; botones de formato y pulido de la matriz; legibilidad de las vistas; este README |
 | Belén Mejía | [@belenmejia07](https://github.com/belenmejia07) | Diseño e implementación de las cachés L1I, L1D y L2 y sus paneles; teclado, LCD e instrucciones IN/OUT; catálogo de programas, programas 1 y 2 y consola del sistema; hoja Log y hoja Teoria; limpieza de nombres VBA y orden de las pruebas; manual de uso y documento del proyecto |
 
+**En el Examen Final** (tarjetas del [Project 9](https://github.com/users/Duranzzz/projects/9)):
+
+| Integrante | Tarjetas de las que es responsable |
+|---|---|
+| Leonardo Durán | Verificación del dato viajero, CLK y RESET en el bus de control y la versión base v2.3.0; editor CRUD del catálogo; direccionamiento indirecto por BX; política Reloj; repositorio público y licencia; capítulo de teoría cuántica; cápsulas de los pares 2 y 6 y práctica de GitHub Projects y Git; versión final del libro |
+| Luna Gallego | Tabla de marcos interactiva, distinción de código y datos en la matriz y casillas de aceptación del Segundo Parcial; banda del libro para el Final; capturas de los manuales; README y manuales del Final; portal; galería de cápsulas; cápsulas de los pares 1 y 4 y teoría de Kanban y Gitflow; capítulo de hardware cuántico |
+| Belén Mejía | Tablas generadas en inglés, coherencia de la documentación y CI con selección de secciones; programa 1 con `DEC CX` y `JNZ`; lámpara FAULT; ecuaciones de la micro-palabra; perfiles del equipo y página cuántica del portal; formato de las cápsulas; cápsulas de los pares 3, 5 y 8; módulo Qiskit del estado de Bell; diapositivas de la defensa |
+
 El equipo está formado por Leonardo, Luna y Belén. Cada tarea tiene un
 integrante responsable y cada pull request se asigna a otro integrante para
-su revisión. El reparto viene de las tareas del
-[tablero](https://github.com/users/Duranzzz/projects/7)
-([Gestión del proyecto](#14-gestión-del-proyecto)).
+su revisión ([Gestión del proyecto](#14-gestión-del-proyecto)).
 
 ---
 
 ## 2. Descargar y abrir
 
 1. Descarga **`SimuladorCPU8bits.xlsm`** con el
-   [enlace directo](https://github.com/Duranzzz/von-neumann-simulador-cpu-8bits-excel-vba-parcial-2/raw/main/SimuladorCPU8bits.xlsm)
-   (rama `main`).
+   [enlace directo](https://github.com/Duranzzz/von-neumann-cpu-8bits-final/releases/latest/download/SimuladorCPU8bits.xlsm),
+   que siempre lleva al libro de la última versión. Las anteriores, con sus
+   notas, están en [Releases](https://github.com/Duranzzz/von-neumann-cpu-8bits-final/releases).
 2. **Desbloquéalo antes de abrirlo.** Haz clic derecho en el archivo descargado
    del enlace anterior, abre **Propiedades**, marca **Desbloquear** y pulsa
    **Aceptar**.
@@ -361,6 +383,24 @@ el valor en naranja si su buffer está habilitado (*Enable* = 1: pone el dato
 en el bus), `Ld` en verde si carga lo que lleva el bus (*Load* = 1) y `Z` en
 gris si está desconectado (alta impedancia).
 
+En cada pulso, como mucho un buffer conduce hacia cada bus; los demás quedan
+en `Z`. Por ejemplo, en `E1 TMP1 ← AX` de `ADD AX, DX`, solo AX pone su valor
+en el bus interno y solo TMP1 lo carga:
+
+```mermaid
+flowchart LR
+    AX["AX"] --> bAX{{"En_AX = 1<br/>conduce"}}
+    DX["DX"] --> bDX{{"En_DX = 0<br/>Z"}}
+    MDR["MDR"] --> bMDR{{"En_MDR = 0<br/>Z"}}
+    ALU["ALU"] --> bALU{{"En_ALU = 0<br/>Z"}}
+    bAX ==> BUS(("Bus interno<br/>de datos"))
+    bDX -.- BUS
+    bMDR -.- BUS
+    bALU -.- BUS
+    BUS ==>|"Ld_TMP1 = 1"| TMP1["TMP1"]
+    BUS -.->|"Ld_TMP2 = 0"| TMP2["TMP2"]
+```
+
 | Bus | Emisores | Receptores |
 |---|---|---|
 | Interno de datos | PC, IR, AX, BX, CX, DX, ALU y MDR | PC, IR, AX, BX, CX, DX, MDR, TMP1 y TMP2 |
@@ -395,7 +435,7 @@ stateDiagram-v2
 ```
 
 Cada instrucción se descompone en micro-operaciones, **una por ciclo de
-reloj**, agrupadas en las cuatro fases del parcial. La Control Unit escribe
+reloj**, agrupadas en las cuatro fases del enunciado. La Control Unit escribe
 el **microprograma** de la instrucción en curso y lo ejecuta fila a fila.
 
 | Fase | Micro-operaciones |
@@ -414,6 +454,32 @@ UAL»), no hay un incrementador aparte: el Sequencer pone Operand 1 = PC,
 Operand 2 = 1 y Operation = `INC`, y en el ciclo siguiente el resultado
 vuelve al PC. En esa operación **no se cargan los flags**: si el incremento
 cambiara ZF, un `CMP` seguido de `JZ` perdería su resultado.
+
+### Unidad de Control
+
+La Control Unit no ejecuta nada por sí misma: en cada pulso decide qué
+caminos se abren. El **Decoder** busca el opcode del IR en la tabla de la ISA
+(la ROM de decodificación de `ModISA`) y le dice al **Sequencer** el grupo,
+el modo y los bytes de la instrucción. El Sequencer arma el microprograma,
+emite una fila por pulso como **micro-palabra** y, en los saltos
+condicionales, consulta los flags. Cada micro-palabra se comprueba al
+emitirse: un bus con dos emisores, igual que un opcode inválido o un acceso
+imposible detienen la CPU y encienden la **lámpara FAULT** con su causa.
+
+```mermaid
+flowchart LR
+    CLK["Clock<br/>un pulso por micro-operación"] --> SEC
+    IR["IR<br/>opcode"] --> DEC["Decoder<br/>ROM de la ISA"]
+    DEC -->|"grupo, modo y bytes"| SEC["Sequencer<br/>microprograma de la instrucción"]
+    FLG["Flags<br/>ZF CF SF OF"] -->|"condición de salto"| SEC
+    SEC -->|"una fila por pulso"| CW["Micro-palabra<br/>32 bits"]
+    CW -->|"En_* y Ld_*"| BUF["Buffers tri-estado<br/>de registros, ALU, MDR y E/S"]
+    CW -->|"ALU_OP, SEL_A, SEL_B, Ld_FLG"| ALU["ALU"]
+    CW -->|"MEM_R, MEM_W, IO_R, IO_W"| CTL["Bus de control"]
+    CW -.->|"reglas de los buses"| CHK["Comprobación<br/>un emisor por bus"]
+    CHK -.->|"colisión"| FAULT["Lámpara FAULT"]
+    DEC -.->|"opcode inválido"| FAULT
+```
 
 ### Micro-palabra
 
@@ -684,6 +750,64 @@ expulsiones y los write-back; el de la MMU, las traducciones y los fallos.
 virtual del swap, con su origen (fila del editor y tipo: inicio de
 instrucción, operando o dato). La RAM queda a `00h` y todas las páginas con
 `P = 0`, así que la primera búsqueda falla en la página 0.
+
+### Las tres políticas sobre la misma cadena
+
+El [programa 3](#programa-3--fallos-de-página-y-caché-30) sirve para
+comparar las políticas. Su código vive en la página 0 y cada una de sus dos
+vueltas lee las páginas 1, 2, 3, 5, 6 y 8 y escribe en la 4. Cada búsqueda
+de instrucción referencia la página 0, y cada `LOAD` o `STORE`, además, su
+página de datos. Sin repetir las referencias seguidas a la misma página, la
+**cadena de referencias** es esta (`*` marca una escritura, que pone
+`D = 1`; `‖` separa las dos vueltas):
+
+```text
+0 1 0 1 0 2 0 3 0 4* 0 5 0 6 0 8 0 ‖ 1 0 1 0 2 0 3 0 4* 0 5 0 6 0 8 0
+```
+
+Son 57 accesos para 7 marcos paginables (M0–M6). Los siete primeros fallos
+llenan los marcos libres y son iguales con las tres políticas. Desde ahí, en
+cada referencia que falla con alguna política:
+
+| Acceso | Referencia | FIFO | LRU | Reloj (*Clock*) |
+|:---:|---|---|---|---|
+| 1–23 | 0, 1, 2, 3, 4*, 5 y 6 | P0–P6 → M0–M6, sin víctima | igual | igual |
+| 26 | 8 (`LOAD AX, [100h]`) | P8 → M0; sale P0, la que entró primero | P8 → M1; sale P1, porque P0 se acaba de usar | La manecilla da una vuelta poniendo `R = 0` en M0–M6; P8 → M0 y sale P0 |
+| 27 | 0 (búsqueda de `DEC`) | P0 → M1, sale P1 | acierto | P0 → M1, sale P1 |
+| 32 | 1 | P1 → M2, sale P2 | P1 → M2, sale P2 | P1 → M2, sale P2 |
+| 38 | 2 | P2 → M3, sale P3 | P2 → M3, sale P3 | P2 → M3, sale P3 |
+| 41 | 3 | P3 → M4; sale P4 con `D = 1`: **write-back** | igual que FIFO | igual que FIFO |
+| 44 | 4* | P4 → M5, sale P5 | P4 → M5, sale P5 | P4 → M5, sale P5 |
+| 47 | 5 | P5 → M6, sale P6 | P5 → M6, sale P6 | P5 → M6, sale P6 |
+| 50 | 6 | P6 → M0, sale P8 | P6 → M1, sale P8 | Otra vuelta con `R = 0`; P6 → M0 y sale P8 |
+| 53 | 8 | P8 → M1, sale P0 | P8 → M2, sale P1 | En M1, P0 tiene `R = 1`: segunda oportunidad. P8 → M2 y sale P1 |
+| 54 | 0 (búsqueda de `DEC`) | P0 → M2, sale P1 | acierto | acierto |
+| **Total** | | **17 fallos, 10 expulsiones, 1 write-back** | **15 fallos, 8 expulsiones, 1 write-back** | **16 fallos, 9 expulsiones, 1 write-back** |
+
+FIFO saca dos veces la página del código, que entró la primera, y la vuelve
+a traer en la búsqueda siguiente. LRU nunca la saca, porque se usa en cada
+búsqueda. Reloj empieza como FIFO, porque su primera vuelta borra todos los
+`R`, pero en el acceso 53 salva la página del código, que se acaba de usar.
+
+**Al llegar a `HLT`:**
+
+| Marco | FIFO | LRU | Reloj |
+|:---:|---|---|---|
+| M0 | P6 | P0 | P6 |
+| M1 | P8 | P6 | P0 |
+| M2 | P0 | P8 | P8 |
+| M3 | P2 | P2 | P2, `R = 0` |
+| M4 | P3 | P3 | P3, `R = 0` |
+| M5 | P4, `D = 1` | P4, `D = 1` | P4, `D = 1` y `R = 0` |
+| M6 | P5 | P5 | P5, `R = 0` |
+
+Con FIFO y LRU todas las páginas residentes tienen `R = 1`, porque solo
+Reloj lo borra; con Reloj la manecilla queda en M3. La página 4 se escribió
+otra vez en la segunda vuelta y sigue en la RAM con `D = 1`: un RESET la
+devolvería al swap antes de vaciar los marcos. Las cachés y los contadores de
+esta ejecución están en el [programa 3](#programa-3--fallos-de-página-y-caché-30).
+La sección 30 de `Verificar.ps1` comprueba los contadores con FIFO y LRU, y
+la 53 la traza de Reloj fallo a fallo.
 
 ### LOAD y RESET
 
@@ -1127,6 +1251,50 @@ Tabla completa, generada desde el código del libro (`ModISA`) por
 | `CAh` | `STORE [BX], CX` | 1 | M[BX] ← CX | - | indirecto por registro (BX), A8 = 0 |
 | `CBh` | `STORE [BX], DX` | 1 | M[BX] ← DX | - | indirecto por registro (BX), A8 = 0 |
 <!-- ISA:FIN -->
+
+### Modos de direccionamiento
+
+El modo dice dónde está el operando, y la última columna de la tabla de la
+ISA lo da para cada opcode. Todas las instrucciones empiezan con `F1`–`F5`
+(búsqueda) y `D1` (decodificación); las de 2 bytes añaden `D2`–`D6`, que
+dejan el segundo byte en `IR.op`. La última columna cuenta el total de
+micro-operaciones, medido en el libro.
+
+| Modo | Sintaxis | Bytes | Dirección efectiva | EXECUTE y STORE | Micro-op. |
+|---|---|:---:|---|---|:---:|
+| Implícito | `HLT` · `NOP` | 1 | Ninguna: la operación va entera en el opcode | `HLT`: `E1` detiene el reloj. `NOP`: `E1` y `S1`, sin efecto | 7 · 8 |
+| Inmediato | `MOV reg, imm` · `ADD`, `SUB`, `CMP`, `AND`, `OR` y `XOR reg, imm` | 2 | Ninguna: el dato es el segundo byte, en `IR.op` | `MOV`: `E1` sin ALU y `S1 reg ← IR.op`. ALU: `E1 TMP1 ← reg`, `E2 TMP2 ← IR.op`, `E3 ALU` y `S1 reg ← ALU` | 13 · 15 |
+| Registro | `MOV reg, reg` · `ADD reg, reg` y demás · `INC`, `DEC` y `NOT reg` | 1 | Ninguna: los operandos son registros | `MOV`: `E1` sin ALU y `S1 dst ← src`. ALU: `E1 TMP1 ← dst`, `E2 TMP2 ← src`, `E3 ALU` y `S1 dst ← ALU`. `INC`, `DEC` y `NOT`: `E1 TMP1 ← reg`, `E2 ALU` y `S1 reg ← ALU` | 8 · 10 · 9 |
+| Directo, con A8 | `LOAD reg, [dir]` · `STORE [dir], reg` | 2 | `A8 × 100h + IR.op`, con A8 en el bit 2 del opcode: `000h`–`1FFh` | `E1 MAR ← (A8, IR.op)`. `LOAD`: `E2 MDR ← M[MAR]` (`MEM_R`) y `S1 reg ← MDR`. `STORE`: `E2 MDR ← reg` y `S1 M[MAR] ← MDR` (`MEM_W`) | 14 |
+| Indirecto por BX | `LOAD reg, [BX]` · `STORE [BX], reg` | 1 | `BX`, con A8 = 0: `000h`–`0FFh` | `E1 MAR ← BX` por el camino de direcciones; `E2` y `S1`, como en el directo | 9 |
+| Salto | `JMP dir` · `JZ`, `JNZ`, `JC`, `JNC`, `JS` y `JNS dir` | 2 | `IR.op`, de 8 bits: el nuevo PC, en `00h`–`FFh` | `JMP`: `E1 PC ← IR.op`. Condicional: `E1` consulta el flag y `E2 PC ← IR.op` solo si se cumple. `S1`, sin escritura | 13 · 14 |
+| Puerto | `IN reg, [KBD]` · `OUT [LCD], reg` | 1 | El puerto va implícito en el opcode: `KBD` = `00h` y `LCD` = `01h` | `E1 MAR ← puerto`. `IN`: `E2 MDR ← KBD` (`IO_R`) y `S1 reg ← MDR`. `OUT`: `E2 MDR ← reg` y `S1 LCD ← MDR` (`IO_W`) | 9 |
+
+**Un programa con los siete modos.** Se escribe en el editor y se ejecuta
+con **LOAD** y **RUN**:
+
+```asm
+        MOV BX, 40h        ; 000  11 40  inmediato: BX ← 40h
+        LOAD AX, [BX]      ; 002  C0     indirecto por BX: AX ← M[040h] = 20h
+        LOAD DX, [140h]    ; 003  27 40  directo, A8 = 1: DX ← M[140h] = 21h
+        ADD AX, DX         ; 005  36     registro: AX ← 20h + 21h = 41h
+        STORE [041h], AX   ; 006  28 41  directo, A8 = 0: M[041h] ← 41h
+        OUT [LCD], AX      ; 008  B4     puerto: el LCD muestra «A» (41h)
+        JMP fin            ; 009  A0 0D  salto: PC ← 0Dh
+        MOV AX, 0FFh       ; 00B  10 FF  no se ejecuta
+fin:    HLT                ; 00D  00     implícito
+        ORG 40h
+        DB 20h             ; 040
+        ORG 140h
+        DB 21h             ; 140, en la página 10
+```
+
+Al llegar a `HLT`: `AX = 41h`, `BX = 40h`, `CX = 0`, `DX = 21h`,
+`M[041h] = 41h` y el LCD muestra `A`. `JMP` salta el `MOV AX, 0FFh`, así
+que AX conserva 41h. Son 8 instrucciones y 89 micro-operaciones
+(13 + 9 + 14 + 10 + 14 + 9 + 13 + 7), con 3 fallos de página, en las páginas
+0, 2 y 10, y ninguna expulsión. En los 89 pasos, cada bus tiene como mucho un
+emisor y ninguna micro-palabra incumple las reglas.
 
 ---
 
@@ -1996,10 +2164,16 @@ powershell -ExecutionPolicy Bypass -File build\Exportar-Doc.ps1
   los enlaces relativos y sus anclas, que los documentos en inglés enlacen
   los de inglés, que las tablas generadas en inglés no tengan términos en
   español y que cada imagen de `docs/img` exista, pese 250 KB o menos, lleve
-  texto alternativo y se use en los dos idiomas.
+  texto alternativo y se use en los dos idiomas. También exige los mismos
+  diagramas Mermaid en los dos idiomas, y al menos 7 en cada README.
 - `Capturas-Manual.ps1` regenera con un solo comando las capturas del libro
   que ilustran este README y los manuales (`docs/img`). Las de la instalación
   se hacen a mano en Windows.
+- `Comprobar-Capsulas.ps1` revisa las fichas de `capsulas/` y, en las
+  cápsulas listas, la duración, los títulos y las pistas de subtítulos ES/EN
+  ([formato de las cápsulas](capsulas/README.md)).
+- `Comprobar-Sitio.ps1` monta el portal tal como se publica y comprueba sus
+  páginas, los textos en los dos idiomas y sus enlaces.
 - `Comprobar-Layout.ps1` comprueba la geometría del mapa sin abrir Excel.
 - `Comprobar-Vba.ps1` revisa el VBA sin abrir Excel: solo ASCII,
   `Option Explicit`, las declaraciones de módulo antes del primer
@@ -2007,12 +2181,18 @@ powershell -ExecutionPolicy Bypass -File build\Exportar-Doc.ps1
   unifica las mayúsculas en todo el proyecto; si `vba/` escribe un nombre de
   dos maneras, el libro deja de coincidir con `vba/`.
 
-**Integración continua.** En cada push y cada PR, GitHub Actions
-(`.github/workflows/comprobaciones.yml`) comprueba sin Excel la sintaxis de
-los scripts de `build/`, la geometría del mapa, la paleta y el VBA (en
-Windows), y la documentación cuando exista `build/Comprobar-Docs.ps1` (en
-Linux). La batería con Excel se corre en local, porque los runners de GitHub
-no tienen Office: para una tarea bastan sus secciones, y la batería completa
+**Integración continua.** GitHub Actions corre cuatro workflows, ninguno con
+Excel:
+
+| Workflow | Cuándo | Qué comprueba |
+|---|---|---|
+| `comprobaciones.yml` | Cada push y cada PR | En Windows, la sintaxis de los scripts de `build/`, la geometría del mapa, la paleta y el VBA; en Linux, la documentación (`Comprobar-Docs.ps1`) |
+| `capsulas.yml` | Cambios en `capsulas/` | Las 8 fichas y las pistas de las cápsulas listas, más una autoprueba con casos rotos |
+| `cuantica.yml` | Cambios en `cuantica/` | Python 3.12 con las versiones fijas: las pruebas de pytest, un control negativo (sin la CNOT las pruebas fallan) y `bell.py`, cuyo circuito e histograma quedan como artefacto |
+| `sitio.yml` | Cada PR y cada push a `develop` | El portal montado, sus textos ES/EN y sus enlaces, con su autoprueba; un push a `develop` lo publica en GitHub Pages |
+
+La batería con Excel se corre en local, porque los runners de GitHub no
+tienen Office: para una tarea bastan sus secciones, y la batería completa
 queda para el cierre de cada lote o versión.
 
 ### Regla de integración del libro
@@ -2044,12 +2224,19 @@ desde `vba/` y `build/`, y Git no puede combinar dos versiones distintas.
 ```
 SimuladorCPU8bits.xlsm     El simulador (libro generado; ver la regla de integración)
 README.md · README_EN.md   Esta documentación, en español e inglés
+LICENSE · NOTICE.md        Licencia MIT y lo que no cubre: marcas, logo y fotos
 docs/MANUAL.md             Manual de uso
 docs/MANUAL_EN.md          Manual de uso en inglés
 docs/img/                  Capturas del README y los manuales (Capturas-Manual.ps1)
+docs/cuantica/             Capítulos de teoría y de hardware cuántico (ES/EN)
+docs/AUDITORIA-PARCIAL2.md Auditoría de la versión del Segundo Parcial
+docs/*-P2.*                Documento y defensa del Segundo Parcial (historia)
+cuantica/                  Estado de Bell con Qiskit: bell.py, pruebas y resultados
+capsulas/                  Fichas, guiones y subtítulos de las 16 cápsulas
+site/                      Portal de GitHub Pages: páginas, estilos, scripts y textos ES/EN
 assets/branding/           Logos del equipo y UCB con su procedencia
 imgs/                      Imágenes/evidencias locales, ignoradas por Git
-.github/workflows/         Comprobaciones sin Excel en GitHub Actions
+.github/workflows/         Comprobaciones, cápsulas, cuántica y portal en GitHub Actions
 build/
 ├── Layout.ps1             Mapa del sistema: zonas, paneles, vistas y cableado
 ├── Generar-Simulador.ps1  Construye el libro completo
@@ -2058,6 +2245,8 @@ build/
 ├── Comprobar-Layout.ps1   Geometría del mapa, sin Excel
 ├── Comprobar-Paleta.ps1   Paleta frente al logo y contraste
 ├── Comprobar-Docs.ps1     Paridad de la documentación en español e inglés, sin Excel
+├── Comprobar-Capsulas.ps1 Fichas y subtítulos de las cápsulas, sin Excel
+├── Comprobar-Sitio.ps1    Portal montado: páginas, textos ES/EN y enlaces
 ├── Comprobar-Vba.ps1      VBA sin Excel: ASCII, declaraciones y mayúsculas
 ├── Captura.ps1            Imagen PNG de una hoja o de un rango
 ├── Capturas-Manual.ps1    Las capturas de docs/img, con un solo comando
@@ -2095,8 +2284,9 @@ vba/
 
 ## 14. Gestión del proyecto
 
-**Kanban.** Las tareas están en el [tablero](https://github.com/users/Duranzzz/projects/7)
-de GitHub Projects, con las columnas *Backlog*, *To Do*, *In Progress*,
+**Kanban.** Las tareas del Final están en el
+[Project 9](https://github.com/users/Duranzzz/projects/9) de GitHub Projects,
+público, con las columnas *Backlog*, *To Do*, *In Progress*,
 *In Review / Testing* y *Done*. Cada tarea es un issue con descripción,
 objetivo, criterios de aceptación, pruebas, responsable, prioridad,
 estimación e hito.
@@ -2130,6 +2320,14 @@ gitGraph
   revisor asignado. La revisión y su resultado se registran en el historial
   del PR. En el Segundo Parcial se registraron aprobaciones por delegación.
   Una asignación identifica a la persona que debe revisar el PR.
+- **En el Final**, cada pull request se abre desde la cuenta de su
+  responsable, se aprueba desde la del revisor asignado, que es otro
+  integrante, y lo integra Leonardo en `develop`. Cada tarjeta recorre el
+  tablero en orden: *Backlog*, *To Do*, *In Progress*, *In Review / Testing*
+  y *Done*, y solo llega a *Done* con la evidencia de sus pruebas.
+- Cada tarjeta trae su prueba de cierre. La batería con Excel, los
+  comprobadores sin Excel y los workflows de la integración continua son la
+  evidencia que se cita en cada PR.
 - Cada versión se prepara en `release/<versión>`: es la única rama en la que
   se regenera el libro.
 - Los commits siguen el formato `tipo(ámbito): descripción` (`feat`, `fix`,

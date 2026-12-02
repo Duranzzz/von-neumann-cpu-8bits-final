@@ -13,6 +13,7 @@ build/preview.html
 
 # imagenes y evidencias locales; recursos de marca requeridos en assets/branding
 /imgs/
+/assets/UCB Logos/
 
 # repositorio publico (EF-33): el material del curso no se redistribuye y
 # las credenciales nunca se versionan

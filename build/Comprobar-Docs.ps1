@@ -19,6 +19,8 @@
 #       texto alternativo y es un PNG; cada archivo de docs/img es un PNG de
 #       250 KB o menos y se usa en algún documento en español y en alguno en
 #       inglés. Si falta una imagen enlazada, ya falla el punto 3.
+#    7. Diagramas Mermaid (EF-32): cada par tiene los mismos diagramas, del
+#       mismo tipo y en el mismo orden, y cada README tiene al menos 7.
 #  Con -Raiz comprueba una copia del repositorio (la prueba negativa de
 #  EF-14). Sale con código 1 si algo falla.
 # =====================================================================
@@ -211,6 +213,21 @@ foreach ($a in $archivosImg) {
     if (-not $usoEn.ContainsKey($completa)) { $malasImg++; Falla "$nombre no se usa en README_EN.md ni en docs/MANUAL_EN.md" }
 }
 if ($malasImg -eq 0) { Bien ("docs/img: {0} imágenes de 250 KB o menos, todas usadas en español y en inglés; {1} enlaces de imagen con texto alternativo" -f $archivosImg.Count, $nRefs) }
+
+# --- 7. diagramas Mermaid -----------------------------------------------------
+Write-Host 'Diagramas Mermaid'
+# los 7 de cada README: arquitectura, bus con buffers tri-estado, ciclo de
+# instrucción, Unidad de Control, fallos de página, caché y Gitflow
+$MinimoMermaid = 7
+foreach ($par in $Pares) {
+    if (-not ($textos.ContainsKey($par[0]) -and $textos.ContainsKey($par[1]))) { continue }
+    $tipos = @()
+    foreach ($rel in $par) { $tipos += , (@([regex]::Matches($textos[$rel], '(?m)^```mermaid[ \t]*\n[ \t]*(\S+)') | ForEach-Object { $_.Groups[1].Value }) -join ' ') }
+    $n = @($tipos[0] -split ' ' | Where-Object { $_ }).Count
+    $minimo = if ($par[0] -eq 'README.md') { $MinimoMermaid } else { 0 }
+    if ($tipos[0] -ceq $tipos[1] -and $n -ge $minimo) { Bien ("{0} = {1}: {2} diagramas Mermaid, del mismo tipo y en el mismo orden" -f $par[0], $par[1], $n) }
+    else { Falla ("{0} ({1}) frente a {2} ({3}); mínimo {4}" -f $par[0], $tipos[0], $par[1], $tipos[1], $minimo) }
+}
 
 Write-Host ''
 Write-Host ("RESUMEN: {0} correctas, {1} fallos" -f $script:correctas, $script:fallos)

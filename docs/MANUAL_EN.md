@@ -5,7 +5,9 @@
 A practical guide to the `SimuladorCPU8bits.xlsm` workbook: what is on the
 sheet, where the code goes, what each control does and how to read each
 panel. The architecture (buses, control word, virtual memory, caches, ISA)
-is explained in the [README](../README_EN.md).
+is explained in the [README](../README_EN.md). The [project portal](https://duranzzz.github.io/von-neumann-cpu-8bits-final/)
+brings together this manual, the download, the videos and the quantum
+module, in Spanish and English.
 
 On-screen labels are quoted as they appear in the workbook: the map uses
 English names (`MAR`, `Sequencer`, `Cache hierarchy`…), while some controls,
@@ -34,9 +36,10 @@ parentheses.
 
 ## 1. Opening the simulator
 
-1. Download **SimuladorCPU8bits.xlsm** from the link in the README. Before
-   opening it, right-click the file, open **Properties**, tick **Unblock**
-   and click **OK**.
+1. Download **SimuladorCPU8bits.xlsm** from the
+   [direct link](https://github.com/Duranzzz/von-neumann-cpu-8bits-final/releases/latest/download/SimuladorCPU8bits.xlsm),
+   which always points to the latest release. Before opening it, right-click
+   the file, open **Properties**, tick **Unblock** and click **OK**.
 
    ![Windows file properties with the Unblock checkbox selected](img/instalacion-1-desbloquear.png)
 
@@ -681,6 +684,24 @@ The first fetch after LOAD faults on page 0. With *Animar datos* each step of
 the fault is shown: choosing a frame (the lowest-numbered free one or the
 victim), write-back if the victim had `D = 1`, bringing the page in and
 invalidating its cache lines.
+
+**Comparing the three policies.** Use program 3, which goes twice over the
+same pages with only 7 frames:
+1. Click **Load** on *Programa 3 · Fallos de página y caché (FIFO/LRU)*.
+2. Choose the policy in **Policy** and click **RUN**.
+3. On reaching `HLT`, read the faults (`F`) on the MMU panel and the
+   evictions and write-backs in *Policy*.
+4. Start again from **Load** with the other two policies. RESET does not
+   work for comparing: it keeps in the swap what the previous run wrote.
+
+| Policy | Faults | Evictions | Write-backs |
+|---|:---:|:---:|:---:|
+| FIFO | 17 | 10 | 1 |
+| LRU | 15 | 8 | 1 |
+| Clock | 16 | 9 | 1 |
+
+The README compares the three policies [fault by fault](../README_EN.md#the-three-policies-on-the-same-reference-string),
+with the `R` and `D` bits of each frame and the write-back of page 4.
 
 ---
 

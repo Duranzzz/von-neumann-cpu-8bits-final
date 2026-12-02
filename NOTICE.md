@@ -26,8 +26,8 @@ apartados siguientes, no la licencia MIT.
 
 1. **Marcas de la Universidad Católica Boliviana «San Pablo».** El nombre, los
    logotipos, el escudo y sus variantes pertenecen a la UCB. Por ejemplo,
-   `assets/branding/ucb-60-blue.png`, `assets/branding/ucb-white.png` y las
-   variantes que se añadan al membrete del portal.
+   `assets/branding/ucb-horizontal-claro.png`, `assets/branding/ucb-horizontal-oscuro.png` del
+   membrete del portal.
    - Solo se muestran para identificar la institución en la que se hizo el
      proyecto, sin alterar los colores, las proporciones ni los márgenes de su
      [manual de marca](https://www.ucb.edu.bo/wp-content/uploads/2020/08/Manual-de-Marca-UCB.pdf).
@@ -92,8 +92,8 @@ MIT license.
 
 1. **Marks of Universidad Católica Boliviana «San Pablo».** The name, logos,
    coat of arms and their variants belong to UCB. For example,
-   `assets/branding/ucb-60-blue.png`, `assets/branding/ucb-white.png` and the
-   variants added to the portal letterhead.
+   `assets/branding/ucb-horizontal-claro.png`, `assets/branding/ucb-horizontal-oscuro.png` from the
+   portal letterhead.
    - They are shown only to identify the institution where the project was
      made, without altering the colors, proportions or clear space of its
      [brand manual](https://www.ucb.edu.bo/wp-content/uploads/2020/08/Manual-de-Marca-UCB.pdf).
