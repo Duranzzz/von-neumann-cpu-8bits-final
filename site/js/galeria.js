@@ -131,7 +131,10 @@
       cargarPistas(e);
     }
     pintarEspacio(e);
-    if (e.video) mostrarPista(e, idioma());
+    if (e.video) {
+      mostrarPista(e, idioma());
+      vigilarPistas(e);
+    }
     return e;
   }
 
@@ -168,8 +171,35 @@
 
   /* Muestra solo la pista elegida del <video> y marca su botón. */
   function mostrarPista(e, lengua) {
+    e.lengua = lengua;
     for (const pista of e.video.textTracks) pista.mode = pista.language === lengua ? 'showing' : 'disabled';
+    marcarBotones(e, lengua);
+  }
+
+  function marcarBotones(e, lengua) {
     for (const [l, boton] of Object.entries(e.botones)) boton.setAttribute('aria-pressed', l === lengua ? 'true' : 'false');
+  }
+
+  /*
+   * Después de que la página elige la pista, el navegador puede encender otra
+   * con su selección automática (según las preferencias de subtítulos del
+   * usuario), y entonces se ven las dos. Por eso se revisan las pistas en cada
+   * cambio y al reproducir: con más de una visible vuelve a quedar solo la
+   * elegida; con una o ninguna, que puede venir del menú del propio
+   * reproductor, los botones lo reflejan.
+   */
+  function vigilarPistas(e) {
+    const revisar = () => {
+      const visibles = Array.from(e.video.textTracks).filter((pista) => pista.mode === 'showing');
+      if (visibles.length > 1) {
+        mostrarPista(e, e.lengua || idioma());
+      } else {
+        e.lengua = visibles.length ? visibles[0].language : null;
+        marcarBotones(e, e.lengua);
+      }
+    };
+    e.video.textTracks.addEventListener('change', revisar);
+    e.video.addEventListener('play', revisar);
   }
 
   function cargarPistas(e) {
