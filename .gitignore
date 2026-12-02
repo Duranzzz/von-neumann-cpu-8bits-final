@@ -14,6 +14,13 @@ build/preview.html
 # imagenes y evidencias locales; recursos de marca requeridos en assets/branding
 /imgs/
 
+# repositorio publico (EF-33): el material del curso no se redistribuye y
+# las credenciales nunca se versionan
+/parciales/
+.env
+.env.*
+*.accounts.json
+
 # modulo cuantico (EF-49): el entorno virtual y las caches de Python
 cuantica/.venv/
 __pycache__/
