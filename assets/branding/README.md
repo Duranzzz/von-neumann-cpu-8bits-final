@@ -2,6 +2,8 @@
 
 Estos son los únicos recursos gráficos necesarios para construir el libro y mostrar la identidad del proyecto. Las capturas de trabajo permanecen locales en `imgs/`, ignorado por Git. No mover la galería de evidencias a esta carpeta.
 
+**Licencia / License.** Nada de esta carpeta está bajo la licencia MIT del repositorio. Las marcas de la UCB son de la universidad y el logo del equipo es de sus integrantes. Las condiciones de uso están en [NOTICE.md](../../NOTICE.md). Cada variante que se añada, por ejemplo para el membrete del portal, se registra en esta tabla con su origen, su fecha y su SHA-256. / Nothing in this folder is under the repository's MIT license: the UCB marks belong to the university and the team logo to its members. See [NOTICE.md](../../NOTICE.md). Every variant added later, for example for the portal letterhead, is recorded in this table with its source, date and SHA-256.
+
 | Archivo / File | Procedencia y uso / Source and use |
 |---|---|
 | `team-logo.jpeg` | Logo original del equipo «En mi compu sí le daba», copiado sin modificar de `imgs/logo.jpeg`. Lo usan la cabecera del libro y la comprobación de paleta. / Original team logo, unchanged; used by the workbook header and palette check. |
