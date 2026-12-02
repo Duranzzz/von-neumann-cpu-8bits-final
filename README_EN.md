@@ -74,12 +74,25 @@ comes from the tasks on the [board](https://github.com/users/Duranzzz/projects/7
 1. Download **`SimuladorCPU8bits.xlsm`** from the
    [direct link](https://github.com/Duranzzz/von-neumann-simulador-cpu-8bits-excel-vba-parcial-2/raw/main/SimuladorCPU8bits.xlsm)
    (`main` branch).
-2. **Unblock it before opening it.** Windows marks files downloaded from the
-   Internet and Office blocks their macros (red *Security risk* bar).
-   Right-click the file → **Properties** → tick **Unblock** → **OK**.
-3. Open it with **Excel for Windows desktop** (Excel for the web does not run
-   VBA) and click **Enable Content** on the yellow bar. Without macros the
-   map is visible but no button responds.
+2. **Unblock it before opening it.** Right-click the file downloaded from
+   the link above, open **Properties**, tick **Unblock** and click **OK**.
+
+   ![Windows file properties with the Unblock checkbox selected](docs/img/instalacion-1-desbloquear.png)
+
+   If Excel shows the red *Security Risk* banner, close the workbook
+   and repeat the unblock step.
+
+   ![Red Excel Security Risk banner explaining that macros are blocked](docs/img/instalacion-2-riesgo.png)
+3. Open it with **Excel for Windows desktop**. If *Protected View*
+   appears, click **Enable Editing**.
+
+   ![Excel Protected View banner with the Enable Editing button](docs/img/instalacion-3-vista-protegida.png)
+
+   Click **Enable Content** on the yellow bar. The map is visible
+   with macros disabled and the buttons remain inactive. Excel for the
+   web does not run VBA.
+
+   ![Yellow Excel warning with the Enable Content button](docs/img/instalacion-4-habilitar-contenido.png)
 4. The workbook always opens in its initial state: registers at zero, empty
    log and the chosen program already loaded. It does not ask to save on
    close; to keep a program of your own, give it a name in the catalog's

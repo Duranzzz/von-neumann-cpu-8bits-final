@@ -34,14 +34,26 @@ parentheses.
 
 ## 1. Opening the simulator
 
-1. Download `SimuladorCPU8bits.xlsm` and, **before opening it**, unblock it:
-   right-click the file → **Properties** → tick **Unblock** → **OK**.
-   Windows marks downloaded files and Office blocks their macros (red
-   *Security Risk* bar).
-2. Open it with **Excel for Windows desktop** (Excel for the web does not run
-   VBA). If *Protected View* appears, click **Enable Editing**; then, in the
-   yellow bar, **Enable Content**. Without macros the map is visible, but no
-   button responds.
+1. Download **SimuladorCPU8bits.xlsm** from the link in the README. Before
+   opening it, right-click the file, open **Properties**, tick **Unblock**
+   and click **OK**.
+
+   ![Windows file properties with the Unblock checkbox selected](img/instalacion-1-desbloquear.png)
+
+   If Excel shows the red *Security Risk* banner, close the workbook
+   and repeat the unblock step.
+
+   ![Red Excel Security Risk banner explaining that macros are blocked](img/instalacion-2-riesgo.png)
+2. Open it with **Excel for Windows desktop**. If *Protected View*
+   appears, click **Enable Editing**.
+
+   ![Excel Protected View banner with the Enable Editing button](img/instalacion-3-vista-protegida.png)
+
+   Click **Enable Content** on the yellow bar. The map is visible with
+   macros disabled and the buttons remain inactive. Excel for the web
+   does not run VBA.
+
+   ![Yellow Excel warning with the Enable Content button](img/instalacion-4-habilitar-contenido.png)
 3. Work on the **Simulador** sheet. The **Log** sheet (the full
    micro-operation trace) and the **Teoria** sheet (theory summary and ISA
    table) are for reference. The **C++ (subconjunto)** sheet translates a

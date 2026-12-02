@@ -71,13 +71,25 @@ su revisión. El reparto viene de las tareas del
 1. Descarga **`SimuladorCPU8bits.xlsm`** con el
    [enlace directo](https://github.com/Duranzzz/von-neumann-simulador-cpu-8bits-excel-vba-parcial-2/raw/main/SimuladorCPU8bits.xlsm)
    (rama `main`).
-2. **Desbloquéalo antes de abrirlo.** Windows marca los archivos
-   descargados de Internet y Office bloquea sus macros (barra roja *Riesgo
-   de seguridad*). Clic derecho en el archivo → **Propiedades** → marca
-   **Desbloquear** → **Aceptar**.
-3. Ábrelo con **Excel de escritorio para Windows** (Excel para la web no
-   ejecuta VBA) y pulsa **Habilitar contenido** en la barra amarilla. Sin
-   macros el mapa se ve, pero ningún botón responde.
+2. **Desbloquéalo antes de abrirlo.** Haz clic derecho en el archivo descargado
+   del enlace anterior, abre **Propiedades**, marca **Desbloquear** y pulsa
+   **Aceptar**.
+
+   ![Propiedades de Windows con la casilla Desbloquear marcada](docs/img/instalacion-1-desbloquear.png)
+
+   Si Excel muestra la barra roja *Riesgo de seguridad*, cierra el libro y
+   repite el desbloqueo.
+
+   ![Aviso rojo Riesgo de seguridad de Excel que indica que las macros están bloqueadas](docs/img/instalacion-2-riesgo.png)
+3. Ábrelo con **Excel de escritorio para Windows**. Si aparece *Vista
+   protegida*, pulsa **Habilitar edición**.
+
+   ![Barra Vista protegida de Excel con el botón Habilitar edición](docs/img/instalacion-3-vista-protegida.png)
+
+   Pulsa **Habilitar contenido** en la barra amarilla. Sin macros, el mapa
+   se ve y los botones quedan inactivos. Excel para la web no ejecuta VBA.
+
+   ![Barra amarilla de Excel con el botón Habilitar contenido](docs/img/instalacion-4-habilitar-contenido.png)
 4. El libro siempre abre en su estado inicial: registros a cero, log vacío y
    el programa elegido ya cargado. Al cerrarlo no pregunta si guardar; para
    conservar un programa propio, ponle nombre en **Save as** y pulsa **Save**

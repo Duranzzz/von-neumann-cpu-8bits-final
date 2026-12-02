@@ -29,14 +29,25 @@ en el [README](../README.md).
 
 ## 1. Abrir el simulador
 
-1. Descarga `SimuladorCPU8bits.xlsm` y, **antes de abrirlo**, desbloquéalo:
-   clic derecho en el archivo → **Propiedades** → marca **Desbloquear** →
-   **Aceptar**. Windows marca los archivos descargados y Office bloquea sus
-   macros (barra roja *Riesgo de seguridad*).
-2. Ábrelo con **Excel de escritorio para Windows** (Excel para la web no
-   ejecuta VBA). Si aparece *Vista protegida*, pulsa **Habilitar edición**;
-   después, en la barra amarilla, **Habilitar contenido**. Sin macros el
-   mapa se ve, pero ningún botón responde.
+1. Descarga **SimuladorCPU8bits.xlsm** desde el enlace del README. Antes
+   de abrirlo, haz clic derecho en el archivo, abre **Propiedades**, marca
+   **Desbloquear** y pulsa **Aceptar**.
+
+   ![Propiedades de Windows con la casilla Desbloquear marcada](img/instalacion-1-desbloquear.png)
+
+   Si Excel muestra la barra roja *Riesgo de seguridad*, cierra el libro y
+   repite el desbloqueo.
+
+   ![Aviso rojo Riesgo de seguridad de Excel que indica que las macros están bloqueadas](img/instalacion-2-riesgo.png)
+2. Ábrelo con **Excel de escritorio para Windows**. Si aparece *Vista
+   protegida*, pulsa **Habilitar edición**.
+
+   ![Barra Vista protegida de Excel con el botón Habilitar edición](img/instalacion-3-vista-protegida.png)
+
+   Pulsa **Habilitar contenido** en la barra amarilla. Sin macros, el mapa
+   se ve y los botones quedan inactivos. Excel para la web no ejecuta VBA.
+
+   ![Barra amarilla de Excel con el botón Habilitar contenido](img/instalacion-4-habilitar-contenido.png)
 3. Trabaja en la hoja **Simulador**. Las hojas **Log** (la traza completa de
    micro-operaciones) y **Teoria** (resumen teórico y tabla de la ISA) son de
    consulta. La hoja **C++ (subconjunto)** traduce un subconjunto de C/C++ a
