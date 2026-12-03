@@ -29,6 +29,7 @@ Release v2.3.0 closed its pending items before the Final.
 | **User manual** | [`docs/MANUAL_EN.md`](docs/MANUAL_EN.md) |
 | **Kanban board** | [Project 9 on GitHub Projects](https://github.com/users/Duranzzz/projects/9) |
 | **Quantum module** | [`cuantica/`](cuantica/README_EN.md): the Bell state with Qiskit, with its [theory](docs/cuantica/TEORIA_EN.md) and [hardware](docs/cuantica/HARDWARE_EN.md) |
+| **Defense slides** | [Open on the portal](https://duranzzz.github.io/von-neumann-cpu-8bits-final/docs/Defensa-Final.html?lang=en), in Spanish and English. [`docs/Defensa-Final.html`](docs/Defensa-Final.html) also opens offline from a copy of the repository |
 | **License** | [MIT](LICENSE) for the code and documentation; the marks, logo and photos, in [`NOTICE.md`](NOTICE.md) |
 | **Team** | «En mi compu sí le daba» |
 
@@ -2231,6 +2232,7 @@ docs/MANUAL_EN.md          User manual (English)
 docs/img/                  Screenshots of the README and manuals (Capturas-Manual.ps1)
 docs/cuantica/             Quantum theory and hardware chapters (ES/EN)
 docs/AUDITORIA-PARCIAL2.md Audit of the Second Partial release
+docs/Defensa-Final.html    Final defense slides (ES/EN, offline)
 docs/*-P2.*                Second Partial document and defense (history)
 cuantica/                  Bell state with Qiskit: bell.py, tests and results
 capsulas/                  Records, scripts and subtitles of the 16 capsules
