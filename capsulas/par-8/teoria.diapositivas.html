@@ -1,0 +1,137 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Par 8 · Teoría · Qubits, entrelazamiento y hardware</title>
+<!-- Diapositivas de apoyo del guion teoria.guion.md (EF-63). Sin conexión.
+     Teclas: → ← para avanzar, F pantalla completa, C esquina de la cámara.
+     Las fórmulas van en HTML, sin bibliotecas externas. -->
+<link rel="stylesheet" href="../diapositivas.css">
+<style>
+.ket { font-family: "Cambria Math", "Cambria", "Times New Roman", serif; }
+.mat { display: inline-flex; align-items: center; gap: 12px; font-family: "Cambria Math", "Cambria", serif; font-size: 30px; }
+.mat .m { display: inline-grid; gap: 2px 20px; padding: 2px 12px; border-left: 3px solid var(--tinta); border-right: 3px solid var(--tinta); border-radius: 8px; text-align: center; }
+.mat .m2 { grid-template-columns: repeat(2, auto); }
+.mat .m4 { grid-template-columns: repeat(4, auto); }
+.frac { display: inline-flex; flex-direction: column; align-items: center; font-size: .8em; line-height: 1.1; vertical-align: middle; }
+.frac span:first-child { border-bottom: 2px solid currentColor; padding: 0 4px; }
+</style>
+</head>
+<body data-par="8" data-entrada="teoria" data-raiz="../../">
+<main class="lienzo" id="lienzo">
+
+<!-- 1 · portada -->
+<section class="slide portada" data-portada="teoria"></section>
+
+<!-- 2 · del bit al qubit -->
+<section class="slide">
+  <h2>Del bit al qubit</h2>
+  <p class="en">From bit to qubit: two complex amplitudes and the Bloch sphere</p>
+  <div class="dos-b">
+    <svg viewBox="0 0 560 560" width="560" height="560" role="img" aria-label="Esfera de Bloch con |0⟩ arriba, |1⟩ abajo, |+⟩ en el ecuador y un vector de estado con ángulos θ y φ">
+      <circle cx="280" cy="290" r="220" fill="#DCE7F5" stroke="#2F6DB5" stroke-width="4"/>
+      <ellipse cx="280" cy="290" rx="220" ry="70" fill="none" stroke="#2F6DB5" stroke-width="2" stroke-dasharray="10 8"/>
+      <line x1="280" y1="50" x2="280" y2="530" stroke="#5E6A62" stroke-width="2"/>
+      <line x1="280" y1="290" x2="420" y2="140" stroke="#E8772E" stroke-width="7"/>
+      <circle cx="420" cy="140" r="10" fill="#E8772E"/>
+      <text x="300" y="45" font-size="34" class="ket">|0⟩</text>
+      <text x="300" y="555" font-size="34" class="ket">|1⟩</text>
+      <text x="505" y="300" font-size="30" class="ket">|+⟩</text>
+      <text x="430" y="130" font-size="32" class="ket" fill="#E8772E">|ψ⟩</text>
+      <text x="300" y="200" font-size="30" class="ket">θ</text>
+      <text x="350" y="345" font-size="30" class="ket">φ</text>
+    </svg>
+    <div>
+      <p class="formula"><span class="ket">|ψ⟩ = α|0⟩ + β|1⟩</span></p>
+      <p class="formula chica"><span class="ket">|α|² + |β|² = 1</span></p>
+      <ul class="lista" style="margin-top:12px">
+        <li>Un bit vale 0 o 1. Un qubit es un vector: dos amplitudes complejas.</li>
+        <li><b>Superposición:</b> α y β distintos de cero, antes de medir.</li>
+        <li>Con <i>n</i> qubits hay 2<sup><i>n</i></sup> amplitudes a la vez.</li>
+      </ul>
+    </div>
+  </div>
+</section>
+
+<!-- 3 · compuertas -->
+<section class="slide">
+  <h2>Compuertas: X, H y CNOT</h2>
+  <p class="en">Gates are unitary matrices, so every gate is reversible</p>
+  <div class="tres" style="align-items:center">
+    <div class="panel azul"><h3>Pauli-X</h3><div class="mat">X = <span class="m m2"><span>0</span><span>1</span><span>1</span><span>0</span></span></div><p class="chica" style="margin-top:12px">El NOT cuántico: cambia |0⟩ por |1⟩.</p></div>
+    <div class="panel naranja"><h3>Hadamard</h3><div class="mat">H = <span class="frac"><span>1</span><span>√2</span></span><span class="m m2"><span>1</span><span>1</span><span>1</span><span>−1</span></span></div><p class="chica" style="margin-top:12px">Crea la superposición: |0⟩ → (|0⟩ + |1⟩)/√2.</p></div>
+    <div class="panel verde"><h3>CNOT</h3><div class="mat"><span class="m m4"><span>1</span><span>0</span><span>0</span><span>0</span><span>0</span><span>1</span><span>0</span><span>0</span><span>0</span><span>0</span><span>0</span><span>1</span><span>0</span><span>0</span><span>1</span><span>0</span></span></div><p class="chica" style="margin-top:12px">Invierte el objetivo si el control vale 1.</p></div>
+  </div>
+  <p class="idea">Una compuerta es una matriz unitaria: <span class="ket">U<sup>†</sup>U = I</span>. Se puede deshacer, a diferencia de un <code>AND</code> de la ALU, que pierde información.</p>
+</section>
+
+<!-- 4 · el estado de Bell -->
+<section class="slide">
+  <h2>El estado de Bell, en dos pasos</h2>
+  <p class="en">The Bell state: Hadamard, then CNOT</p>
+  <p class="formula"><span class="ket">|Φ<sup>+</sup>⟩ = CNOT · (H ⊗ I) |00⟩</span></p>
+  <div class="dos">
+    <div class="panel naranja"><h3>1 · Hadamard en q0</h3><p class="formula chica"><span class="ket">(H ⊗ I)|00⟩ = (|00⟩ + |10⟩) / √2</span></p><p class="chica">El primer qubit queda en superposición; el segundo, en 0.</p></div>
+    <div class="panel verde"><h3>2 · CNOT</h3><p class="formula chica"><span class="ket">(|00⟩ + |11⟩) / √2 = |Φ<sup>+</sup>⟩</span></p><p class="chica">|00⟩ no cambia; |10⟩ pasa a |11⟩, porque el control vale 1.</p></div>
+  </div>
+  <p class="idea">Entrelazado: no se puede escribir como el producto de dos qubits sueltos. Al medir, los dos dan siempre lo mismo, 00 o 11.</p>
+</section>
+
+<!-- 5 · medición -->
+<section class="slide">
+  <h2>Medir: la regla de Born</h2>
+  <p class="en">Measurement: probabilities are squared amplitudes</p>
+  <div class="dos">
+    <table class="tabla">
+      <tr><th>Resultado</th><th>Amplitud</th><th>Probabilidad</th></tr>
+      <tr class="marca"><td><code>00</code></td><td class="ket">1/√2</td><td>1/2</td></tr>
+      <tr><td><code>01</code></td><td class="ket">0</td><td>0</td></tr>
+      <tr><td><code>10</code></td><td class="ket">0</td><td>0</td></tr>
+      <tr class="marca"><td><code>11</code></td><td class="ket">1/√2</td><td>1/2</td></tr>
+    </table>
+    <div>
+      <ul class="lista">
+        <li>Medir colapsa el estado: la superposición se destruye.</li>
+        <li>Un solo disparo da 00 o 11, al azar. La estadística sale de repetir.</li>
+      </ul>
+      <p class="formula chica">1024 disparos: 512 ± 16 en 00 y en 11</p>
+      <p class="chica bajo">σ = √(N · p · (1 − p)) = √(1024 · ½ · ½) = 16</p>
+    </div>
+  </div>
+</section>
+
+<!-- 6 · hardware -->
+<section class="slide">
+  <h2>El hardware: transmones, coherencia y frío</h2>
+  <p class="en">Hardware: transmons and trapped ions, T₁ and T₂, dilution refrigerators</p>
+  <div class="tres">
+    <div class="panel azul"><h3>Transmón</h3><p class="chica">Circuito superconductor con una unión Josephson, controlado con pulsos de microondas de 4 a 8 GHz. Compuertas de decenas de ns.</p></div>
+    <div class="panel morado"><h3>Iones atrapados</h3><p class="chica">Átomos suspendidos en vacío y controlados con láser. Coherencia de segundos, compuertas de microsegundos.</p></div>
+    <div class="panel rojo"><h3>Decoherencia</h3><p class="chica">T₁: el qubit pierde energía y cae a |0⟩. T₂: pierde la fase. Siempre T₂ ≤ 2T₁.</p></div>
+  </div>
+  <div class="panel ambar" style="margin-top:28px"><h3>Refrigeración por dilución: 10–15 mK</h3>
+    <p class="chica">A 10 mK, la energía de un transmón de 5 GHz es unas 24 veces la térmica (<span class="ket">hf / k<sub>B</sub>T ≈ 24</span>): casi ningún qubit se excita por calor. A 4 K, con helio líquido, el qubit estaría casi al azar.</p></div>
+</section>
+
+<!-- 7 · arquitectura híbrida -->
+<section class="slide">
+  <h2>Una QPU necesita una CPU</h2>
+  <p class="en">Hybrid architecture: a classical host drives the quantum processor</p>
+  <ol class="pasos">
+    <li><p class="chica">La CPU anfitriona, una máquina Von Neumann, recibe el circuito y lo convierte en un programa de pulsos.</p></li>
+    <li><p class="chica">La electrónica de control genera los pulsos de microondas, que bajan por el refrigerador hasta la QPU.</p></li>
+    <li><p class="chica">La lectura sube, se convierte en bits, y la CPU repite los 1024 disparos y arma el histograma.</p></li>
+  </ol>
+  <table class="tabla densa" style="margin-top:26px">
+    <tr><th></th><th>Nuestro simulador</th><th>QPU</th></tr>
+    <tr><td>Información</td><td>bits: 8 por registro</td><td>qubits: 2<sup>n</sup> amplitudes</td></tr>
+    <tr><td>Leer</td><td>el MDR lee sin alterar la RAM</td><td>medir colapsa el estado</td></tr>
+    <tr><td>Errores</td><td>misma entrada, mismo resultado</td><td>~10<sup>−3</sup> por compuerta</td></tr>
+  </table>
+</section>
+
+</main>
+<script src="../diapositivas.js"></script>
+</body>
+</html>

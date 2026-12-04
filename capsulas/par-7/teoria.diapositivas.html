@@ -1,0 +1,118 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Par 7 · Teoría · Kanban y Gitflow</title>
+<!-- Diapositivas de apoyo del guion teoria.guion.md (EF-63). Sin conexión.
+     Teclas: → ← para avanzar, F pantalla completa, C esquina de la cámara. -->
+<link rel="stylesheet" href="../diapositivas.css">
+<style>
+.columnas { display: grid; grid-template-columns: repeat(5, 1fr); gap: 30px; }
+.columna { position: relative; background: var(--blanco); border: 1.5px solid var(--linea); border-top: 10px solid var(--tinta-3); border-radius: 12px; padding: 18px 20px 22px; min-height: 250px; }
+.columna h3 { font-family: var(--f-titulo); font-size: 28px; margin: 0 0 8px; }
+.columna p { font-size: 22px; line-height: 1.35; color: var(--tinta-2); }
+.columna .wip { position: absolute; top: 14px; right: 16px; font-family: var(--f-mono); font-size: 20px; color: var(--rojo); }
+.columna:not(:last-child)::after { content: '→'; position: absolute; right: -26px; top: 40%; font-size: 28px; color: var(--tinta-3); }
+.columna.hecha { border-top-color: var(--verde-2); }
+.git svg { width: 100%; height: auto; max-height: 430px; display: block; }
+</style>
+</head>
+<body data-par="7" data-entrada="teoria" data-raiz="../../">
+<main class="lienzo" id="lienzo">
+
+<!-- 1 · portada -->
+<section class="slide portada" data-portada="teoria"></section>
+
+<!-- 2 · el tablero -->
+<section class="slide">
+  <h2>Kanban: hacer visible el trabajo</h2>
+  <p class="en">Kanban: one card per task, moving through the columns in order</p>
+  <div class="columnas">
+    <div class="columna"><h3>Backlog</h3><p>Registrada. Si depende de otra, espera aquí.</p></div>
+    <div class="columna"><h3>To Do</h3><p>Lista y priorizada.</p></div>
+    <div class="columna"><h3>In Progress</h3><span class="wip">WIP 3</span><p>Empezó: se anota la fecha de inicio.</p></div>
+    <div class="columna"><h3>In Review / Testing</h3><span class="wip">WIP 4</span><p>Hay una entrega o evidencia para revisar.</p></div>
+    <div class="columna hecha"><h3>Done</h3><p>Cumple sus criterios, con evidencia real.</p></div>
+  </div>
+  <p style="margin-top:34px">Cada tarjeta es una issue con <b>descripción, criterios de aceptación y pruebas</b>, responsable, prioridad, estimación e hito.</p>
+  <p class="idea">En el Final, el Project 9 de GitHub: ninguna tarjeta se salta una columna.</p>
+</section>
+
+<!-- 3 · WIP, lead time y flujo -->
+<section class="slide">
+  <h2>Límite WIP, lead time y flujo continuo</h2>
+  <p class="en">WIP limits, lead time and continuous flow</p>
+  <div class="tres">
+    <div class="panel rojo"><h3>Límite WIP</h3><p class="chica">Cuántas tarjetas puede tener una columna a la vez. Si está llena, primero se termina algo y después se empieza otra cosa.</p></div>
+    <div class="panel azul"><h3>Lead time</h3><p class="chica">Lo que tarda una tarjeta desde que se pide hasta que llega a Done. Es lo que espera quien la pidió.</p></div>
+    <div class="panel verde"><h3>Flujo continuo</h3><p class="chica">Las tarjetas avanzan una a una, sin esperar a una entrega grande. Se integra en cuanto está lista.</p></div>
+  </div>
+  <p class="formula chica" style="margin-top:34px">lead time medio ≈ trabajo en curso ÷ tarjetas terminadas por día <span class="bajo">(ley de Little)</span></p>
+  <p class="idea">Menos trabajo a medias, entregas más rápidas.</p>
+</section>
+
+<!-- 4 · Gitflow -->
+<section class="slide git">
+  <h2>Gitflow: una rama para cada cosa</h2>
+  <p class="en">Gitflow: main, develop, feature and release branches</p>
+  <svg viewBox="0 0 1680 500" role="img" aria-label="Gitflow: main guarda las entregas; develop integra; cada feature sale de develop y vuelve por un PR revisado; release prepara la versión, va a main y vuelve a develop">
+    <line x1="60" y1="80" x2="1640" y2="80" stroke="#0E1B14" stroke-width="8"/>
+    <text x="60" y="50" font-size="30" font-weight="700" fill="#0E1B14" class="m">main</text>
+    <line x1="60" y1="230" x2="1640" y2="230" stroke="#2F6DB5" stroke-width="8"/>
+    <text x="60" y="200" font-size="30" font-weight="700" fill="#2F6DB5" class="m">develop</text>
+    <path d="M300 230 C360 230 360 380 420 380 L700 380 C760 380 760 230 820 230" fill="none" stroke="#3C9A52" stroke-width="7"/>
+    <text x="430" y="430" font-size="26" fill="#3C9A52" class="m">feature/&lt;usuario&gt;/&lt;tema&gt;</text>
+    <circle cx="520" cy="380" r="14" fill="#3C9A52"/><circle cx="620" cy="380" r="14" fill="#3C9A52"/>
+    <text x="470" y="355" font-size="22" fill="#3B4740">commits</text>
+    <circle cx="820" cy="230" r="18" fill="#2F6DB5"/>
+    <text x="760" y="290" font-size="24" fill="#2F6DB5">PR + revisión</text>
+    <path d="M1060 230 C1120 230 1120 150 1180 150 L1320 150 C1380 150 1380 80 1440 80" fill="none" stroke="#E1A744" stroke-width="7"/>
+    <text x="1130" y="135" font-size="24" fill="#B07A12" class="m">release/v3.0.0</text>
+    <circle cx="1440" cy="80" r="18" fill="#0E1B14"/>
+    <text x="1420" y="130" font-size="24" fill="#0E1B14">v3.0.0</text>
+    <path d="M1360 150 C1420 150 1420 230 1480 230" fill="none" stroke="#E1A744" stroke-width="5" stroke-dasharray="12 8"/>
+    <text x="1460" y="275" font-size="22" fill="#B07A12">merge-back</text>
+  </svg>
+  <ul class="lista" style="margin-top:10px">
+    <li><code>main</code> guarda las entregas; <code>develop</code> integra el trabajo terminado.</li>
+    <li>Cada tarea, en su rama <code>feature/</code> (o <code>bugfix/</code>) con el usuario de su responsable, y vuelve a <code>develop</code> por un pull request.</li>
+  </ul>
+</section>
+
+<!-- 5 · commits semánticos -->
+<section class="slide">
+  <h2>Commits semánticos</h2>
+  <p class="en">Semantic commits: type(scope): description, with the issue</p>
+  <p class="formula"><code>tipo(ámbito): descripción</code></p>
+  <table class="tabla">
+    <tr><th>Tipo</th><th>Ejemplo real del proyecto</th></tr>
+    <tr><td><code>feat</code></td><td><code>feat(catalog): complete the CRUD editor of the program catalog</code></td></tr>
+    <tr><td><code>fix</code></td><td><code>fix(portal): show only the chosen subtitle track</code></td></tr>
+    <tr><td><code>docs</code></td><td><code>docs(quantum): add the bilingual quantum theory chapter</code></td></tr>
+    <tr><td><code>chore</code></td><td><code>chore(release): package the debt-free baseline as v2.3.0</code></td></tr>
+  </table>
+  <p class="idea">Cada commit cita su issue (<code>Refs #150</code>): del historial se llega a la tarjeta, y de la tarjeta al código.</p>
+</section>
+
+<!-- 6 · code review -->
+<section class="slide">
+  <h2>Code review: nadie integra su propio trabajo</h2>
+  <p class="en">Code review: from the card to the merge, with a real example</p>
+  <ol class="pasos">
+    <li><p>El responsable abre el pull request desde <b>su cuenta</b>, enlazado a la issue.</p></li>
+    <li><p>Otro integrante, el revisor asignado, lo revisa y lo <b>aprueba</b> desde la suya.</p></li>
+    <li><p>Se integra en <code>develop</code>, y la tarjeta pasa a Done con su evidencia.</p></li>
+  </ol>
+  <table class="tabla densa" style="margin-top:30px">
+    <tr><th>Ejemplo real · EF-36</th><th>Dato</th></tr>
+    <tr><td>Issue y rama</td><td><code>#163</code> · <code>feature/belenmejia07/quantum-page</code></td></tr>
+    <tr><td>Pull request y revisión</td><td><code>#197</code> de belenmejia07, aprobado por Duranzzz</td></tr>
+    <tr><td>Merge en develop</td><td><code>3c4c55f</code>, el 2026-12-02; la tarjeta llegó a Done</td></tr>
+  </table>
+</section>
+
+</main>
+<script src="../diapositivas.js"></script>
+</body>
+</html>

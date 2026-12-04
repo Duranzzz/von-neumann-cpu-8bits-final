@@ -1,0 +1,119 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Par 3 · Teoría · Cachés L1I, L1D y L2</title>
+<!-- Diapositivas de apoyo del guion teoria.guion.md (EF-63). Sin conexión.
+     Teclas: → ← para avanzar, F pantalla completa, C esquina de la cámara. -->
+<link rel="stylesheet" href="../diapositivas.css">
+<style>
+.bits8 { display: grid; grid-template-columns: repeat(8, 84px); gap: 6px; margin: 10px 0; }
+.bits8 div { height: 84px; display: flex; align-items: center; justify-content: center; font-family: var(--f-mono); font-size: 40px; border-radius: 10px; border: 2px solid; }
+.bits8 .t { background: var(--azul-t); border-color: var(--azul); }
+.bits8 .o { background: var(--ambar-t); border-color: var(--ambar); }
+</style>
+</head>
+<body data-par="3" data-entrada="teoria" data-raiz="../../">
+<main class="lienzo" id="lienzo">
+
+<!-- 1 · portada -->
+<section class="slide portada" data-portada="teoria"></section>
+
+<!-- 2 · por qué una caché -->
+<section class="slide">
+  <h2>¿Por qué una caché?</h2>
+  <p class="en">Why a cache: a small, fast copy of what is used again</p>
+  <div class="dos-b">
+    <svg viewBox="0 0 720 560" width="720" height="560" role="img" aria-label="Pirámide de la memoria: registros, L1, L2, RAM y disco, de más rápido y pequeño a más lento y grande">
+      <polygon points="360,20 440,120 280,120" fill="#0E1B14"/><text x="360" y="100" font-size="24" fill="#EDEBDE" text-anchor="middle">Registros</text>
+      <polygon points="280,130 440,130 510,230 210,230" fill="#2F6DB5"/><text x="360" y="192" font-size="28" fill="#FFFFFF" text-anchor="middle">L1I · L1D · 8 B</text>
+      <polygon points="210,240 510,240 580,340 140,340" fill="#3C9A52"/><text x="360" y="302" font-size="28" fill="#FFFFFF" text-anchor="middle">L2 · 32 B</text>
+      <polygon points="140,350 580,350 650,450 70,450" fill="#E1A744"/><text x="360" y="412" font-size="28" fill="#0E1B14" text-anchor="middle">RAM · 256 B</text>
+      <polygon points="70,460 650,460 720,560 0,560" fill="#BCBEB1"/><text x="360" y="522" font-size="28" fill="#0E1B14" text-anchor="middle">Disco (swap) · 512 B</text>
+    </svg>
+    <div>
+      <p>Arriba: rápido y pequeño. Abajo: lento y grande.</p>
+      <div class="panel azul" style="margin-top:26px"><h3>Localidad temporal</h3><p class="chica">Lo que se usó se vuelve a usar pronto: el código de un bucle en cada vuelta.</p></div>
+      <div class="panel verde" style="margin-top:22px"><h3>Localidad espacial</h3><p class="chica">Lo que está al lado se usa enseguida: por eso la caché trae una línea entera de 8 bytes, no un byte.</p></div>
+    </div>
+  </div>
+</section>
+
+<!-- 3 · la jerarquía del simulador -->
+<section class="slide">
+  <h2>La jerarquía del simulador</h2>
+  <p class="en">L1I and L1D of one line each, a unified L2 of four lines</p>
+  <div class="tres">
+    <div class="panel azul"><h3>L1I · 8 B</h3><p class="chica">Una línea. Solo búsquedas de instrucción: F2 y D3.</p></div>
+    <div class="panel azul"><h3>L1D · 8 B</h3><p class="chica">Una línea. Lecturas de datos (E2 de LOAD) y escrituras (S1 de STORE).</p></div>
+    <div class="panel verde"><h3>L2 · 32 B</h3><p class="chica">4 líneas de 8 B, común a las dos L1. Totalmente asociativa, reemplazo LRU.</p></div>
+  </div>
+  <ul class="lista" style="margin-top:36px">
+    <li>Las cachés están <b>detrás de la MMU</b>: trabajan con la dirección física.</li>
+    <li>Son <b>inclusivas</b>: lo que está en L1 está también en L2.</li>
+    <li>La E/S (<code>E0h</code>–<code>FFh</code>) no se cachea. LOAD y RESET las vacían.</li>
+  </ul>
+</section>
+
+<!-- 4 · etiqueta y desplazamiento -->
+<section class="slide">
+  <h2>Dirección física: etiqueta y desplazamiento</h2>
+  <p class="en">Physical address: tag and offset in the line</p>
+  <div class="dos">
+    <div>
+      <p>La dirección física <code>21h</code>, en binario:</p>
+      <div class="bits8"><div class="t">0</div><div class="t">0</div><div class="t">1</div><div class="t">0</div><div class="t">0</div><div class="o">0</div><div class="o">0</div><div class="o">1</div></div>
+      <p class="chica"><span style="color:var(--azul)">■</span> etiqueta = <code>PA \ 8</code> = <code>00100</code> = 4 &nbsp; <span style="color:var(--ambar)">■</span> desplazamiento = <code>PA mod 8</code> = 1</p>
+      <p class="chica bajo" style="margin-top:12px">Está en la línea <code>20h</code>–<code>27h</code>, en la posición 1.</p>
+    </div>
+    <div class="panel ambar">
+      <h3>Acierto o fallo</h3>
+      <p class="chica">Cada línea guarda V (válida), la etiqueta y sus 8 bytes.</p>
+      <p class="chica" style="margin-top:12px"><b>Acierto (HIT):</b> V = 1 y la etiqueta coincide.<br><b>Fallo (MISS):</b> cualquier otro caso.</p>
+      <p class="formula chica">tasa de aciertos = H / (H + M)</p>
+    </div>
+  </div>
+</section>
+
+<!-- 5 · leer y escribir -->
+<section class="slide">
+  <h2>Leer y escribir</h2>
+  <p class="en">Read path, write-through without write-allocate, inclusion</p>
+  <div class="dos">
+    <div class="panel azul">
+      <h3>Lectura</h3>
+      <ol class="pasos">
+        <li><p class="chica"><b>Acierto en L1:</b> el dato sale de L1.</p></li>
+        <li><p class="chica"><b>Fallo en L1, acierto en L2:</b> la línea baja de L2 a L1. La RAM no se lee.</p></li>
+        <li><p class="chica"><b>Fallo en las dos:</b> 8 B de la RAM a L2 y de L2 a L1. Si L2 está llena, sale la línea LRU, también de L1.</p></li>
+      </ol>
+    </div>
+    <div class="panel naranja">
+      <h3>Escritura</h3>
+      <p class="chica"><b>Write-through:</b> cada <code>STORE</code> escribe en la RAM, y también en L1D y L2 si tienen la línea.</p>
+      <p class="chica" style="margin-top:14px"><b>Sin write-allocate:</b> si la línea no está, no se carga.</p>
+      <p class="chica" style="margin-top:14px">Así ninguna línea queda «sucia».</p>
+    </div>
+  </div>
+</section>
+
+<!-- 6 · una traza -->
+<section class="slide">
+  <h2>Un bucle, acceso a acceso</h2>
+  <p class="en">The first accesses of Program 6 and the second lap</p>
+  <table class="tabla densa">
+    <tr><th>Acceso</th><th>Instrucción</th><th>Resultado</th><th>Por qué</th></tr>
+    <tr><td><code>I 00h</code></td><td>búsqueda</td><td><span class="mal">L1I MISS</span>, <span class="mal">L2 MISS</span> → RAM</td><td>arranque en frío</td></tr>
+    <tr><td><code>D 20h</code></td><td><code>LOAD AX, [A]</code></td><td><span class="mal">L1D MISS</span>, <span class="mal">L2 MISS</span> → RAM</td><td>primer uso de la línea de A</td></tr>
+    <tr><td><code>D 21h</code></td><td><code>LOAD BX, [B]</code></td><td><span class="ok">L1D HIT</span></td><td>localidad espacial: B está junto a A</td></tr>
+    <tr><td><code>W 21h</code></td><td><code>STORE [B], AX</code></td><td><span class="ok">L1D HIT</span>, <span class="ok">L2 HIT</span> → RAM</td><td>write-through</td></tr>
+    <tr class="marca"><td><code>D 20h</code></td><td>2.ª vuelta</td><td><span class="mal">L1D MISS</span>, <span class="ok">L2 HIT</span></td><td>localidad temporal: L2 la guardó</td></tr>
+  </table>
+  <p class="idea">Al llegar a HLT: L1I 31/6 (83,8 %), L1D 4/8 (33,3 %), L2 8/8 (50,0 %). La RAM solo leyó 7 líneas.</p>
+</section>
+
+</main>
+<script src="../diapositivas.js"></script>
+</body>
+</html>
