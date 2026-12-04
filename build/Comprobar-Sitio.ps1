@@ -49,7 +49,8 @@ $PAGINAS = [ordered]@{
 $ARCHIVOS = 'README.md', 'README_EN.md', 'LICENSE', 'NOTICE.md'
 $CARPETAS = 'docs', 'capsulas', 'cuantica/salida', 'assets/branding'
 # lo que tiene que estar en la cabecera y el pie comunes
-$EN_CABECERA = 'id="membrete"', 'assets/branding/ucb-horizontal-claro.png', 'Sede Santa Cruz', 'Arquitectura de Computadoras (SIS-131)',
+$EN_CABECERA = 'id="membrete"', 'assets/branding/ucb-horizontal-claro.png', 'Sede Santa Cruz',
+    'CIR · Ciencias Informáticas y Robótica UCB', 'Carrera de Ingeniería en Inteligencia Artificial', 'Arquitectura de Computadoras (SIS-131)',
     'Ing. Paulo César Loayza Carrasco', 'II-2026', '«En mi compu sí le daba»', 'assets/branding/team-logo.jpeg',
     'data-idioma="es"', 'data-idioma="en"'
 $EN_PIE = 'assets/branding/ucb-horizontal-oscuro.png', '/blob/develop/LICENSE', 'documentacion.html?doc=aviso'
