@@ -81,15 +81,15 @@ ol.pasos > li::before { content: counter(paso); font-family: var(--f-titulo); fo
 /* ---------- portada (banda oscura) ---------- */
 .oscura { background: var(--fondo); color: var(--crema); }
 .oscura .parte-tit, .oscura .marca { display: none; }
-.portada { display: grid; grid-template-columns: 400px 1fr; gap: 90px; align-items: center; padding: 120px 140px; }
-.portada .logo { width: 400px; height: 400px; display: block; border-radius: 10px; }
-.portada .ucb { position: absolute; top: 64px; right: 140px; height: 110px; width: auto; }
-.portada .equipo { font-family: var(--f-titulo); font-weight: 700; font-size: 44px; color: var(--verde); margin: 0 0 24px; }
-.portada h1 { font-family: var(--f-titulo); font-weight: 700; font-size: 92px; line-height: 1; letter-spacing: -.025em; margin: 0 0 24px; }
-.portada .sub { font-size: 36px; color: var(--crema); margin: 0 0 48px; }
-.portada .nombres { font-size: 30px; line-height: 1.5; color: var(--crema); margin: 0 0 28px; }
+.portada { position: absolute; left: 140px; right: 140px; top: 210px; bottom: 150px; display: grid; grid-template-columns: 340px 1fr; gap: 80px; align-items: center; }
+.portada .logo { width: 340px; height: 340px; display: block; border-radius: 10px; }
+.oscura > .ucb { position: absolute; top: 64px; right: 140px; height: 110px; width: auto; } /* hermano de .portada, igual que .teclas */
+.portada .equipo { font-family: var(--f-titulo); font-weight: 700; font-size: 40px; color: var(--verde); margin: 0 0 18px; }
+.portada h1 { font-family: var(--f-titulo); font-weight: 700; font-size: 84px; line-height: 1; letter-spacing: -.025em; margin: 0 0 22px; text-wrap: balance; }
+.portada .sub { font-size: 32px; color: var(--crema); margin: 0 0 34px; text-wrap: balance; }
+.portada .nombres { font-size: 30px; line-height: 1.45; color: var(--crema); margin: 0 0 24px; }
 .portada .curso { font-size: 24px; line-height: 1.5; color: var(--gris); }
-.portada .teclas { position: absolute; left: 140px; bottom: 120px; font-size: 22px; color: var(--gris); }
+.oscura > .teclas { position: absolute; left: 140px; bottom: 112px; font-size: 22px; color: var(--gris); }
 
 /* ---------- equipo ---------- */
 .persona h3 { font-size: 32px; margin-bottom: 4px; }
@@ -604,9 +604,9 @@ SUMA:   DB 0</pre>
   var partes = ['intro', 'libro', 'capsulas', 'cuantica', 'proyecto'];
   var TEXTOS = {
     es: { titulo: 'Defensa del Examen Final · «En mi compu sí le daba»', intro: 'Introducción', libro: 'El simulador', capsulas: 'Cápsulas', cuantica: 'Cuántica', proyecto: 'Proyecto',
-      sinFlags: 'sin flags', linea: 'línea' },
+      sinFlags: 'sin flags', linea: 'línea', emisor: 'EMISOR', destino: 'DESTINO' },
     en: { titulo: 'Final exam defense · «En mi compu sí le daba»', intro: 'Introduction', libro: 'The simulator', capsulas: 'Capsules', cuantica: 'Quantum', proyecto: 'Project',
-      sinFlags: 'no flags', linea: 'line' }
+      sinFlags: 'no flags', linea: 'line', emisor: 'driver', destino: 'destination' }
   };
   var IDIOMAS = ['es', 'en'];
   var CLAVE = 'portal.idioma'; // la misma que usa el portal (site/js/idioma.js)
@@ -656,11 +656,11 @@ SUMA:   DB 0</pre>
   var senales = ['En_PC','Ld_PC','Ld_MAR','MEM_R','MEM_W','Ld_MDR','En_MDR','Ld_IR','Ld_IRop','En_IR','Ld_TMP1','Ld_TMP2','SEL_A','SEL_B','ALU_OP2','ALU_OP1','ALU_OP0','Ld_ALU','Ld_FLG','En_ALU','Ld_AX','En_AX','Ld_BX','En_BX','Ld_CX','En_CX','Ld_DX','En_DX','IO_R','IO_W','En_KBD','Ld_LCD'];
   function clase(n) { if (/^(MEM_|IO_)/.test(n)) return 'k-mem'; if (/^(SEL_|ALU_OP)/.test(n)) return 'k-alu'; if (/^En_/.test(n)) return 'k-en'; return 'k-ld'; }
   var micro = [
-    { m: 'F1', op: function () { return 'MAR ← PC'; }, h: 0xA0000000, v: '0x1100', lee: function () { return 'EMISOR 1 (PC), DESTINO 1 (MAR)'; } },
-    { m: 'F2', op: function () { return 'MDR ← M[MAR]'; }, h: 0x14000000, v: '0x0208', lee: function (t) { return 'DESTINO 2 (MDR), ' + (idioma === 'es' ? t.linea + ' MEM_R' : 'MEM_R ' + t.linea); } },
-    { m: 'F3', op: function () { return 'IR ← MDR'; }, h: 0x03000000, v: '0x3300', lee: function () { return 'EMISOR 3 (MDR), DESTINO 3 (IR)'; } },
+    { m: 'F1', op: function () { return 'MAR ← PC'; }, h: 0xA0000000, v: '0x1100', lee: function (t) { return t.emisor + ' 1 (PC), ' + t.destino + ' 1 (MAR)'; } },
+    { m: 'F2', op: function () { return 'MDR ← M[MAR]'; }, h: 0x14000000, v: '0x0208', lee: function (t) { return t.destino + ' 2 (MDR), ' + (idioma === 'es' ? t.linea + ' MEM_R' : 'MEM_R ' + t.linea); } },
+    { m: 'F3', op: function () { return 'IR ← MDR'; }, h: 0x03000000, v: '0x3300', lee: function (t) { return t.emisor + ' 3 (MDR), ' + t.destino + ' 3 (IR)'; } },
     { m: 'F4', op: function (t) { return 'ALU INC: PC + 1, ' + t.sinFlags; }, h: 0x000D4000, v: '0x0090', lee: function () { return 'ALU 9 (PC + 1)'; } },
-    { m: 'F5', op: function () { return 'PC ← ALU'; }, h: 0x40001000, v: '0x4500', lee: function () { return 'EMISOR 4 (ALU), DESTINO 5 (PC)'; } }
+    { m: 'F5', op: function () { return 'PC ← ALU'; }, h: 0x40001000, v: '0x4500', lee: function (t) { return t.emisor + ' 4 (ALU), ' + t.destino + ' 5 (PC)'; } }
   ];
   var cwBits = document.getElementById('cwBits'), celdas = [], elegida = 0;
   senales.forEach(function (n, i) {
