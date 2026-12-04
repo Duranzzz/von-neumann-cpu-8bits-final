@@ -1,0 +1,156 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Par 2 · Teoría · Buses, tri-estado y micro-palabra</title>
+<!-- Diapositivas de apoyo del guion teoria.guion.md (EF-63). Sin conexión.
+     Teclas: → ← para avanzar, F pantalla completa, C esquina de la cámara. -->
+<link rel="stylesheet" href="../diapositivas.css">
+<style>
+.tira { display: grid; grid-template-columns: repeat(32, 1fr); gap: 5px; margin: 6px 0 26px; }
+.bit { height: 250px; border-radius: 9px; background: var(--blanco); border: 1.5px solid var(--linea); display: flex; flex-direction: column; justify-content: space-between; align-items: center; padding: 10px 0 8px; }
+.bit .nm { writing-mode: vertical-rl; transform: rotate(180deg); font-family: var(--f-mono); font-size: 18px; color: var(--tinta-3); white-space: nowrap; }
+.bit .v { font-family: var(--f-mono); font-size: 24px; font-weight: 600; color: var(--tinta-3); }
+.bit.on { background: var(--naranja-t); border-color: var(--naranja); }
+.bit.ld { background: var(--verde-t); border-color: var(--verde-2); }
+.bit.on .nm, .bit.on .v, .bit.ld .nm, .bit.ld .v { color: var(--tinta); }
+</style>
+</head>
+<body data-par="2" data-entrada="teoria" data-raiz="../../">
+<main class="lienzo" id="lienzo">
+
+<!-- 1 · portada -->
+<section class="slide portada" data-portada="teoria"></section>
+
+<!-- 2 · tres buses -->
+<section class="slide">
+  <h2>Tres buses y dos niveles</h2>
+  <p class="en">Three buses: address, data and control; internal and external</p>
+  <table class="tabla">
+    <tr><th>Bus</th><th>Sentido</th><th>Qué lleva en el simulador</th></tr>
+    <tr><td><b style="color:var(--azul)">Direcciones</b></td><td>de la CPU hacia afuera</td><td>MAR → MMU: dirección virtual de 9 bits. La MMU sale con la física de 8 bits, o el puerto en <code>IN</code>/<code>OUT</code></td></tr>
+    <tr><td><b style="color:var(--verde-2)">Datos</b></td><td>en los dos sentidos</td><td>8 bits: de la memoria al MDR al leer, del MDR a la memoria al escribir</td></tr>
+    <tr><td><b style="color:var(--morado)">Control</b></td><td>de la Unidad de Control</td><td><code>MEM_R</code> <code>MEM_W</code> <code>IO_R</code> <code>IO_W</code>, y además <code>CLK</code> y <code>RST</code></td></tr>
+  </table>
+  <div class="dos" style="margin-top:34px">
+    <div class="panel naranja"><h3>Bus interno de la CPU</h3><p class="chica">Une AX, BX, CX, DX, PC, IR, MAR, MDR, TMP1, TMP2 y la ALU. En el mapa se enciende en naranja.</p></div>
+    <div class="panel azul"><h3>Bus externo del sistema</h3><p class="chica">Une la CPU con la MMU, las cachés, la RAM y la E/S. Es la franja central del mapa.</p></div>
+  </div>
+</section>
+
+<!-- 3 · el buffer tri-estado -->
+<section class="slide">
+  <h2>El buffer tri-estado</h2>
+  <p class="en">The tri-state buffer: 1, 0 or high impedance (Z)</p>
+  <div class="dos-b">
+    <svg viewBox="0 0 700 420" width="700" height="420" role="img" aria-label="Buffer tri-estado: entrada a la izquierda, salida al bus a la derecha y la señal Enable desde abajo">
+      <line x1="20" y1="200" x2="230" y2="200" stroke="#0E1B14" stroke-width="6"/>
+      <text x="30" y="180" font-size="30" fill="#0E1B14">dato del registro</text>
+      <polygon points="230,90 230,310 430,200" fill="#FBE3D2" stroke="#E8772E" stroke-width="6"/>
+      <line x1="430" y1="200" x2="660" y2="200" stroke="#3C9A52" stroke-width="10"/>
+      <text x="470" y="180" font-size="30" fill="#3C9A52">bus</text>
+      <line x1="330" y1="400" x2="330" y2="255" stroke="#7A4FB3" stroke-width="6"/>
+      <text x="345" y="395" font-size="30" fill="#7A4FB3">Enable (En_AX…)</text>
+    </svg>
+    <div>
+      <table class="tabla">
+        <tr><th>Enable</th><th>Entrada</th><th>Salida al bus</th></tr>
+        <tr><td><code>1</code></td><td><code>0</code></td><td><code>0</code>: conduce</td></tr>
+        <tr><td><code>1</code></td><td><code>1</code></td><td><code>1</code>: conduce</td></tr>
+        <tr class="marca"><td><code>0</code></td><td>cualquiera</td><td><code>Z</code>: alta impedancia, como si el cable estuviera cortado</td></tr>
+      </table>
+      <p class="idea">Z no es un 0: es «no estoy conectado». Así muchos emisores comparten un mismo cable.</p>
+    </div>
+  </div>
+</section>
+
+<!-- 4 · un solo emisor -->
+<section class="slide">
+  <h2>La regla de oro: un solo emisor por bus</h2>
+  <p class="en">One driver per bus in every pulse; everyone else stays in Z</p>
+  <div class="dos-b">
+    <svg viewBox="0 0 760 520" width="760" height="520" role="img" aria-label="En E1 de ADD AX, DX solo AX conduce al bus interno; DX, MDR y la ALU quedan en Z; TMP1 carga">
+      <line x1="40" y1="300" x2="720" y2="300" stroke="#3C9A52" stroke-width="12"/>
+      <text x="520" y="350" font-size="28" fill="#3C9A52">bus interno de datos</text>
+      <rect x="40" y="40" width="140" height="70" rx="10" fill="#0E1B14"/><text x="110" y="87" font-size="32" fill="#EDEBDE" text-anchor="middle" class="m">AX</text>
+      <rect x="215" y="40" width="140" height="70" rx="10" fill="#0E1B14"/><text x="285" y="87" font-size="32" fill="#EDEBDE" text-anchor="middle" class="m">DX</text>
+      <rect x="390" y="40" width="140" height="70" rx="10" fill="#0E1B14"/><text x="460" y="87" font-size="32" fill="#EDEBDE" text-anchor="middle" class="m">MDR</text>
+      <rect x="565" y="40" width="140" height="70" rx="10" fill="#0E1B14"/><text x="635" y="87" font-size="32" fill="#EDEBDE" text-anchor="middle" class="m">ALU</text>
+      <line x1="110" y1="110" x2="110" y2="300" stroke="#E8772E" stroke-width="10"/>
+      <rect x="62" y="160" width="96" height="50" rx="8" fill="#FBE3D2" stroke="#E8772E" stroke-width="3"/><text x="110" y="195" font-size="26" text-anchor="middle" class="m">05</text>
+      <line x1="285" y1="110" x2="285" y2="300" stroke="#BCBEB1" stroke-width="5" stroke-dasharray="10 8"/>
+      <rect x="250" y="160" width="70" height="50" rx="8" fill="#FFFFFF" stroke="#BCBEB1" stroke-width="3"/><text x="285" y="195" font-size="26" text-anchor="middle" fill="#5E6A62" class="m">Z</text>
+      <line x1="460" y1="110" x2="460" y2="300" stroke="#BCBEB1" stroke-width="5" stroke-dasharray="10 8"/>
+      <rect x="425" y="160" width="70" height="50" rx="8" fill="#FFFFFF" stroke="#BCBEB1" stroke-width="3"/><text x="460" y="195" font-size="26" text-anchor="middle" fill="#5E6A62" class="m">Z</text>
+      <line x1="635" y1="110" x2="635" y2="300" stroke="#BCBEB1" stroke-width="5" stroke-dasharray="10 8"/>
+      <rect x="600" y="160" width="70" height="50" rx="8" fill="#FFFFFF" stroke="#BCBEB1" stroke-width="3"/><text x="635" y="195" font-size="26" text-anchor="middle" fill="#5E6A62" class="m">Z</text>
+      <line x1="200" y1="300" x2="200" y2="410" stroke="#3C9A52" stroke-width="10"/>
+      <rect x="130" y="410" width="140" height="70" rx="10" fill="#0E1B14"/><text x="200" y="457" font-size="30" fill="#EDEBDE" text-anchor="middle" class="m">TMP1</text>
+      <text x="290" y="455" font-size="26" fill="#3C9A52" class="m">Ld_TMP1 = 1</text>
+    </svg>
+    <div>
+      <p>Ejemplo: <code>E1 TMP1 ← AX</code> de <code>ADD AX, DX</code>.</p>
+      <ul class="lista" style="margin-top:18px">
+        <li><span class="chip on">En_AX = 1</span> AX conduce.</li>
+        <li><span class="chip z">Z</span> DX, MDR y la ALU no conducen.</li>
+        <li><span class="chip ld">Ld_TMP1 = 1</span> TMP1 carga. Varios <code>Ld</code> a la vez sí valen.</li>
+      </ul>
+      <p class="idea">Con dos emisores habría contención eléctrica. El simulador lo comprueba en cada pulso: marca <code>X</code>, se detiene y enciende la lámpara FAULT.</p>
+    </div>
+  </div>
+</section>
+
+<!-- 5 · la micro-palabra -->
+<section class="slide">
+  <h2>La micro-palabra: 32 señales por pulso</h2>
+  <p class="en">The control word: one bit per signal, emitted on every clock pulse</p>
+  <div class="tira" aria-label="Micro-palabra de F1: En_PC y Ld_MAR en 1, el resto en 0">
+    <div class="bit on"><span class="nm">En_PC</span><span class="v">1</span></div><div class="bit"><span class="nm">Ld_PC</span><span class="v">0</span></div><div class="bit ld"><span class="nm">Ld_MAR</span><span class="v">1</span></div><div class="bit"><span class="nm">MEM_R</span><span class="v">0</span></div>
+    <div class="bit"><span class="nm">MEM_W</span><span class="v">0</span></div><div class="bit"><span class="nm">Ld_MDR</span><span class="v">0</span></div><div class="bit"><span class="nm">En_MDR</span><span class="v">0</span></div><div class="bit"><span class="nm">Ld_IR</span><span class="v">0</span></div>
+    <div class="bit"><span class="nm">Ld_IRop</span><span class="v">0</span></div><div class="bit"><span class="nm">En_IR</span><span class="v">0</span></div><div class="bit"><span class="nm">Ld_TMP1</span><span class="v">0</span></div><div class="bit"><span class="nm">Ld_TMP2</span><span class="v">0</span></div>
+    <div class="bit"><span class="nm">SEL_A</span><span class="v">0</span></div><div class="bit"><span class="nm">SEL_B</span><span class="v">0</span></div><div class="bit"><span class="nm">ALU_OP2</span><span class="v">0</span></div><div class="bit"><span class="nm">ALU_OP1</span><span class="v">0</span></div>
+    <div class="bit"><span class="nm">ALU_OP0</span><span class="v">0</span></div><div class="bit"><span class="nm">Ld_ALU</span><span class="v">0</span></div><div class="bit"><span class="nm">Ld_FLG</span><span class="v">0</span></div><div class="bit"><span class="nm">En_ALU</span><span class="v">0</span></div>
+    <div class="bit"><span class="nm">Ld_AX</span><span class="v">0</span></div><div class="bit"><span class="nm">En_AX</span><span class="v">0</span></div><div class="bit"><span class="nm">Ld_BX</span><span class="v">0</span></div><div class="bit"><span class="nm">En_BX</span><span class="v">0</span></div>
+    <div class="bit"><span class="nm">Ld_CX</span><span class="v">0</span></div><div class="bit"><span class="nm">En_CX</span><span class="v">0</span></div><div class="bit"><span class="nm">Ld_DX</span><span class="v">0</span></div><div class="bit"><span class="nm">En_DX</span><span class="v">0</span></div>
+    <div class="bit"><span class="nm">IO_R</span><span class="v">0</span></div><div class="bit"><span class="nm">IO_W</span><span class="v">0</span></div><div class="bit"><span class="nm">En_KBD</span><span class="v">0</span></div><div class="bit"><span class="nm">Ld_LCD</span><span class="v">0</span></div>
+  </div>
+  <table class="tabla densa">
+    <tr><th>Pulso</th><th>Operación</th><th>Horizontal</th><th>Vertical</th><th>Señales en 1</th></tr>
+    <tr class="marca"><td>F1</td><td><code>MAR ← PC</code></td><td><code>0xA0000000</code></td><td><code>0x1100</code></td><td><code>En_PC</code>, <code>Ld_MAR</code></td></tr>
+    <tr><td>F2</td><td><code>MDR ← M[MAR]</code></td><td><code>0x14000000</code></td><td><code>0x0208</code></td><td><code>MEM_R</code>, <code>Ld_MDR</code></td></tr>
+    <tr><td>F3</td><td><code>IR ← MDR</code></td><td><code>0x03000000</code></td><td><code>0x3300</code></td><td><code>En_MDR</code>, <code>Ld_IR</code></td></tr>
+    <tr><td>F4</td><td><code>ALU INC</code> (PC + 1)</td><td><code>0x000D4000</code></td><td><code>0x0090</code></td><td><code>SEL_A</code>, <code>SEL_B</code>, <code>ALU_OP1</code>, <code>Ld_ALU</code></td></tr>
+    <tr><td>F5</td><td><code>PC ← ALU</code></td><td><code>0x40001000</code></td><td><code>0x4500</code></td><td><code>Ld_PC</code>, <code>En_ALU</code></td></tr>
+  </table>
+</section>
+
+<!-- 6 · vertical y ecuaciones -->
+<section class="slide">
+  <h2>La misma palabra, más corta</h2>
+  <p class="en">The vertical word and the activation equations</p>
+  <div class="dos">
+    <div>
+      <table class="tabla">
+        <tr><th>Campo vertical</th><th>Bits</th><th>Códigos</th></tr>
+        <tr><td>EMISOR</td><td class="n">4</td><td>1 PC · 3 MDR · 4 ALU · 5 AX…</td></tr>
+        <tr><td>DESTINO</td><td class="n">4</td><td>1 MAR · 2 MDR · 3 IR · 5 PC…</td></tr>
+        <tr><td>ALU</td><td class="n">4</td><td>1 ADD · 2 SUB · 9 PC + 1…</td></tr>
+        <tr><td>Líneas</td><td class="n">4</td><td><code>MEM_R MEM_W IO_R IO_W</code></td></tr>
+      </table>
+      <p class="chica bajo" style="margin-top:16px">Como cada pulso tiene como mucho un emisor y un destino, 16 bits bastan y al decodificarlos sale el vector de 32.</p>
+    </div>
+    <div class="panel morado">
+      <h3>Ecuaciones de activación</h3>
+      <p class="formula chica"><code>MEM_R = F2 + D3 + E2·LOAD</code></p>
+      <p class="formula chica"><code>Ld_PC = F5 + D6 + E1·JMP + E2·JCC·COND</code></p>
+      <p class="chica">Cada señal es una suma de productos del micro-paso y del opcode. La sección 55 de <code>Verificar.ps1</code> las evalúa en cada micro-paso de los 256 opcodes.</p>
+    </div>
+  </div>
+  <p class="idea">Tres ideas: tres buses, un solo emisor por bus en cada pulso, y la micro-palabra decide quién habla y quién escucha.</p>
+</section>
+
+</main>
+<script src="../diapositivas.js"></script>
+</body>
+</html>

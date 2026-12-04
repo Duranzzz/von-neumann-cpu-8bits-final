@@ -1,0 +1,132 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Par 5 · Teoría · Teclado y LCD mapeados en memoria</title>
+<!-- Diapositivas de apoyo del guion teoria.guion.md (EF-63). Sin conexión.
+     Teclas: → ← para avanzar, F pantalla completa, C esquina de la cámara. -->
+<link rel="stylesheet" href="../diapositivas.css">
+<style>
+.lcd { display: grid; grid-template-columns: repeat(8, 96px); gap: 6px; background: #B9CB8C; padding: 14px; border-radius: 12px; border: 4px solid #3F6B2A; width: max-content; }
+.lcd div { height: 110px; display: flex; align-items: center; justify-content: center; font-family: var(--f-mono); font-size: 64px; font-weight: 700; color: #1E2B12; background: #A9BD78; border-radius: 6px; }
+.dirs { display: grid; grid-template-columns: repeat(8, 96px); gap: 6px; padding: 0 14px; width: max-content; font-family: var(--f-mono); font-size: 22px; color: var(--tinta-3); text-align: center; }
+</style>
+</head>
+<body data-par="5" data-entrada="teoria" data-raiz="../../">
+<main class="lienzo" id="lienzo">
+
+<!-- 1 · portada -->
+<section class="slide portada" data-portada="teoria"></section>
+
+<!-- 2 · E/S en el mapa de memoria -->
+<section class="slide">
+  <h2>La E/S vive en el mapa de memoria</h2>
+  <p class="en">I/O buffers live in RAM frame 7; IN and OUT reach them through ports</p>
+  <div class="dos">
+    <table class="tabla">
+      <tr><th>Dirección física</th><th>Marco 7</th></tr>
+      <tr class="marca"><td><code>E0h</code>–<code>E7h</code></td><td>Cola del teclado, 8 B</td></tr>
+      <tr class="marca"><td><code>E8h</code>–<code>EFh</code></td><td>Búfer de video del LCD 8×1, 8 B</td></tr>
+      <tr><td><code>F0h</code>–<code>FFh</code></td><td>Reservado</td></tr>
+    </table>
+    <ul class="lista">
+      <li>El marco 7 nunca se pagina ni pasa por la caché: un dato que cambia solo no puede quedar viejo en una copia.</li>
+      <li>La CPU llega con <code>IN</code> y <code>OUT</code>: el bus de direcciones lleva el <b>puerto</b> (<code>KBD = 00h</code>, <code>LCD = 01h</code>).</li>
+      <li>En lugar de <code>MEM_R</code> y <code>MEM_W</code> se activan <code>IO_R</code> e <code>IO_W</code>.</li>
+    </ul>
+  </div>
+  <p class="idea">Los búferes se ven en la matriz de la RAM, como cualquier otra memoria.</p>
+</section>
+
+<!-- 3 · la cola circular -->
+<section class="slide">
+  <h2>La cola circular del teclado</h2>
+  <p class="en">The 8-byte ring buffer: head (H) is read next, tail (T) is where the next key goes</p>
+  <div class="dos-b">
+    <svg viewBox="0 0 620 620" width="620" height="620" role="img" aria-label="Cola circular de 8 celdas de E0h a E7h con HOLA CPU; la cabeza H en E0h">
+      <g font-size="26" class="m" text-anchor="middle">
+        <circle cx="310" cy="310" r="250" fill="none" stroke="#D3D9D0" stroke-width="90"/>
+        <text x="310" y="75" font-size="40">H</text><text x="310" y="40" font-size="20" fill="#5E6A62">E0h · 48</text>
+        <text x="487" y="150" font-size="40">O</text><text x="530" y="112" font-size="20" fill="#5E6A62">E1h · 4F</text>
+        <text x="555" y="325" font-size="40">L</text><text x="560" y="385" font-size="20" fill="#5E6A62">E2h · 4C</text>
+        <text x="487" y="500" font-size="40">A</text><text x="530" y="560" font-size="20" fill="#5E6A62">E3h · 41</text>
+        <text x="310" y="572" font-size="40">␣</text><text x="310" y="610" font-size="20" fill="#5E6A62">E4h · 20</text>
+        <text x="133" y="500" font-size="40">C</text><text x="90" y="560" font-size="20" fill="#5E6A62">E5h · 43</text>
+        <text x="65" y="325" font-size="40">P</text><text x="60" y="385" font-size="20" fill="#5E6A62">E6h · 50</text>
+        <text x="133" y="150" font-size="40">U</text><text x="90" y="112" font-size="20" fill="#5E6A62">E7h · 55</text>
+        <text x="310" y="300" font-size="30" fill="#2F6DB5">H = T = E0h</text>
+        <text x="310" y="345" font-size="30" fill="#C0392B">8 / 8 · llena</text>
+      </g>
+    </svg>
+    <div>
+      <ul class="lista">
+        <li>Cada tecla entra como su código ASCII en la cola (T) y la cola avanza.</li>
+        <li><code>IN</code> lee la cabeza (H), que avanza. Después de <code>E7h</code> viene <code>E0h</code> otra vez.</li>
+        <li>Llena (8 de 8): la tecla siguiente se <b>rechaza</b> a la vista.</li>
+        <li>Vacía: <code>IN</code> devuelve <code>00h</code>.</li>
+      </ul>
+      <p class="idea">«HOLA CPU» son exactamente 8 teclas: la cola queda llena.</p>
+    </div>
+  </div>
+</section>
+
+<!-- 4 · IN por dentro -->
+<section class="slide">
+  <h2>IN AX, [KBD] por dentro</h2>
+  <p class="en">Inside IN: the keyboard drives the data bus through En_KBD</p>
+  <table class="tabla">
+    <tr><th>Pulso</th><th>Micro-operación</th><th>Señales</th></tr>
+    <tr><td>F1–F5 · D1</td><td>Búsqueda y decodificación (1 byte: <code>B0h</code>)</td><td>las de siempre</td></tr>
+    <tr><td>E1</td><td><code>MAR ← puerto KBD (00h)</code></td><td><code>En_IR</code>, <code>Ld_MAR</code></td></tr>
+    <tr class="marca"><td>E2</td><td><code>MDR ← KBD</code>: el teclado pone la cabeza de la cola en el bus de datos</td><td><span class="chip mem">IO_R</span> <span class="chip on">En_KBD</span> <span class="chip ld">Ld_MDR</span></td></tr>
+    <tr><td>S1</td><td><code>AX ← MDR</code></td><td><code>En_MDR</code>, <code>Ld_AX</code></td></tr>
+  </table>
+  <p class="idea">El teclado es un emisor más del bus de datos, con su propio buffer tri-estado: fuera de E2 queda en Z.</p>
+</section>
+
+<!-- 5 · OUT y el LCD -->
+<section class="slide">
+  <h2>OUT [LCD], AX y el búfer de video</h2>
+  <p class="en">Inside OUT: the LCD latch takes the byte with Ld_LCD</p>
+  <table class="tabla densa">
+    <tr><th>Pulso</th><th>Micro-operación</th><th>Señales</th></tr>
+    <tr><td>E1</td><td><code>MAR ← puerto LCD (01h)</code></td><td><code>En_IR</code>, <code>Ld_MAR</code></td></tr>
+    <tr><td>E2</td><td><code>MDR ← AX</code></td><td><code>En_AX</code>, <code>Ld_MDR</code></td></tr>
+    <tr class="marca"><td>S1</td><td><code>LCD ← MDR</code>: el byte va a la posición del cursor</td><td><span class="chip mem">IO_W</span> <span class="chip on">En_MDR</span> <span class="chip ld">Ld_LCD</span></td></tr>
+  </table>
+  <div style="margin-top:30px">
+    <div class="lcd"><div>I</div><div>J</div><div>C</div><div>D</div><div>E</div><div>F</div><div>G</div><div>H</div></div>
+    <div class="dirs"><span>E8h</span><span>E9h</span><span>EAh</span><span>EBh</span><span>ECh</span><span>EDh</span><span>EEh</span><span>EFh</span></div>
+    <p class="chica bajo" style="margin-top:10px">El cursor avanza y después de <code>EFh</code> vuelve a <code>E8h</code>: diez letras <code>ABCDEFGHIJ</code> se ven así.</p>
+  </div>
+</section>
+
+<!-- 6 · sondeo -->
+<section class="slide">
+  <h2>El sondeo: esperar una tecla</h2>
+  <p class="en">Polling: read the keyboard until a key arrives, then echo it</p>
+  <div class="dos-a">
+    <pre class="cod">        LOAD CX, [CANT]  <span class="c">; CX = teclas por leer</span>
+<span class="h">espera:</span> IN AX, [KBD]     <span class="c">; 00h si la cola está vacía</span>
+        CMP AX, 0
+        JZ espera        <span class="c">; vacía: seguir esperando</span>
+        OUT [LCD], AX    <span class="c">; eco en el LCD</span>
+        DEC CX           <span class="c">; ZF = 1 al terminar</span>
+        JNZ espera
+        HLT
+        ORG 80h
+CANT:   DB 8</pre>
+    <ul class="lista">
+      <li><code>IN</code> no cambia los flags: <code>CMP AX, 0</code> decide.</li>
+      <li>Con la cola vacía, el programa da vueltas sin hacer nada útil.</li>
+      <li>Con 8 teclas en la cola: 50 instrucciones y 581 micro-operaciones.</li>
+    </ul>
+  </div>
+  <p class="idea">Tres ideas: los búferes viven en la RAM, IN y OUT usan puertos y líneas de E/S, y el teclado y el LCD tienen su propio tri-estado.</p>
+</section>
+
+</main>
+<script src="../diapositivas.js"></script>
+</body>
+</html>

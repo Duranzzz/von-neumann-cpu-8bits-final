@@ -27,9 +27,14 @@ medir:
 capsulas/
   README.md               esta guía
   PLANTILLA-GUION.md      plantilla de guion
+  GUIA-GRABACION.md       cómo grabar las 16, por persona
+  portadas.html           portadas ES/EN de las 16 cápsulas
+  diapositivas.css        estilo de las diapositivas y las portadas
+  diapositivas.js         navegación y títulos ES/EN de las 16
   par-N/
     capsula.json          la ficha del par
-    teoria.guion.md       guion de la teoría (copia de la plantilla)
+    teoria.guion.md       guion de la teoría (de la plantilla)
+    teoria.diapositivas.html   diapositivas de la teoría, sin conexión
     practica.guion.md     guion de la práctica
     teoria.es.vtt         subtítulos de la teoría en español
     teoria.en.vtt         y en inglés
@@ -38,8 +43,9 @@ capsulas/
 ```
 
 Las fichas empiezan con las dos entradas en `reserva`, así que la galería se
-puede probar antes de que exista ningún video. Los guiones y las pistas los
-añade la tarjeta de cada par.
+puede probar antes de que exista ningún video. Los 16 guiones, las
+diapositivas de las teorías y la [guía de grabación](GUIA-GRABACION.md) son
+de EF-63. Las pistas las añade la tarjeta de cada par, sobre el corte final.
 
 | Par | Tema | Teoría | Práctica | Expositor previsto (D-19) |
 |---|---|---|---|---|
