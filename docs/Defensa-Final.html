@@ -1,0 +1,741 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Defensa del Examen Final · «En mi compu sí le daba»</title>
+<meta name="description" content="Diapositivas de la defensa del Examen Final de SIS-131: el simulador de CPU de 8 bits en Excel con VBA, el editor CRUD, la galería de cápsulas, el módulo cuántico, Kanban y Gitflow. En español e inglés, sin conexión.">
+<!--
+  Diapositivas del Examen Final (EF-53), con el formato de Defensa-P2.html:
+  un lienzo de 1920 × 1080 que se escala a la ventana. Funcionan sin conexión:
+  usan las fuentes del sistema y las imágenes del propio repositorio (docs/img,
+  cuantica/salida y assets/branding), con rutas relativas que valen igual en
+  una copia local y en el portal publicado.
+  Idioma: cada texto va dos veces, con lang="es" y lang="en"; el CSS oculta el
+  que no corresponde al lang del <html>. Se elige con ?lang=es|en, con el
+  idioma que recuerda el portal (localStorage «portal.idioma») o con el del
+  navegador, y se cambia con los botones ES/EN o la tecla L.
+  Teclas: ← → (o espacio) para avanzar, Inicio/Fin, F pantalla completa,
+  L idioma y, en la micro-palabra, 1 a 5.
+-->
+<style>
+:root {
+  --fondo: #0E1B14; --verde: #2DA865; --ambar: #E1A744; --crema: #EDEBDE; --gris: #BCBEB1; --rejilla: #233029;
+  --papel: #F3F5F0; --blanco: #FFFFFF; --tinta: #0E1B14; --tinta-2: #3B4740; --tinta-3: #5E6A62; --linea: #D3D9D0;
+  /* colores funcionales del simulador (leyenda del mapa y panel Control word) */
+  --en: #E8772E; --ld: #3C9A52; --mem: #7A4FB3; --alu: #2F6DB5;
+  --en-t: #FBE3D2; --ld-t: #DDF0E1; --mem-t: #EAE1F5; --alu-t: #DCE7F5;
+  --f-titulo: "Segoe UI Variable Display", "Segoe UI", system-ui, -apple-system, Roboto, Arial, sans-serif;
+  --f-texto: "Segoe UI", system-ui, -apple-system, Roboto, "Helvetica Neue", Arial, sans-serif;
+  --f-mono: "Cascadia Mono", Consolas, ui-monospace, "SFMono-Regular", Menlo, monospace;
+  color-scheme: light;
+}
+* { box-sizing: border-box; }
+html, body { height: 100%; margin: 0; }
+body { background: #1B241F; color: var(--tinta); font-family: var(--f-texto); overflow: hidden; -webkit-font-smoothing: antialiased; }
+
+/* ---------- idioma: se ve solo el texto del idioma del <html> ---------- */
+html[lang="es"] [lang="en"], html[lang="en"] [lang="es"] { display: none !important; }
+
+.escena { position: fixed; inset: 0; display: grid; place-items: center; }
+.lienzo { position: absolute; left: 50%; top: 50%; width: 1920px; height: 1080px; transform-origin: 50% 50%;
+  transform: translate(-50%, -50%) scale(.5); background: var(--papel); overflow: hidden; }
+
+/* ---------- diapositivas ---------- */
+.slide { position: absolute; inset: 0; padding: 140px 120px 120px; visibility: hidden; opacity: 0; transition: opacity .35s ease, visibility 0s linear .35s; }
+.slide.activa { visibility: visible; opacity: 1; transition: opacity .35s ease, visibility 0s; }
+.slide h2 { font-family: var(--f-titulo); font-weight: 700; font-size: 68px; line-height: 1.04; letter-spacing: -.02em; margin: 0 0 40px; max-width: 1600px; text-wrap: balance; }
+.slide p, .slide li { font-size: 31px; line-height: 1.36; margin: 0; }
+.slide .bajo { color: var(--tinta-2); }
+.slide code, .mono { font-family: var(--f-mono); font-size: .84em; letter-spacing: -.01em; }
+.parte-tit { position: absolute; top: 56px; left: 120px; font-size: 24px; color: var(--tinta-3); display: flex; align-items: center; gap: 12px; }
+.parte-tit::before { content: ''; width: 14px; height: 14px; border-radius: 50%; background: var(--c-parte, var(--tinta-3)); }
+.marca { position: absolute; top: 56px; right: 120px; font-size: 24px; color: var(--tinta-3); }
+.rejilla { display: grid; gap: 56px; }
+.dos { grid-template-columns: 1fr 1fr; }
+.dos-a { grid-template-columns: 1.25fr 1fr; }
+.dos-b { grid-template-columns: 1fr 1.3fr; }
+.tres { grid-template-columns: repeat(3, 1fr); gap: 40px; }
+.lista { list-style: none; padding: 0; margin: 0; display: grid; gap: 18px; }
+.lista li { padding-left: 34px; position: relative; }
+.lista li::before { content: ''; position: absolute; left: 0; top: .62em; width: 14px; height: 3px; background: var(--tinta); }
+.lista.chica li { font-size: 26px; }
+.lista.chica { gap: 12px; }
+ol.pasos { list-style: none; counter-reset: paso; padding: 0; margin: 0; display: grid; gap: 20px; }
+ol.pasos > li { counter-increment: paso; display: grid; grid-template-columns: 60px 1fr; align-items: baseline; }
+ol.pasos > li::before { content: counter(paso); font-family: var(--f-titulo); font-weight: 700; font-size: 42px; color: var(--tinta-3); }
+.panel { background: var(--blanco); border: 1.5px solid var(--linea); border-radius: 14px; padding: 32px 36px; }
+.panel h3 { font-family: var(--f-titulo); font-size: 34px; font-weight: 700; margin: 0 0 18px; }
+.resalta { background: var(--ambar); color: var(--tinta); padding: 0 .18em; border-radius: 6px; }
+.tabla { border-collapse: collapse; width: 100%; font-size: 29px; }
+.tabla th { text-align: left; font-weight: 600; color: var(--tinta-2); padding: 0 18px 12px 0; border-bottom: 2px solid var(--tinta); }
+.tabla td { padding: 12px 18px 12px 0; border-bottom: 1px solid var(--linea); vertical-align: top; }
+.tabla td.n, .tabla th.n { text-align: right; font-variant-numeric: tabular-nums; }
+.tabla.densa { font-size: 25px; }
+.tabla.densa td { padding: 8px 16px 8px 0; }
+.figura { margin: 0; }
+.figura img { display: block; width: 100%; height: auto; background: var(--blanco); border: 1.5px solid var(--linea); border-radius: 10px; }
+.figura figcaption { font-size: 22px; line-height: 1.35; color: var(--tinta-2); margin-top: 12px; }
+.chip { display: inline-block; font-size: 20px; font-weight: 600; padding: 3px 12px; border-radius: 999px; background: #EEF0EC; color: var(--tinta-2); border: 1.5px solid var(--linea); vertical-align: 2px; white-space: nowrap; }
+
+/* ---------- portada (banda oscura) ---------- */
+.oscura { background: var(--fondo); color: var(--crema); }
+.oscura .parte-tit, .oscura .marca { display: none; }
+.portada { position: absolute; left: 140px; right: 140px; top: 210px; bottom: 150px; display: grid; grid-template-columns: 340px 1fr; gap: 80px; align-items: center; }
+.portada .logo { width: 340px; height: 340px; display: block; border-radius: 10px; }
+.oscura > .ucb { position: absolute; top: 64px; right: 140px; height: 110px; width: auto; } /* hermano de .portada, igual que .teclas */
+.portada .equipo { font-family: var(--f-titulo); font-weight: 700; font-size: 40px; color: var(--verde); margin: 0 0 18px; }
+.portada h1 { font-family: var(--f-titulo); font-weight: 700; font-size: 84px; line-height: 1; letter-spacing: -.025em; margin: 0 0 22px; text-wrap: balance; }
+.portada .sub { font-size: 32px; color: var(--crema); margin: 0 0 34px; text-wrap: balance; }
+.portada .nombres { font-size: 30px; line-height: 1.45; color: var(--crema); margin: 0 0 24px; }
+.portada .curso { font-size: 24px; line-height: 1.5; color: var(--gris); }
+.oscura > .teclas { position: absolute; left: 140px; bottom: 112px; font-size: 22px; color: var(--gris); }
+
+/* ---------- equipo ---------- */
+.persona h3 { font-size: 32px; margin-bottom: 4px; }
+.persona .usuario { font-family: var(--f-mono); font-size: 24px; color: var(--tinta-3); margin-bottom: 22px; }
+.nota-pie { margin-top: 36px; font-size: 28px; color: var(--tinta-2); }
+
+/* ---------- versiones ---------- */
+.versiones { display: grid; grid-template-columns: repeat(3, 1fr); margin-top: 48px; position: relative; }
+.versiones::before { content: ''; position: absolute; left: 40px; right: 40px; top: 19px; height: 6px; background: var(--linea); border-radius: 3px; }
+.version { position: relative; padding-top: 58px; }
+.version::before { content: ''; position: absolute; left: 0; top: 4px; width: 36px; height: 36px; border-radius: 50%; background: var(--blanco); border: 5px solid var(--tinta-3); }
+.version.proxima::before { background: var(--verde); border-color: var(--tinta); }
+.version b { font-family: var(--f-mono); font-size: 34px; display: block; margin-bottom: 6px; }
+.version p { font-size: 26px; color: var(--tinta-2); }
+
+/* ---------- micro-palabra ---------- */
+.cw-bits { display: grid; grid-template-columns: repeat(32, 1fr); gap: 6px; }
+.cw-bit { height: 300px; border-radius: 10px; background: var(--blanco); border: 1.5px solid var(--linea); display: flex; flex-direction: column; justify-content: space-between; align-items: center; padding: 12px 0 10px; transition: transform .2s ease, background .2s ease; }
+.cw-bit .nm { writing-mode: vertical-rl; transform: rotate(180deg); font-family: var(--f-mono); font-size: 18px; color: var(--tinta-3); white-space: nowrap; }
+.cw-bit .b { font-family: var(--f-mono); font-size: 16px; color: var(--tinta-3); }
+.cw-bit .v { font-family: var(--f-mono); font-size: 24px; font-weight: 600; color: var(--tinta-3); }
+.cw-bit.on { transform: translateY(-14px); }
+.cw-bit.on .nm, .cw-bit.on .v, .cw-bit.on .b { color: var(--tinta); }
+.cw-bit.on.k-en { background: var(--en-t); border-color: var(--en); }
+.cw-bit.on.k-ld { background: var(--ld-t); border-color: var(--ld); }
+.cw-bit.on.k-mem { background: var(--mem-t); border-color: var(--mem); }
+.cw-bit.on.k-alu { background: var(--alu-t); border-color: var(--alu); }
+.cw-pie { display: grid; grid-template-columns: auto 1fr 1fr; gap: 48px; align-items: start; margin-top: 36px; }
+.cw-botones { display: flex; gap: 12px; }
+.cw-botones button { font-family: var(--f-mono); font-size: 28px; padding: 12px 22px; border-radius: 12px; border: 2px solid var(--tinta); background: var(--blanco); color: var(--tinta); cursor: pointer; }
+.cw-botones button[aria-pressed="true"] { background: var(--tinta); color: var(--crema); }
+.cw-botones button:focus-visible { outline: 4px solid var(--ambar); outline-offset: 3px; }
+.cw-ley { display: flex; flex-wrap: wrap; gap: 10px 24px; font-size: 22px; color: var(--tinta-2); margin-top: 16px; max-width: 520px; }
+.cw-ley i { display: inline-block; width: 20px; height: 20px; border-radius: 5px; vertical-align: -3px; margin-right: 8px; border: 2px solid; }
+.cw-lectura { font-size: 27px; line-height: 1.45; }
+.cw-lectura .op { font-family: var(--f-mono); font-size: 30px; }
+.ecuaciones p { font-size: 26px; }
+.ecuaciones code { display: block; font-size: 24px; margin: 6px 0 14px; }
+
+/* ---------- código ---------- */
+pre.cod { font-family: var(--f-mono); font-size: 22px; line-height: 1.45; background: var(--fondo); color: var(--crema); border-radius: 14px; padding: 24px 30px; margin: 0; white-space: pre; }
+pre.cod .c { color: var(--gris); }
+
+/* ---------- galería ---------- */
+.galeria td { vertical-align: middle; }
+.galeria .par { font-family: var(--f-titulo); font-weight: 700; font-size: 28px; color: var(--tinta-3); }
+.galeria .quien { white-space: nowrap; }
+
+/* ---------- kanban ---------- */
+.columnas { display: grid; grid-template-columns: repeat(5, 1fr); gap: 34px; margin-bottom: 50px; }
+.columna { position: relative; background: var(--blanco); border: 1.5px solid var(--linea); border-top: 10px solid var(--tinta-3); border-radius: 12px; padding: 20px 22px 24px; }
+.columna h3 { font-family: var(--f-titulo); font-size: 30px; font-weight: 700; margin: 0 0 10px; }
+.columna p { font-size: 23px; line-height: 1.35; color: var(--tinta-2); }
+.columna:not(:last-child)::after { content: '→'; position: absolute; right: -30px; top: 40%; font-size: 30px; color: var(--tinta-3); }
+.columna.hecha { border-top-color: var(--verde); }
+.recorrido { font-size: 26px; line-height: 1.5; }
+.recorrido code { font-size: 22px; }
+
+/* ---------- gitflow ---------- */
+.git svg { width: 100%; height: auto; display: block; }
+.git text { font-family: var(--f-texto); font-size: 26px; fill: var(--tinta); }
+.git .rama { font-family: var(--f-mono); font-size: 22px; fill: var(--tinta-2); }
+
+/* ---------- enlaces ---------- */
+.enlaces { display: grid; grid-template-columns: 1fr 1fr; gap: 24px 40px; }
+.enlace { background: var(--blanco); border: 1.5px solid var(--linea); border-left: 10px solid var(--verde); border-radius: 12px; padding: 20px 26px; text-decoration: none; color: inherit; display: block; }
+.enlace b { font-family: var(--f-titulo); font-size: 30px; display: block; margin-bottom: 6px; }
+.enlace span.url { font-family: var(--f-mono); font-size: 21px; color: var(--tinta-2); word-break: break-all; }
+.enlace:focus-visible { outline: 4px solid var(--ambar); outline-offset: 3px; }
+.gracias { font-family: var(--f-titulo); font-weight: 700; font-size: 44px; margin-top: 40px; }
+
+/* ---------- barra inferior ---------- */
+.cromo { position: absolute; left: 120px; right: 120px; bottom: 40px; display: grid; grid-template-columns: 1fr auto auto; gap: 36px; align-items: center; z-index: 30; }
+.progreso { display: flex; gap: 6px; height: 10px; }
+.progreso .seg { position: relative; background: #DDE2DA; border-radius: 5px; overflow: hidden; }
+.progreso .seg i { position: absolute; inset: 0 auto 0 0; background: var(--c, var(--tinta-3)); width: 0; }
+.idiomas { display: flex; gap: 8px; }
+.idiomas button { font-family: var(--f-mono); font-size: 20px; padding: 6px 14px; border-radius: 999px; border: 1.5px solid var(--linea); background: var(--blanco); color: var(--tinta); cursor: pointer; }
+.idiomas button[aria-pressed="true"] { background: var(--tinta); color: var(--crema); border-color: var(--tinta); }
+.nav { display: flex; gap: 14px; align-items: center; font-size: 22px; color: var(--tinta-2); font-variant-numeric: tabular-nums; }
+.nav button { width: 46px; height: 46px; border-radius: 50%; border: 1.5px solid var(--linea); background: var(--blanco); color: var(--tinta); font-size: 22px; cursor: pointer; }
+.nav button:focus-visible, .idiomas button:focus-visible { outline: 4px solid var(--ambar); outline-offset: 2px; }
+.lienzo.en-oscura .nav { color: var(--gris); }
+.lienzo.en-oscura .nav button, .lienzo.en-oscura .idiomas button { background: var(--rejilla); border-color: #3A4A41; color: var(--crema); }
+.lienzo.en-oscura .idiomas button[aria-pressed="true"] { background: var(--crema); color: var(--tinta); }
+.lienzo.en-oscura .progreso .seg { background: var(--rejilla); }
+
+@media (prefers-reduced-motion: reduce) { .slide, .cw-bit { transition: none !important; } .cw-bit.on { transform: none; } }
+@media print {
+  @page { size: 1920px 1080px; margin: 0; }
+  body { background: none; overflow: visible; }
+  .escena { position: static; display: block; }
+  .lienzo { position: static; transform: none !important; overflow: visible; height: auto; background: none; }
+  .slide { position: relative; visibility: visible; opacity: 1; height: 1080px; page-break-after: always; break-after: page; background: var(--papel); }
+  .slide.oscura { background: var(--fondo); }
+  .cromo { display: none !important; }
+}
+</style>
+</head>
+<body>
+<div class="escena">
+<main class="lienzo" id="lienzo" aria-live="polite">
+
+<!-- ================= 1 · PORTADA ================= -->
+<section class="slide oscura" data-parte="intro" data-es-aria-label="Portada" data-en-aria-label="Title">
+  <img class="ucb" src="../assets/branding/ucb-horizontal-oscuro.png" width="475" height="200" alt="Universidad Católica Boliviana «San Pablo»">
+  <div class="portada">
+    <img class="logo" src="../assets/branding/team-logo.jpeg" width="400" height="400" data-es-alt="Logo de «En mi compu sí le daba»: un chip de 8 × 8 celdas con una marca de verificación verde" data-en-alt="Logo of «En mi compu sí le daba»: an 8 × 8 cell chip with a green check mark" alt="Logo de «En mi compu sí le daba»: un chip de 8 × 8 celdas con una marca de verificación verde">
+    <div>
+      <p class="equipo">«En mi compu sí le daba»</p>
+      <h1><span lang="es">Simulador de CPU de 8 bits en Excel con VBA</span><span lang="en">An 8-bit CPU simulator in Excel with VBA</span></h1>
+      <p class="sub"><span lang="es">Examen Final: editor CRUD, portal bilingüe, cápsulas con subtítulos y computación cuántica</span><span lang="en">Final exam: CRUD editor, bilingual portal, captioned capsules and quantum computing</span></p>
+      <p class="nombres">Leonardo Durán Cuenca<br>Luna Saleth Gallego Martínez<br>Belén Mejía Medina</p>
+      <p class="curso"><span lang="es">Examen Final de SIS-131 Arquitectura de Computadoras · Semestre II-2026<br>Universidad Católica Boliviana «San Pablo», Sede Santa Cruz · Ing. Paulo César Loayza Carrasco</span><span lang="en">Final exam of SIS-131 Computer Architecture · Semester II-2026<br>Universidad Católica Boliviana «San Pablo», Santa Cruz campus · Ing. Paulo César Loayza Carrasco</span></p>
+    </div>
+  </div>
+  <p class="teclas"><span lang="es">← → avanzan · F pantalla completa · L cambia el idioma</span><span lang="en">← → move · F full screen · L switches the language</span></p>
+</section>
+
+<!-- ================= 2 · EQUIPO ================= -->
+<section class="slide" data-parte="intro" data-es-aria-label="Equipo y roles" data-en-aria-label="Team and roles">
+  <h2><span lang="es">El equipo y sus roles</span><span lang="en">The team and its roles</span></h2>
+  <div class="rejilla tres">
+    <div class="panel persona">
+      <h3>Leonardo Durán Cuenca</h3>
+      <p class="usuario">@Duranzzz</p>
+      <ul class="lista chica">
+        <li><span lang="es">Editor CRUD del catálogo</span><span lang="en">Catalog CRUD editor</span></li>
+        <li><span lang="es">Direccionamiento indirecto por BX</span><span lang="en">Indirect addressing through BX</span></li>
+        <li><span lang="es">Política de reemplazo Reloj</span><span lang="en">Clock replacement policy</span></li>
+        <li><span lang="es">Repositorio público y licencia</span><span lang="en">Public repository and license</span></li>
+        <li><span lang="es">Capítulo de teoría cuántica</span><span lang="en">Quantum theory chapter</span></li>
+        <li><span lang="es">Cápsulas de los pares 2 y 6, y la práctica del 7</span><span lang="en">Capsules of pairs 2 and 6, and the practice of pair 7</span></li>
+        <li><span lang="es">Versión final del libro</span><span lang="en">Final workbook release</span></li>
+      </ul>
+    </div>
+    <div class="panel persona">
+      <h3>Luna Saleth Gallego Martínez</h3>
+      <p class="usuario">@Luugallego17</p>
+      <ul class="lista chica">
+        <li><span lang="es">Tabla de marcos interactiva</span><span lang="en">Interactive frame table</span></li>
+        <li><span lang="es">Código y datos distinguidos en la matriz</span><span lang="en">Code and data told apart in the matrix</span></li>
+        <li><span lang="es">README y manuales del Final</span><span lang="en">Final READMEs and manuals</span></li>
+        <li><span lang="es">Portal y galería de cápsulas</span><span lang="en">Portal and capsule gallery</span></li>
+        <li><span lang="es">Capítulo de hardware cuántico</span><span lang="en">Quantum hardware chapter</span></li>
+        <li><span lang="es">Cápsulas de los pares 1 y 4, y la teoría del 7</span><span lang="en">Capsules of pairs 1 and 4, and the theory of pair 7</span></li>
+      </ul>
+    </div>
+    <div class="panel persona">
+      <h3>Belén Mejía Medina</h3>
+      <p class="usuario">@belenmejia07</p>
+      <ul class="lista chica">
+        <li><span lang="es">Programa 1 con <code>DEC CX</code> y <code>JNZ</code></span><span lang="en">Program 1 with <code>DEC CX</code> and <code>JNZ</code></span></li>
+        <li><span lang="es">Lámpara FAULT</span><span lang="en">FAULT lamp</span></li>
+        <li><span lang="es">Ecuaciones de la micro-palabra</span><span lang="en">Control-word equations</span></li>
+        <li><span lang="es">Formato de las cápsulas</span><span lang="en">Capsule format</span></li>
+        <li><span lang="es">Módulo Qiskit del estado de Bell</span><span lang="en">Qiskit Bell-state module</span></li>
+        <li><span lang="es">Cápsulas de los pares 3, 5 y 8</span><span lang="en">Capsules of pairs 3, 5 and 8</span></li>
+        <li><span lang="es">Estas diapositivas</span><span lang="en">These slides</span></li>
+      </ul>
+    </div>
+  </div>
+  <p class="nota-pie"><span lang="es">Cada pull request lo revisa otro integrante, y Leonardo lo integra en <code>develop</code>.</span><span lang="en">Another member reviews each pull request, and Leonardo merges it into <code>develop</code>.</span></p>
+</section>
+
+<!-- ================= 3 · DEL SEGUNDO PARCIAL AL FINAL ================= -->
+<section class="slide" data-parte="intro" data-es-aria-label="Del Segundo Parcial al Final" data-en-aria-label="From the Second Partial to the Final">
+  <h2><span lang="es">Del Segundo Parcial al Final</span><span lang="en">From the Second Partial to the Final</span></h2>
+  <div class="rejilla dos-a">
+    <div>
+      <p class="bajo" style="margin-bottom:22px"><span lang="es">En el libro:</span><span lang="en">In the workbook:</span></p>
+      <ul class="lista">
+        <li><span lang="es">Editor CRUD del catálogo, sin diálogos</span><span lang="en">Catalog CRUD editor, with no dialogs</span></li>
+        <li><span lang="es">Direccionamiento indirecto con <code>[BX]</code></span><span lang="en">Indirect addressing with <code>[BX]</code></span></li>
+        <li><span lang="es">Política Reloj, junto a FIFO y LRU</span><span lang="en">Clock policy, next to FIFO and LRU</span></li>
+        <li><span lang="es">Lámpara FAULT con la causa de cada parada</span><span lang="en">FAULT lamp with the cause of each stop</span></li>
+        <li><span lang="es"><code>CLK</code> y <code>RST</code> en el bus de control</span><span lang="en"><code>CLK</code> and <code>RST</code> on the control bus</span></li>
+        <li><span lang="es">Tabla de marcos interactiva</span><span lang="en">Interactive frame table</span></li>
+        <li><span lang="es">Ecuaciones de activación de las 32 señales</span><span lang="en">Activation equations for the 32 signals</span></li>
+      </ul>
+    </div>
+    <div class="panel">
+      <h3><span lang="es">Alrededor del libro</span><span lang="en">Around the workbook</span></h3>
+      <ul class="lista">
+        <li><span lang="es">Portal bilingüe en GitHub Pages</span><span lang="en">Bilingual portal on GitHub Pages</span></li>
+        <li><span lang="es">16 cápsulas de video con subtítulos en español e inglés</span><span lang="en">16 video capsules with Spanish and English subtitles</span></li>
+        <li><span lang="es">El estado de Bell en Python con Qiskit</span><span lang="en">The Bell state in Python with Qiskit</span></li>
+      </ul>
+    </div>
+  </div>
+  <div class="versiones">
+    <div class="version"><b>v2.2.0</b><p><span lang="es">Segundo Parcial</span><span lang="en">Second Partial</span></p></div>
+    <div class="version"><b>v2.3.0</b><p><span lang="es">Sin la deuda de los parciales</span><span lang="en">Without the debt of the partials</span></p></div>
+    <div class="version proxima"><b>v3.0.0</b><p><span lang="es">Examen Final: la próxima versión</span><span lang="en">Final exam: the next release</span></p></div>
+  </div>
+</section>
+
+<!-- ================= 4 · ARQUITECTURA ================= -->
+<section class="slide" data-parte="libro" data-es-aria-label="Arquitectura" data-en-aria-label="Architecture">
+  <h2><span lang="es">Una computadora Von Neumann en una hoja</span><span lang="en">A Von Neumann computer on one sheet</span></h2>
+  <div class="rejilla" style="grid-template-columns: 1.95fr 1fr; gap: 48px">
+    <figure class="figura">
+      <img src="img/vista-todo.png" width="2037" height="841" alt="El mapa completo de la hoja Simulador con el ejemplo 1 a mitad de camino: arriba la banda del equipo, los mandos con el editor, el disco, la MMU, la CPU y la traza; en medio el bus externo; abajo la RAM, las cachés y la entrada/salida" data-es-alt="El mapa completo de la hoja Simulador con el ejemplo 1 a mitad de camino: arriba la banda del equipo, los mandos con el editor, el disco, la MMU, la CPU y la traza; en medio el bus externo; abajo la RAM, las cachés y la entrada/salida" data-en-alt="The whole Simulador sheet with example 1 halfway through: the team band, the controls with the editor, the disk, the MMU, the CPU and the trace at the top; the external bus in the middle; RAM, caches and input/output at the bottom">
+      <figcaption><span lang="es">La hoja Simulador con el ejemplo 1 en marcha (vista Todo).</span><span lang="en">The Simulador sheet running example 1 (All view).</span></figcaption>
+    </figure>
+    <ul class="lista chica">
+      <li><span lang="es">CPU con AX, BX, CX, DX, PC, IR y una ALU con ZF, CF, SF y OF</span><span lang="en">CPU with AX, BX, CX, DX, PC, IR and an ALU with ZF, CF, SF and OF</span></li>
+      <li><span lang="es">Bus interno de datos y bus externo de cuatro carriles: dirección virtual, direcciones, datos y control</span><span lang="en">Internal data bus and a four-lane external bus: virtual address, addresses, data and control</span></li>
+      <li><span lang="es">Control: <code>MEM_R MEM_W IO_R IO_W CLK RST</code></span><span lang="en">Control: <code>MEM_R MEM_W IO_R IO_W CLK RST</code></span></li>
+      <li><span lang="es">MMU: 512 B virtuales sobre 256 B de RAM</span><span lang="en">MMU: 512 virtual bytes over 256 bytes of RAM</span></li>
+      <li><span lang="es">Cachés L1I, L1D y L2</span><span lang="en">L1I, L1D and L2 caches</span></li>
+      <li><span lang="es">Teclado en <code>E0h–E7h</code> y LCD 8×1 en <code>E8h–EFh</code></span><span lang="en">Keyboard at <code>E0h–E7h</code> and 8×1 LCD at <code>E8h–EFh</code></span></li>
+      <li><span lang="es">Disco con el catálogo de programas y el swap</span><span lang="en">Disk with the program catalog and the swap area</span></li>
+    </ul>
+  </div>
+</section>
+
+<!-- ================= 5 · MICRO-PALABRA ================= -->
+<section class="slide" id="microp" data-parte="libro" data-es-aria-label="La micro-palabra" data-en-aria-label="The control word">
+  <h2><span lang="es">La micro-palabra: 32 señales por pulso</span><span lang="en">The control word: 32 signals per pulse</span></h2>
+  <div class="cw-bits" id="cwBits" aria-hidden="true"></div>
+  <div class="cw-pie">
+    <div>
+      <div class="cw-botones" role="group" data-es-aria-label="Micro-operación de la búsqueda" data-en-aria-label="Fetch micro-operation">
+        <button type="button" data-m="0">F1</button><button type="button" data-m="1">F2</button><button type="button" data-m="2">F3</button><button type="button" data-m="3">F4</button><button type="button" data-m="4">F5</button>
+      </div>
+      <div class="cw-ley"><span><i style="background:var(--en-t);border-color:var(--en)"></i>En</span><span><i style="background:var(--ld-t);border-color:var(--ld)"></i>Ld</span><span><i style="background:var(--mem-t);border-color:var(--mem)"></i>MEM / IO</span><span><i style="background:var(--alu-t);border-color:var(--alu)"></i>ALU</span></div>
+    </div>
+    <div class="cw-lectura" id="cwLectura" aria-live="polite"></div>
+    <div class="ecuaciones">
+      <p><span lang="es">Cada señal es una suma de productos del micro-paso y del opcode:</span><span lang="en">Each signal is a sum of products of the micro-step and the opcode:</span></p>
+      <code>MEM_R = F2 + D3 + E2·LOAD</code>
+      <code>Ld_PC = F5 + D6 + E1·JMP + E2·JCC·COND</code>
+      <p class="bajo"><span lang="es">La sección 55 de <code>Verificar.ps1</code> las evalúa en cada micro-paso de los 256 opcodes.</span><span lang="en">Section 55 of <code>Verificar.ps1</code> evaluates them at every micro-step of the 256 opcodes.</span></p>
+    </div>
+  </div>
+</section>
+
+<!-- ================= 6 · MEMORIA VIRTUAL ================= -->
+<section class="slide" data-parte="libro" data-es-aria-label="Memoria virtual y política Reloj" data-en-aria-label="Virtual memory and the Clock policy">
+  <h2><span lang="es">Tres políticas sobre la misma cadena</span><span lang="en">Three policies on one reference string</span></h2>
+  <div class="rejilla" style="grid-template-columns: 1.55fr 1fr; gap: 60px">
+    <div>
+      <p><span lang="es">512 B virtuales en 16 páginas de 32 B, sobre 256 B de RAM en 8 marcos; el marco 7 queda para la E/S.</span><span lang="en">512 virtual bytes in 16 pages of 32 B, over 256 bytes of RAM in 8 frames; frame 7 is kept for I/O.</span></p>
+      <p class="bajo" style="margin:14px 0 30px"><code>PA = PFN × 32 + offset</code></p>
+      <p style="margin-bottom:16px"><span lang="es">Programa 3: 57 accesos para 7 marcos paginables.</span><span lang="en">Program 3: 57 accesses for 7 pageable frames.</span></p>
+      <table class="tabla">
+        <tr><th><span lang="es">Política</span><span lang="en">Policy</span></th><th class="n"><span lang="es">Fallos</span><span lang="en">Faults</span></th><th class="n"><span lang="es">Expulsiones</span><span lang="en">Evictions</span></th><th class="n">Write-back</th></tr>
+        <tr><td>FIFO</td><td class="n">17</td><td class="n">10</td><td class="n">1</td></tr>
+        <tr><td>LRU</td><td class="n">15</td><td class="n">8</td><td class="n">1</td></tr>
+        <tr><td><span lang="es">Reloj</span><span lang="en">Clock</span></td><td class="n">16</td><td class="n">9</td><td class="n">1</td></tr>
+      </table>
+      <p class="bajo" style="margin-top:26px"><span lang="es">Reloj empieza como FIFO, pero en el acceso 53 da una segunda oportunidad a la página del código. La sección 53 de <code>Verificar.ps1</code> comprueba su traza fallo a fallo.</span><span lang="en">Clock starts like FIFO, but at access 53 it gives the code page a second chance. Section 53 of <code>Verificar.ps1</code> checks its trace fault by fault.</span></p>
+    </div>
+    <figure class="figura" style="max-width:480px">
+      <img src="img/clock-politica.png" width="747" height="907" alt="Zona de memoria virtual con el programa 4 y la política Clock, tras el octavo fallo de página: la tabla de marcos con R = 0 en las páginas 2 a 7, la página 8 en el marco 0, el panel MMU y la política Clock con la manecilla en el marco 1" data-es-alt="Zona de memoria virtual con el programa 4 y la política Clock, tras el octavo fallo de página: la tabla de marcos con R = 0 en las páginas 2 a 7, la página 8 en el marco 0, el panel MMU y la política Clock con la manecilla en el marco 1" data-en-alt="Virtual memory zone with program 4 and the Clock policy, after the eighth page fault: the frame table with R = 0 on pages 2 to 7, page 8 in frame 0, the MMU panel and the Clock policy with the hand on frame 1">
+      <figcaption><span lang="es">Programa 4 con Clock tras el octavo fallo: la manecilla en el marco 1.</span><span lang="en">Program 4 with Clock after the eighth fault: the hand on frame 1.</span></figcaption>
+    </figure>
+  </div>
+</section>
+
+<!-- ================= 7 · CRUD ================= -->
+<section class="slide" data-parte="libro" data-es-aria-label="Editor CRUD" data-en-aria-label="CRUD editor">
+  <h2><span lang="es">El editor CRUD del catálogo</span><span lang="en">The catalog CRUD editor</span></h2>
+  <div class="rejilla" style="grid-template-columns: 1.9fr 1fr; gap: 50px">
+    <figure class="figura">
+      <img src="img/crud-guardar.png" width="1767" height="857" alt="Tras Save: «Mi programa» en la fila 12 del catálogo, con 5 líneas y origen user, y el editor con su código" data-es-alt="Tras Save: «Mi programa» en la fila 12 del catálogo, con 5 líneas y origen user, y el editor con su código" data-en-alt="After Save: «Mi programa» in row 12 of the catalog, with 5 lines and origin user, and the editor with its code">
+      <figcaption><span lang="es">Tras Save: «Mi programa» en la fila 12 del catálogo, con origen <code>user</code>.</span><span lang="en">After Save: «Mi programa» in row 12 of the catalog, with origin <code>user</code>.</span></figcaption>
+    </figure>
+    <div>
+      <ul class="lista chica">
+        <li><span lang="es"><b>New</b>, <b>Open</b>, <b>Save</b> y <b>Delete</b> sobre el catálogo del disco</span><span lang="en"><b>New</b>, <b>Open</b>, <b>Save</b> and <b>Delete</b> on the disk catalog</span></li>
+        <li><span lang="es"><b>Restore examples</b> devuelve los 11 ejemplos de fábrica y conserva los tuyos</span><span lang="en"><b>Restore examples</b> brings back the 11 factory examples and keeps yours</span></li>
+        <li><span lang="es"><b>Assemble &amp; Run</b> ensambla, carga y ejecuta en un clic</span><span lang="en"><b>Assemble &amp; Run</b> assembles, loads and runs in one click</span></li>
+        <li><span lang="es">Sin diálogos: la pregunta, <b>Confirm</b> y <b>Cancel</b> viven en la hoja</span><span lang="en">No dialogs: the question, <b>Confirm</b> and <b>Cancel</b> live on the sheet</span></li>
+        <li><span lang="es">Cada cambio guarda el libro. La sección 51 de <code>Verificar.ps1</code> lo cierra, lo reabre y compara los ejemplos restaurados</span><span lang="en">Every change saves the workbook. Section 51 of <code>Verificar.ps1</code> closes it, reopens it and compares the restored examples</span></li>
+      </ul>
+    </div>
+  </div>
+</section>
+
+<!-- ================= 8 · [BX] Y FAULT ================= -->
+<section class="slide" data-parte="libro" data-es-aria-label="Direccionamiento con [BX] y lámpara FAULT" data-en-aria-label="[BX] addressing and the FAULT lamp">
+  <h2><span lang="es">BX como puntero y la lámpara FAULT</span><span lang="en">BX as a pointer and the FAULT lamp</span></h2>
+  <div class="rejilla" style="grid-template-columns: 1fr 1.25fr; gap: 56px">
+    <div>
+      <pre class="cod">        MOV AX, 0      <span class="c">; suma = 0</span>
+        MOV BX, ARR    <span class="c">; BX → 80h</span>
+        MOV CX, 5
+bucle:  LOAD DX, [BX]  <span class="c">; DX = M[BX]</span>
+        ADD AX, DX
+        INC BX
+        DEC CX
+        JNZ bucle
+        STORE [BX], AX <span class="c">; BX = 85h = SUMA</span>
+        HLT
+        ORG 80h
+ARR:    DB 3, 7, 12, 20, 9
+SUMA:   DB 0</pre>
+      <p style="margin-top:22px"><span lang="es"><code>SUMA</code> = 51 · 30 instrucciones · 310 micro-operaciones · 2 fallos de página</span><span lang="en"><code>SUMA</code> = 51 · 30 instructions · 310 micro-operations · 2 page faults</span></p>
+      <p class="bajo" style="margin-top:12px"><span lang="es"><code>E1 MAR ← BX</code>, con <code>En_BX</code> y <code>Ld_MAR</code> (sección 52)</span><span lang="en"><code>E1 MAR ← BX</code>, with <code>En_BX</code> and <code>Ld_MAR</code> (section 52)</span></p>
+    </div>
+    <div>
+      <figure class="figura">
+        <img src="img/fault-lampara.png" width="2146" height="751" alt="Vista CPU tras el FAULT DATO: la lámpara roja con «Fetched data at 02h», la narración y la fila FAULT arriba del log" data-es-alt="Vista CPU tras el FAULT DATO: la lámpara roja con «Fetched data at 02h», la narración y la fila FAULT arriba del log" data-en-alt="CPU view after the DATO fault: the red lamp with «Fetched data at 02h», the narration and the FAULT row on top of the log">
+        <figcaption><span lang="es">Un programa sin <code>HLT</code>: el PC llega al dato de <code>02h</code> y la lámpara dice «Fetched data at 02h».</span><span lang="en">A program with no <code>HLT</code>: the PC reaches the data at <code>02h</code> and the lamp says «Fetched data at 02h».</span></figcaption>
+      </figure>
+      <p style="margin:26px 0 14px"><span lang="es">La lámpara FAULT se enciende con su causa ante:</span><span lang="en">The FAULT lamp lights up with its cause on:</span></p>
+      <ul class="lista chica">
+        <li><span lang="es">un opcode inválido o un PC más allá de <code>FFh</code></span><span lang="en">an invalid opcode or a PC beyond <code>FFh</code></span></li>
+        <li><span lang="es">un dato que se intenta ejecutar</span><span lang="en">a data byte the CPU tries to execute</span></li>
+        <li><span lang="es">dos emisores en un mismo bus</span><span lang="en">two drivers on the same bus</span></li>
+      </ul>
+    </div>
+  </div>
+</section>
+
+<!-- ================= 9 · CÁPSULAS ================= -->
+<section class="slide" data-parte="capsulas" data-es-aria-label="Biblioteca de cápsulas" data-en-aria-label="Capsule library">
+  <h2><span lang="es">La biblioteca de 16 cápsulas</span><span lang="en">The library of 16 capsules</span></h2>
+  <div class="rejilla" style="grid-template-columns: 1.6fr 1fr; gap: 50px">
+    <table class="tabla densa galeria">
+      <tr><th><span lang="es">Par</span><span lang="en">Pair</span></th><th><span lang="es">Tema</span><span lang="en">Topic</span></th><th><span lang="es">Teoría</span><span lang="en">Theory</span></th><th><span lang="es">Práctica</span><span lang="en">Practice</span></th></tr>
+      <tr><td class="par">1</td><td><span lang="es">Von Neumann, registros y ciclo de instrucción</span><span lang="en">Von Neumann, registers and the instruction cycle</span></td><td class="quien">Luna</td><td class="quien">Luna</td></tr>
+      <tr><td class="par">2</td><td><span lang="es">Buses, buffers tri-estado y palabra de control</span><span lang="en">Buses, tri-state buffers and the control word</span></td><td class="quien">Leonardo</td><td class="quien">Leonardo</td></tr>
+      <tr><td class="par">3</td><td><span lang="es">Cachés L1I, L1D y L2</span><span lang="en">The L1I, L1D and L2 caches</span></td><td class="quien">Belén</td><td class="quien">Belén</td></tr>
+      <tr><td class="par">4</td><td><span lang="es">Memoria virtual y fallos de página</span><span lang="en">Virtual memory and page faults</span></td><td class="quien">Luna</td><td class="quien">Luna</td></tr>
+      <tr><td class="par">5</td><td><span lang="es">Teclado y LCD mapeados en memoria</span><span lang="en">The memory-mapped keyboard and LCD</span></td><td class="quien">Belén</td><td class="quien">Belén</td></tr>
+      <tr><td class="par">6</td><td><span lang="es">La ISA y el editor CRUD</span><span lang="en">The ISA and the CRUD editor</span></td><td class="quien">Leonardo</td><td class="quien">Leonardo</td></tr>
+      <tr><td class="par">7</td><td><span lang="es">Kanban y Gitflow · GitHub Projects y Git</span><span lang="en">Kanban and Gitflow · GitHub Projects and Git</span></td><td class="quien">Luna</td><td class="quien">Leonardo</td></tr>
+      <tr><td class="par">8</td><td><span lang="es">Computación cuántica y Qiskit</span><span lang="en">Quantum computing and Qiskit</span></td><td class="quien">Belén</td><td class="quien">Belén</td></tr>
+    </table>
+    <div class="panel">
+      <h3><span lang="es">Cómo entra una cápsula</span><span lang="en">How a capsule gets in</span></h3>
+      <ol class="pasos">
+        <li><p style="font-size:25px"><span lang="es">Dura como mucho 5:00, con quien expone en una esquina y el título en ES y EN.</span><span lang="en">It lasts 5:00 at most, with the presenter in a corner and the title in ES and EN.</span></p></li>
+        <li><p style="font-size:25px"><span lang="es">Sobre el corte final, la pista ES se transcribe y la EN se traduce.</span><span lang="en">On the final cut, the ES track is transcribed and the EN one translated.</span></p></li>
+        <li><p style="font-size:25px"><span lang="es">El video va a YouTube con las dos pistas; los <code>.vtt</code>, a <code>capsulas/</code>.</span><span lang="en">The video goes to YouTube with both tracks; the <code>.vtt</code> files, to <code>capsulas/</code>.</span></p></li>
+        <li><p style="font-size:25px"><span lang="es">Su ficha pasa de <code>reserva</code> a <code>lista</code> y la galería la muestra con su reproductor y su transcripción.</span><span lang="en">Its record moves from <code>reserva</code> to <code>lista</code> and the gallery shows it with its player and transcript.</span></p></li>
+      </ol>
+      <p class="bajo" style="margin-top:22px;font-size:24px"><span lang="es">Hoy los 16 espacios están en reserva y se ven como «Próximamente».</span><span lang="en">Today all 16 slots are in reserve and show as «Coming soon».</span></p>
+    </div>
+  </div>
+</section>
+
+<!-- ================= 10 · CUÁNTICA: CIRCUITO ================= -->
+<section class="slide" data-parte="cuantica" data-es-aria-label="El estado de Bell" data-en-aria-label="The Bell state">
+  <h2><span lang="es">El estado de Bell en dos compuertas</span><span lang="en">The Bell state in two gates</span></h2>
+  <div class="rejilla dos" style="gap:64px; align-items:center">
+    <figure class="figura">
+      <img src="../cuantica/salida/circuito.png" width="651" height="358" alt="Circuito de Qiskit: una compuerta H en el qubit 0, una CNOT del qubit 0 al 1 y la medición de los dos qubits" data-es-alt="Circuito de Qiskit: una compuerta H en el qubit 0, una CNOT del qubit 0 al 1 y la medición de los dos qubits" data-en-alt="Qiskit circuit: an H gate on qubit 0, a CNOT from qubit 0 to qubit 1 and the measurement of both qubits">
+      <figcaption><span lang="es">El circuito que dibuja <code>bell.py</code> (<code>cuantica/salida/circuito.png</code>).</span><span lang="en">The circuit drawn by <code>bell.py</code> (<code>cuantica/salida/circuito.png</code>).</span></figcaption>
+    </figure>
+    <ol class="pasos">
+      <li><p><span lang="es">Los dos qubits empiezan en <code>|00⟩</code>.</span><span lang="en">Both qubits start in <code>|00⟩</code>.</span></p></li>
+      <li><p><span lang="es">H pone el qubit 0 en superposición: <code>(|00⟩ + |10⟩)/√2</code>.</span><span lang="en">H puts qubit 0 in superposition: <code>(|00⟩ + |10⟩)/√2</code>.</span></p></li>
+      <li><p><span lang="es">La CNOT, con el qubit 0 como control, convierte <code>|10⟩</code> en <code>|11⟩</code>: <code>|Φ⁺⟩ = (|00⟩ + |11⟩)/√2</code>.</span><span lang="en">The CNOT, with qubit 0 as control, turns <code>|10⟩</code> into <code>|11⟩</code>: <code>|Φ⁺⟩ = (|00⟩ + |11⟩)/√2</code>.</span></p></li>
+      <li><p><span lang="es">Regla de Born: <code>00</code> y <code>11</code> con probabilidad 1/2; <code>01</code> y <code>10</code> nunca.</span><span lang="en">Born rule: <code>00</code> and <code>11</code> with probability 1/2; <code>01</code> and <code>10</code> never.</span></p></li>
+    </ol>
+  </div>
+</section>
+
+<!-- ================= 11 · CUÁNTICA: RESULTADOS ================= -->
+<section class="slide" data-parte="cuantica" data-es-aria-label="Resultados cuánticos" data-en-aria-label="Quantum results">
+  <h2><span lang="es">1024 disparos: solo 00 y 11, como predice la teoría</span><span lang="en">1024 shots: only 00 and 11, as the theory predicts</span></h2>
+  <div class="rejilla" style="grid-template-columns: 1fr 1.05fr; gap: 60px">
+    <figure class="figura" style="max-width:740px">
+      <img src="../cuantica/salida/histograma.png" width="943" height="703" alt="Histograma de 1024 disparos en AerSimulator: 516 cuentas de 00 y 508 de 11" data-es-alt="Histograma de 1024 disparos en AerSimulator: 516 cuentas de 00 y 508 de 11" data-en-alt="Histogram of 1024 shots on AerSimulator: 516 counts of 00 and 508 of 11">
+      <figcaption><span lang="es">AerSimulator, semilla 2026 (<code>cuantica/salida/histograma.png</code>).</span><span lang="en">AerSimulator, seed 2026 (<code>cuantica/salida/histograma.png</code>).</span></figcaption>
+    </figure>
+    <div>
+      <table class="tabla">
+        <tr><th><span lang="es">Resultado</span><span lang="en">Result</span></th><th><span lang="es">Teoría</span><span lang="en">Theory</span></th><th class="n"><span lang="es">Esperado</span><span lang="en">Expected</span></th><th class="n"><span lang="es">Medido</span><span lang="en">Measured</span></th></tr>
+        <tr><td><code>00</code></td><td>1/2</td><td class="n">512 ± 16</td><td class="n"><b>516</b></td></tr>
+        <tr><td><code>01</code></td><td>0</td><td class="n">0</td><td class="n">0</td></tr>
+        <tr><td><code>10</code></td><td>0</td><td class="n">0</td><td class="n">0</td></tr>
+        <tr><td><code>11</code></td><td>1/2</td><td class="n">512 ± 16</td><td class="n"><b>508</b></td></tr>
+      </table>
+      <p class="bajo" style="margin:18px 0 30px;font-size:26px"><span lang="es"><code>σ = √(1024 · ½ · ½) = 16</code>: las dos cuentas quedan a 0,25 σ de 512.</span><span lang="en"><code>σ = √(1024 · ½ · ½) = 16</code>: both counts are 0.25 σ away from 512.</span></p>
+      <ul class="lista chica">
+        <li><span lang="es">7 pruebas con pytest y semilla fija</span><span lang="en">7 pytest tests with a fixed seed</span></li>
+        <li><span lang="es"><code>cuantica.yml</code> hace un control negativo: sin la CNOT, las pruebas tienen que fallar</span><span lang="en"><code>cuantica.yml</code> runs a negative control: without the CNOT, the tests must fail</span></li>
+        <li><span lang="es">Capítulos de teoría y de hardware cuántico, en español e inglés</span><span lang="en">Quantum theory and hardware chapters, in Spanish and English</span></li>
+      </ul>
+    </div>
+  </div>
+</section>
+
+<!-- ================= 12 · PORTAL ================= -->
+<section class="slide" data-parte="proyecto" data-es-aria-label="Portal" data-en-aria-label="Portal">
+  <h2><span lang="es">Un portal bilingüe en GitHub Pages</span><span lang="en">A bilingual portal on GitHub Pages</span></h2>
+  <div class="rejilla dos-a">
+    <table class="tabla densa">
+      <tr><th><span lang="es">Página</span><span lang="en">Page</span></th><th><span lang="es">Qué trae</span><span lang="en">What it has</span></th></tr>
+      <tr><td><span lang="es">Inicio</span><span lang="en">Home</span></td><td><span lang="es">Una computadora Von Neumann completa dentro de un libro de Excel</span><span lang="en">A complete Von Neumann computer inside an Excel workbook</span></td></tr>
+      <tr><td><span lang="es">Simulador</span><span lang="en">Simulator</span></td><td><span lang="es">La descarga y los pasos para abrirlo con las macros activadas</span><span lang="en">The download and the steps to open it with macros enabled</span></td></tr>
+      <tr><td><span lang="es">Documentación</span><span lang="en">Documentation</span></td><td><span lang="es">El README y el manual, con sus diagramas Mermaid</span><span lang="en">The README and the manual, with their Mermaid diagrams</span></td></tr>
+      <tr><td>Videos</td><td><span lang="es">La galería de los 8 pares de cápsulas</span><span lang="en">The gallery of the 8 capsule pairs</span></td></tr>
+      <tr><td><span lang="es">Cuántica</span><span lang="en">Quantum</span></td><td><span lang="es">El estado de Bell, su derivación y su código</span><span lang="en">The Bell state, its derivation and its code</span></td></tr>
+      <tr><td><span lang="es">Equipo</span><span lang="en">Team</span></td><td><span lang="es">Quiénes construyeron el simulador</span><span lang="en">Who built the simulator</span></td></tr>
+      <tr><td><span lang="es">Enlaces</span><span lang="en">Links</span></td><td><span lang="es">Repositorio, tablero, descarga y estas diapositivas</span><span lang="en">Repository, board, download and these slides</span></td></tr>
+    </table>
+    <div class="panel">
+      <h3><span lang="es">Cómo se publica</span><span lang="en">How it is published</span></h3>
+      <ul class="lista chica">
+        <li><span lang="es">HTML, CSS y JavaScript, sin paso de compilación</span><span lang="en">HTML, CSS and JavaScript, with no build step</span></li>
+        <li><span lang="es">El selector ES/EN cambia los textos sin recargar y recuerda el idioma</span><span lang="en">The ES/EN switch changes the texts without reloading and remembers the language</span></li>
+        <li><span lang="es">En cada PR, <code>sitio.yml</code> monta el sitio y comprueba sus páginas, sus textos ES/EN y sus enlaces</span><span lang="en">On every PR, <code>sitio.yml</code> mounts the site and checks its pages, its ES/EN texts and its links</span></li>
+        <li><span lang="es">Cada push a <code>develop</code> lo publica</span><span lang="en">Every push to <code>develop</code> publishes it</span></li>
+      </ul>
+    </div>
+  </div>
+</section>
+
+<!-- ================= 13 · KANBAN ================= -->
+<section class="slide" data-parte="proyecto" data-es-aria-label="Kanban" data-en-aria-label="Kanban">
+  <h2><span lang="es">Kanban en el Project 9</span><span lang="en">Kanban on Project 9</span></h2>
+  <div class="columnas">
+    <div class="columna"><h3>Backlog</h3><p><span lang="es">Registrada; espera si tiene dependencias</span><span lang="en">Registered; waits if it has dependencies</span></p></div>
+    <div class="columna"><h3>To Do</h3><p><span lang="es">Lista y priorizada</span><span lang="en">Ready and prioritized</span></p></div>
+    <div class="columna"><h3>In Progress</h3><p><span lang="es">Empezó, con su fecha de inicio</span><span lang="en">Started, with its start date</span></p></div>
+    <div class="columna"><h3>In Review / Testing</h3><p><span lang="es">Hay una entrega o evidencia que revisar</span><span lang="en">There is a delivery or evidence to review</span></p></div>
+    <div class="columna hecha"><h3>Done</h3><p><span lang="es">Criterios cumplidos y evidencia registrada</span><span lang="en">Criteria met and evidence recorded</span></p></div>
+  </div>
+  <div class="rejilla dos" style="gap:60px">
+    <div>
+      <p style="margin-bottom:16px"><span lang="es">Recorre las columnas en orden. Cada tarjeta es una issue con descripción, objetivo, criterios de aceptación, pruebas, responsable, prioridad, estimación e hito:</span><span lang="en">It crosses the columns in order. Each card is an issue with description, objective, acceptance criteria, tests, owner, priority, estimate and milestone:</span></p>
+      <p class="bajo" style="font-size:24px; line-height:1.55"><code>F0 · Deudas del P1 y P2</code> · <code>F1 · Simulador y editor CRUD</code> · <code>F2 · Documentación bilingüe</code> · <code>F3 · Portal en GitHub Pages</code> · <code>F4 · Cápsulas con CC</code> · <code>F5 · Computación cuántica</code></p>
+    </div>
+    <div class="panel">
+      <h3><span lang="es">Una tarjeta real: EF-36</span><span lang="en">A real card: EF-36</span></h3>
+      <p class="recorrido"><span lang="es">Issue #163, la página cuántica, de Belén → rama <code>feature/belenmejia07/quantum-page</code> → PR #197, aprobado por Leonardo → integrado en <code>develop</code> → Done</span><span lang="en">Issue #163, the quantum page, owned by Belén → branch <code>feature/belenmejia07/quantum-page</code> → PR #197, approved by Leonardo → merged into <code>develop</code> → Done</span></p>
+    </div>
+  </div>
+</section>
+
+<!-- ================= 14 · GITFLOW ================= -->
+<section class="slide" data-parte="proyecto" data-es-aria-label="Gitflow" data-en-aria-label="Gitflow">
+  <h2><span lang="es">Gitflow: una rama por tarea y un PR revisado</span><span lang="en">Gitflow: one branch per task and a reviewed PR</span></h2>
+  <div class="git">
+    <svg viewBox="0 0 1680 380" role="img" data-es-aria-label="Ramas main, release, develop y feature: cada feature vuelve a develop por un PR revisado; release genera el libro y se integra en main y en develop" data-en-aria-label="Branches main, release, develop and feature: each feature returns to develop through a reviewed PR; release generates the workbook and is merged into main and develop">
+      <g stroke-width="7" fill="none" stroke-linecap="round">
+        <path d="M250 50 H1560" stroke="#1F3864" stroke-dasharray="4 16"/>
+        <path d="M250 50 L400 250 H1560" stroke="#3C9A52"/>
+        <path d="M400 250 L540 340 H760 L900 250" stroke="#2F6DB5"/>
+        <path d="M900 250 L1060 150 H1260 L1560 50" stroke="#B07A12"/>
+        <path d="M1260 150 L1400 250" stroke="#B07A12" stroke-dasharray="14 12"/>
+      </g>
+      <g fill="#FFFFFF" stroke="#0E1B14" stroke-width="4">
+        <circle cx="250" cy="50" r="16"/><circle cx="1560" cy="50" r="16"/>
+        <circle cx="400" cy="250" r="16"/><circle cx="900" cy="250" r="16"/><circle cx="1400" cy="250" r="16"/>
+        <circle cx="540" cy="340" r="16"/><circle cx="760" cy="340" r="16"/>
+        <circle cx="1060" cy="150" r="16"/><circle cx="1260" cy="150" r="16"/>
+      </g>
+      <text class="rama" x="0" y="58">main</text>
+      <text class="rama" x="0" y="158">release/v3.0.0</text>
+      <text class="rama" x="0" y="258">develop</text>
+      <text class="rama" x="0" y="348" lang="es">feature/&lt;usuario&gt;/&lt;tema&gt;</text>
+      <text class="rama" x="0" y="348" lang="en">feature/&lt;user&gt;/&lt;topic&gt;</text>
+      <text x="282" y="34">v2.3.0</text>
+      <text x="1500" y="34">v3.0.0</text>
+      <text x="590" y="320">commits</text>
+      <text x="880" y="300" lang="es">PR revisado</text>
+      <text x="880" y="300" lang="en">reviewed PR</text>
+      <text x="930" y="120" lang="es">libro generado y verificado</text>
+      <text x="930" y="120" lang="en">workbook generated and verified</text>
+      <text x="1415" y="200">merge-back</text>
+    </svg>
+  </div>
+  <div class="rejilla dos" style="margin-top:34px">
+    <ul class="lista">
+      <li><span lang="es">El PR se abre desde la cuenta de su responsable, lo aprueba otro integrante y Leonardo lo integra</span><span lang="en">The PR is opened from its owner's account, another member approves it and Leonardo merges it</span></li>
+      <li><span lang="es">Commits <code>tipo(ámbito): descripción</code> que citan su issue</span><span lang="en">Commits <code>type(scope): description</code> that cite their issue</span></li>
+    </ul>
+    <ul class="lista">
+      <li><span lang="es">El <code>.xlsm</code> es binario: las ramas solo llevan fuentes</span><span lang="en">The <code>.xlsm</code> is binary: branches only carry sources</span></li>
+      <li><span lang="es">Solo se regenera en <code>release/&lt;versión&gt;</code> y entra si <code>Verificar.ps1</code> termina sin fallos</span><span lang="en">It is only regenerated in <code>release/&lt;version&gt;</code> and goes in if <code>Verificar.ps1</code> ends with no failures</span></li>
+    </ul>
+  </div>
+</section>
+
+<!-- ================= 15 · ENLACES ================= -->
+<section class="slide" data-parte="proyecto" data-es-aria-label="Enlaces" data-en-aria-label="Links">
+  <h2><span lang="es">Todo el proyecto, a un enlace</span><span lang="en">The whole project, one link away</span></h2>
+  <div class="enlaces">
+    <a class="enlace" href="https://duranzzz.github.io/von-neumann-cpu-8bits-final/"><b><span lang="es">Portal</span><span lang="en">Portal</span></b><span class="url">duranzzz.github.io/von-neumann-cpu-8bits-final</span></a>
+    <a class="enlace" href="https://github.com/Duranzzz/von-neumann-cpu-8bits-final"><b><span lang="es">Repositorio</span><span lang="en">Repository</span></b><span class="url">github.com/Duranzzz/von-neumann-cpu-8bits-final</span></a>
+    <a class="enlace" href="https://github.com/users/Duranzzz/projects/9"><b><span lang="es">Tablero Kanban</span><span lang="en">Kanban board</span></b><span class="url">github.com/users/Duranzzz/projects/9</span></a>
+    <a class="enlace" href="https://github.com/Duranzzz/von-neumann-cpu-8bits-final/releases/latest/download/SimuladorCPU8bits.xlsm"><b><span lang="es">Descarga del simulador</span><span lang="en">Simulator download</span></b><span class="url">…/releases/latest/download/SimuladorCPU8bits.xlsm</span></a>
+    <a class="enlace" href="https://github.com/Duranzzz/von-neumann-cpu-8bits-final/tree/develop/cuantica"><b><span lang="es">Módulo cuántico</span><span lang="en">Quantum module</span></b><span class="url">…/tree/develop/cuantica</span></a>
+    <a class="enlace" href="https://duranzzz.github.io/von-neumann-cpu-8bits-final/docs/Defensa-Final.html"><b><span lang="es">Estas diapositivas</span><span lang="en">These slides</span></b><span class="url">…/docs/Defensa-Final.html</span></a>
+  </div>
+  <p class="gracias"><span lang="es">Gracias. ¿Preguntas?</span><span lang="en">Thank you. Questions?</span></p>
+</section>
+
+<footer class="cromo" data-es-aria-label="Navegación" data-en-aria-label="Navigation">
+  <div class="progreso" id="progreso" aria-hidden="true"></div>
+  <div class="idiomas" role="group" data-es-aria-label="Idioma" data-en-aria-label="Language">
+    <button type="button" data-idioma="es" lang="es-ES" aria-label="Español">ES</button><button type="button" data-idioma="en" lang="en-US" aria-label="English">EN</button>
+  </div>
+  <div class="nav"><button type="button" id="ant" data-es-aria-label="Diapositiva anterior" data-en-aria-label="Previous slide">‹</button><span id="contador">1 / 1</span><button type="button" id="sig" data-es-aria-label="Diapositiva siguiente" data-en-aria-label="Next slide">›</button></div>
+</footer>
+</main>
+</div>
+<script>
+(function () {
+  'use strict';
+  var raiz = document.documentElement;
+  var lienzo = document.getElementById('lienzo');
+  var slides = Array.prototype.slice.call(document.querySelectorAll('.slide'));
+  var colores = { intro: '#5E6A62', libro: '#2F6DB5', capsulas: '#B07A12', cuantica: '#7A4FB3', proyecto: '#2DA865' };
+  var partes = ['intro', 'libro', 'capsulas', 'cuantica', 'proyecto'];
+  var TEXTOS = {
+    es: { titulo: 'Defensa del Examen Final · «En mi compu sí le daba»', intro: 'Introducción', libro: 'El simulador', capsulas: 'Cápsulas', cuantica: 'Cuántica', proyecto: 'Proyecto',
+      sinFlags: 'sin flags', linea: 'línea', emisor: 'EMISOR', destino: 'DESTINO' },
+    en: { titulo: 'Final exam defense · «En mi compu sí le daba»', intro: 'Introduction', libro: 'The simulator', capsulas: 'Capsules', cuantica: 'Quantum', proyecto: 'Project',
+      sinFlags: 'no flags', linea: 'line', emisor: 'driver', destino: 'destination' }
+  };
+  var IDIOMAS = ['es', 'en'];
+  var CLAVE = 'portal.idioma'; // la misma que usa el portal (site/js/idioma.js)
+  var idioma = 'es';
+  var actual = 0;
+
+  // --- escala del lienzo de 1920 × 1080 a la ventana ---
+  function escalar() {
+    var s = Math.min(window.innerWidth / 1920, window.innerHeight / 1080);
+    lienzo.style.transform = 'translate(-50%, -50%) scale(' + s + ')';
+  }
+  window.addEventListener('resize', escalar); escalar();
+
+  // --- cabecera de cada diapositiva: la parte y el equipo ---
+  slides.forEach(function (s) {
+    var parte = s.getAttribute('data-parte');
+    s.style.setProperty('--c-parte', colores[parte]);
+    if (s.classList.contains('oscura')) return;
+    var p = document.createElement('div'); p.className = 'parte-tit'; s.appendChild(p);
+    var m = document.createElement('div'); m.className = 'marca'; m.textContent = '«En mi compu sí le daba»'; s.appendChild(m);
+  });
+
+  // --- barra de progreso por partes ---
+  var progreso = document.getElementById('progreso'), segs = [];
+  partes.forEach(function (pt) {
+    var idx = []; slides.forEach(function (s, i) { if (s.getAttribute('data-parte') === pt) idx.push(i); });
+    var d = document.createElement('div'); d.className = 'seg'; d.style.flex = String(idx.length);
+    var i = document.createElement('i'); i.style.setProperty('--c', colores[pt]); d.appendChild(i); progreso.appendChild(d);
+    segs.push({ idx: idx, barra: i });
+  });
+
+  function mostrar(n) {
+    actual = Math.max(0, Math.min(slides.length - 1, n));
+    slides.forEach(function (s, i) { s.classList.toggle('activa', i === actual); s.setAttribute('aria-hidden', i === actual ? 'false' : 'true'); });
+    lienzo.classList.toggle('en-oscura', slides[actual].classList.contains('oscura'));
+    document.getElementById('contador').textContent = (actual + 1) + ' / ' + slides.length;
+    segs.forEach(function (sg) {
+      var hechos = sg.idx.filter(function (i) { return i <= actual; }).length;
+      sg.barra.style.width = (sg.idx.length ? 100 * hechos / sg.idx.length : 0) + '%';
+    });
+    // en file:// algunos navegadores no dejan tocar el historial: el número en la
+    // URL es solo una comodidad, así que un fallo se ignora
+    try { history.replaceState(null, '', location.search + '#' + (actual + 1)); } catch (e) { }
+  }
+
+  // --- micro-palabra: tira de 32 bits y búsqueda F1–F5 (valores de README §5) ---
+  var senales = ['En_PC','Ld_PC','Ld_MAR','MEM_R','MEM_W','Ld_MDR','En_MDR','Ld_IR','Ld_IRop','En_IR','Ld_TMP1','Ld_TMP2','SEL_A','SEL_B','ALU_OP2','ALU_OP1','ALU_OP0','Ld_ALU','Ld_FLG','En_ALU','Ld_AX','En_AX','Ld_BX','En_BX','Ld_CX','En_CX','Ld_DX','En_DX','IO_R','IO_W','En_KBD','Ld_LCD'];
+  function clase(n) { if (/^(MEM_|IO_)/.test(n)) return 'k-mem'; if (/^(SEL_|ALU_OP)/.test(n)) return 'k-alu'; if (/^En_/.test(n)) return 'k-en'; return 'k-ld'; }
+  var micro = [
+    { m: 'F1', op: function () { return 'MAR ← PC'; }, h: 0xA0000000, v: '0x1100', lee: function (t) { return t.emisor + ' 1 (PC), ' + t.destino + ' 1 (MAR)'; } },
+    { m: 'F2', op: function () { return 'MDR ← M[MAR]'; }, h: 0x14000000, v: '0x0208', lee: function (t) { return t.destino + ' 2 (MDR), ' + (idioma === 'es' ? t.linea + ' MEM_R' : 'MEM_R ' + t.linea); } },
+    { m: 'F3', op: function () { return 'IR ← MDR'; }, h: 0x03000000, v: '0x3300', lee: function (t) { return t.emisor + ' 3 (MDR), ' + t.destino + ' 3 (IR)'; } },
+    { m: 'F4', op: function (t) { return 'ALU INC: PC + 1, ' + t.sinFlags; }, h: 0x000D4000, v: '0x0090', lee: function () { return 'ALU 9 (PC + 1)'; } },
+    { m: 'F5', op: function () { return 'PC ← ALU'; }, h: 0x40001000, v: '0x4500', lee: function (t) { return t.emisor + ' 4 (ALU), ' + t.destino + ' 5 (PC)'; } }
+  ];
+  var cwBits = document.getElementById('cwBits'), celdas = [], elegida = 0;
+  senales.forEach(function (n, i) {
+    var d = document.createElement('div'); d.className = 'cw-bit ' + clase(n);
+    d.innerHTML = '<span class="b">' + (31 - i) + '</span><span class="nm">' + n + '</span><span class="v">0</span>';
+    cwBits.appendChild(d); celdas.push(d);
+  });
+  var botones = Array.prototype.slice.call(document.querySelectorAll('.cw-botones button'));
+  function hex8(x) { return '0x' + ('0000000' + (x >>> 0).toString(16).toUpperCase()).slice(-8); }
+  function elegirMicro(k) {
+    var u = micro[k], activas = [], t = TEXTOS[idioma];
+    elegida = k;
+    celdas.forEach(function (c, i) {
+      var on = ((u.h >>> (31 - i)) & 1) === 1;
+      c.classList.toggle('on', on); c.querySelector('.v').textContent = on ? '1' : '0';
+      if (on) activas.push(senales[i]);
+    });
+    botones.forEach(function (b, i) { b.setAttribute('aria-pressed', i === k ? 'true' : 'false'); });
+    document.getElementById('cwLectura').innerHTML = '<span class="op">' + u.m + '  ' + u.op(t) + '</span><br>Horizontal <code>' + hex8(u.h) +
+      '</code>: ' + activas.join(', ') + '<br>Vertical <code>' + u.v + '</code>: ' + u.lee(t);
+  }
+  botones.forEach(function (b, i) { b.addEventListener('click', function () { elegirMicro(i); }); });
+
+  // --- idioma: textos visibles, atributos, título y botones ---
+  function valido(v) { return IDIOMAS.indexOf(v) >= 0 ? v : null; }
+  function inicial() {
+    var p = null, g = null;
+    try { p = valido(new URLSearchParams(location.search).get('lang')); } catch (e) { }
+    if (p) return p;
+    try { g = valido(localStorage.getItem(CLAVE)); } catch (e) { }
+    if (g) return g;
+    return (navigator.language || 'es').toLowerCase().indexOf('es') === 0 ? 'es' : 'en';
+  }
+  function aplicarIdioma(l, guardar) {
+    idioma = l;
+    raiz.lang = l;
+    var t = TEXTOS[l];
+    document.title = t.titulo;
+    ['alt', 'aria-label'].forEach(function (a) {
+      Array.prototype.forEach.call(document.querySelectorAll('[data-' + l + '-' + a + ']'), function (el) {
+        el.setAttribute(a, el.getAttribute('data-' + l + '-' + a));
+      });
+    });
+    Array.prototype.forEach.call(document.querySelectorAll('.parte-tit'), function (el) {
+      el.textContent = t[el.parentNode.getAttribute('data-parte')];
+    });
+    Array.prototype.forEach.call(document.querySelectorAll('.idiomas button'), function (b) {
+      b.setAttribute('aria-pressed', b.getAttribute('data-idioma') === l ? 'true' : 'false');
+    });
+    elegirMicro(elegida);
+    if (guardar) { try { localStorage.setItem(CLAVE, l); } catch (e) { /* modo privado o file:// */ } }
+  }
+  Array.prototype.forEach.call(document.querySelectorAll('.idiomas button'), function (b) {
+    b.addEventListener('click', function () { aplicarIdioma(b.getAttribute('data-idioma'), true); });
+  });
+
+  // --- teclado ---
+  document.addEventListener('keydown', function (e) {
+    if (e.altKey || e.ctrlKey || e.metaKey) return;
+    var k = e.key;
+    if (k === 'ArrowRight' || k === 'PageDown' || k === ' ') { e.preventDefault(); mostrar(actual + 1); }
+    else if (k === 'ArrowLeft' || k === 'PageUp') { e.preventDefault(); mostrar(actual - 1); }
+    else if (k === 'Home') { mostrar(0); }
+    else if (k === 'End') { mostrar(slides.length - 1); }
+    else if (k === 'f' || k === 'F') { if (document.fullscreenElement) document.exitFullscreen(); else if (raiz.requestFullscreen) raiz.requestFullscreen(); }
+    else if (k === 'l' || k === 'L') { aplicarIdioma(idioma === 'es' ? 'en' : 'es', true); }
+    else if (/^[1-5]$/.test(k) && slides[actual].id === 'microp') { elegirMicro(+k - 1); }
+  });
+  document.getElementById('ant').addEventListener('click', function () { mostrar(actual - 1); });
+  document.getElementById('sig').addEventListener('click', function () { mostrar(actual + 1); });
+
+  aplicarIdioma(inicial(), false);
+  var desdeHash = parseInt((location.hash || '').slice(1), 10);
+  mostrar(isNaN(desdeHash) ? 0 : desdeHash - 1);
+})();
+</script>
+</body>
+</html>

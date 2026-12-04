@@ -30,6 +30,7 @@ se entregó como v2.2.0. La v2.3.0 cerró sus pendientes antes del Final.
 | **Manual de uso** | [`docs/MANUAL.md`](docs/MANUAL.md) |
 | **Tablero Kanban** | [Project 9 en GitHub Projects](https://github.com/users/Duranzzz/projects/9) |
 | **Módulo cuántico** | [`cuantica/`](cuantica/README.md): el estado de Bell con Qiskit, con su [teoría](docs/cuantica/TEORIA.md) y su [hardware](docs/cuantica/HARDWARE.md) |
+| **Diapositivas de la defensa** | [Abrir en el portal](https://duranzzz.github.io/von-neumann-cpu-8bits-final/docs/Defensa-Final.html), en español e inglés. [`docs/Defensa-Final.html`](docs/Defensa-Final.html) también se abre sin conexión desde una copia del repositorio |
 | **Licencia** | [MIT](LICENSE) para el código y la documentación; las marcas, el logo y las fotos, en [`NOTICE.md`](NOTICE.md) |
 | **Equipo** | «En mi compu sí le daba» |
 
@@ -2230,6 +2231,7 @@ docs/MANUAL_EN.md          Manual de uso en inglés
 docs/img/                  Capturas del README y los manuales (Capturas-Manual.ps1)
 docs/cuantica/             Capítulos de teoría y de hardware cuántico (ES/EN)
 docs/AUDITORIA-PARCIAL2.md Auditoría de la versión del Segundo Parcial
+docs/Defensa-Final.html    Diapositivas de la defensa del Final (ES/EN, sin conexión)
 docs/*-P2.*                Documento y defensa del Segundo Parcial (historia)
 cuantica/                  Estado de Bell con Qiskit: bell.py, pruebas y resultados
 capsulas/                  Fichas, guiones y subtítulos de las 16 cápsulas
