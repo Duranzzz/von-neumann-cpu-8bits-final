@@ -3,5 +3,13 @@
   "descripcion": "El equipo «En mi compu sí le daba»: quiénes construyeron el simulador de CPU de 8 bits.",
   "antetitulo": "Equipo",
   "entradilla": "Somos el equipo que construyó este simulador a lo largo del semestre, desde el Primer Parcial hasta el Examen Final.",
-  "perfil_pendiente": "La foto, el rol y la bio se publicarán pronto."
+  "foto_leonardo": "Foto de Leonardo Durán Cuenca",
+  "rol_leonardo": "Editor CRUD del catálogo y versión final del libro",
+  "bio_leonardo": "Leonardo Durán Cuenca estudia Ingeniería en Inteligencia Artificial en la Universidad Católica Boliviana «San Pablo», en Santa Cruz de la Sierra (cohorte 2025–2028), y forma parte de la Sociedad Científica de su carrera. Obtuvo el 2.º lugar de su carrera en el semestre 2-2025. Combina la teoría con el desarrollo de software, la optimización matemática y el aprendizaje automático: visión artificial para detectar baches en tiempo real, modelos climáticos predictivos para Santa Cruz, optimización de carga aérea con MILP y telemedicina para zonas rurales con poca conectividad. Compite en el ICPC, donde alcanzó el 5.º lugar nacional en la fase preliminar con el equipo RootForce, y suma más de 125 horas de voluntariado en la Pastoral Universitaria de la UCB.",
+  "foto_luna": "Foto de Luna Saleth Gallego Martínez",
+  "rol_luna": "Portal y documentación",
+  "bio_luna": "Luna Saleth Gallego Martínez cursa el cuarto semestre de Ingeniería en Inteligencia Artificial en la Universidad Católica Boliviana «San Pablo», en Santa Cruz de la Sierra. En octubre de 2026 fue seleccionada como Honor Student Ambassador en Bolivia y representa a la marca en su universidad. Participa en el Aspire Leaders Program y formó parte del equipo que ganó el primer lugar del reto de Zavu en el Cursor Buildathon Bolivia 2026 con TrámiteFácil, un agente conversacional de inteligencia artificial que orienta en trámites públicos.",
+  "foto_belen": "Foto de Belén Mejía Medina",
+  "rol_belen": "Módulo cuántico y cápsulas de video",
+  "bio_belen": "Belén Mejía Medina cursa el cuarto semestre de Ingeniería en Inteligencia Artificial en la Universidad Católica Boliviana «San Pablo», sede Santa Cruz, y es miembro de la Sociedad Científica Estudiantil de IA de la UCB. Le apasiona entender a fondo cómo funciona cada pieza de código. Programa en C++, Python, Java, C#, C y Prolog, con una base sólida en estructuras de datos y algoritmos. Entre sus proyectos están TravelCredit AI (GCI World 2026), un modelo de riesgo crediticio con LightGBM, y OptiVida, una aplicación de optimización con Pyomo y Streamlit. Participa en GDG Santa Cruz y Microsoft User Group Bolivia, fue voluntaria en el AWS Community Day Bolivia 2026 y formó parte del Aspire Leaders Program."
 }
