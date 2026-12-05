@@ -140,7 +140,7 @@ function ErroresSitio([string]$raiz, [string]$sitio, [bool]$conRed) {
         $dp = [regex]::Match($h, '<body[^>]*\sdata-pagina="([^"]+)"')
         if (-not $dp.Success -or $dp.Groups[1].Value -cne $PAGINAS[$p]) { $err.Add("${p}: data-pagina debe ser «$($PAGINAS[$p])»") }
         if ($h -notmatch '<script src="js/idioma\.js"></script>') { $err.Add("${p}: falta js/idioma.js en <head>") }
-        if ($h -notmatch 'href="css/estilo\.css"') { $err.Add("${p}: falta css/estilo.css") }
+        if ($h -notmatch 'href="css/estilo\.css(?:\?v=[a-f0-9]{12})?"') { $err.Add("${p}: falta css/estilo.css") }
         foreach ($b in @(@('CABECERA', 'la cabecera'), @('PIE', 'el pie'))) {
             $m = [regex]::Match($h, "(?s)<!-- $($b[0]):INICIO -->.*?<!-- $($b[0]):FIN -->")
             if (-not $m.Success) { $err.Add("${p}: falta $($b[1]) entre sus marcadores"); continue }
