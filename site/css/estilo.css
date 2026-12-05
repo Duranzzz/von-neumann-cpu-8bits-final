@@ -255,7 +255,11 @@ figcaption { font-size: 0.9rem; color: var(--texto-suave); margin-top: 0.5rem; }
 .perfiles { display: grid; gap: 1.25rem; grid-template-columns: repeat(auto-fit, minmax(16rem, 1fr)); padding: 0; list-style: none; }
 .perfil {
   border: 1px solid var(--linea); border-radius: var(--radio); padding: 1.5rem;
-  display: grid; justify-items: center; text-align: center; gap: 0.35rem;
+  display: grid; grid-template-rows: repeat(4, auto) 1fr;
+  align-content: start; align-items: start; justify-items: center; text-align: center; gap: 0.35rem;
+}
+@supports (grid-template-rows: subgrid) {
+  .perfil { grid-row: span 5; grid-template-rows: subgrid; }
 }
 .perfil__foto {
   width: 128px; height: 128px; border-radius: 50%;
@@ -264,6 +268,7 @@ figcaption { font-size: 0.9rem; color: var(--texto-suave); margin-top: 0.5rem; }
   overflow: hidden;
 }
 .perfil__foto img { width: 100%; height: 100%; object-fit: cover; }
+#perfil-belen .perfil__foto img { object-position: center 70%; }
 .perfil h2 { font-size: 1.25rem; margin: 0.5rem 0 0; }
 .perfil .perfil__rol { font-weight: 700; color: var(--texto); }
 .perfil .perfil__bio { text-align: left; margin-top: 0.5rem; line-height: 1.55; }
