@@ -1,0 +1,187 @@
+WEBVTT
+
+1
+00:00:00.000 --> 00:00:05.000
+Hi, I'm Leonardo Durán from the “En mi compu sí le daba”
+team.
+
+2
+00:00:05.000 --> 00:00:11.000
+We'll look at the instruction set, how a mnemonic
+becomes machine code, and how programs are saved.
+
+3
+00:00:12.000 --> 00:00:17.000
+An instruction set architecture, or ISA, is the contract
+between the programmer and the hardware.
+
+4
+00:00:17.000 --> 00:00:21.650
+It defines which operations exist and how they are
+encoded.
+
+5
+00:00:21.650 --> 00:00:25.500
+The processor has four registers, A through D. Each is
+represented by two bits.
+
+6
+00:00:25.500 --> 00:00:31.183
+The opcode is one byte. Its upper four bits select the
+operation: 1 is move,
+
+7
+00:00:31.183 --> 00:00:36.300
+3 is add, 2 is load or store, and hexadecimal A selects
+jumps.
+
+8
+00:00:36.300 --> 00:00:42.823
+The lower four bits select the mode: which registers or
+type of operand to use.
+
+9
+00:00:42.823 --> 00:00:47.743
+Instructions take one or two bytes. The second carries
+an immediate, an address, or a jump target.
+
+10
+00:00:47.743 --> 00:00:51.463
+Let's see how a program is translated into bytes.
+
+11
+00:00:51.967 --> 00:00:57.207
+Moving 40h to BX is encoded as 11 40.
+
+12
+00:00:57.207 --> 00:01:01.967
+The first 1 means move, the second selects BX, and 40h
+is the data.
+
+13
+00:01:01.967 --> 00:01:07.817
+Loading AX from the address pointed to by BX takes one
+byte: C0.
+
+14
+00:01:07.817 --> 00:01:12.100
+Look at loading DX from 140h. The opcode is 27h.
+
+15
+00:01:12.100 --> 00:01:17.951
+In binary, the first four bits select group 2 and the
+next bit, set to zero, means read.
+
+16
+00:01:17.951 --> 00:01:23.731
+The next bit, set to one, supplies the ninth address
+bit. The last two bits select DX.
+
+17
+00:01:23.731 --> 00:01:30.071
+The second byte carries the low eight bits, 40h,
+completing the nine-bit address.
+
+18
+00:01:30.071 --> 00:01:36.600
+The assembler makes two passes: it finds each label's
+address, then emits the bytes.
+
+19
+00:01:36.600 --> 00:01:43.451
+The addressing mode tells us where the operand is.
+
+20
+00:01:43.936 --> 00:01:49.496
+Implied mode, as when halting the machine, has no
+operand. In immediate mode, the value is in the
+instruction.
+
+21
+00:01:49.496 --> 00:01:54.496
+Register mode operates between registers. In direct
+mode, the data is in memory
+
+22
+00:01:54.496 --> 00:01:59.396
+and the address is the second byte. In indirect mode, BX
+acts as a pointer.
+
+23
+00:01:59.396 --> 00:02:05.096
+There are also jumps and port access. Each mode has a
+different cost.
+
+24
+00:02:05.096 --> 00:02:11.000
+Indirect takes nine pulses and direct takes fourteen,
+because it has to fetch the address.
+
+25
+00:02:11.000 --> 00:02:16.239
+BX-based indirect addressing makes it easy to step
+through an array.
+
+26
+00:02:16.239 --> 00:02:22.239
+This program adds five numbers. BX starts by pointing to
+the first value at 80h.
+
+27
+00:02:22.239 --> 00:02:28.159
+Each iteration loads the pointed-to cell into DX and
+accumulates it in AX.
+
+28
+00:02:28.159 --> 00:02:35.904
+BX is incremented to reach the next cell. On the first
+execution pulse,
+
+29
+00:02:35.904 --> 00:02:41.744
+the address register receives BX directly over a
+dedicated wire.
+
+30
+00:02:41.744 --> 00:02:47.044
+The instruction is one byte because it doesn't include
+the address. BX is the only base register.
+
+31
+00:02:47.044 --> 00:02:53.544
+The same instruction reads five different addresses. The
+sum is 51.
+
+32
+00:02:53.544 --> 00:02:58.564
+Finally, the catalog lives on the simulator's disk sheet
+and tracks where each program came from:
+
+33
+00:02:58.564 --> 00:03:01.888
+a built-in example, an edited example, or a user
+program.
+
+34
+00:03:01.888 --> 00:03:06.208
+The buttons let us create a program, open it for
+reading, and save changes,
+
+35
+00:03:06.208 --> 00:03:10.608
+delete it with confirmation, verify the syntax, and
+assemble it to run.
+
+36
+00:03:10.608 --> 00:03:14.368
+Saving also saves the whole workbook, so the program
+stays there when you reopen Excel.
+
+37
+00:03:14.368 --> 00:03:18.568
+A hidden copy lets you restore the original examples.
+
+38
+00:03:18.568 --> 00:03:21.968
+In the practical video we'll do the whole cycle live.
+Thanks for watching.

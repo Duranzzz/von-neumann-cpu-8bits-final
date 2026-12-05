@@ -1,0 +1,188 @@
+WEBVTT
+
+1
+00:00:00.000 --> 00:00:05.000
+Hola, soy Leonardo Durán, del equipo «En mi compu sí le
+daba».
+
+2
+00:00:05.000 --> 00:00:11.000
+En esta cápsula vemos el conjunto de instrucciones, cómo
+un mnemónico se convierte en código máquina y cómo se
+guardan los programas.
+
+3
+00:00:12.000 --> 00:00:17.000
+Una arquitectura de instrucciones, o ISA, es el contrato
+entre quien programa y el hardware.
+
+4
+00:00:17.000 --> 00:00:21.650
+Define qué operaciones existen y cómo se codifican.
+
+5
+00:00:21.650 --> 00:00:25.500
+El procesador tiene cuatro registros, de A a D. Cada uno
+se representa con dos bits.
+
+6
+00:00:25.500 --> 00:00:31.183
+El código de operación mide un byte. Los cuatro bits
+altos indican la operación: 1 es mover,
+
+7
+00:00:31.183 --> 00:00:36.300
+3 es sumar, 2 es cargar o guardar en memoria y A en
+hexadecimal son los saltos.
+
+8
+00:00:36.300 --> 00:00:42.823
+Los cuatro bits bajos indican el modo: qué registros o
+tipo de operando se usan.
+
+9
+00:00:42.823 --> 00:00:47.743
+Hay instrucciones de un byte y de dos. El segundo lleva
+un inmediato, una dirección o un destino de salto.
+
+10
+00:00:47.743 --> 00:00:51.463
+Veamos cómo se traduce un programa a bytes.
+
+11
+00:00:51.967 --> 00:00:57.207
+Mover 40h al registro BX se codifica como 11 40.
+
+12
+00:00:57.207 --> 00:01:01.967
+El primer 1 indica mover, el segundo señala BX, y 40h es
+el dato.
+
+13
+00:01:01.967 --> 00:01:07.817
+Cargar en AX desde la dirección a la que apunta BX se
+resume en un byte: C0.
+
+14
+00:01:07.817 --> 00:01:12.100
+Fijémonos en cargar DX desde 140h. El opcode es 27h.
+
+15
+00:01:12.100 --> 00:01:17.951
+En binario, los primeros cuatro bits indican el grupo 2
+y el siguiente, en cero, indica lectura.
+
+16
+00:01:17.951 --> 00:01:23.731
+El siguiente, en uno, aporta el noveno bit de la
+dirección. Los dos últimos eligen DX.
+
+17
+00:01:23.731 --> 00:01:30.071
+El segundo byte lleva los ocho bits bajos, 40h, para
+completar la dirección de nueve bits.
+
+18
+00:01:30.071 --> 00:01:36.600
+El ensamblador trabaja en dos pasadas: primero calcula
+dónde cae cada etiqueta y luego genera los bytes.
+
+19
+00:01:36.600 --> 00:01:43.451
+El modo de direccionamiento indica dónde está el
+operando.
+
+20
+00:01:43.936 --> 00:01:49.496
+En el implícito, como al detener la máquina, no hay
+operando. En el inmediato, el valor va en la
+instrucción.
+
+21
+00:01:49.496 --> 00:01:54.496
+En el modo registro se opera entre registros. En el
+directo, el dato está en memoria
+
+22
+00:01:54.496 --> 00:01:59.396
+y su dirección viaja como segundo byte. En el indirecto,
+BX funciona como puntero.
+
+23
+00:01:59.396 --> 00:02:05.096
+También tenemos saltos y acceso por puerto. Cada modo
+tiene un costo distinto.
+
+24
+00:02:05.096 --> 00:02:11.000
+El indirecto tarda 9 pulsos y el directo, 14, porque
+necesita ir a buscar la dirección.
+
+25
+00:02:11.000 --> 00:02:16.239
+El direccionamiento indirecto por BX permite recorrer un
+arreglo fácilmente.
+
+26
+00:02:16.239 --> 00:02:22.239
+Este programa suma cinco números. BX empieza apuntando
+al primer dato en 80h.
+
+27
+00:02:22.239 --> 00:02:28.159
+En cada vuelta, se lee la celda apuntada hacia DX y se
+acumula en AX.
+
+28
+00:02:28.159 --> 00:02:35.904
+Se incrementa BX para ir a la siguiente celda. En el
+primer pulso de ejecución,
+
+29
+00:02:35.904 --> 00:02:41.744
+el registro de direcciones recibe BX directamente por un
+cable propio.
+
+30
+00:02:41.744 --> 00:02:47.044
+La instrucción ocupa un byte porque no incluye la
+dirección. Solo BX puede usarse como base.
+
+31
+00:02:47.044 --> 00:02:53.544
+La misma instrucción lee cinco posiciones distintas. La
+suma total da 51.
+
+32
+00:02:53.544 --> 00:02:58.564
+Por último, el catálogo vive en la hoja del disco del
+simulador y marca el origen de cada programa,
+
+33
+00:02:58.564 --> 00:03:01.888
+de fábrica, editado o propio del usuario.
+
+34
+00:03:01.888 --> 00:03:06.208
+Los botones permiten crear un programa, abrirlo para
+leerlo y guardar cambios,
+
+35
+00:03:06.208 --> 00:03:10.608
+borrarlo con confirmación, verificar la sintaxis y
+ensamblar para ejecutar.
+
+36
+00:03:10.608 --> 00:03:14.368
+Guardar respalda también el archivo completo, para que
+el programa siga ahí al reabrir Excel.
+
+37
+00:03:14.368 --> 00:03:18.568
+Una copia oculta permite restaurar los ejemplos
+originales.
+
+38
+00:03:18.568 --> 00:03:21.968
+En la práctica haremos todo el ciclo en vivo. Gracias
+por ver.
