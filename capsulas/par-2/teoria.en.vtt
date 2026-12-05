@@ -1,0 +1,198 @@
+WEBVTT
+
+1
+00:00:00.000 --> 00:00:04.600
+Hi, I'm Leonardo Durán from the “En mi compu sí le daba”
+team.
+
+2
+00:00:04.600 --> 00:00:10.000
+In this video, we'll see how computer components
+communicate: buses, tri-state buffers, and the control
+word.
+
+3
+00:00:10.000 --> 00:00:14.050
+A bus is a set of shared wires. There are three buses.
+
+4
+00:00:14.050 --> 00:00:18.000
+The address bus goes out from the CPU and tells us which
+cell or port to reach.
+
+5
+00:00:18.000 --> 00:00:24.320
+It takes the 9-bit virtual address to the memory
+management unit,
+
+6
+00:00:24.320 --> 00:00:26.050
+which translates it into an 8-bit physical address.
+
+7
+00:00:26.050 --> 00:00:30.863
+The data bus carries a byte in either direction: from
+memory to the data register when reading,
+
+8
+00:00:30.863 --> 00:00:33.600
+and in the opposite direction when writing.
+
+9
+00:00:33.600 --> 00:00:37.200
+The control bus carries the commands: read or write
+memory, read or write I/O,
+
+10
+00:00:37.200 --> 00:00:40.783
+as well as clock and reset. And there are two levels.
+
+11
+00:00:40.783 --> 00:00:46.423
+The internal bus connects the registers and ALU inside
+the CPU. The external bus connects memory, caches, and
+peripherals.
+
+12
+00:00:47.503 --> 00:00:51.943
+If many components share a wire, how do we keep them
+from driving it all at once?
+
+13
+00:00:51.967 --> 00:00:57.127
+With a tri-state buffer. It has an input, an output, and
+an enable signal.
+
+14
+00:00:57.127 --> 00:01:02.587
+When enabled with a 1, it passes the data and drives a 0
+or a 1 on the bus.
+
+15
+00:01:02.587 --> 00:01:08.167
+At 0, its output is high impedance, marked Z. It's as if
+the wire were disconnected.
+
+16
+00:01:08.167 --> 00:01:13.407
+That isn't a logic 0. It means “I'm not connected.”
+
+17
+00:01:13.407 --> 00:01:17.951
+That lets the general registers, data register, and ALU
+share the same bus.
+
+18
+00:01:17.951 --> 00:01:22.831
+That's the golden rule: at most one driver per bus on
+each pulse.
+
+19
+00:01:22.831 --> 00:01:26.511
+Look at the first step of adding AX and DX. The first
+temporary register receives AX's value.
+
+20
+00:01:26.511 --> 00:01:30.551
+Only AX has its enable set to 1 and drives the data.
+
+21
+00:01:30.551 --> 00:01:35.351
+DX, the data register, and the ALU remain disconnected,
+in high impedance.
+
+22
+00:01:35.351 --> 00:01:41.100
+At the other end, the temporary register's load signal
+is 1, so it takes the data from the bus.
+
+23
+00:01:41.100 --> 00:01:45.300
+Several destinations can load at once. Two drivers cause
+electrical contention.
+
+24
+00:01:45.300 --> 00:01:48.935
+The simulator checks this on each pulse.
+
+25
+00:01:48.935 --> 00:01:53.500
+If two drivers collided, it would report an error, stop,
+and light the fault indicator.
+
+26
+00:01:53.500 --> 00:01:57.800
+What decides which component drives the bus and which
+receives it? The control word.
+
+27
+00:01:57.800 --> 00:02:04.895
+It's a 32-bit vector, one signal per bit, that the
+control unit issues on every clock pulse.
+
+28
+00:02:04.895 --> 00:02:09.919
+In the first fetch step, the address register takes the
+program counter's value.
+
+29
+00:02:09.919 --> 00:02:15.200
+Only two bits are set: the program counter is enabled to
+send, and the address register loads.
+
+30
+00:02:15.200 --> 00:02:19.639
+In hexadecimal, an A followed by seven zeros.
+
+31
+00:02:19.639 --> 00:02:24.159
+In the second step, memory read and data register load
+are asserted.
+
+32
+00:02:24.159 --> 00:02:28.919
+In the third, the data register is enabled and the
+instruction register loads.
+
+33
+00:02:28.919 --> 00:02:33.100
+On the final two pulses, the ALU adds one to the program
+counter and returns the result to it.
+
+34
+00:02:33.100 --> 00:02:37.903
+All that information fits in 16 bits: the vertical
+control word.
+
+35
+00:02:37.903 --> 00:02:42.663
+With at most one driver and one destination per pulse,
+we can store their codes,
+
+36
+00:02:42.663 --> 00:02:46.703
+the ALU operation, and the four control lines.
+
+37
+00:02:46.703 --> 00:02:51.200
+Decoding it gives exactly the 32-bit word. Each signal
+can be written as an equation.
+
+38
+00:02:51.200 --> 00:02:55.100
+Memory read goes active when fetching the instruction or
+its second byte,
+
+39
+00:02:55.100 --> 00:02:57.623
+or during execution if the instruction reads memory.
+
+40
+00:02:57.623 --> 00:03:01.887
+To sum up: three buses, one driver per bus on each
+pulse,
+
+41
+00:03:01.887 --> 00:03:04.127
+and the control word decides who drives and who
+receives. Thanks for watching.

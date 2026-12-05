@@ -6,11 +6,11 @@
   },
   "teoria": {
     "tarjeta": "EF-41",
-    "estado": "reserva",
+    "estado": "lista",
     "expositor": "Leonardo Durán",
-    "titulo": { "es": null, "en": null },
-    "duracion_s": null,
-    "video": null,
+    "titulo": {"es": "Buses, buffers tri-estado y la micro-palabra", "en": "Buses, tri-state buffers and the control word"},
+    "duracion_s": 185,
+    "video": "https://github.com/Duranzzz/von-neumann-cpu-8bits-final/releases/download/capsulas-final-media/par-2-teoria.mp4",
     "subtitulos": { "es": "teoria.es.vtt", "en": "teoria.en.vtt" }
   },
   "practica": {
