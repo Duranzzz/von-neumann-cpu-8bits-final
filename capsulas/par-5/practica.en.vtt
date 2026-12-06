@@ -1,0 +1,175 @@
+WEBVTT
+
+1
+00:00:00.000 --> 00:00:05.920
+Hi, I'm Belén Mejía. In this demo,
+we use the simulator keyboard.
+
+2
+00:00:05.920 --> 00:00:09.000
+We'll follow one character
+from the queue to the LCD.
+
+3
+00:00:09.000 --> 00:00:16.000
+I select Program 2,
+the keyboard echo, and click LOAD.
+
+4
+00:00:16.000 --> 00:00:20.000
+The first instruction puts the
+number of keys to read into CX.
+
+5
+00:00:20.000 --> 00:00:27.000
+Here the count is eight. I run it with
+STEP INSTR and turn on data animation.
+
+6
+00:00:27.000 --> 00:00:32.000
+Then I switch to the I/O view.
+
+7
+00:00:32.000 --> 00:00:36.000
+The empty keyboard queue is at the top,
+with the blank LCD below it.
+
+8
+00:00:36.000 --> 00:00:40.000
+The console is on the right,
+and the on-screen keyboard is underneath.
+
+9
+00:00:40.000 --> 00:00:43.000
+Now I type “HOLA CPU.”
+
+10
+00:00:43.000 --> 00:00:48.000
+Each click puts one ASCII byte into the queue.
+
+11
+00:00:48.000 --> 00:00:53.000
+H is 48h. O is 4Fh.
+
+12
+00:00:53.000 --> 00:00:59.000
+T advances with each keystroke.
+Eight keystrokes fill the queue.
+
+13
+00:00:59.000 --> 00:01:02.000
+The ninth key, X, is rejected.
+The queue holds only eight bytes.
+
+14
+00:01:02.000 --> 00:01:06.190
+I advance eight micro-operations with the
+
+15
+00:01:06.190 --> 00:01:10.000
+console and stop at the keyboard read.
+
+16
+00:01:10.000 --> 00:01:15.920
+IO_R lights up for the I/O read.
+The keyboard enables its buffer.
+
+17
+00:01:15.920 --> 00:01:21.540
+En_KBD is 1, putting H onto the data bus.
+
+18
+00:01:21.540 --> 00:01:24.950
+The queue head moves to E1h.
+
+19
+00:01:24.950 --> 00:01:29.000
+Seven keys remain, and AX receives H.
+
+20
+00:01:29.000 --> 00:01:34.000
+The program compares AX with zero.
+
+21
+00:01:34.000 --> 00:01:38.500
+A zero would mean the queue was empty,
+so it would try to read again.
+
+22
+00:01:38.500 --> 00:01:43.900
+Here it isn't zero,
+so it continues and executes OUT.
+
+23
+00:01:43.900 --> 00:01:48.520
+On the last pulse of OUT,
+IO_W lights up for the I/O write.
+
+24
+00:01:48.520 --> 00:01:54.000
+Ld_LCD goes active. H appears
+at the first position, E8h.
+
+25
+00:01:54.000 --> 00:01:58.060
+The cursor moves to E9h.
+
+26
+00:01:58.060 --> 00:02:01.497
+I turn off data animation for the
+
+27
+00:02:01.497 --> 00:02:05.120
+rest and go back to the I/O view.
+
+28
+00:02:05.120 --> 00:02:08.160
+The RUN command runs the program to the end.
+
+29
+00:02:08.160 --> 00:02:12.864
+The head advances one letter at a time.
+
+30
+00:02:12.864 --> 00:02:19.420
+The LCD shows O, L, A, a space, C, P, and U.
+
+31
+00:02:19.420 --> 00:02:23.200
+On each pass, IN reads the head of the queue.
+
+32
+00:02:23.200 --> 00:02:26.020
+CMP checks that the value isn't zero.
+
+33
+00:02:26.020 --> 00:02:30.760
+OUT sends the character to the LCD,
+and DEC lowers the remaining count.
+
+34
+00:02:30.760 --> 00:02:36.000
+If the queue emptied early, the program
+would keep asking without moving on.
+
+35
+00:02:36.000 --> 00:02:42.800
+That's polling. You can see IO_R and IO_W blink.
+
+36
+00:02:42.800 --> 00:02:46.562
+There it is: “HOLA CPU.” The queue is empty,
+
+37
+00:02:46.562 --> 00:02:50.210
+and the cursor is back at E8h.
+
+38
+00:02:50.210 --> 00:02:55.500
+ESTADO summarizes it:
+50 instructions and 581 micro-operations.
+
+39
+00:02:55.500 --> 00:02:59.700
+The queue stores the keys,
+IN reads them, and OUT displays them.

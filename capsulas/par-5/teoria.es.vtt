@@ -1,0 +1,175 @@
+WEBVTT
+
+1
+00:00:00.000 --> 00:00:06.660
+Hola, soy Belén Mejía,
+del equipo «En mi compu sí le daba».
+
+2
+00:00:06.660 --> 00:00:13.000
+Veremos cómo la CPU se comunica con el teclado y el LCD:
+entrada y salida mapeada en memoria.
+
+3
+00:00:13.000 --> 00:00:19.000
+Los periféricos tienen su espacio
+dentro del mapa en el marco 7 de RAM.
+
+4
+00:00:19.000 --> 00:00:23.500
+De E0h a E7h está la cola del teclado, de 8 bytes.
+
+5
+00:00:23.500 --> 00:00:27.000
+De E8h a EFh está el búfer del LCD,
+también de 8 bytes.
+
+6
+00:00:27.000 --> 00:00:34.000
+Ese marco nunca se pagina ni pasa por la caché.
+Un dato que cambia solo no debe quedar desactualizado.
+
+7
+00:00:34.000 --> 00:00:40.000
+La CPU accede con dos instrucciones: IN y OUT.
+
+8
+00:00:40.000 --> 00:00:44.430
+En esos ciclos, el bus de direcciones
+lleva el número de puerto:
+
+9
+00:00:44.430 --> 00:00:50.860
+puerto 0 para el teclado y puerto 1 para el LCD.
+
+10
+00:00:50.860 --> 00:00:55.800
+En el bus de control se activan IO_R o
+IO_W en lugar de las líneas de memoria.
+
+11
+00:00:55.800 --> 00:01:00.210
+El teclado guarda las teclas en
+una cola circular de 8 bytes.
+
+12
+00:01:00.210 --> 00:01:03.839
+Cada tecla entra como código ASCII en
+
+13
+00:01:03.839 --> 00:01:07.370
+la posición T, la cola, y T avanza.
+
+14
+00:01:07.370 --> 00:01:12.500
+IN lee la posición H, la cabeza, y H avanza.
+
+15
+00:01:12.500 --> 00:01:17.800
+Después de E7h, ambos punteros vuelven a E0h.
+Por eso la cola es circular.
+
+16
+00:01:17.800 --> 00:01:23.600
+Si escribimos «HOLA CPU» son ocho teclas.
+La cola queda llena.
+
+17
+00:01:23.600 --> 00:01:29.040
+Una novena tecla se rechaza.
+Si la cola está vacía, IN devuelve cero.
+
+18
+00:01:29.040 --> 00:01:33.840
+Veamos IN AX, [KBD] por dentro.
+
+19
+00:01:33.840 --> 00:01:39.000
+Después de la búsqueda, en E1,
+el MAR recibe el puerto del teclado.
+
+20
+00:01:39.000 --> 00:01:45.000
+En E2 se activa IO_R. El teclado
+habilita su búfer triestado, En_KBD.
+
+21
+00:01:45.000 --> 00:01:48.000
+Así coloca la cabeza de la cola en el bus de datos.
+
+22
+00:01:48.000 --> 00:01:53.400
+El MDR carga el dato y, en S1, AX recibe el MDR.
+
+23
+00:01:53.400 --> 00:01:57.418
+Fuera de ese pulso el búfer
+
+24
+00:01:57.418 --> 00:02:00.990
+del teclado queda en Z.
+
+25
+00:02:00.990 --> 00:02:07.000
+OUT [LCD], AX es el camino inverso.
+En E1, el MAR recibe el puerto.
+
+26
+00:02:07.000 --> 00:02:12.000
+En E2, AX pasa al MDR. En S1 se activa IO_W.
+
+27
+00:02:12.000 --> 00:02:16.886
+El MDR pone el byte en el bus de datos
+
+28
+00:02:16.886 --> 00:02:21.000
+y el LCD lo captura con Ld_LCD.
+
+29
+00:02:21.000 --> 00:02:25.022
+El byte va a la posición del cursor.
+
+30
+00:02:25.022 --> 00:02:29.490
+Después de EFh, el cursor vuelve a E8h.
+
+31
+00:02:29.490 --> 00:02:36.050
+Si escribimos diez letras, de A a J,
+las dos últimas pasan a las primeras posiciones.
+
+32
+00:02:36.050 --> 00:02:41.920
+El LCD muestra I, J, C, D, E, F, G y H.
+
+33
+00:02:41.920 --> 00:02:45.888
+¿Cómo sabe el programa que llegó una tecla?
+
+34
+00:02:45.888 --> 00:02:49.210
+Pregunta. Eso es sondeo, o polling.
+
+35
+00:02:49.210 --> 00:02:54.000
+El Programa 2 lee el teclado con IN.
+Como IN no cambia los flags,
+
+36
+00:02:54.000 --> 00:03:00.920
+CMP AX, 0 decide. Con cero,
+la cola está vacía y vuelve a leer.
+
+37
+00:03:00.920 --> 00:03:05.910
+Si hay un carácter, lo manda al LCD con OUT.
+
+38
+00:03:05.910 --> 00:03:10.800
+Los búferes están en RAM.
+IN y OUT usan puertos y líneas de E/S.
+
+39
+00:03:10.800 --> 00:03:14.900
+El teclado y el LCD tienen su propio triestado.

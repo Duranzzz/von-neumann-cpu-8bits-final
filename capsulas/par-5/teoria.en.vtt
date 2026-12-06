@@ -1,0 +1,179 @@
+WEBVTT
+
+1
+00:00:00.000 --> 00:00:06.660
+Hi, I'm Belén Mejía from the
+“En mi compu sí le daba” team.
+
+2
+00:00:06.660 --> 00:00:13.000
+Let's see how the CPU talks to the
+keyboard and LCD using memory-mapped I/O.
+
+3
+00:00:13.000 --> 00:00:19.000
+The peripherals have their own
+address space inside RAM frame 7.
+
+4
+00:00:19.000 --> 00:00:23.500
+The 8-byte keyboard queue runs from E0h to E7h.
+
+5
+00:00:23.500 --> 00:00:27.000
+The 8-byte LCD buffer runs from E8h to EFh.
+
+6
+00:00:27.000 --> 00:00:34.000
+This frame is never paged or cached.
+Data that can change on its own must stay current.
+
+7
+00:00:34.000 --> 00:00:40.000
+The CPU accesses it through
+two instructions: IN and OUT.
+
+8
+00:00:40.000 --> 00:00:44.430
+During those cycles,
+the address bus carries a port number:
+
+9
+00:00:44.430 --> 00:00:50.860
+port 0 for the keyboard and port 1 for the LCD.
+
+10
+00:00:50.860 --> 00:00:55.800
+The control bus uses IO_R or IO_W
+instead of the memory control lines.
+
+11
+00:00:55.800 --> 00:01:00.210
+The keyboard stores keystrokes
+in an 8-byte circular queue.
+
+12
+00:01:00.210 --> 00:01:03.839
+Each key enters as an ASCII code
+
+13
+00:01:03.839 --> 00:01:07.370
+at the tail, T. Then T advances.
+
+14
+00:01:07.370 --> 00:01:12.500
+IN reads from the head, H, and then H advances.
+
+15
+00:01:12.500 --> 00:01:17.800
+After E7h, both pointers wrap to E0h.
+That's why the queue is circular.
+
+16
+00:01:17.800 --> 00:01:23.600
+Typing “HOLA CPU” adds eight
+keystrokes and fills the queue.
+
+17
+00:01:23.600 --> 00:01:29.040
+A ninth key is rejected. When the
+queue is empty, IN returns zero.
+
+18
+00:01:29.040 --> 00:01:33.840
+Let's look inside IN AX, [KBD].
+
+19
+00:01:33.840 --> 00:01:39.000
+After the fetch, E1 loads
+the keyboard port into MAR.
+
+20
+00:01:39.000 --> 00:01:45.000
+At E2, IO_R turns on. The keyboard
+enables its tri-state buffer, En_KBD.
+
+21
+00:01:45.000 --> 00:01:48.000
+This puts the byte at the head
+of the queue onto the data bus.
+
+22
+00:01:48.000 --> 00:01:53.400
+MDR loads the byte, and at S1,
+AX receives it from MDR.
+
+23
+00:01:53.400 --> 00:01:57.418
+Outside that pulse, the keyboard buffer
+
+24
+00:01:57.418 --> 00:02:00.990
+stays in high impedance, or Z.
+
+25
+00:02:00.990 --> 00:02:07.000
+OUT [LCD], AX goes the other way.
+At E1, MAR receives the port.
+
+26
+00:02:07.000 --> 00:02:12.000
+At E2, AX goes to MDR. At S1, IO_W turns on.
+
+27
+00:02:12.000 --> 00:02:16.886
+MDR puts the byte onto the data bus and
+
+28
+00:02:16.886 --> 00:02:21.000
+the LCD captures it using Ld_LCD.
+
+29
+00:02:21.000 --> 00:02:25.022
+The byte goes to the cursor position.
+
+30
+00:02:25.022 --> 00:02:29.490
+After EFh, the cursor wraps to E8h.
+
+31
+00:02:29.490 --> 00:02:36.050
+If we type ten letters, A through J,
+the last two overwrite the first two positions.
+
+32
+00:02:36.050 --> 00:02:41.920
+The LCD shows I, J, C, D, E, F, G, H.
+
+33
+00:02:41.920 --> 00:02:45.888
+How does the program know a key arrived?
+
+34
+00:02:45.888 --> 00:02:49.210
+It asks. This is called polling.
+
+35
+00:02:49.210 --> 00:02:54.000
+Program 2 reads the keyboard with IN.
+Since IN doesn't change the flags,
+
+36
+00:02:54.000 --> 00:03:00.920
+CMP AX, 0 makes the decision. If it's zero,
+the queue is empty and it reads again.
+
+37
+00:03:00.920 --> 00:03:05.910
+If a character is available,
+OUT sends it to the LCD.
+
+38
+00:03:05.910 --> 00:03:10.800
+The buffers are in RAM. IN and OUT
+use I/O ports and I/O control lines.
+
+39
+00:03:10.800 --> 00:03:14.900
+The keyboard and LCD have
+their own tri-state buffers.
