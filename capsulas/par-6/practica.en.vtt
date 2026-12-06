@@ -1,0 +1,174 @@
+WEBVTT
+
+1
+00:00:00.000 --> 00:00:05.000
+Hi, I'm Leonardo Durán. In this demo,
+we use the simulator's CRUD editor.
+
+2
+00:00:05.000 --> 00:00:12.000
+We create, save, read, edit,
+run, and delete a program live.
+
+3
+00:00:12.000 --> 00:00:18.120
+The assembler editor is on the left.
+The disk catalog is on the right.
+
+4
+00:00:18.120 --> 00:00:21.000
+The catalog shows eleven programs,
+all built-in examples.
+
+5
+00:00:21.000 --> 00:00:26.000
+Just below it are the CRUD buttons.
+
+6
+00:00:26.000 --> 00:00:31.000
+We start by creating a program.
+I click New, and the editor clears.
+
+7
+00:00:31.000 --> 00:00:33.325
+Now I paste a short program I prepared.
+
+8
+00:00:33.325 --> 00:00:40.085
+It adds X and Y, uses BX as a pointer,
+and stores the result in Z.
+
+9
+00:00:40.085 --> 00:00:46.085
+When I paste the code, the editor
+highlights each instruction automatically.
+
+10
+00:00:46.085 --> 00:00:51.000
+I name it Demo CRUD in the
+save field and click Save.
+
+11
+00:00:51.000 --> 00:00:53.972
+The result row turns green.
+
+12
+00:00:53.972 --> 00:01:00.000
+The catalog now shows twelve programs:
+eleven built-in examples plus ours.
+
+13
+00:01:00.000 --> 00:01:05.172
+Ours is marked as a user program.
+Save also saves the simulator workbook.
+
+14
+00:01:05.172 --> 00:01:10.132
+Now I test reading it back. I select another program,
+click Open, and the editor changes.
+
+15
+00:01:10.132 --> 00:01:15.812
+I select Demo CRUD again and click Open.
+
+16
+00:01:15.812 --> 00:01:20.959
+Our entire program comes back from disk.
+
+17
+00:01:20.959 --> 00:01:25.143
+I change Y from 5 to 20 and deliberately add
+
+18
+00:01:25.143 --> 00:01:27.960
+an error to test the checker.
+
+19
+00:01:27.960 --> 00:01:32.959
+I type the increment instruction
+with an extra C at the end.
+
+20
+00:01:32.959 --> 00:01:36.959
+I click Verify. It checks the assembly
+without loading it into memory.
+
+21
+00:01:36.959 --> 00:01:41.959
+Line 4 is highlighted in red,
+with an unknown-instruction warning.
+
+22
+00:01:41.959 --> 00:01:47.960
+I fix it and verify again.
+The row now shows 12 assembled bytes in green.
+
+23
+00:01:47.960 --> 00:01:51.738
+I save the changes under the same name.
+
+24
+00:01:51.738 --> 00:01:55.225
+Demo CRUD already exists in the catalog.
+
+25
+00:01:55.225 --> 00:02:01.445
+The amber warning offers Confirm to
+replace it or Cancel to keep the original.
+
+26
+00:02:01.445 --> 00:02:07.500
+I click Confirm to update it.
+Now it's time to run the program.
+
+27
+00:02:07.500 --> 00:02:10.991
+Assemble & Run assembles the code and
+
+28
+00:02:10.991 --> 00:02:14.942
+loads it into virtual memory in one click.
+
+29
+00:02:14.942 --> 00:02:19.902
+The program runs until it
+reaches the halt instruction.
+
+30
+00:02:19.902 --> 00:02:26.502
+I switch to CPU view to check the result.
+AX is 1Bh, which is 27.
+
+31
+00:02:26.502 --> 00:02:30.802
+That's 7 plus 20. DX shows 20.
+
+32
+00:02:30.802 --> 00:02:35.102
+Then we go back to Disk view.
+
+33
+00:02:35.102 --> 00:02:41.929
+To delete it, I select Demo CRUD and click Delete.
+
+34
+00:02:41.929 --> 00:02:44.989
+The amber prompt offers Confirm and Cancel.
+
+35
+00:02:44.989 --> 00:02:47.969
+I confirm the deletion, and the message turns green.
+
+36
+00:02:47.969 --> 00:02:52.289
+The catalog is back to eleven programs,
+all built-in examples.
+
+37
+00:02:52.289 --> 00:02:59.069
+That's the full CRUD cycle: create,
+read, edit, verify, run, and delete.
+
+38
+00:02:59.069 --> 00:03:01.950
+All inside the Excel worksheet. Thanks for watching.

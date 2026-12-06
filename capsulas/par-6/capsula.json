@@ -15,11 +15,11 @@
   },
   "practica": {
     "tarjeta": "EF-45",
-    "estado": "reserva",
+    "estado": "lista",
     "expositor": "Leonardo Durán",
-    "titulo": { "es": null, "en": null },
-    "duracion_s": null,
-    "video": null,
+    "titulo": {"es": "El editor CRUD en vivo: crear, editar, ejecutar y borrar", "en": "The CRUD editor live: create, edit, run and delete"},
+    "duracion_s": 182,
+    "video": "https://github.com/Duranzzz/von-neumann-cpu-8bits-final/releases/download/capsulas-final-media/par-6-practica.mp4",
     "subtitulos": { "es": "practica.es.vtt", "en": "practica.en.vtt" }
   }
 }
