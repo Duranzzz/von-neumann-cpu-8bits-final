@@ -1,0 +1,130 @@
+WEBVTT
+
+1
+00:00:00.000 --> 00:00:05.200
+Hi, I'm Belén Mejía. In this demo,
+we run the Bell state in Qiskit.
+
+2
+00:00:05.200 --> 00:00:11.600
+We'll draw the circuit, measure it 1024 times
+in a simulator, and analyze the histogram.
+
+3
+00:00:11.600 --> 00:00:17.000
+I'm in the quantum module directory
+with its virtual environment active.
+
+4
+00:00:17.000 --> 00:00:20.739
+The Qiskit and Qiskit Aer
+
+5
+00:00:20.739 --> 00:00:25.600
+versions are pinned in requirements.txt.
+
+6
+00:00:25.600 --> 00:00:29.400
+Here's the core of the script:
+a circuit with two qubits and two classical bits.
+
+7
+00:00:29.400 --> 00:00:34.000
+Hadamard goes on qubit 0, and CNOT goes from 0 to 1,
+
+8
+00:00:34.000 --> 00:00:37.770
+followed by a barrier and measurement of
+
+9
+00:00:37.770 --> 00:00:41.110
+both qubits, just as in the theory.
+
+10
+00:00:41.110 --> 00:00:45.500
+I run the script and save the
+images to a temporary directory.
+
+11
+00:00:45.500 --> 00:00:50.000
+This leaves the repository's images intact.
+First, the script draws the circuit as text:
+
+12
+00:00:50.000 --> 00:00:56.000
+H, the control dot and X of CNOT,
+the barrier, and both measurements.
+
+13
+00:00:56.000 --> 00:01:01.000
+Before measurement, the script
+calculates the ideal state vector.
+
+14
+00:01:01.000 --> 00:01:07.650
+The amplitude for 00 and 11 is 0.707,
+one over the square root of two.
+
+15
+00:01:07.650 --> 00:01:12.400
+The other two amplitudes are zero,
+just as in the derivation.
+
+16
+00:01:12.400 --> 00:01:16.412
+Now we run 1024 shots in
+
+17
+00:01:16.412 --> 00:01:20.960
+AerSimulator with seed 2026.
+
+18
+00:01:20.960 --> 00:01:26.000
+The counts are 516 for 00 and 508 for 11.
+
+19
+00:01:26.000 --> 00:01:30.500
+Neither 01 nor 10 occurs,
+because their amplitudes are exactly zero.
+
+20
+00:01:30.500 --> 00:01:36.320
+This confirms the entanglement:
+the two measured qubits always agree.
+
+21
+00:01:36.320 --> 00:01:41.000
+Why aren't the counts 512 and 512?
+Each shot is random.
+
+22
+00:01:41.000 --> 00:01:47.950
+With 1024 shots and probability one half,
+the standard deviation is 16.
+
+23
+00:01:47.950 --> 00:01:54.000
+516 is four counts from 512,
+or a quarter of a standard deviation.
+
+24
+00:01:54.000 --> 00:02:00.190
+The script checks it. The result agrees with theory.
+
+25
+00:02:00.190 --> 00:02:06.500
+The script saves an image of the same circuit,
+along with the histogram.
+
+26
+00:02:06.500 --> 00:02:12.680
+There are two almost equal bars at 00 and 11,
+with nothing in between.
+
+27
+00:02:12.680 --> 00:02:16.448
+50% is the probability.
+
+28
+00:02:16.448 --> 00:02:22.450
+516 and 508 are what we got in one sample.

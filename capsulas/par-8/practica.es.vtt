@@ -1,0 +1,131 @@
+WEBVTT
+
+1
+00:00:00.000 --> 00:00:05.200
+Hola, soy Belén Mejía. En esta práctica
+ejecutamos el estado de Bell con Qiskit.
+
+2
+00:00:05.200 --> 00:00:11.600
+Dibujamos el circuito, lo medimos 1024 veces
+en un simulador y analizamos el histograma.
+
+3
+00:00:11.600 --> 00:00:17.000
+Estoy en la carpeta del módulo cuántico,
+con el entorno virtual activado.
+
+4
+00:00:17.000 --> 00:00:20.739
+Qiskit y Qiskit Aer tienen las
+
+5
+00:00:20.739 --> 00:00:25.600
+versiones fijadas en requirements.txt.
+
+6
+00:00:25.600 --> 00:00:29.400
+Este es el corazón del script:
+un circuito de dos qubits y dos bits clásicos.
+
+7
+00:00:29.400 --> 00:00:34.000
+Hadamard en el qubit 0, CNOT del 0 al 1,
+
+8
+00:00:34.000 --> 00:00:37.770
+una barrera y la medición de ambos.
+
+9
+00:00:37.770 --> 00:00:41.110
+Es la derivación de la teoría.
+
+10
+00:00:41.110 --> 00:00:45.500
+Lo ejecuto y guardo las imágenes
+en una carpeta temporal.
+
+11
+00:00:45.500 --> 00:00:50.000
+Así no modifico las del repositorio.
+Primero se dibuja el circuito en texto:
+
+12
+00:00:50.000 --> 00:00:56.000
+H, el punto de control y la X de CNOT,
+la barrera y las dos mediciones.
+
+13
+00:00:56.000 --> 00:01:01.000
+Antes de medir, se calcula
+el vector de estado ideal.
+
+14
+00:01:01.000 --> 00:01:07.650
+La amplitud es 0,707 en 00 y 11,
+uno sobre raíz de dos.
+
+15
+00:01:07.650 --> 00:01:12.400
+Las otras dos amplitudes son cero,
+como en la derivación.
+
+16
+00:01:12.400 --> 00:01:16.412
+Ahora hacemos 1024 disparos en
+
+17
+00:01:16.412 --> 00:01:20.960
+AerSimulator con la semilla 2026.
+
+18
+00:01:20.960 --> 00:01:26.000
+El resultado es 516 veces 00 y 508 veces 11.
+
+19
+00:01:26.000 --> 00:01:30.500
+Nunca salen 01 ni 10 porque su
+amplitud es exactamente cero.
+
+20
+00:01:30.500 --> 00:01:36.320
+Eso confirma el entrelazamiento:
+los dos qubits siempre coinciden.
+
+21
+00:01:36.320 --> 00:01:41.000
+¿Por qué no 512 y 512?
+Porque cada disparo es aleatorio.
+
+22
+00:01:41.000 --> 00:01:47.950
+Con 1024 disparos y probabilidad de un medio,
+la desviación típica es 16.
+
+23
+00:01:47.950 --> 00:01:54.000
+516 está a cuatro cuentas de 512,
+un cuarto de sigma.
+
+24
+00:01:54.000 --> 00:02:00.190
+El script lo comprueba.
+El resultado coincide con la teoría.
+
+25
+00:02:00.190 --> 00:02:06.500
+El script guarda el circuito como imagen,
+igual al de texto, y el histograma.
+
+26
+00:02:06.500 --> 00:02:12.680
+Se ven dos barras casi iguales,
+en 00 y 11, y nada en el medio.
+
+27
+00:02:12.680 --> 00:02:16.448
+El 50 % es la probabilidad.
+
+28
+00:02:16.448 --> 00:02:22.450
+516 y 508 son el resultado de una muestra.

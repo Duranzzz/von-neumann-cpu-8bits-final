@@ -1,0 +1,196 @@
+WEBVTT
+
+1
+00:00:00.000 --> 00:00:03.660
+Hola, soy Belén Mejía,
+del equipo «En mi compu sí le daba».
+
+2
+00:00:03.660 --> 00:00:06.365
+Veremos qué es un qubit,
+
+3
+00:00:06.365 --> 00:00:12.000
+cómo se entrelazan dos y qué hardware hace falta.
+
+4
+00:00:12.000 --> 00:00:18.000
+Un bit clásico, como los de los registros
+de nuestro simulador, vale 0 o 1.
+
+5
+00:00:18.000 --> 00:00:24.800
+Un qubit es un vector con dos
+amplitudes complejas, alfa y beta.
+
+6
+00:00:24.800 --> 00:00:27.000
+Los cuadrados de sus magnitudes suman 1.
+
+7
+00:00:27.000 --> 00:00:31.234
+Se puede dibujar en la esfera de Bloch.
+
+8
+00:00:31.234 --> 00:00:34.600
+El polo norte es 0; el sur, 1.
+
+9
+00:00:34.600 --> 00:00:37.490
+Cualquier otro punto representa una superposición.
+
+10
+00:00:37.490 --> 00:00:42.000
+Superposición no significa 0 y
+1 a la vez en sentido clásico.
+
+11
+00:00:42.000 --> 00:00:46.086
+Es un estado que todavía no dio un resultado.
+
+12
+00:00:46.086 --> 00:00:49.990
+Con n qubits hay 2 elevado a n amplitudes.
+
+13
+00:00:49.990 --> 00:00:56.000
+Las compuertas cuánticas son matrices unitarias.
+Por eso se pueden deshacer,
+
+14
+00:00:56.000 --> 00:01:01.050
+a diferencia de un AND de la ALU,
+que pierde información.
+
+15
+00:01:01.050 --> 00:01:05.500
+La X de Pauli es el NOT cuántico. Cambia 0 por 1.
+
+16
+00:01:05.500 --> 00:01:12.000
+Hadamard crea una superposición:
+lleva 0 a una combinación igual de 0 y 1.
+
+17
+00:01:12.000 --> 00:01:15.345
+CNOT actúa sobre dos qubits.
+
+18
+00:01:15.345 --> 00:01:20.960
+Invierte el segundo solo si el primero vale 1.
+
+19
+00:01:20.960 --> 00:01:27.000
+Con esas dos compuertas preparamos
+el estado de Bell. Empezamos en 00.
+
+20
+00:01:27.000 --> 00:01:30.745
+Aplicamos Hadamard al primer qubit.
+
+21
+00:01:30.745 --> 00:01:35.240
+Queda (00 + 10) dividido entre raíz de 2.
+
+22
+00:01:35.240 --> 00:01:38.962
+Aplicamos CNOT. El término 00 no
+
+23
+00:01:38.962 --> 00:01:42.800
+cambia porque el control vale 0.
+
+24
+00:01:42.800 --> 00:01:48.000
+El término 10 pasa a 11.
+El resultado es (00 + 11) sobre raíz de 2.
+
+25
+00:01:48.000 --> 00:01:51.550
+Este estado está entrelazado. No se puede
+
+26
+00:01:51.550 --> 00:01:55.100
+escribir como dos qubits independientes.
+
+27
+00:01:55.100 --> 00:01:59.000
+Al medirlos, los dos dan siempre lo mismo.
+
+28
+00:01:59.000 --> 00:02:05.000
+La regla de Born dice que la probabilidad es
+el cuadrado de la magnitud de la amplitud.
+
+29
+00:02:05.000 --> 00:02:11.430
+Un medio para 00, un medio
+para 11 y cero para 01 y 10.
+
+30
+00:02:11.430 --> 00:02:15.934
+Medir destruye la superposición.
+
+31
+00:02:15.934 --> 00:02:21.000
+Un solo disparo da 00 u 11 al azar.
+
+32
+00:02:21.000 --> 00:02:28.000
+Con 1024 disparos esperamos 512 de cada uno,
+con desviación típica de 16.
+
+33
+00:02:28.000 --> 00:02:33.290
+Construir un qubit real es difícil.
+
+34
+00:02:33.290 --> 00:02:39.250
+Los transmones son circuitos superconductores
+que se controlan con microondas.
+
+35
+00:02:39.250 --> 00:02:44.800
+Los iones atrapados son átomos suspendidos
+en vacío, controlados con láser.
+
+36
+00:02:44.800 --> 00:02:51.000
+La decoherencia les hace perder
+energía en un tiempo T1 y fase en T2.
+
+37
+00:02:51.000 --> 00:02:55.488
+Los transmones trabajan a 10 o 15 milikelvin,
+
+38
+00:02:55.488 --> 00:02:58.680
+en un refrigerador de dilución.
+
+39
+00:02:58.680 --> 00:03:05.000
+A esa temperatura casi ningún
+qubit se excita por el calor.
+
+40
+00:03:05.000 --> 00:03:08.910
+Una QPU no trabaja sola.
+
+41
+00:03:08.910 --> 00:03:15.500
+Una CPU von Neumann convierte el
+circuito en pulsos, los envía
+
+42
+00:03:15.500 --> 00:03:20.000
+y lee los resultados. Así repite los disparos.
+
+43
+00:03:20.000 --> 00:03:25.000
+En resumen, un qubit es un vector.
+H y CNOT crean el entrelazamiento.
+
+44
+00:03:25.000 --> 00:03:30.800
+Medir convierte amplitudes en estadísticas.
+En la práctica lo ejecutamos con Qiskit.
