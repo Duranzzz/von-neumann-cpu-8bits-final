@@ -1,0 +1,199 @@
+WEBVTT
+
+1
+00:00:00.000 --> 00:00:03.660
+Hi, I'm Belén Mejía from the
+“En mi compu sí le daba” team.
+
+2
+00:00:03.660 --> 00:00:06.365
+We'll cover qubits,
+
+3
+00:00:06.365 --> 00:00:12.000
+how two of them become entangled,
+and the hardware this requires.
+
+4
+00:00:12.000 --> 00:00:18.000
+A classical bit, like one in our
+simulator's registers, is either 0 or 1.
+
+5
+00:00:18.000 --> 00:00:24.800
+A qubit is a vector with two
+complex amplitudes, alpha and beta.
+
+6
+00:00:24.800 --> 00:00:27.000
+The squares of their magnitudes add up to 1.
+
+7
+00:00:27.000 --> 00:00:31.234
+It can be drawn on the Bloch sphere.
+
+8
+00:00:31.234 --> 00:00:34.600
+The north pole is 0, and the south pole is 1.
+
+9
+00:00:34.600 --> 00:00:37.490
+Any other point represents a superposition.
+
+10
+00:00:37.490 --> 00:00:42.000
+Superposition is different from being 0
+and 1 at once in the classical sense.
+
+11
+00:00:42.000 --> 00:00:46.086
+It's a state that hasn't
+produced a measurement result.
+
+12
+00:00:46.086 --> 00:00:49.990
+With n qubits there are 2 to the n amplitudes.
+
+13
+00:00:49.990 --> 00:00:56.000
+Quantum gates are unitary matrices,
+so their effects can be reversed.
+
+14
+00:00:56.000 --> 00:01:01.050
+An AND operation in the ALU,
+by contrast, loses information.
+
+15
+00:01:01.050 --> 00:01:05.500
+Pauli X is quantum NOT. It changes 0 to 1.
+
+16
+00:01:05.500 --> 00:01:12.000
+Hadamard creates a superposition and takes
+0 to an equal combination of 0 and 1.
+
+17
+00:01:12.000 --> 00:01:15.345
+CNOT acts on two qubits.
+
+18
+00:01:15.345 --> 00:01:20.960
+It flips the second only if the first is 1.
+
+19
+00:01:20.960 --> 00:01:27.000
+These two gates prepare the
+Bell state. We start in 00.
+
+20
+00:01:27.000 --> 00:01:30.745
+Apply Hadamard to the first qubit.
+
+21
+00:01:30.745 --> 00:01:35.240
+The result is (00 + 10) divided
+by the square root of 2.
+
+22
+00:01:35.240 --> 00:01:38.962
+Then apply CNOT. The 00 term stays
+
+23
+00:01:38.962 --> 00:01:42.800
+the same because the control is 0.
+
+24
+00:01:42.800 --> 00:01:48.000
+The 10 term becomes 11. The result is
+(00 + 11) over the square root of 2.
+
+25
+00:01:48.000 --> 00:01:51.550
+This is an entangled state.
+
+26
+00:01:51.550 --> 00:01:55.100
+It can't be written as two independent qubits.
+
+27
+00:01:55.100 --> 00:01:59.000
+When measured, both qubits
+always give the same result.
+
+28
+00:01:59.000 --> 00:02:05.000
+The Born rule gives the probability as
+the square of the amplitude's magnitude.
+
+29
+00:02:05.000 --> 00:02:11.430
+One half for 00, one half for 11,
+and zero for 01 and 10.
+
+30
+00:02:11.430 --> 00:02:15.934
+Measurement destroys the superposition.
+
+31
+00:02:15.934 --> 00:02:21.000
+One shot yields either 00 or 11 at random.
+
+32
+00:02:21.000 --> 00:02:28.000
+In 1024 shots, we expect 512 of each,
+with a standard deviation of 16.
+
+33
+00:02:28.000 --> 00:02:33.290
+Building a real qubit is hard.
+
+34
+00:02:33.290 --> 00:02:39.250
+Transmons are superconducting
+circuits controlled by microwaves.
+
+35
+00:02:39.250 --> 00:02:44.800
+Trapped ions are atoms held in a
+vacuum and controlled with lasers.
+
+36
+00:02:44.800 --> 00:02:51.000
+Decoherence makes them lose energy on the
+T1 timescale and phase on the T2 timescale.
+
+37
+00:02:51.000 --> 00:02:55.488
+Transmons work at 10 to 15 millikelvin
+
+38
+00:02:55.488 --> 00:02:58.680
+inside a dilution refrigerator.
+
+39
+00:02:58.680 --> 00:03:05.000
+At that temperature, heat barely excites any qubits.
+
+40
+00:03:05.000 --> 00:03:08.910
+A QPU doesn't operate on its own.
+
+41
+00:03:08.910 --> 00:03:15.500
+A von Neumann CPU turns the circuit
+into pulses and sends them,
+
+42
+00:03:15.500 --> 00:03:20.000
+then reads the results and repeats the shots.
+
+43
+00:03:20.000 --> 00:03:25.000
+To sum up: a qubit is a vector.
+H and CNOT produce entanglement.
+
+44
+00:03:25.000 --> 00:03:30.800
+Measurement turns amplitudes into statistics.
+In the demo, we'll run it in Qiskit.
