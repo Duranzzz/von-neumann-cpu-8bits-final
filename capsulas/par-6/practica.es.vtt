@@ -1,0 +1,177 @@
+WEBVTT
+
+1
+00:00:00.000 --> 00:00:05.000
+Hola, soy Leonardo Durán. En esta práctica
+usamos el editor CRUD del simulador.
+
+2
+00:00:05.000 --> 00:00:12.000
+Creamos, guardamos, leemos, modificamos,
+ejecutamos y borramos un programa en vivo.
+
+3
+00:00:12.000 --> 00:00:18.120
+A la izquierda está el editor de ensamblador.
+A la derecha, el catálogo del disco.
+
+4
+00:00:18.120 --> 00:00:21.000
+El catálogo muestra once programas,
+todos ejemplos de fábrica.
+
+5
+00:00:21.000 --> 00:00:26.000
+Justo debajo vemos la fila con los botones del CRUD.
+
+6
+00:00:26.000 --> 00:00:31.000
+Empezamos por crear.
+Pulso New y el editor queda vacío.
+
+7
+00:00:31.000 --> 00:00:33.325
+Ahora pego un programa corto que preparé.
+
+8
+00:00:33.325 --> 00:00:40.085
+Suma X e Y, usa BX como puntero
+y guarda el resultado en Z.
+
+9
+00:00:40.085 --> 00:00:46.085
+Al pegar el código, el editor colorea
+automáticamente cada instrucción.
+
+10
+00:00:46.085 --> 00:00:51.000
+Le pongo el nombre Demo CRUD en la
+celda de guardado y pulso Save.
+
+11
+00:00:51.000 --> 00:00:53.972
+La fila de resultados se enciende en verde.
+
+12
+00:00:53.972 --> 00:01:00.000
+El catálogo ya marca doce programas:
+los once de fábrica más el nuestro.
+
+13
+00:01:00.000 --> 00:01:05.172
+El nuestro aparece como programa del usuario.
+Save también guarda el archivo del simulador.
+
+14
+00:01:05.172 --> 00:01:10.132
+Ahora probamos la lectura. Elijo otro programa,
+pulso Open y el editor cambia al instante.
+
+15
+00:01:10.132 --> 00:01:15.812
+Vuelvo a elegir Demo CRUD en el
+selector y pulso Open otra vez.
+
+16
+00:01:15.812 --> 00:01:20.959
+Nuestro programa regresa completo,
+leído directamente desde el disco.
+
+17
+00:01:20.959 --> 00:01:25.143
+Modifico Y de 5 a 20. Para probar el verificador,
+
+18
+00:01:25.143 --> 00:01:27.960
+introduzco un error a propósito.
+
+19
+00:01:27.960 --> 00:01:32.959
+Escribo la instrucción de
+incremento con doble C al final.
+
+20
+00:01:32.959 --> 00:01:36.959
+Pulso Verify. Comprueba el ensamblador
+sin cargar nada en memoria.
+
+21
+00:01:36.959 --> 00:01:41.959
+La línea 4 queda en rojo con el
+aviso de instrucción desconocida.
+
+22
+00:01:41.959 --> 00:01:47.960
+La corrijo y vuelvo a verificar.
+La fila sale en verde con 12 bytes ensamblados.
+
+23
+00:01:47.960 --> 00:01:51.738
+Guardo los cambios con el mismo nombre.
+
+24
+00:01:51.738 --> 00:01:55.225
+Demo CRUD ya existe en el catálogo.
+
+25
+00:01:55.225 --> 00:02:01.445
+El aviso ámbar ofrece Confirm para reemplazarlo
+y Cancel para dejarlo como estaba.
+
+26
+00:02:01.445 --> 00:02:07.500
+Pulso Confirm y queda actualizado.
+Ahora toca ejecutarlo.
+
+27
+00:02:07.500 --> 00:02:10.991
+Assemble & Run ensambla el editor y lo
+
+28
+00:02:10.991 --> 00:02:14.942
+carga en memoria virtual con un solo clic.
+
+29
+00:02:14.942 --> 00:02:19.902
+El programa corre hasta llegar
+a la instrucción de parada.
+
+30
+00:02:19.902 --> 00:02:26.502
+Paso a la vista CPU para comprobar el
+resultado. AX vale 1Bh, es decir, 27.
+
+31
+00:02:26.502 --> 00:02:30.802
+Es justo 7 más 20. DX muestra 20.
+
+32
+00:02:30.802 --> 00:02:35.102
+Luego volvemos a la vista Disco.
+
+33
+00:02:35.102 --> 00:02:41.929
+Para borrar, elijo Demo CRUD
+en el selector y pulso Delete.
+
+34
+00:02:41.929 --> 00:02:44.989
+La pregunta en ámbar ofrece Confirm y Cancel.
+
+35
+00:02:44.989 --> 00:02:47.969
+Confirmo el borrado y el mensaje sale en verde.
+
+36
+00:02:47.969 --> 00:02:52.289
+El catálogo vuelve a once programas,
+solo los ejemplos de fábrica.
+
+37
+00:02:52.289 --> 00:02:59.069
+Ese es el ciclo completo del editor CRUD: crear,
+leer, modificar, verificar, ejecutar y borrar.
+
+38
+00:02:59.069 --> 00:03:01.950
+Todo en la hoja de Excel. Gracias por ver.
