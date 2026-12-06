@@ -6,20 +6,20 @@
   },
   "teoria": {
     "tarjeta": "EF-44",
-    "estado": "reserva",
+    "estado": "lista",
     "expositor": "Belén Mejía",
-    "titulo": { "es": null, "en": null },
-    "duracion_s": null,
-    "video": null,
+    "titulo": {"es": "E/S mapeada: cola del teclado, LCD, IN y OUT", "en": "Memory-mapped I/O: keyboard queue, LCD, IN and OUT"},
+    "duracion_s": 195,
+    "video": "https://github.com/Duranzzz/von-neumann-cpu-8bits-final/releases/download/capsulas-final-media/par-5-teoria.mp4",
     "subtitulos": { "es": "teoria.es.vtt", "en": "teoria.en.vtt" }
   },
   "practica": {
     "tarjeta": "EF-44",
-    "estado": "reserva",
+    "estado": "lista",
     "expositor": "Belén Mejía",
-    "titulo": { "es": null, "en": null },
-    "duracion_s": null,
-    "video": null,
+    "titulo": {"es": "Del teclado al LCD, carácter a carácter", "en": "From keyboard to LCD, one character at a time"},
+    "duracion_s": 180,
+    "video": "https://github.com/Duranzzz/von-neumann-cpu-8bits-final/releases/download/capsulas-final-media/par-5-practica.mp4",
     "subtitulos": { "es": "practica.es.vtt", "en": "practica.en.vtt" }
   }
 }
