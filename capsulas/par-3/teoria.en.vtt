@@ -1,0 +1,194 @@
+WEBVTT
+
+1
+00:00:00.000 --> 00:00:06.000
+Hi, I'm Belén Mejía from the
+“En mi compu sí le daba” team.
+
+2
+00:00:06.000 --> 00:00:10.317
+Today we'll look at L1I, L1D,
+
+3
+00:00:10.317 --> 00:00:14.400
+and L2 caches and why they make the CPU faster.
+
+4
+00:00:14.400 --> 00:00:20.860
+Memory is organized like a pyramid.
+At the top are a few fast registers.
+
+5
+00:00:20.860 --> 00:00:24.700
+Below are RAM and disk, which are larger but slower.
+
+6
+00:00:24.700 --> 00:00:28.468
+A cache is a small, fast memory that keeps
+
+7
+00:00:28.468 --> 00:00:32.150
+a copy of recently used information.
+
+8
+00:00:32.150 --> 00:00:37.230
+It works because of temporal locality:
+recently used information is likely to be used again soon.
+
+9
+00:00:37.230 --> 00:00:43.190
+Think of a loop. Spatial locality means
+nearby data is likely to be used too.
+
+10
+00:00:43.190 --> 00:00:49.230
+That's why the cache fetches a whole 8-byte line.
+
+11
+00:00:49.230 --> 00:00:54.490
+In the simulator, L1I stores one instruction
+line and handles instruction fetches.
+
+12
+00:00:54.490 --> 00:00:58.029
+L1D stores one data line and handles
+
+13
+00:00:58.029 --> 00:01:01.650
+LOAD reads and STORE writes.
+
+14
+00:01:01.650 --> 00:01:08.600
+Both lines hold 8 bytes. They share
+a 32-byte L2 cache with four lines.
+
+15
+00:01:08.600 --> 00:01:15.000
+It's fully associative and uses LRU:
+the least recently used line is replaced.
+
+16
+00:01:15.000 --> 00:01:21.480
+The caches use physical addresses after the
+MMU translates them, and they are inclusive.
+
+17
+00:01:21.480 --> 00:01:27.150
+Anything in L1 is also in L2.
+I/O bypasses the caches.
+
+18
+00:01:27.150 --> 00:01:31.640
+How does a cache tell if it has the data?
+It splits the physical address in two.
+
+19
+00:01:31.640 --> 00:01:37.280
+The low three bits are the offset within the line.
+The high five are the tag.
+
+20
+00:01:37.280 --> 00:01:40.449
+For example,
+
+21
+00:01:40.449 --> 00:01:44.760
+21h has tag 4 and offset 1.
+
+22
+00:01:44.760 --> 00:01:47.400
+That's position 1 in line 20h.
+
+23
+00:01:47.400 --> 00:01:54.230
+A valid line with a matching tag is a hit.
+Otherwise, it's a miss.
+
+24
+00:01:54.230 --> 00:01:57.700
+The hit rate is the number of
+hits divided by all accesses.
+
+25
+00:01:57.700 --> 00:02:01.000
+On a read, if L1 hits,
+the data comes straight from L1.
+
+26
+00:02:01.000 --> 00:02:07.230
+If L1 misses but L2 hits,
+the line goes to L1 without touching RAM.
+
+27
+00:02:07.230 --> 00:02:13.070
+If both miss, eight bytes move
+from RAM to L2 and then to L1.
+
+28
+00:02:13.070 --> 00:02:20.000
+If L2 is full, it evicts the least recently used line.
+Inclusion removes it from L1 as well.
+
+29
+00:02:20.000 --> 00:02:24.600
+For writes we use write-through.
+Every STORE writes to RAM.
+
+30
+00:02:24.600 --> 00:02:30.690
+It also updates caches that already have the line.
+If they don't have it, it is not loaded.
+
+31
+00:02:30.690 --> 00:02:35.700
+That's a no-write-allocate policy.
+It prevents dirty cache lines.
+
+32
+00:02:35.700 --> 00:02:39.000
+Let's look at the start of Program 6,
+which we'll use in the demo.
+
+33
+00:02:39.000 --> 00:02:45.700
+The first fetch misses L1I and L2
+because the caches start empty.
+
+34
+00:02:45.700 --> 00:02:51.000
+Reading A misses and loads its line.
+B is next to A, so reading B hits L1D.
+
+35
+00:02:51.000 --> 00:02:56.454
+Writing B updates L1D, L2,
+
+36
+00:02:56.454 --> 00:02:58.480
+and RAM.
+
+37
+00:02:58.480 --> 00:03:01.954
+On the second pass,
+
+38
+00:03:01.954 --> 00:03:05.800
+A is out of L1D but still in L2.
+
+39
+00:03:05.800 --> 00:03:12.500
+That's temporal locality without going back to RAM.
+L1I ends with a hit rate close to 84%.
+
+40
+00:03:12.500 --> 00:03:16.670
+To sum up, a cache relies on
+locality and stores data in lines.
+
+41
+00:03:16.670 --> 00:03:23.150
+A read looks in L1 first, then L2, and finally RAM.
+
+42
+00:03:23.150 --> 00:03:24.700
+Thanks for watching.
