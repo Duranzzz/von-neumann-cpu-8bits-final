@@ -6,20 +6,20 @@
   },
   "teoria": {
     "tarjeta": "EF-42",
-    "estado": "reserva",
+    "estado": "lista",
     "expositor": "Belén Mejía",
-    "titulo": { "es": null, "en": null },
-    "duracion_s": null,
-    "video": null,
+    "titulo": {"es": "Cachés L1I, L1D y L2: por qué la localidad acelera", "en": "L1I, L1D and L2 caches: why locality pays off"},
+    "duracion_s": 205,
+    "video": "https://github.com/Duranzzz/von-neumann-cpu-8bits-final/releases/download/capsulas-final-media/par-3-teoria.mp4",
     "subtitulos": { "es": "teoria.es.vtt", "en": "teoria.en.vtt" }
   },
   "practica": {
     "tarjeta": "EF-42",
-    "estado": "reserva",
+    "estado": "lista",
     "expositor": "Belén Mejía",
-    "titulo": { "es": null, "en": null },
-    "duracion_s": null,
-    "video": null,
+    "titulo": {"es": "Fallo, acierto y escritura en las cachés", "en": "Miss, hit and write in the caches"},
+    "duracion_s": 193,
+    "video": "https://github.com/Duranzzz/von-neumann-cpu-8bits-final/releases/download/capsulas-final-media/par-3-practica.mp4",
     "subtitulos": { "es": "practica.es.vtt", "en": "practica.en.vtt" }
   }
 }

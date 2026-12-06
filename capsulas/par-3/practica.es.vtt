@@ -1,0 +1,182 @@
+WEBVTT
+
+1
+00:00:00.000 --> 00:00:06.300
+Hola, soy Belén Mejía.
+En esta práctica vemos las cachés en acción.
+
+2
+00:00:06.300 --> 00:00:11.800
+Veremos un fallo, un acierto,
+una escritura y la tasa de aciertos de cada nivel.
+
+3
+00:00:11.800 --> 00:00:18.000
+Tengo cargado el Programa 6:
+dos vueltas que leen A, B y C y escriben en B.
+
+4
+00:00:18.000 --> 00:00:24.840
+A la izquierda están las tres cachés vacías.
+
+5
+00:00:24.840 --> 00:00:27.000
+Debajo, el panel Cache Path registra
+cada acceso tal como ocurrió.
+
+6
+00:00:27.000 --> 00:00:30.369
+A la derecha, la orden INSTR en la
+
+7
+00:00:30.369 --> 00:00:34.530
+consola ejecuta una instrucción completa.
+
+8
+00:00:34.530 --> 00:00:40.500
+Primera instrucción: LOAD AX,
+[A]. Tarda un poco más:
+
+9
+00:00:40.500 --> 00:00:45.500
+la MMU trae del disco las páginas
+del código y de los datos.
+
+10
+00:00:45.500 --> 00:00:49.886
+La búsqueda falla en L1I y L2
+
+11
+00:00:49.886 --> 00:00:53.970
+porque todo arranca vacío.
+
+12
+00:00:53.970 --> 00:00:56.690
+El acceso al dato A también falla.
+
+13
+00:00:56.690 --> 00:01:02.000
+Cache Path muestra el camino
+de RAM a L2 y de L2 a L1D.
+
+14
+00:01:02.000 --> 00:01:06.690
+La línea 20h ya está en las dos cachés.
+
+15
+00:01:06.690 --> 00:01:13.000
+Segundo: LOAD BX, [B]. Ahora L1D acierta.
+Se muestra «Hit» en verde.
+
+16
+00:01:13.000 --> 00:01:16.900
+B está en 21h, en la misma línea que A,
+
+17
+00:01:16.900 --> 00:01:21.200
+que ya trajimos. Es la localidad espacial.
+
+18
+00:01:21.200 --> 00:01:26.680
+L1D lleva un acierto y un fallo, es decir, un 50 %.
+
+19
+00:01:26.680 --> 00:01:31.140
+Tercero, STORE [B], AX.
+Es una escritura con write-through.
+
+20
+00:01:31.140 --> 00:01:36.740
+El byte se escribe en L1D y L2,
+que ya tienen la línea, y también en RAM.
+
+21
+00:01:36.740 --> 00:01:40.000
+Abajo, la RAM cuenta un byte escrito.
+
+22
+00:01:40.000 --> 00:01:45.920
+LOAD DX, [C] lee otra línea, la 28h.
+
+23
+00:01:45.920 --> 00:01:50.800
+Falla en las dos cachés, y L1D cambia de línea.
+
+24
+00:01:50.800 --> 00:01:55.500
+Con STORE [B], DX la búsqueda pasa a la
+segunda línea de código, que tampoco estaba.
+
+25
+00:01:55.500 --> 00:02:01.030
+Como L1D ya no tiene la línea de B,
+la escritura va solo a L2 y a RAM.
+
+26
+00:02:01.030 --> 00:02:06.610
+INC, CMP y el salto solo buscan
+
+27
+00:02:06.610 --> 00:02:11.470
+código, y aciertan en L1I.
+
+28
+00:02:11.470 --> 00:02:15.170
+El código ya está en la línea.
+Es el otro ejemplo de localidad.
+
+29
+00:02:15.170 --> 00:02:18.398
+El bucle repite las instrucciones,
+
+30
+00:02:18.398 --> 00:02:24.000
+así que encuentra el código en caché.
+La tasa de L1I sube.
+
+31
+00:02:24.000 --> 00:02:29.023
+Segunda vuelta: LOAD AX, [A].
+L1D tiene la línea de C,
+
+32
+00:02:29.023 --> 00:02:32.000
+así que falla, pero L2 acierta.
+
+33
+00:02:32.000 --> 00:02:38.000
+La línea de A seguía en L2.
+No se lee la RAM y su contador no cambia.
+
+34
+00:02:38.000 --> 00:02:45.000
+Es localidad temporal. L2 ya lleva
+cuatro aciertos y cuatro fallos.
+
+35
+00:02:45.000 --> 00:02:50.481
+Fíjense en las tasas: L1I acierta en un 82 %,
+
+36
+00:02:50.481 --> 00:02:54.500
+L1D en un 33 % y L2 en la mitad.
+
+37
+00:02:54.500 --> 00:02:59.150
+Al terminar las dos vueltas, L1I llega
+
+38
+00:02:59.150 --> 00:03:03.800
+al 84 % y RAM solo leyó siete líneas.
+
+39
+00:03:03.800 --> 00:03:07.883
+En resumen: primero se falla y se trae una línea;
+
+40
+00:03:07.883 --> 00:03:11.300
+los vecinos y las repeticiones aciertan.
+
+41
+00:03:11.300 --> 00:03:12.700
+Gracias por ver.

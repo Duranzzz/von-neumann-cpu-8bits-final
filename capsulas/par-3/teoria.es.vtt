@@ -1,0 +1,194 @@
+WEBVTT
+
+1
+00:00:00.000 --> 00:00:06.000
+Hola, soy Belén Mejía,
+del equipo «En mi compu sí le daba».
+
+2
+00:00:06.000 --> 00:00:10.317
+Hoy veremos las cachés L1I, L1D y L2,
+
+3
+00:00:10.317 --> 00:00:14.400
+y por qué hacen más rápida la CPU.
+
+4
+00:00:14.400 --> 00:00:20.860
+La memoria se organiza como una pirámide:
+arriba, registros rápidos pero muy pocos;
+
+5
+00:00:20.860 --> 00:00:24.700
+abajo, la RAM y el disco, más grandes y más lentos.
+
+6
+00:00:24.700 --> 00:00:28.468
+La caché es una memoria pequeña y rápida que
+
+7
+00:00:28.468 --> 00:00:32.150
+guarda una copia de lo que se está usando.
+
+8
+00:00:32.150 --> 00:00:37.230
+Funciona por la localidad temporal:
+lo que se usó se vuelve a usar pronto.
+
+9
+00:00:37.230 --> 00:00:43.190
+Por ejemplo, el código de un bucle.
+Y por la espacial: se usa lo que está cerca del dato.
+
+10
+00:00:43.190 --> 00:00:49.230
+Por eso la caché trae una línea entera de 8 bytes.
+
+11
+00:00:49.230 --> 00:00:54.490
+En el simulador, L1I guarda una línea de
+instrucciones y solo atiende las búsquedas.
+
+12
+00:00:54.490 --> 00:00:58.029
+L1D guarda una línea de datos y atiende las
+
+13
+00:00:58.029 --> 00:01:01.650
+lecturas de LOAD y las escrituras de STORE.
+
+14
+00:01:01.650 --> 00:01:08.600
+Ambas líneas son de 8 bytes. Detrás está L2,
+común a ambas: 32 bytes en 4 líneas.
+
+15
+00:01:08.600 --> 00:01:15.000
+Es totalmente asociativa y el reemplazo es LRU:
+sale la línea usada hace más tiempo.
+
+16
+00:01:15.000 --> 00:01:21.480
+Las cachés trabajan con la dirección física,
+después de la MMU, y son inclusivas.
+
+17
+00:01:21.480 --> 00:01:27.150
+Lo que está en L1 está también en L2.
+La entrada y salida no se guarda en caché.
+
+18
+00:01:27.150 --> 00:01:31.640
+¿Cómo sabe la caché si tiene el dato?
+Divide la dirección física en dos.
+
+19
+00:01:31.640 --> 00:01:37.280
+Los 3 bits bajos son el desplazamiento dentro
+de la línea y los 5 altos, la etiqueta.
+
+20
+00:01:37.280 --> 00:01:40.449
+Por ejemplo, 21h tiene la
+
+21
+00:01:40.449 --> 00:01:44.760
+etiqueta 4 y el desplazamiento 1.
+
+22
+00:01:44.760 --> 00:01:47.400
+Está en la línea 20h, en la posición 1.
+
+23
+00:01:47.400 --> 00:01:54.230
+Hay acierto si la línea es válida y su
+etiqueta coincide. Si no, hay fallo.
+
+24
+00:01:54.230 --> 00:01:57.700
+La tasa de aciertos es el número de aciertos
+dividido entre el total de accesos.
+
+25
+00:01:57.700 --> 00:02:01.000
+Al leer, si L1 acierta, el dato sale de L1.
+
+26
+00:02:01.000 --> 00:02:07.230
+Si L1 falla pero L2 acierta,
+la línea baja a L1 sin tocar la RAM.
+
+27
+00:02:07.230 --> 00:02:13.070
+Si fallan las dos, se traen 8
+bytes de RAM a L2 y de L2 a L1.
+
+28
+00:02:13.070 --> 00:02:20.000
+Si L2 estaba llena, sale la línea menos reciente.
+Por inclusión, también sale de L1.
+
+29
+00:02:20.000 --> 00:02:24.600
+Al escribir usamos write-through:
+cada STORE escribe en RAM.
+
+30
+00:02:24.600 --> 00:02:30.690
+También escribe en las cachés que ya tienen la línea.
+Si no la tienen, no se carga.
+
+31
+00:02:30.690 --> 00:02:35.700
+Es una política sin write-allocate.
+Así nunca quedan líneas sucias.
+
+32
+00:02:35.700 --> 00:02:39.000
+Veamos el comienzo del Programa 6,
+que usaremos en la práctica.
+
+33
+00:02:39.000 --> 00:02:45.700
+La primera búsqueda falla en L1I y L2,
+porque las cachés arrancan vacías.
+
+34
+00:02:45.700 --> 00:02:51.000
+Leer A también falla y se trae su línea.
+B está junto a A, así que su lectura acierta en L1D.
+
+35
+00:02:51.000 --> 00:02:56.454
+Al escribir en B se actualizan L1D,
+
+36
+00:02:56.454 --> 00:02:58.480
+L2 y la RAM.
+
+37
+00:02:58.480 --> 00:03:01.954
+En la segunda vuelta A ya no
+
+38
+00:03:01.954 --> 00:03:05.800
+está en L1D, pero sigue en L2.
+
+39
+00:03:05.800 --> 00:03:12.500
+Es localidad temporal, sin volver a la RAM.
+Al final L1I acierta casi el 84 % de las veces.
+
+40
+00:03:12.500 --> 00:03:16.670
+Para cerrar, la caché funciona por
+localidad y se organiza en líneas.
+
+41
+00:03:16.670 --> 00:03:23.150
+Al leer, busca primero en L1,
+después en L2 y por último en RAM.
+
+42
+00:03:23.150 --> 00:03:24.700
+Gracias por ver.
