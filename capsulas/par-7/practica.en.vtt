@@ -1,0 +1,160 @@
+WEBVTT
+
+1
+00:00:00.000 --> 00:00:05.950
+Hi, I'm Leonardo Durán. In this demo,
+we'll tour our Kanban board in GitHub Projects.
+
+2
+00:00:05.950 --> 00:00:10.959
+In Git, we'll follow each
+teammate's real work from the
+
+3
+00:00:10.959 --> 00:00:14.000
+card to its merge into develop.
+
+4
+00:00:14.000 --> 00:00:19.248
+Project 9 has five columns: Backlog, To Do,
+
+5
+00:00:19.248 --> 00:00:24.000
+In Progress, In Review / Testing, and Done.
+
+6
+00:00:24.000 --> 00:00:28.048
+Our work-in-progress limits are three
+
+7
+00:00:28.048 --> 00:00:32.185
+cards in In Progress and four in review.
+
+8
+00:00:32.185 --> 00:00:36.629
+Each card is a real issue with an assignee,
+
+9
+00:00:36.629 --> 00:00:39.465
+priority, estimate, and milestone.
+
+10
+00:00:39.465 --> 00:00:46.345
+We'll open a completed card,
+Luna's #164 for the capsule gallery.
+
+11
+00:00:46.345 --> 00:00:51.000
+It has a description, acceptance criteria,
+and tests. The sidebar shows its dates.
+
+12
+00:00:51.000 --> 00:00:55.000
+It was created on November 30.
+Work started and finished on December 2.
+
+13
+00:00:55.000 --> 00:00:58.616
+That span is the lead time.
+
+14
+00:00:58.616 --> 00:01:03.000
+The pull request that closed it is linked below.
+
+15
+00:01:03.000 --> 00:01:07.812
+Now we'll look at a real pull
+request from each teammate.
+
+16
+00:01:07.812 --> 00:01:12.612
+#184 is mine, for the catalog's CRUD editor.
+It comes from my feature branch.
+
+17
+00:01:12.612 --> 00:01:17.000
+The branch is feature/Duranzzz/crud-editor.
+I opened the PR from my account.
+
+18
+00:01:17.000 --> 00:01:20.959
+Belén reviewed and approved it from her account.
+Then it was merged into develop.
+
+19
+00:01:20.959 --> 00:01:27.839
+#196 belongs to Luna and comes
+from her video gallery branch.
+
+20
+00:01:27.839 --> 00:01:31.279
+I reviewed and approved it from my account.
+It is now merged into develop.
+
+21
+00:01:31.279 --> 00:01:34.576
+#185 is Belén's PR for the quantum
+
+22
+00:01:34.576 --> 00:01:38.439
+module with Qiskit and the Bell state.
+
+23
+00:01:38.439 --> 00:01:43.399
+It uses her feature branch.
+I also approved it before it was merged.
+
+24
+00:01:43.399 --> 00:01:47.945
+Another teammate reviews each
+change before it is merged.
+
+25
+00:01:47.945 --> 00:01:54.125
+Now we check this in Git by listing
+the latest merges on develop.
+
+26
+00:01:54.125 --> 00:01:59.245
+Each entry is a merged PR with
+its number and source branch.
+
+27
+00:01:59.245 --> 00:02:04.805
+If we list the remote branches,
+
+28
+00:02:04.805 --> 00:02:10.000
+the feature branches use the feature
+prefix and the teammate's username.
+
+29
+00:02:10.000 --> 00:02:14.931
+Here are Leonardo's, Luna's, and Belén's branches.
+
+30
+00:02:14.931 --> 00:02:20.771
+Each commit has an author, a date,
+and a semantic message with a type, scope, and description.
+
+31
+00:02:20.771 --> 00:02:26.211
+Here are my catalog commit, Luna's portal commit,
+and Belén's quantum module commit.
+
+32
+00:02:26.211 --> 00:02:30.038
+The merge graph for #184 shows my two
+
+33
+00:02:30.038 --> 00:02:33.571
+commits incorporated into develop.
+
+34
+00:02:33.571 --> 00:02:39.600
+Card, branch, commits, review, and merge.
+The history records each step.
+
+35
+00:02:39.600 --> 00:02:41.800
+Thanks for watching.

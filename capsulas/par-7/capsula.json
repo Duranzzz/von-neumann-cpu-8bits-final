@@ -15,11 +15,11 @@
   },
   "practica": {
     "tarjeta": "EF-47",
-    "estado": "reserva",
+    "estado": "lista",
     "expositor": "Leonardo Durán",
-    "titulo": { "es": null, "en": null },
-    "duracion_s": null,
-    "video": null,
+    "titulo": {"es": "GitHub Projects y Git en vivo: de la tarjeta al merge", "en": "GitHub Projects and Git live: from card to merge"},
+    "duracion_s": 162,
+    "video": "https://github.com/Duranzzz/von-neumann-cpu-8bits-final/releases/download/capsulas-final-media/par-7-practica.mp4",
     "subtitulos": { "es": "practica.es.vtt", "en": "practica.en.vtt" }
   }
 }
