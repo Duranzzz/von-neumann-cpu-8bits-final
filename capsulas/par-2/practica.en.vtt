@@ -1,0 +1,242 @@
+WEBVTT
+
+1
+00:00:00.000 --> 00:00:06.000
+Hi, I'm Leonardo Durán. In this demo,
+we follow bus transfers live, one pulse at a time.
+
+2
+00:00:06.000 --> 00:00:10.000
+Which component is driving the bus?
+Which are disconnected in high impedance?
+
+3
+00:00:10.000 --> 00:00:14.000
+Which bits of the control word turn on at each step?
+
+4
+00:00:14.000 --> 00:00:19.000
+First, I load the program that adds
+a + b and stores the result in c.
+
+5
+00:00:19.000 --> 00:00:23.000
+It makes two memory reads,
+adds the values, and writes the result.
+
+6
+00:00:23.000 --> 00:00:27.000
+I run the first instruction
+without animation to save time.
+
+7
+00:00:27.000 --> 00:00:32.500
+Now I turn on data animation
+and switch to Demo view,
+
+8
+00:00:32.500 --> 00:00:36.300
+which shows the control unit and
+the execution log side by side.
+
+9
+00:00:36.300 --> 00:00:39.000
+At the top, the clock is already at pulse 14.
+
+10
+00:00:39.000 --> 00:00:45.100
+Now we go pulse by pulse.
+Pulse 15 is the first fetch step.
+
+11
+00:00:45.100 --> 00:00:49.500
+The address register receives
+the program counter's value.
+
+12
+00:00:49.500 --> 00:00:53.970
+Only two signals are active in the control word.
+
+13
+00:00:53.970 --> 00:00:58.100
+Orange enables the program
+counter to send its value.
+
+14
+00:00:58.100 --> 00:01:01.600
+Green loads that value into the address register.
+
+15
+00:01:01.600 --> 00:01:08.600
+In hex, the word is A followed by seven zeros.
+Its vertical form is 1100.
+
+16
+00:01:08.600 --> 00:01:13.000
+Driver: program counter.
+Destination: address register.
+
+17
+00:01:13.000 --> 00:01:17.300
+At the top of the log, we can see row 15.
+
+18
+00:01:17.300 --> 00:01:22.000
+Pulse 16 is the second step: a memory read.
+
+19
+00:01:22.000 --> 00:01:28.600
+Purple marks the memory read.
+Green marks the load into the data register.
+
+20
+00:01:28.600 --> 00:01:35.200
+The log confirms the read. Memory returned byte 21h,
+
+21
+00:01:35.200 --> 00:01:38.560
+the opcode for loading register B.
+
+22
+00:01:38.560 --> 00:01:43.700
+At pulse 17, the data register puts
+the byte onto the internal bus.
+
+23
+00:01:43.700 --> 00:01:47.950
+The instruction register captures it.
+
+24
+00:01:47.950 --> 00:01:54.560
+The data register is enabled in orange.
+The instruction register loads in green.
+
+25
+00:01:54.560 --> 00:01:58.400
+Pulses 18 and 19 finish the fetch.
+
+26
+00:01:58.400 --> 00:02:03.440
+First, the ALU increments the program
+counter. Its signals turn blue.
+
+27
+00:02:03.440 --> 00:02:05.440
+The flags stay the same.
+
+28
+00:02:05.440 --> 00:02:08.820
+On the next pulse, the result
+goes back to the counter.
+
+29
+00:02:08.820 --> 00:02:14.930
+The ALU drives the bus, and the program
+counter loads its new value: three.
+
+30
+00:02:14.930 --> 00:02:21.930
+I switch to CPU view to watch the
+buses and their control lines.
+
+31
+00:02:21.930 --> 00:02:26.500
+We step until the processor reads operand B.
+
+32
+00:02:26.500 --> 00:02:31.800
+Watch the clock indicator at the bottom right.
+It toggles on every pulse.
+
+33
+00:02:31.800 --> 00:02:35.000
+Fetching the operand activates the memory-read line.
+
+34
+00:02:35.000 --> 00:02:39.930
+The same line turns on again
+when the instruction executes.
+
+35
+00:02:39.930 --> 00:02:45.300
+The address bus carries 81h, the address of B.
+
+36
+00:02:45.300 --> 00:02:49.350
+The data bus returns the value 3.
+
+37
+00:02:49.350 --> 00:02:55.520
+At pulse 28, B takes the value from the
+data register over the internal bus.
+
+38
+00:02:55.520 --> 00:02:59.122
+Watch the tri-state indicators.
+
+39
+00:02:59.122 --> 00:03:03.600
+The data register shows the 3 in orange.
+
+40
+00:03:03.600 --> 00:03:08.900
+It is the only driver.
+Register B shows a green load signal.
+
+41
+00:03:08.900 --> 00:03:13.000
+All the other buffers are in Z,
+disconnected from the bus.
+
+42
+00:03:13.000 --> 00:03:17.648
+We run the next two instructions:
+
+43
+00:03:17.648 --> 00:03:22.080
+add, then store the result in C.
+
+44
+00:03:22.080 --> 00:03:27.500
+The animation shows the ALU adding 5 + 3 to get 8.
+
+45
+00:03:27.500 --> 00:03:32.400
+At pulse 52, the memory-write line turns on.
+
+46
+00:03:32.400 --> 00:03:35.890
+The data register drives the
+result, 8, toward memory.
+
+47
+00:03:35.890 --> 00:03:39.685
+The I/O read and write
+
+48
+00:03:39.685 --> 00:03:43.250
+lines stayed at zero.
+
+49
+00:03:43.250 --> 00:03:48.810
+They are reserved for peripherals,
+such as the keyboard and display in pair 5.
+
+50
+00:03:48.810 --> 00:03:53.650
+The reset line turns on when
+you press Reset or power on.
+
+51
+00:03:53.650 --> 00:03:55.970
+To sum up: one driver per bus on each pulse.
+
+52
+00:03:55.970 --> 00:04:02.090
+The control word selects the driver and destination,
+and the control lines specify the action.
+
+53
+00:04:02.090 --> 00:04:05.800
+That's how the simulator distinguishes
+reads from writes. Thanks for watching.

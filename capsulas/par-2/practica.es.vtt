@@ -1,0 +1,250 @@
+WEBVTT
+
+1
+00:00:00.000 --> 00:00:06.000
+Hola, soy Leonardo Durán. En esta práctica seguimos
+las transferencias por bus en vivo, pulso a pulso.
+
+2
+00:00:06.000 --> 00:00:10.000
+¿Qué componente conduce? ¿Cuáles quedan
+desconectados en alta impedancia?
+
+3
+00:00:10.000 --> 00:00:14.000
+¿Y qué bits de la micro-palabra
+se encienden en cada paso?
+
+4
+00:00:14.000 --> 00:00:19.000
+Primero, cargo el programa que suma
+a + b y guarda el resultado en c.
+
+5
+00:00:19.000 --> 00:00:23.000
+Hace dos lecturas de memoria,
+una suma y una escritura.
+
+6
+00:00:23.000 --> 00:00:27.000
+Ejecuto completa la primera instrucción
+sin animación para avanzar rápido.
+
+7
+00:00:27.000 --> 00:00:32.500
+Ahora activo la animación de
+datos y paso a la vista Demo,
+
+8
+00:00:32.500 --> 00:00:36.300
+que pone lado a lado la unidad de
+control y el historial de pasos.
+
+9
+00:00:36.300 --> 00:00:39.000
+Como vemos arriba, el reloj ya marca el pulso 14.
+
+10
+00:00:39.000 --> 00:00:45.100
+Ahora avanzamos pulso a pulso.
+En el pulso 15, el primer paso de búsqueda,
+
+11
+00:00:45.100 --> 00:00:49.500
+el registro de dirección recibe
+al contador de programa.
+
+12
+00:00:49.500 --> 00:00:53.970
+En la micro-palabra se encienden solo dos señales.
+
+13
+00:00:53.970 --> 00:00:58.100
+En naranja, la habilitación del contador
+de programa para enviar su valor;
+
+14
+00:00:58.100 --> 00:01:01.600
+en verde, la carga del registro
+de dirección para recibirlo.
+
+15
+00:01:01.600 --> 00:01:08.600
+En hexadecimal, la palabra es una A seguida de
+siete ceros, y su versión vertical es 1100.
+
+16
+00:01:08.600 --> 00:01:13.000
+Emisor: contador de programa.
+Destino: registro de dirección.
+
+17
+00:01:13.000 --> 00:01:17.300
+Arriba del historial aparece registrada la fila 15.
+
+18
+00:01:17.300 --> 00:01:22.000
+En el pulso 16 ocurre el segundo paso:
+la lectura de memoria.
+
+19
+00:01:22.000 --> 00:01:28.600
+Se encienden en morado la lectura de memoria
+y en verde la carga del registro de datos.
+
+20
+00:01:28.600 --> 00:01:35.200
+En el historial se confirma la lectura.
+La memoria devolvió el byte 21h,
+
+21
+00:01:35.200 --> 00:01:38.560
+que es el código de operación
+para cargar el registro B.
+
+22
+00:01:38.560 --> 00:01:43.700
+En el pulso 17, el registro de datos
+pone el byte en el bus interno
+
+23
+00:01:43.700 --> 00:01:47.950
+y el registro de instrucción lo captura.
+
+24
+00:01:47.950 --> 00:01:54.560
+Se habilita el registro de datos en naranja y
+se carga el registro de instrucción en verde.
+
+25
+00:01:54.560 --> 00:01:58.400
+En los pulsos 18 y 19 terminamos la búsqueda.
+
+26
+00:01:58.400 --> 00:02:03.440
+Primero, la ALU suma uno al contador
+de programa, con sus señales en azul.
+
+27
+00:02:03.440 --> 00:02:05.440
+Las banderas no cambian.
+
+28
+00:02:05.440 --> 00:02:08.820
+En el pulso siguiente el
+resultado vuelve al contador.
+
+29
+00:02:08.820 --> 00:02:14.930
+Se habilita la ALU y se carga el contador
+de programa, que ahora queda en tres.
+
+30
+00:02:14.930 --> 00:02:21.930
+Pasamos a la vista CPU para ver los buses
+y sus líneas de control en movimiento.
+
+31
+00:02:21.930 --> 00:02:26.500
+Avanzamos paso a paso hasta leer el dato B.
+
+32
+00:02:26.500 --> 00:02:31.800
+Fíjense en el indicador de reloj abajo
+a la derecha: alterna en cada pulso.
+
+33
+00:02:31.800 --> 00:02:35.000
+Al buscar el operando se activa
+la línea de lectura de memoria.
+
+34
+00:02:35.000 --> 00:02:39.930
+Al ejecutar la instrucción vuelve
+a encenderse la línea de lectura.
+
+35
+00:02:39.930 --> 00:02:45.300
+El bus de direcciones lleva 81h, la dirección de B.
+
+36
+00:02:45.300 --> 00:02:49.350
+El bus de datos devuelve el valor 3.
+
+37
+00:02:49.350 --> 00:02:55.520
+En el pulso 28 se guarda el dato.
+B recibe el valor del registro de datos por el bus interno.
+
+38
+00:02:55.520 --> 00:02:59.122
+Fíjense en los indicadores triestado:
+
+39
+00:02:59.122 --> 00:03:03.600
+el registro de datos muestra el 3 en naranja.
+
+40
+00:03:03.600 --> 00:03:08.900
+Es el único emisor.
+El registro B marca carga en verde.
+
+41
+00:03:08.900 --> 00:03:13.000
+Todos los demás buffers quedan en Z,
+totalmente desconectados.
+
+42
+00:03:13.000 --> 00:03:17.648
+Ejecutamos de corrido las dos instrucciones
+
+43
+00:03:17.648 --> 00:03:22.080
+siguientes: la suma y la escritura en C.
+
+44
+00:03:22.080 --> 00:03:27.500
+En la animación vemos cómo la
+ALU suma 5 + 3 y obtiene 8.
+
+45
+00:03:27.500 --> 00:03:32.400
+En el pulso 52 se enciende la
+línea de escritura de memoria.
+
+46
+00:03:32.400 --> 00:03:35.890
+El registro de datos conduce el
+resultado 8 hacia la memoria.
+
+47
+00:03:35.890 --> 00:03:39.685
+Las líneas de lectura y escritura
+
+48
+00:03:39.685 --> 00:03:43.250
+de E/S se mantuvieron en cero.
+
+49
+00:03:43.250 --> 00:03:48.810
+Se reservan para periféricos,
+como el teclado y la pantalla del par 5.
+
+50
+00:03:48.810 --> 00:03:53.650
+La línea de reinicio solo se enciende
+al pulsar Reset o encendido.
+
+51
+00:03:53.650 --> 00:03:55.970
+En resumen: un solo emisor por bus en cada pulso.
+
+52
+00:03:55.970 --> 00:04:02.090
+La micro-palabra decide quién habla y quién escucha,
+y las líneas de control indican qué se hace.
+
+53
+00:04:02.090 --> 00:04:05.800
+Así se distingue si se lee o se escribe.
+Muchas gracias por ver.
