@@ -1,0 +1,161 @@
+WEBVTT
+
+1
+00:00:00.000 --> 00:00:05.950
+Hola, soy Leonardo Durán. En esta práctica recorremos
+nuestro tablero Kanban en GitHub Projects.
+
+2
+00:00:05.950 --> 00:00:10.959
+En Git seguimos el trabajo
+real de los tres integrantes,
+
+3
+00:00:10.959 --> 00:00:14.000
+desde cada tarjeta hasta develop.
+
+4
+00:00:14.000 --> 00:00:19.248
+El Project 9 del Final tiene
+cinco columnas: Backlog,
+
+5
+00:00:19.248 --> 00:00:24.000
+To Do, In Progress, In Review / Testing y Done.
+
+6
+00:00:24.000 --> 00:00:28.048
+Nuestros límites de trabajo en curso son tres
+
+7
+00:00:28.048 --> 00:00:32.185
+tarjetas en In Progress y cuatro en revisión.
+
+8
+00:00:32.185 --> 00:00:36.629
+Cada tarjeta es una issue real con responsable,
+
+9
+00:00:36.629 --> 00:00:39.465
+prioridad, estimación e hito.
+
+10
+00:00:39.465 --> 00:00:46.345
+Abrimos una tarjeta terminada,
+la #164 de Luna para la galería de cápsulas.
+
+11
+00:00:46.345 --> 00:00:51.000
+Tiene descripción, criterios de aceptación y pruebas.
+El panel lateral muestra sus fechas.
+
+12
+00:00:51.000 --> 00:00:55.000
+Se creó el 30 de noviembre.
+Empezó y se cerró el 2 de diciembre.
+
+13
+00:00:55.000 --> 00:00:58.616
+Ese recorrido marca el lead time.
+
+14
+00:00:58.616 --> 00:01:03.000
+Abajo está enlazado el PR que la cerró.
+
+15
+00:01:03.000 --> 00:01:07.812
+Ahora revisamos un pull request
+real de cada integrante.
+
+16
+00:01:07.812 --> 00:01:12.612
+El #184 es mío, para el editor CRUD del catálogo.
+Sale de mi rama de funcionalidad.
+
+17
+00:01:12.612 --> 00:01:17.000
+La rama es feature/Duranzzz/crud-editor.
+Abrí el PR desde mi cuenta.
+
+18
+00:01:17.000 --> 00:01:20.959
+Belén lo revisó y aprobó desde la suya.
+Después se integró en develop.
+
+19
+00:01:20.959 --> 00:01:27.839
+El #196 es de Luna, desde su
+rama para la galería de videos.
+
+20
+00:01:27.839 --> 00:01:31.279
+Yo lo revisé y aprobé desde mi cuenta.
+Ya quedó integrado en develop.
+
+21
+00:01:31.279 --> 00:01:34.576
+El #185 es de Belén, para el módulo
+
+22
+00:01:34.576 --> 00:01:38.439
+cuántico con Qiskit y el estado de Bell.
+
+23
+00:01:38.439 --> 00:01:43.399
+Está en su rama de funcionalidad.
+También lo aprobé yo antes de integrarlo.
+
+24
+00:01:43.399 --> 00:01:47.945
+En el equipo, otro integrante revisa
+el trabajo antes de integrarlo.
+
+25
+00:01:47.945 --> 00:01:54.125
+Ahora lo comprobamos directamente en Git al
+listar los merges más recientes de develop.
+
+26
+00:01:54.125 --> 00:01:59.245
+Cada entrada corresponde a un PR integrado,
+con su número y la rama de origen.
+
+27
+00:01:59.245 --> 00:02:04.805
+Si consultamos las ramas del repositorio remoto,
+
+28
+00:02:04.805 --> 00:02:10.000
+las de funcionalidad llevan el prefijo
+feature y el usuario de cada integrante.
+
+29
+00:02:10.000 --> 00:02:14.931
+Aquí están las ramas de Leonardo, Luna y Belén.
+
+30
+00:02:14.931 --> 00:02:20.771
+Cada commit tiene autor, fecha y un mensaje
+semántico: tipo, ámbito y descripción.
+
+31
+00:02:20.771 --> 00:02:26.211
+Vemos el mío del catálogo CRUD,
+el de Luna del portal y el de Belén del módulo cuántico.
+
+32
+00:02:26.211 --> 00:02:30.038
+El grafo del merge del #184 muestra mis
+
+33
+00:02:30.038 --> 00:02:33.571
+dos commits incorporados a develop.
+
+34
+00:02:33.571 --> 00:02:39.600
+Tarjeta, rama, commits, revisión y merge.
+Todo queda registrado en el historial.
+
+35
+00:02:39.600 --> 00:02:41.800
+Muchas gracias por ver.
