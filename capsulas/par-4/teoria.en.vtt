@@ -1,0 +1,211 @@
+WEBVTT
+
+1
+00:00:00.000 --> 00:00:03.864
+This capsule explains virtual memory:
+how a program uses more
+
+2
+00:00:03.864 --> 00:00:08.000
+memory than RAM provides,
+and what happens when a page is missing.
+
+3
+00:00:08.000 --> 00:00:11.960
+The program sees 512 bytes of
+
+4
+00:00:11.960 --> 00:00:16.800
+virtual memory, from 000h to 1FFh.
+
+5
+00:00:16.800 --> 00:00:22.000
+It is divided into sixteen 32-byte pages.
+
+6
+00:00:22.000 --> 00:00:25.015
+RAM has half as much:
+
+7
+00:00:25.015 --> 00:00:29.400
+256 bytes in eight 32-byte frames.
+
+8
+00:00:29.400 --> 00:00:32.621
+Frame 7 is reserved
+
+9
+00:00:32.621 --> 00:00:36.610
+for the keyboard and LCD.
+
+10
+00:00:36.610 --> 00:00:40.800
+That leaves seven frames for sixteen virtual pages.
+
+11
+00:00:40.800 --> 00:00:46.000
+Pages live in the disk's swap area,
+and only pages in use occupy a frame.
+
+12
+00:00:46.000 --> 00:00:50.276
+In this example, pages 0, 1,
+
+13
+00:00:50.276 --> 00:00:54.000
+2, 4, and 10 are in RAM.
+
+14
+00:00:54.000 --> 00:00:56.826
+The rest wait on disk.
+
+15
+00:00:56.826 --> 00:01:01.460
+Each virtual address has nine bits.
+
+16
+00:01:01.460 --> 00:01:05.000
+The upper four bits give the
+virtual page number, or VPN.
+
+17
+00:01:05.000 --> 00:01:10.000
+The lower five bits give the offset within the page.
+
+18
+00:01:10.000 --> 00:01:15.000
+For example, 081h is page 4 with offset 1.
+
+19
+00:01:15.000 --> 00:01:20.990
+The MMU looks up which frame holds that page.
+
+20
+00:01:20.990 --> 00:01:27.000
+The physical address is the frame
+number times 32, plus the offset.
+
+21
+00:01:27.000 --> 00:01:31.800
+If page 4 is in frame 1,
+the physical address is 21h.
+
+22
+00:01:31.800 --> 00:01:37.000
+The offset stays the same.
+The page number is replaced with the frame number.
+
+23
+00:01:37.000 --> 00:01:40.369
+The MMU translates fetches,
+
+24
+00:01:40.369 --> 00:01:44.950
+operands, reads, and writes.
+
+25
+00:01:44.950 --> 00:01:49.990
+The frame table has one row for each page.
+
+26
+00:01:49.990 --> 00:01:54.990
+P says whether the page is present.
+PFN identifies the frame.
+
+27
+00:01:54.990 --> 00:01:59.990
+D is the dirty bit. It is set to
+1 when a STORE modifies the page.
+
+28
+00:01:59.990 --> 00:02:03.990
+R is the reference bit. It shows
+whether the page has been used.
+
+29
+00:02:03.990 --> 00:02:09.990
+The last columns record its
+arrival order and most recent use.
+
+30
+00:02:09.990 --> 00:02:14.970
+The replacement policies use that information.
+
+31
+00:02:14.970 --> 00:02:21.000
+The table is next to the disk.
+Clicking a row highlights that page.
+
+32
+00:02:21.000 --> 00:02:24.970
+You can see it in swap and in RAM.
+
+33
+00:02:24.970 --> 00:02:29.970
+If a page is absent,
+a page fault is handled in five steps.
+
+34
+00:02:29.970 --> 00:02:33.388
+First, the MMU detects P = 0.
+
+35
+00:02:33.388 --> 00:02:38.970
+The clock pauses and the alert turns red.
+
+36
+00:02:38.970 --> 00:02:44.500
+Second, select the lowest free frame.
+If none is free, pick a victim.
+
+37
+00:02:44.500 --> 00:02:51.100
+Third, if the victim has D = 1,
+its 32 bytes are written back to disk.
+
+38
+00:02:51.100 --> 00:02:57.000
+That's write-back. Fourth, the incoming
+page is copied from swap into the frame.
+
+39
+00:02:57.000 --> 00:03:02.000
+Fifth, the table is updated and cache
+lines for that frame are invalidated.
+
+40
+00:03:02.000 --> 00:03:08.960
+Then the instruction resumes.
+The policy determines the victim.
+
+41
+00:03:08.960 --> 00:03:13.960
+FIFO evicts the first page loaded.
+LRU evicts the least recently used page.
+
+42
+00:03:13.960 --> 00:03:17.960
+Clock scans the frames using a hand.
+
+43
+00:03:17.960 --> 00:03:22.960
+When R is 1, it gives that page a second chance.
+
+44
+00:03:22.960 --> 00:03:28.960
+It evicts the first page with R = 0.
+In Program 3, FIFO has 17 faults.
+
+45
+00:03:28.960 --> 00:03:31.960
+LRU has 15, and Clock has 16.
+
+46
+00:03:31.960 --> 00:03:38.210
+FIFO faults more because it evicts
+the code page used by every fetch.
+
+47
+00:03:38.210 --> 00:03:41.950
+In the practical demo,
+we'll trigger those faults live.

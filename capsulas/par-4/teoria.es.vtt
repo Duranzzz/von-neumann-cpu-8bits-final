@@ -1,0 +1,211 @@
+WEBVTT
+
+1
+00:00:00.000 --> 00:00:03.864
+En esta cápsula vemos la memoria
+virtual: cómo se usa más
+
+2
+00:00:03.864 --> 00:00:08.000
+memoria de la que hay en RAM y
+qué pasa si falta una página.
+
+3
+00:00:08.000 --> 00:00:11.960
+El programa ve 512 bytes de
+
+4
+00:00:11.960 --> 00:00:16.800
+memoria virtual, de 000h a 1FFh.
+
+5
+00:00:16.800 --> 00:00:22.000
+Está dividida en dieciséis páginas de 32 bytes.
+
+6
+00:00:22.000 --> 00:00:25.015
+La RAM tiene la mitad:
+
+7
+00:00:25.015 --> 00:00:29.400
+256 bytes en ocho marcos de 32.
+
+8
+00:00:29.400 --> 00:00:32.621
+El marco 7 se reserva
+
+9
+00:00:32.621 --> 00:00:36.610
+para el teclado y el LCD.
+
+10
+00:00:36.610 --> 00:00:40.800
+Quedan siete marcos para
+dieciséis páginas virtuales.
+
+11
+00:00:40.800 --> 00:00:46.000
+Las páginas viven en el área de swap del disco
+y solo las que se usan ocupan un marco.
+
+12
+00:00:46.000 --> 00:00:50.276
+En este ejemplo, las páginas 0,
+
+13
+00:00:50.276 --> 00:00:54.000
+1, 2, 4 y 10 están en RAM.
+
+14
+00:00:54.000 --> 00:00:56.826
+El resto espera en disco.
+
+15
+00:00:56.826 --> 00:01:01.460
+Cada dirección virtual tiene nueve bits.
+
+16
+00:01:01.460 --> 00:01:05.000
+Los cuatro bits altos son el número de página o VPN.
+
+17
+00:01:05.000 --> 00:01:10.000
+Los cinco bajos indican el
+desplazamiento dentro de la página.
+
+18
+00:01:10.000 --> 00:01:15.000
+Por ejemplo, 081h es la página
+4 con desplazamiento 1.
+
+19
+00:01:15.000 --> 00:01:20.990
+La MMU busca el marco que contiene esa página.
+
+20
+00:01:20.990 --> 00:01:27.000
+La dirección física es el número de
+marco por 32 más el desplazamiento.
+
+21
+00:01:27.000 --> 00:01:31.800
+Si la página 4 está en el marco 1,
+la dirección física es 21h.
+
+22
+00:01:31.800 --> 00:01:37.000
+El desplazamiento se conserva.
+Se cambia el número de página por el de marco.
+
+23
+00:01:37.000 --> 00:01:40.369
+La MMU traduce búsquedas,
+
+24
+00:01:40.369 --> 00:01:44.950
+operandos, lecturas y escrituras.
+
+25
+00:01:44.950 --> 00:01:49.990
+La tabla de marcos tiene una fila por cada página.
+
+26
+00:01:49.990 --> 00:01:54.990
+P indica si está presente. PFN indica en qué marco.
+
+27
+00:01:54.990 --> 00:01:59.990
+D es el bit de modificación. Se pone en
+1 cuando un STORE escribe en la página.
+
+28
+00:01:59.990 --> 00:02:03.990
+R es el bit de referencia.
+Indica si se ha usado la página.
+
+29
+00:02:03.990 --> 00:02:09.990
+Las últimas columnas registran el
+orden en que llegó y su último uso.
+
+30
+00:02:09.990 --> 00:02:14.970
+Las políticas de reemplazo usan esa información.
+
+31
+00:02:14.970 --> 00:02:21.000
+La tabla está junto al disco.
+Al pulsar una fila, se resalta esa página.
+
+32
+00:02:21.000 --> 00:02:24.970
+Se puede ver en swap y en RAM.
+
+33
+00:02:24.970 --> 00:02:29.970
+Si una página no está, se produce
+un fallo de página en cinco pasos.
+
+34
+00:02:29.970 --> 00:02:33.388
+Primero: la MMU detecta P = 0.
+
+35
+00:02:33.388 --> 00:02:38.970
+El reloj se detiene y la alerta se pone en rojo.
+
+36
+00:02:38.970 --> 00:02:44.500
+Segundo: se elige el marco libre más
+bajo o una víctima si no queda ninguno.
+
+37
+00:02:44.500 --> 00:02:51.100
+Tercero: si la víctima tiene D = 1,
+sus 32 bytes se escriben en disco.
+
+38
+00:02:51.100 --> 00:02:57.000
+Eso es el write-back. Cuarto:
+la página nueva se copia del swap al marco.
+
+39
+00:02:57.000 --> 00:03:02.000
+Quinto: se actualiza la tabla y se
+invalidan las líneas de caché de ese marco.
+
+40
+00:03:02.000 --> 00:03:08.960
+Luego la instrucción continúa.
+La elección de víctima depende de la política.
+
+41
+00:03:08.960 --> 00:03:13.960
+FIFO saca la primera en entrar.
+LRU saca la usada hace más tiempo.
+
+42
+00:03:13.960 --> 00:03:17.960
+Reloj recorre los marcos con una manecilla.
+
+43
+00:03:17.960 --> 00:03:22.960
+Con R = 1, da a la página una segunda oportunidad.
+
+44
+00:03:22.960 --> 00:03:28.960
+Sale la primera con R = 0.
+En el Programa 3, FIFO tiene 17 fallos.
+
+45
+00:03:28.960 --> 00:03:31.960
+LRU tiene 15 y Reloj 16.
+
+46
+00:03:31.960 --> 00:03:38.210
+FIFO tiene más fallos porque echa la página
+de código que se usa en cada búsqueda.
+
+47
+00:03:38.210 --> 00:03:41.950
+En la práctica provocaremos esos fallos en vivo.
