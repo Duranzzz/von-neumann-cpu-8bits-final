@@ -1,0 +1,164 @@
+WEBVTT
+
+1
+00:00:00.000 --> 00:00:03.400
+En esta práctica provocamos
+fallos de página en vivo.
+
+2
+00:00:03.400 --> 00:00:09.540
+Veremos la víctima, el write-back de una
+página modificada y la recarga en la RAM.
+
+3
+00:00:09.540 --> 00:00:16.080
+Uso el Programa 3 del catálogo. Recorre dos
+veces ocho páginas, pero solo hay siete marcos.
+
+4
+00:00:16.080 --> 00:00:19.540
+Lo elijo en Program y pulso Load.
+
+5
+00:00:19.540 --> 00:00:23.026
+Después de cargar, elijo la política FIFO.
+
+6
+00:00:23.026 --> 00:00:27.010
+A la izquierda está el swap con las 16 páginas.
+
+7
+00:00:27.010 --> 00:00:33.330
+En el centro, la tabla de marcos todavía vacía.
+A la derecha, la MMU con sus contadores.
+
+8
+00:00:33.330 --> 00:00:37.970
+En la primera instrucción falla la búsqueda:
+la página 0 no está en la RAM.
+
+9
+00:00:37.970 --> 00:00:42.832
+El reloj se detiene, la MMU lo marca en rojo y la
+
+10
+00:00:42.832 --> 00:00:48.090
+página viaja del swap al marco 0, el libre más bajo.
+
+11
+00:00:48.090 --> 00:00:54.020
+En la tabla, la fila 0 tiene ahora P = 1.
+
+12
+00:00:54.020 --> 00:01:00.078
+Para llenar los marcos voy más rápido,
+sin animación. Cada lectura nueva trae
+
+13
+00:01:00.078 --> 00:01:05.900
+su página al siguiente marco libre:
+la 1, la 2, la 3 y así sucesivamente.
+
+14
+00:01:05.900 --> 00:01:09.768
+Esta es la escritura en la
+página 4. Su bit D pasa a 1
+
+15
+00:01:09.768 --> 00:01:13.850
+porque ahora la RAM tiene un
+dato que el disco no tiene.
+
+16
+00:01:13.850 --> 00:01:17.654
+Con la página 6, los siete
+
+17
+00:01:17.654 --> 00:01:21.020
+marcos están ocupados.
+
+18
+00:01:21.020 --> 00:01:27.420
+No hay un marco libre. FIFO elige una víctima:
+la que entró primero, la página 0, la del código.
+
+19
+00:01:27.420 --> 00:01:32.400
+Como no estaba modificada,
+no hace falta write-back. Se reemplaza.
+
+20
+00:01:32.400 --> 00:01:36.356
+La MMU lo dice: página 8 al marco 0,
+
+21
+00:01:36.356 --> 00:01:41.850
+expulsa la página 0. Policy cuenta una expulsión.
+
+22
+00:01:41.850 --> 00:01:46.775
+Aquí se ve el problema: la siguiente instrucción,
+
+23
+00:01:46.775 --> 00:01:51.700
+DEC CX, está en la página 0, que acaba de salir.
+
+24
+00:01:51.700 --> 00:01:58.000
+Nuevo fallo: el código vuelve
+al marco 1 y sale la página 1.
+
+25
+00:01:58.000 --> 00:02:03.500
+Empieza la segunda vuelta y cada página
+vuelve echando a la siguiente más antigua.
+
+26
+00:02:03.500 --> 00:02:07.500
+Atención a la próxima, que va con animación.
+
+27
+00:02:07.500 --> 00:02:13.500
+Para traer la página 3,
+la víctima es la 4, que tiene D = 1.
+
+28
+00:02:13.500 --> 00:02:17.900
+Primero sus 32 bytes vuelven
+al disco. Es el write-back.
+
+29
+00:02:17.900 --> 00:02:22.126
+En el swap, la celda 080h ya no tiene 00h.
+
+30
+00:02:22.126 --> 00:02:26.150
+Tiene 22h, el valor que escribió STORE.
+
+31
+00:02:26.150 --> 00:02:29.960
+Policy cuenta un write-back.
+
+32
+00:02:29.960 --> 00:02:35.535
+Para terminar desmarco Animar datos
+y pulso RUN. Al llegar a HLT,
+
+33
+00:02:35.535 --> 00:02:40.080
+FIFO hizo 17 fallos, 10 expulsiones y un write-back.
+
+34
+00:02:40.080 --> 00:02:44.800
+Con LRU serían 15 fallos,
+porque LRU no echa el código.
+
+35
+00:02:44.800 --> 00:02:48.958
+En resumen, un fallo detiene
+el reloj, elige un marco,
+
+36
+00:02:48.958 --> 00:02:53.500
+salva la víctima si está sucia
+y trae la página del disco.
