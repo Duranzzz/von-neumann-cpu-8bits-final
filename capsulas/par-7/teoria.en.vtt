@@ -1,0 +1,199 @@
+WEBVTT
+
+1
+00:00:00.000 --> 00:00:04.000
+My name is Luna Gallego. I'm part
+of the team En mi compu sí le daba.
+
+2
+00:00:04.000 --> 00:00:07.782
+Kanban is a method for making work visible.
+
+3
+00:00:07.782 --> 00:00:13.000
+Each task is a card, and the board
+has one column for each status.
+
+4
+00:00:13.000 --> 00:00:17.000
+Our project has five. Backlog is where
+a task goes when it is recorded.
+
+5
+00:00:17.000 --> 00:00:21.000
+To Do means it is ready and prioritized.
+
+6
+00:00:21.000 --> 00:00:24.000
+In Progress means someone has started it.
+
+7
+00:00:24.000 --> 00:00:27.020
+In Review / Testing means
+there is something to review.
+
+8
+00:00:27.020 --> 00:00:30.040
+And Done means it meets its
+criteria with real evidence.
+
+9
+00:00:30.040 --> 00:00:35.120
+Each card is a GitHub issue with a description,
+
+10
+00:00:35.120 --> 00:00:38.540
+acceptance criteria, and tests.
+
+11
+00:00:38.540 --> 00:00:42.660
+It also has an assignee, priority, estimate,
+
+12
+00:00:42.660 --> 00:00:46.700
+and milestone. One rule: no card skips a column.
+
+13
+00:00:46.700 --> 00:00:52.530
+Three ideas underpin Kanban.
+The first is the work-in-progress limit, or WIP.
+
+14
+00:00:52.530 --> 00:00:56.067
+It sets how many cards a column can hold at once.
+
+15
+00:00:56.067 --> 00:01:00.240
+Our board allows three in
+progress and four in review.
+
+16
+00:01:00.240 --> 00:01:03.650
+If a column is full, finish something first.
+
+17
+00:01:03.650 --> 00:01:08.079
+The second is lead time: how long a card takes
+
+18
+00:01:08.079 --> 00:01:11.800
+from the request until it reaches Done.
+
+19
+00:01:11.800 --> 00:01:17.580
+The third is continuous flow. Tasks move forward one at a time,
+without waiting for a big delivery.
+
+20
+00:01:17.580 --> 00:01:23.093
+Little's Law sums it up: with less work in progress,
+
+21
+00:01:23.093 --> 00:01:26.000
+each task is delivered sooner.
+
+22
+00:01:26.000 --> 00:01:31.643
+For code, we use Gitflow.
+The main branch holds releases,
+
+23
+00:01:31.643 --> 00:01:37.080
+and develop brings finished work together.
+
+24
+00:01:37.080 --> 00:01:39.984
+Each task has its own branch,
+
+25
+00:01:39.984 --> 00:01:44.380
+created from develop and named
+for the person working on it.
+
+26
+00:01:44.380 --> 00:01:49.313
+Use feature/user/topic, or bugfix for a correction.
+
+27
+00:01:49.313 --> 00:01:54.000
+That's where the commits are made.
+
+28
+00:01:54.000 --> 00:01:59.300
+When the task is ready, it goes back
+to develop through a pull request.
+
+29
+00:01:59.300 --> 00:02:07.203
+To ship a version, we create
+a release branch, prepare it,
+
+30
+00:02:07.203 --> 00:02:14.980
+merge it into main with a tag like v3.0.0,
+and merge it back into develop.
+
+31
+00:02:14.980 --> 00:02:19.960
+The message follows a semantic format: the type,
+the scope in parentheses, and a description.
+
+32
+00:02:19.960 --> 00:02:24.138
+feat means a new feature. fix means a correction.
+
+33
+00:02:24.138 --> 00:02:28.000
+docs covers documentation,
+and chore covers maintenance.
+
+34
+00:02:28.000 --> 00:02:34.960
+These are real commits from the project.
+Each commit also references its issue.
+
+35
+00:02:34.960 --> 00:02:38.428
+That way, you can get from the history to the card,
+
+36
+00:02:38.428 --> 00:02:41.990
+and from the card to the code.
+
+37
+00:02:41.990 --> 00:02:45.076
+The last step is code review.
+
+38
+00:02:45.076 --> 00:02:50.090
+The person who did the task opens the
+pull request from their own account.
+
+39
+00:02:50.090 --> 00:02:55.970
+Another team member, the assigned reviewer,
+reviews and tests it from their account.
+
+40
+00:02:55.970 --> 00:03:02.050
+Then it is merged into develop,
+and the card moves to Done.
+
+41
+00:03:02.050 --> 00:03:05.289
+A real example is the portal's quantum page.
+
+42
+00:03:05.289 --> 00:03:09.080
+Belén worked on it in her branch
+and opened pull request #197.
+
+43
+00:03:09.080 --> 00:03:13.900
+Leonardo approved it,
+and it was merged on December 2.
+
+44
+00:03:13.900 --> 00:03:19.550
+The board makes the work visible,
+branches isolate it, and review protects it.
