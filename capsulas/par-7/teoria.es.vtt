@@ -1,0 +1,198 @@
+WEBVTT
+
+1
+00:00:00.000 --> 00:00:04.000
+Mi nombre es Luna Gallego.
+Soy del equipo «En mi compu sí le daba».
+
+2
+00:00:04.000 --> 00:00:07.782
+Kanban es un método para hacer visible el trabajo.
+
+3
+00:00:07.782 --> 00:00:13.000
+Cada tarea es una tarjeta y el
+tablero tiene una columna por estado.
+
+4
+00:00:13.000 --> 00:00:17.000
+En nuestro proyecto son cinco. Backlog,
+cuando la tarea está registrada.
+
+5
+00:00:17.000 --> 00:00:21.000
+To Do, cuando está lista y priorizada.
+
+6
+00:00:21.000 --> 00:00:24.000
+In Progress, cuando alguien empezó.
+
+7
+00:00:24.000 --> 00:00:27.020
+In Review / Testing, cuando hay algo que revisar.
+
+8
+00:00:27.020 --> 00:00:30.040
+Y Done, cuando cumple sus
+criterios con evidencia real.
+
+9
+00:00:30.040 --> 00:00:35.120
+Cada tarjeta es una issue de GitHub con descripción,
+
+10
+00:00:35.120 --> 00:00:38.540
+criterios de aceptación y pruebas.
+
+11
+00:00:38.540 --> 00:00:42.660
+Además de responsable, prioridad, estimación e hito.
+
+12
+00:00:42.660 --> 00:00:46.700
+Y una regla: ninguna tarjeta se salta una columna.
+
+13
+00:00:46.700 --> 00:00:52.530
+Tres ideas sostienen Kanban. La primera,
+el límite de trabajo en curso o WIP.
+
+14
+00:00:52.530 --> 00:00:56.067
+Cuántas tarjetas puede tener una columna a la vez.
+
+15
+00:00:56.067 --> 00:01:00.240
+En nuestro tablero, tres en
+progreso y cuatro en revisión.
+
+16
+00:01:00.240 --> 00:01:03.650
+Si una columna está llena, primero se termina algo.
+
+17
+00:01:03.650 --> 00:01:08.079
+La segunda, el lead time: cuánto tarda una tarjeta
+
+18
+00:01:08.079 --> 00:01:11.800
+desde que se pide hasta que llega a Done.
+
+19
+00:01:11.800 --> 00:01:17.580
+Y la tercera, el flujo continuo. Las tareas avanzan una a una,
+sin esperar a una entrega grande.
+
+20
+00:01:17.580 --> 00:01:23.093
+La ley de Little lo resume:
+con menos trabajo a medias,
+
+21
+00:01:23.093 --> 00:01:26.000
+cada tarea se entrega antes.
+
+22
+00:01:26.000 --> 00:01:31.643
+Para el código usamos Gitflow.
+La rama main guarda solo
+
+23
+00:01:31.643 --> 00:01:37.080
+las entregas y develop integra el trabajo terminado.
+
+24
+00:01:37.080 --> 00:01:39.984
+Cada tarea se hace en su propia rama,
+
+25
+00:01:39.984 --> 00:01:44.380
+que sale de develop y lleva
+el nombre de quien la hace.
+
+26
+00:01:44.380 --> 00:01:49.313
+feature/usuario/tema, o bugfix si es una
+
+27
+00:01:49.313 --> 00:01:54.000
+corrección. Ahí se hacen los commits.
+
+28
+00:01:54.000 --> 00:01:59.300
+Cuando la tarea está lista,
+vuelve a develop por un pull request.
+
+29
+00:01:59.300 --> 00:02:07.203
+Para entregar una versión se abre
+una rama release. Se prepara,
+
+30
+00:02:07.203 --> 00:02:14.980
+pasa a main con su etiqueta,
+como v3.0.0, y vuelve a develop.
+
+31
+00:02:14.980 --> 00:02:19.960
+El mensaje sigue un formato semántico: el tipo,
+el ámbito entre paréntesis y una descripción.
+
+32
+00:02:19.960 --> 00:02:24.138
+feat es una función nueva.
+fix, una corrección. docs,
+
+33
+00:02:24.138 --> 00:02:28.000
+documentación. Y chore, tareas de mantenimiento.
+
+34
+00:02:28.000 --> 00:02:34.960
+Estos son commits reales del proyecto.
+Además, cada commit cita su issue.
+
+35
+00:02:34.960 --> 00:02:38.428
+Así, desde el historial se llega a la
+
+36
+00:02:38.428 --> 00:02:41.990
+tarjeta y desde la tarjeta al código.
+
+37
+00:02:41.990 --> 00:02:45.076
+El último paso es la revisión de código.
+
+38
+00:02:45.076 --> 00:02:50.090
+Quien hizo la tarea abre el pull
+request desde su propia cuenta.
+
+39
+00:02:50.090 --> 00:02:55.970
+Otro integrante, el revisor asignado,
+lo revisa y lo prueba desde la suya.
+
+40
+00:02:55.970 --> 00:03:02.050
+Recién entonces se integra en
+develop y la tarjeta llega a Done.
+
+41
+00:03:02.050 --> 00:03:05.289
+Un ejemplo real: la página cuántica del portal.
+
+42
+00:03:05.289 --> 00:03:09.080
+Belén la hizo en su rama y
+abrió el pull request #197.
+
+43
+00:03:09.080 --> 00:03:13.900
+Leonardo lo aprobó y se integró el 2 de diciembre.
+
+44
+00:03:13.900 --> 00:03:19.550
+El tablero muestra el trabajo,
+las ramas lo aíslan y la revisión lo protege.
