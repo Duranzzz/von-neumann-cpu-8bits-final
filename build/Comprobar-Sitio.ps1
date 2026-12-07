@@ -360,10 +360,10 @@ if ($Autoprueba) {
     Get-ChildItem -LiteralPath $Raiz -Force | Where-Object { $_.Name -notin '.git', '.worktrees', '_site', 'node_modules', 'parciales', 'imgs' } |
         ForEach-Object { Copy-Item -LiteralPath $_.FullName -Destination $copia -Recurse -Force }
     # una ficha de muestra en «lista» (EF-37), que solo existe en la copia
-    $muestra = @('capsulas/par-1/capsula.json', 'capsulas/par-1/teoria.es.vtt', 'capsulas/par-1/teoria.en.vtt')
+    $muestra = @('capsulas/par-1/capsula.json', 'capsulas/par-1/muestra-teoria.es.vtt', 'capsulas/par-1/muestra-teoria.en.vtt')
     $fichaMuestra = '{ "par": 1, "tema": { "es": "Muestra", "en": "Sample" }, ' +
         '"teoria": { "tarjeta": "EF-40", "estado": "lista", "expositor": "Muestra", "titulo": { "es": "Muestra", "en": "Sample" }, ' +
-        '"duracion_s": 6, "video": "https://example.org/muestra.webm", "subtitulos": { "es": "teoria.es.vtt", "en": "teoria.en.vtt" } }, ' +
+        '"duracion_s": 6, "video": "https://example.org/muestra.webm", "subtitulos": { "es": "muestra-teoria.es.vtt", "en": "muestra-teoria.en.vtt" } }, ' +
         '"practica": { "tarjeta": "EF-40", "estado": "reserva", "expositor": "Muestra", "titulo": { "es": null, "en": null }, ' +
         '"duracion_s": null, "video": null, "subtitulos": { "es": "practica.es.vtt", "en": "practica.en.vtt" } } }'
     $vttEs = "WEBVTT`r`n`r`n1`r`n00:00:00.500 --> 00:00:05.500`r`nFrase de muestra.`r`n"
