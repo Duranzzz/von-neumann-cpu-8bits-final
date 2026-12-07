@@ -1,0 +1,219 @@
+WEBVTT
+
+1
+00:00:00.000 --> 00:00:04.960
+I'm Luna Gallego from the “En
+mi compu sí le daba” team.
+
+2
+00:00:04.960 --> 00:00:07.776
+We'll look at the Von Neumann machine,
+
+3
+00:00:07.776 --> 00:00:12.000
+its registers, and the CPU instruction cycle.
+
+4
+00:00:12.000 --> 00:00:18.000
+Many computers follow the model
+John von Neumann described in 1945.
+
+5
+00:00:18.000 --> 00:00:23.000
+The CPU, one shared memory,
+and I/O are connected by buses.
+
+6
+00:00:23.000 --> 00:00:27.000
+The key idea is that programs
+and data share the same memory.
+
+7
+00:00:27.000 --> 00:00:30.817
+Here are the code bytes
+
+8
+00:00:30.817 --> 00:00:35.630
+and the data A, B, and C.
+
+9
+00:00:35.630 --> 00:00:41.000
+The CPU reaches that memory through a single path.
+
+10
+00:00:41.000 --> 00:00:47.000
+The address bus selects a cell,
+and the data bus carries the byte.
+
+11
+00:00:47.000 --> 00:00:54.000
+The control bus determines whether to read or write.
+
+12
+00:00:54.000 --> 00:00:57.497
+Each memory cycle fetches an
+
+13
+00:00:57.497 --> 00:01:01.810
+instruction or data, one at a time.
+
+14
+00:01:01.810 --> 00:01:04.590
+That's the Von Neumann bottleneck.
+
+15
+00:01:04.590 --> 00:01:10.150
+Inside the CPU, registers hold
+the values currently in use.
+
+16
+00:01:10.150 --> 00:01:14.000
+The simulator has four 8-bit
+general-purpose registers.
+
+17
+00:01:14.000 --> 00:01:18.540
+AX is the accumulator. BX is the base
+register and can be used as a pointer.
+
+18
+00:01:18.540 --> 00:01:23.000
+CX counts loop iterations.
+DX holds data and I/O values.
+
+19
+00:01:23.000 --> 00:01:29.000
+The PC holds the address of the next instruction.
+
+20
+00:01:29.000 --> 00:01:34.980
+The IR holds the instruction being executed.
+
+21
+00:01:34.980 --> 00:01:41.720
+MAR puts the address on the bus.
+MDR holds the incoming or outgoing data.
+
+22
+00:01:41.720 --> 00:01:47.970
+ZF indicates a zero result. CF indicates a carry.
+
+23
+00:01:47.970 --> 00:01:51.000
+SF indicates a negative result.
+OF indicates signed overflow.
+
+24
+00:01:51.000 --> 00:01:54.110
+Each instruction goes through four phases.
+
+25
+00:01:54.110 --> 00:02:00.000
+In FETCH, MAR receives PC and
+memory returns the byte to MDR.
+
+26
+00:02:00.000 --> 00:02:03.786
+The byte moves to IR,
+
+27
+00:02:03.786 --> 00:02:08.170
+and the ALU increments PC.
+
+28
+00:02:08.170 --> 00:02:15.000
+In DECODE, the decoder reads the opcode.
+
+29
+00:02:15.000 --> 00:02:19.000
+If the instruction is two bytes long,
+it also fetches the operand.
+
+30
+00:02:19.000 --> 00:02:25.000
+In EXECUTE, the ALU computes a value,
+memory is accessed, or a jump is decided.
+
+31
+00:02:25.000 --> 00:02:30.640
+In STORE, the result goes
+to a register or to memory.
+
+32
+00:02:30.640 --> 00:02:35.600
+Each step takes one clock pulse
+and is called a micro-operation.
+
+33
+00:02:35.600 --> 00:02:39.146
+Let's look at ADD AX,
+
+34
+00:02:39.146 --> 00:02:43.000
+BX with A = 5 in AX and B = 3 in BX.
+
+35
+00:02:43.000 --> 00:02:47.118
+In F1, MAR takes 004h,
+
+36
+00:02:47.118 --> 00:02:52.020
+the address of the add instruction.
+
+37
+00:02:52.020 --> 00:02:59.000
+In F2, memory returns opcode 34h.
+In F3, it moves to IR.
+
+38
+00:02:59.000 --> 00:03:04.000
+In F4 and F5, PC advances to 05h.
+
+39
+00:03:04.000 --> 00:03:09.175
+In D1, ADD AX, BX is decoded. It is one byte,
+
+40
+00:03:09.175 --> 00:03:13.000
+so there is no extra operand to fetch.
+
+41
+00:03:13.000 --> 00:03:20.000
+In E1 and E2, TMP1 and TMP2
+pass both values to the ALU.
+
+42
+00:03:20.000 --> 00:03:25.128
+In E3, the ALU adds
+
+43
+00:03:25.128 --> 00:03:30.000
+5 and 3 to make 8.
+
+44
+00:03:30.000 --> 00:03:35.990
+The result isn't zero, and there is
+no carry. The flags stay clear.
+
+45
+00:03:35.990 --> 00:03:42.000
+In S1, AX receives 8.
+The instruction takes ten pulses.
+
+46
+00:03:42.000 --> 00:03:49.000
+In CPU view, the phase lights up and
+the microprogram marks each pulse.
+
+47
+00:03:49.000 --> 00:03:54.000
+Registers that change flash,
+and the log records each step.
+
+48
+00:03:54.000 --> 00:04:00.870
+To sum up, one memory holds both code and data.
+
+49
+00:04:00.870 --> 00:04:04.200
+Each micro-operation takes one pulse.

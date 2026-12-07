@@ -6,20 +6,20 @@
   },
   "teoria": {
     "tarjeta": "EF-40",
-    "estado": "reserva",
+    "estado": "lista",
     "expositor": "Luna Gallego",
-    "titulo": { "es": null, "en": null },
-    "duracion_s": null,
-    "video": null,
+    "titulo": {"es": "La máquina de Von Neumann y el ciclo de instrucción", "en": "The Von Neumann machine and the instruction cycle"},
+    "duracion_s": 249,
+    "video": "https://github.com/Duranzzz/von-neumann-cpu-8bits-final/releases/download/capsulas-final-media/par-1-teoria.mp4",
     "subtitulos": { "es": "teoria.es.vtt", "en": "teoria.en.vtt" }
   },
   "practica": {
     "tarjeta": "EF-40",
-    "estado": "reserva",
+    "estado": "lista",
     "expositor": "Luna Gallego",
-    "titulo": { "es": null, "en": null },
-    "duracion_s": null,
-    "video": null,
+    "titulo": {"es": "Una suma paso a paso: PC, IR, ALU y registros", "en": "One addition step by step: PC, IR, ALU and registers"},
+    "duracion_s": 191,
+    "video": "https://github.com/Duranzzz/von-neumann-cpu-8bits-final/releases/download/capsulas-final-media/par-1-practica.mp4",
     "subtitulos": { "es": "practica.es.vtt", "en": "practica.en.vtt" }
   }
 }
