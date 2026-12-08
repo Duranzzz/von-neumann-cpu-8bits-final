@@ -1,0 +1,157 @@
+WEBVTT
+
+1
+00:00:00.000 --> 00:00:06.875
+En esta práctica ejecutamos una suma en el simulador,
+micro-operación a micro-operación,
+
+2
+00:00:06.875 --> 00:00:11.640
+y miramos cómo cambian el PC,
+el IR, la ALU y los registros.
+
+3
+00:00:11.640 --> 00:00:17.600
+Uso el programa del catálogo C = a + b.
+
+4
+00:00:17.600 --> 00:00:20.480
+Carga A en AX y B en BX,
+
+5
+00:00:20.480 --> 00:00:24.920
+los suma y guarda el resultado en C.
+
+6
+00:00:24.920 --> 00:00:29.603
+Lo elijo en Program y pulso Load. El programa queda
+
+7
+00:00:29.603 --> 00:00:34.010
+en la memoria virtual y la CPU arranca de cero.
+
+8
+00:00:34.010 --> 00:00:38.131
+Las dos primeras instrucciones
+son las cargas de A y B.
+
+9
+00:00:38.131 --> 00:00:44.200
+Las ejecuto enteras con STEP INSTR,
+sin animación, para llegar rápido a la suma.
+
+10
+00:00:44.200 --> 00:00:50.610
+Ahora marco Animar datos y paso a la vista CPU.
+
+11
+00:00:50.610 --> 00:00:57.290
+AX vale 5, BX vale 3 y el PC apunta a 04h, la suma.
+
+12
+00:00:57.290 --> 00:01:01.225
+Ahora voy pulso a pulso con STEP. F1:
+
+13
+00:01:01.225 --> 00:01:07.500
+el MAR recibe del PC la dirección 004h.
+Se enciende Fetch.
+
+14
+00:01:07.500 --> 00:01:11.090
+F2: la memoria responde con el
+
+15
+00:01:11.090 --> 00:01:14.800
+byte 34h, que entra en el MDR.
+
+16
+00:01:14.800 --> 00:01:21.351
+F3: el byte pasa al IR. Es el opcode de ADD AX, BX,
+
+17
+00:01:21.351 --> 00:01:28.030
+y como ocupa un solo byte, el operando queda vacío.
+
+18
+00:01:28.030 --> 00:01:33.413
+F4: la ALU suma uno al PC sin tocar las flags.
+
+19
+00:01:33.413 --> 00:01:39.030
+F5: el resultado vuelve al PC, que ya vale 05h.
+
+20
+00:01:39.030 --> 00:01:43.419
+D1: se enciende Decode.
+El decodificador reconoce ADD AX,
+
+21
+00:01:43.419 --> 00:01:48.040
+BX y el microprograma se completa
+con los pasos que faltan.
+
+22
+00:01:48.040 --> 00:01:54.676
+E1: AX pone su 5 en el bus interno y TMP1 lo carga.
+
+23
+00:01:54.676 --> 00:01:59.100
+E2: BX pone su 3 y lo carga TMP2.
+
+24
+00:01:59.100 --> 00:02:05.115
+E3: la ALU suma. Da 8 y las flags quedan en cero:
+el resultado no es cero,
+
+25
+00:02:05.115 --> 00:02:09.180
+no hay acarreo, no es negativo y no hay desborde.
+
+26
+00:02:09.180 --> 00:02:18.349
+En el write-back,
+el resultado de la ALU entra en AX.
+
+27
+00:02:18.349 --> 00:02:26.480
+AX parpadea y ahora vale 8. Se encendió Store.
+
+28
+00:02:26.480 --> 00:02:30.947
+Ahora pulso STEP INSTR, que ejecuta una
+
+29
+00:02:30.947 --> 00:02:35.300
+instrucción entera. Es STORE [C], AX.
+
+30
+00:02:35.300 --> 00:02:42.030
+Guarda el 8 en C, en la dirección 082h.
+
+31
+00:02:42.030 --> 00:02:46.280
+El log muestra cada pulso. Arriba,
+
+32
+00:02:46.280 --> 00:02:50.030
+el último: M[MAR] recibe MDR.
+
+33
+00:02:50.030 --> 00:02:56.030
+Una más: HLT detiene el reloj.
+El programa terminó en T59.
+
+34
+00:02:56.030 --> 00:03:00.941
+En resumen, el PC avanzó usando
+la ALU, el IR guardó la
+
+35
+00:03:00.941 --> 00:03:06.030
+instrucción y la ALU sumó lo
+que le pasaron TMP1 y TMP2.
+
+36
+00:03:06.030 --> 00:03:11.250
+El resultado acabó en AX y después en la memoria.

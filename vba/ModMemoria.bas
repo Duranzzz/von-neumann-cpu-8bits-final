@@ -296,6 +296,52 @@ Public Sub MemMarcarPC(ByVal direccion As Long)
     MemPintar direccion
 End Sub
 
+' FAULT (EF-24): recuadro rojo sobre la celda fisica pa del fallo, encima
+' del tinte y del borde del PC; con pa < 0 se oculta. La forma FAULT_CELDA
+' se crea la primera vez, como los recuadros de la tabla de marcos (EF-12),
+' y guarda su celda en el texto alternativo
+Public Sub MemSenalarFallo(ByVal pa As Long)
+    Dim sh As Shape, c As Range
+    Set sh = Forma("FAULT_CELDA")
+    If pa < 0 Then
+        If Not sh Is Nothing Then
+            If sh.Visible Then sh.Visible = msoFalse
+        End If
+        Exit Sub
+    End If
+    Set c = MemCelda(pa)
+    If sh Is Nothing Then
+        Set sh = Sim().Shapes.AddShape(msoShapeRectangle, c.Left, c.Top, c.Width, c.Height)
+        sh.Name = "FAULT_CELDA"
+        sh.Fill.Visible = msoFalse
+        sh.Line.ForeColor.RGB = RGB(192, 0, 0)       ' C00000, el rojo de la lampara FAULT
+        sh.Line.Weight = 3
+        sh.Shadow.Visible = msoFalse
+        sh.Placement = xlMoveAndSize                 ' sigue a su celda
+    Else
+        sh.Left = c.Left: sh.Top = c.Top: sh.Width = c.Width: sh.Height = c.Height
+    End If
+    sh.AlternativeText = HexH(pa)
+    sh.Visible = msoTrue
+End Sub
+
+' La celda que rodea el recuadro FAULT ("05h"), comprobada por su
+' posicion; "-" si no hay recuadro
+Public Function MemFalloCelda() As String
+    Dim sh As Shape, c As Range, pa As Long
+    Set sh = Forma("FAULT_CELDA")
+    MemFalloCelda = "-"
+    If sh Is Nothing Then Exit Function
+    If Not sh.Visible Then Exit Function
+    pa = CLng("&H" & Left$(sh.AlternativeText, 2))
+    Set c = MemCelda(pa)
+    If Abs(sh.Left - c.Left) < 1 And Abs(sh.Top - c.Top) < 1 Then
+        MemFalloCelda = HexH(pa)
+    Else
+        MemFalloCelda = HexH(pa) & " (desplazado)"
+    End If
+End Function
+
 ' =====================================================================
 '  FORMATO DE LA MATRIZ (T32)
 ' =====================================================================
@@ -380,7 +426,9 @@ Private Function TextoMnemonico(ByVal direccion As Long, ByVal v As Long, ByVal 
             If Not IsaExiste(v) Then TextoMnemonico = Hex2(v): Exit Function
             ins = IsaInfo(v)
             If ins.Op1 Like "[A-D]X" Then regs = ins.Op1
+            If ins.Op1 = "BXI" Then regs = "[BX]"                  ' STORE [BX], reg (EF-22)
             If ins.Op2 Like "[A-D]X" Then regs = regs & IIf(Len(regs) > 0, ",", "") & ins.Op2
+            If ins.Op2 = "BXI" Then regs = regs & ",[BX]"          ' LOAD reg, [BX]
             TextoMnemonico = ins.Mnem & IIf(Len(regs) > 0, vbLf & regs, "")
         Case "O"
             ins = IsaInfo(MemRead(direccion - 1))

@@ -1,0 +1,117 @@
+/* Diapositivas de apoyo de las cápsulas (EF-63).
+   Lienzo de 1920 × 1080 que se escala a la ventana, como las presentaciones
+   de la defensa. Sin conexión: fuentes del sistema e imágenes del
+   repositorio por ruta relativa. La esquina superior derecha (420 × 236)
+   queda libre para la cámara del expositor; la tecla C la marca. */
+:root {
+  --fondo: #0E1B14; --verde: #2DA865; --ambar: #E1A744; --crema: #EDEBDE; --gris: #BCBEB1;
+  --papel: #F3F5F0; --blanco: #FFFFFF; --tinta: #0E1B14; --tinta-2: #3B4740; --tinta-3: #5E6A62; --linea: #D3D9D0;
+  --azul: #2F6DB5; --naranja: #E8772E; --morado: #7A4FB3; --rojo: #C0392B; --verde-2: #3C9A52;
+  --azul-t: #DCE7F5; --naranja-t: #FBE3D2; --morado-t: #EAE1F5; --verde-t: #DDF0E1; --rojo-t: #F8DDD8; --ambar-t: #FBEFD5;
+  --f-titulo: "Segoe UI Variable Display", "Segoe UI", system-ui, -apple-system, Roboto, Arial, sans-serif;
+  --f-texto: "Segoe UI", system-ui, -apple-system, Roboto, "Helvetica Neue", Arial, sans-serif;
+  --f-mono: "Cascadia Mono", Consolas, ui-monospace, "SFMono-Regular", Menlo, monospace;
+}
+* { box-sizing: border-box; }
+html, body { height: 100%; margin: 0; }
+body { background: #1B241F; color: var(--tinta); font-family: var(--f-texto); overflow: hidden; -webkit-font-smoothing: antialiased; }
+.lienzo { position: absolute; left: 50%; top: 50%; width: 1920px; height: 1080px; transform-origin: 50% 50%;
+  transform: translate(-50%, -50%) scale(.5); background: var(--papel); overflow: hidden; }
+
+/* ---------- diapositivas ---------- */
+.slide { position: absolute; inset: 0; padding: 110px 120px 100px; display: none; }
+.slide.activa { display: block; }
+.slide h2 { font-family: var(--f-titulo); font-weight: 700; font-size: 62px; line-height: 1.05; letter-spacing: -.02em; margin: 0; max-width: 1240px; }
+.slide .en { font-size: 28px; color: var(--tinta-3); margin: 8px 0 34px; max-width: 1240px; }
+.slide p, .slide li { font-size: 31px; line-height: 1.38; margin: 0; }
+.slide code, .mono { font-family: var(--f-mono); font-size: .86em; }
+.bajo { color: var(--tinta-2); }
+.chica { font-size: 26px !important; }
+.pie { position: absolute; left: 120px; bottom: 34px; font-size: 21px; color: var(--tinta-3); }
+.portada .pie { color: var(--gris); }
+
+/* ---------- rejillas ---------- */
+.dos { display: grid; grid-template-columns: 1fr 1fr; gap: 56px; align-items: start; }
+.dos-a { display: grid; grid-template-columns: 1.3fr 1fr; gap: 56px; align-items: start; }
+.dos-b { display: grid; grid-template-columns: 1fr 1.3fr; gap: 56px; align-items: start; }
+.tres { display: grid; grid-template-columns: repeat(3, 1fr); gap: 32px; }
+.cuatro { display: grid; grid-template-columns: repeat(4, 1fr); gap: 24px; }
+.lista { list-style: none; padding: 0; margin: 0; display: grid; gap: 16px; }
+.lista li { padding-left: 34px; position: relative; }
+.lista li::before { content: ''; position: absolute; left: 0; top: .62em; width: 14px; height: 3px; background: var(--tinta); }
+ol.pasos { list-style: none; counter-reset: paso; padding: 0; margin: 0; display: grid; gap: 16px; }
+ol.pasos > li { counter-increment: paso; display: grid; grid-template-columns: 56px 1fr; align-items: baseline; }
+ol.pasos > li::before { content: counter(paso); font-family: var(--f-titulo); font-weight: 700; font-size: 40px; color: var(--azul); }
+
+/* ---------- cajas y paneles ---------- */
+.panel { background: var(--blanco); border: 1.5px solid var(--linea); border-radius: 14px; padding: 26px 30px; }
+.panel h3 { font-family: var(--f-titulo); font-size: 33px; margin: 0 0 12px; }
+.panel.azul { border-top: 10px solid var(--azul); }
+.panel.naranja { border-top: 10px solid var(--naranja); }
+.panel.verde { border-top: 10px solid var(--verde-2); }
+.panel.morado { border-top: 10px solid var(--morado); }
+.panel.ambar { border-top: 10px solid var(--ambar); }
+.panel.rojo { border-top: 10px solid var(--rojo); }
+.idea { margin-top: 30px; padding: 20px 28px; background: var(--ambar-t); border-left: 10px solid var(--ambar); border-radius: 10px; font-size: 30px; }
+.chip { display: inline-block; font-family: var(--f-mono); font-size: 24px; padding: 3px 12px; border-radius: 8px; background: #EEF0EC; border: 1.5px solid var(--linea); }
+.chip.on { background: var(--naranja-t); border-color: var(--naranja); }
+.chip.ld { background: var(--verde-t); border-color: var(--verde-2); }
+.chip.mem { background: var(--morado-t); border-color: var(--morado); }
+.chip.alu { background: var(--azul-t); border-color: var(--azul); }
+.chip.z { color: var(--tinta-3); }
+.ok { color: var(--verde-2); font-weight: 700; }
+.mal { color: var(--rojo); font-weight: 700; }
+
+/* ---------- tablas ---------- */
+.tabla { border-collapse: collapse; width: 100%; font-size: 27px; }
+.tabla th { text-align: left; font-weight: 600; color: var(--tinta-2); padding: 0 16px 10px 0; border-bottom: 2px solid var(--tinta); }
+.tabla td { padding: 9px 16px 9px 0; border-bottom: 1px solid var(--linea); vertical-align: top; }
+.tabla td.n, .tabla th.n { text-align: right; font-variant-numeric: tabular-nums; }
+.tabla.densa { font-size: 24px; }
+.tabla.densa td { padding: 6px 14px 6px 0; }
+.tabla tr.marca td { background: var(--ambar-t); }
+
+/* ---------- código y fórmulas ---------- */
+pre.cod { font-family: var(--f-mono); font-size: 25px; line-height: 1.45; background: var(--fondo); color: var(--crema); border-radius: 14px; padding: 22px 28px; margin: 0; white-space: pre; }
+pre.cod .c { color: var(--gris); }
+pre.cod .h { color: var(--ambar); }
+.formula { font-family: "Cambria Math", "Cambria", "Times New Roman", serif; font-size: 40px; text-align: center; padding: 18px 0; }
+.formula.chica { font-size: 32px !important; }
+.matriz { display: inline-grid; gap: 4px 22px; padding: 4px 14px; border-left: 3px solid var(--tinta); border-right: 3px solid var(--tinta); border-radius: 8px; vertical-align: middle; font-family: "Cambria Math", "Cambria", serif; font-size: 30px; text-align: center; }
+
+/* ---------- figuras ---------- */
+.figura { margin: 0; }
+.figura img { display: block; max-width: 100%; height: auto; background: var(--blanco); border: 1.5px solid var(--linea); border-radius: 10px; }
+.figura figcaption { font-size: 22px; line-height: 1.35; color: var(--tinta-2); margin-top: 10px; }
+svg text { font-family: var(--f-texto); }
+svg .m { font-family: var(--f-mono); }
+
+/* ---------- portada ---------- */
+.portada { background: var(--fondo); color: var(--crema); padding: 80px 140px 100px; }
+.portada .ucb { position: absolute; top: 60px; left: 140px; height: 96px; width: auto; }
+.portada .bloque { position: absolute; left: 140px; right: 560px; top: 250px; }
+.portada .equipo { font-family: var(--f-titulo); font-weight: 700; font-size: 34px; color: var(--verde); margin: 0 0 22px; }
+.portada h1 { font-family: var(--f-titulo); font-weight: 700; font-size: 78px; line-height: 1.04; letter-spacing: -.02em; margin: 0 0 18px; text-wrap: balance; }
+.portada .titulo-en { font-size: 40px; color: var(--gris); margin: 0 0 40px; text-wrap: balance; }
+.portada .par { font-family: var(--f-mono); font-size: 28px; color: var(--ambar); margin: 0 0 16px; }
+.portada .expositor { font-size: 36px; margin: 0; }
+.portada .logo { position: absolute; right: 140px; bottom: 170px; width: 300px; height: 300px; border-radius: 10px; }
+.portada .catedra { position: absolute; left: 140px; right: 520px; bottom: 70px; font-size: 22px; line-height: 1.5; color: var(--gris); }
+
+/* ---------- guía de la cámara (tecla C) ---------- */
+.camara { position: absolute; top: 20px; right: 20px; width: 420px; height: 236px; border: 4px dashed var(--ambar); border-radius: 14px;
+  display: none; align-items: center; justify-content: center; font-size: 26px; color: var(--ambar); background: rgba(225, 167, 68, .08); z-index: 40; }
+body.guia-camara .camara { display: flex; }
+
+/* ---------- índice de portadas ---------- */
+.indice { columns: 2; column-gap: 60px; font-size: 26px; }
+.indice a { color: var(--azul); text-decoration: none; display: block; padding: 6px 0; break-inside: avoid; }
+
+@media print {
+  @page { size: 1920px 1080px; margin: 0; }
+  body { background: none; overflow: visible; }
+  .lienzo { position: static; transform: none !important; height: auto; overflow: visible; background: none; }
+  .slide { position: relative; display: block; height: 1080px; page-break-after: always; break-after: page; background: var(--papel); }
+  .slide.portada { background: var(--fondo); }
+  .camara { display: none !important; }
+}

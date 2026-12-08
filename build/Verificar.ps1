@@ -34,7 +34,8 @@
 #   25. RESET                write-back antes de vaciar los marcos (T46)
 #       (no hay sección 26)
 #   27. Reglas de los buses  colisiones inyectadas y programas sin ellas (T15)
-#   28. Catálogo             Open, Verify, Load, Save as y Delete (T28)
+#   28. Catálogo             Open, Verify, Load, Save as y Delete (T28); el
+#                            reemplazo y el borrado preguntan (EF-19)
 #   29. Programas 1 y 2      desborde y cola de 8 y 9 teclas (T29)
 #   30. Programa 3           contadores FIFO/LRU calculados en el README (T30)
 #   31. Consola              órdenes, alias, colores e historial (T44)
@@ -79,6 +80,30 @@
 #   49. Tablas en inglés     ISA, traza y micro-palabra de README_EN.md frente
 #                            a sus generadores; las españolas no cambian y
 #                            Comprobar-Docs.ps1 pasa (EF-14)
+#   51. Editor CRUD          New con y sin cambios, editar y reemplazar un
+#                            ejemplo y un programa propio, Delete con
+#                            Confirm y Cancel, reabrir, Restore examples
+#                            (texto, bytes y orden) y Assemble & Run con y
+#                            sin error (EF-19)
+#   52. Indirecto por BX     LOAD reg, [BX] y STORE [BX], reg: ISA,
+#                            ensamblador, MAR <- BX con su ruta y su buffer,
+#                            fallo de página y caché como un acceso directo y
+#                            el ejemplo 4 calculado a mano (EF-22)
+#   53. Política Reloj       programas 3 y 4 con Clock frente a las tablas
+#                            del README (fallos, víctimas, write-back y
+#                            manecilla), R borrado al pasar, marco 7 fuera,
+#                            panel, RESET y Power (EF-23)
+#   54. Lámpara FAULT        una prueba por causa (opcode inválido, E/S sin
+#                            dispositivo, PC más allá de FFh, dato ejecutado,
+#                            marco 7 directo y con [BX], colisión): lámpara,
+#                            celda, fila del Log y CPU detenida; RESET, LOAD
+#                            y Power la apagan y el catálogo llega a HLT sin
+#                            ella (EF-24)
+#   55. Ecuaciones           el texto de las 32 ecuaciones de la micro-palabra
+#                            y En_MAR evaluado en cada micro-paso de los 256
+#                            opcodes (y [BX]) frente a ControlDerivar; cinco
+#                            a mano, control negativo, En_MAR frente al buffer
+#                            MARX y los dos README (EF-29)
 #  -RecargarVba   reemplaza antes el código VBA con el de ..\vba\
 #  -Guardar       al final deja el ejemplo 1 cargado y guarda el libro
 #  -Exhaustiva    en la sección 6 ejecuta los 256 bytes en los dos estados
@@ -168,7 +193,8 @@ if ($Secciones) {
     }
     for ($i = $cierre; $i -lt $lineasScript.Count; $i++) { $copia.Add($lineasScript[$i]) }
     $tmp = Join-Path $env:TEMP ("Verificar-secciones-{0}.ps1" -f [guid]::NewGuid().ToString('N'))
-    [IO.File]::WriteAllText($tmp, ($copia -join "`r`n"), (New-Object System.Text.UTF8Encoding $true))
+    [IO.File]::WriteAllText($tmp, ($copia -join "
+"), (New-Object System.Text.UTF8Encoding $true))
     Write-Host ("Secciones: {0}" -f ($orden -join ', '))
     $argumentos = @('-NoProfile', '-ExecutionPolicy', 'Bypass', '-File', $tmp, '-Libro', $Libro)
     if ($RecargarVba) { $argumentos += '-RecargarVba' }
@@ -217,7 +243,7 @@ function Seccion([string]$titulo) {
 # el recorrido de T55, que repinta el mapa animado, en otro; 43: los
 # recorridos animados de la caché de T56, en otro; 44: la demostración de
 # T57, en otro)
-$reciclarAntes = 9, 19, 21, 23, 28, 34, 37, 39, 42, 43, 44, 45, 47
+$reciclarAntes = 9, 19, 21, 23, 28, 34, 37, 39, 42, 43, 44, 45, 47, 51, 52, 53, 54, 55
 function Reciclar-Excel {
     try { $script:wb.Close($false) } catch { }
     Cerrar-ExcelPropio $script:ctx
@@ -481,7 +507,10 @@ try {
     # nibble alto = operación y nibble bajo = modo; pares reg, reg con
     # k = nibble - 4, destino = k \ 3 y fuente = k mod 3 (+1 si >= destino).
     # LOAD/STORE: bit 2 = A8 (dirección de 9 bits). E/S (#27): B0h-B3h IN
-    # reg, [KBD] y B4h-B7h OUT [LCD], reg, de 1 byte y sin flags.
+    # reg, [KBD] y B4h-B7h OUT [LCD], reg, de 1 byte y sin flags. Indirecto
+    # por BX (EF-22): C0h-C3h LOAD reg, [BX] y C8h-CBh STORE [BX], reg, de 1
+    # byte, con la dirección = BX (A8 = 0); Test_Instr pone el dato también
+    # en esa dirección (si no pisa la instrucción, bytes 0-2).
     $REG = @('AX', 'BX', 'CX', 'DX')
     $DOS = @{ 1 = 'MOV'; 3 = 'ADD'; 4 = 'SUB'; 5 = 'CMP'; 7 = 'AND'; 8 = 'OR'; 9 = 'XOR' }
     $SALTOS = @('JMP', 'JZ', 'JNZ', 'JC', 'JNC', 'JS', 'JNS')
@@ -504,12 +533,16 @@ try {
         if ($hi -eq 0xA -and $lo -le 6) { return @{ mn = $SALTOS[$lo]; d = 'DIR'; s = ''; n = 2 } }
         if ($hi -eq 0xB -and $lo -le 3) { return @{ mn = 'IN'; d = $REG[$lo]; s = 'KBD'; n = 1 } }
         if ($hi -eq 0xB -and $lo -le 7) { return @{ mn = 'OUT'; d = 'LCD'; s = $REG[$lo - 4]; n = 1 } }
+        if ($hi -eq 0xC -and $lo -le 3) { return @{ mn = 'LOAD'; d = $REG[$lo]; s = 'BXI'; n = 1 } }
+        if ($hi -eq 0xC -and $lo -ge 8 -and $lo -le 11) { return @{ mn = 'STORE'; d = 'BXI'; s = $REG[$lo - 8]; n = 1 } }
         return $null
     }
     function TextoModelo([int]$op, [int]$arg) {
         $m = ModeloIsa $op
         if (-not $m) { return "DB $(Hx $op)" }
         if ($m.mn -eq 'HLT' -or $m.mn -eq 'NOP') { return $m.mn }
+        if ($m.mn -eq 'LOAD' -and $m.s -eq 'BXI') { return "LOAD $($m.d), [BX]" }
+        if ($m.mn -eq 'STORE' -and $m.d -eq 'BXI') { return "STORE [BX], $($m.s)" }
         if ($m.mn -eq 'LOAD') { return "LOAD $($m.d), [$(HxV ($m.a8 + $arg))]" }
         if ($m.mn -eq 'STORE') { return "STORE [$(HxV ($m.a8 + $arg))], $($m.s)" }
         if ($m.mn -eq 'IN') { return "IN $($m.d), [KBD]" }
@@ -525,6 +558,11 @@ try {
         $zf = [int][string]$f0[0]; $cf = [int][string]$f0[1]; $sf = [int][string]$f0[2]; $of = [int][string]$f0[3]
         $mem = $dato; $alto = '-'; $pc = 1
         $m = ModeloIsa $op
+        # [BX]: el dato está en la dirección BX, salvo que caiga en los bytes
+        # 0-2 de la instrucción (op, arg y 00h)
+        $bxDir = $r0[1] -band 0xFF
+        $enBx = if ($bxDir -eq 0) { $op } elseif ($bxDir -eq 1) { $arg } elseif ($bxDir -eq 2) { 0 } else { $dato }
+        if ($m -and ($m.s -eq 'BXI' -or $m.d -eq 'BXI')) { $mem = $enBx }
         if (-not $m) { $alto = 'HLT' }
         else {
             $pc = $m.n
@@ -536,7 +574,7 @@ try {
             switch ($m.mn) {
                 'HLT' { $alto = 'HLT' }
                 'MOV' { $r[$m.d] = $y }
-                'LOAD' { $r[$m.d] = $dato }
+                'LOAD' { $r[$m.d] = if ($m.s -eq 'BXI') { $enBx } else { $dato } }
                 'STORE' { $mem = $r[$m.s] }
                 'ADD' { $t = $x + $y; $res = $t -band 0xFF; $cf = [int]($t -gt 255); $of = [int]((($x -bxor $res) -band ($y -bxor $res) -band 0x80) -ne 0) }
                 { $_ -eq 'SUB' -or $_ -eq 'CMP' } { $res = ($x - $y + 256) -band 0xFF; $cf = [int]($x -lt $y); $of = [int]((($x -bxor $y) -band ($x -bxor $res) -band 0x80) -ne 0) }
@@ -568,7 +606,7 @@ try {
     # desensamblado de los 256 bytes frente al modelo
     $definidos = @(0..255 | Where-Object { ModeloIsa $_ })
     $reservados = @(0..255 | Where-Object { [string]$xl.Run('IsaReservado', $_) -ne '' })
-    Comprobar 'Opcodes del diseño' ("{0} ejecutables + {1} reservados = {2}; {3} inválidos" -f $definidos.Count, $reservados.Count, ($definidos.Count + $reservados.Count), (256 - $definidos.Count - $reservados.Count)) '157 ejecutables + 0 reservados = 157; 99 inválidos'
+    Comprobar 'Opcodes del diseño' ("{0} ejecutables + {1} reservados = {2}; {3} inválidos" -f $definidos.Count, $reservados.Count, ($definidos.Count + $reservados.Count), (256 - $definidos.Count - $reservados.Count)) '165 ejecutables + 0 reservados = 165; 91 inválidos'
     $difs = @(0..255 | Where-Object { [string]$xl.Run('Test_Texto', $_, 0x90) -cne (TextoModelo $_ 0x90) })
     Comprobar 'Desensamblado de los 256 bytes' ("{0} diferencias{1}" -f $difs.Count, $(if ($difs) { ' (primera ' + (Hx $difs[0]) + ': ' + $xl.Run('Test_Texto', $difs[0], 0x90) + ')' })) '0 diferencias'
 
@@ -580,7 +618,7 @@ try {
     # micro-operación cuesta ~0,1 s, así que por defecto el estado B solo
     # repite los saltos y de los inválidos se toma una muestra
     $opsSalto = @(0xA0..0xA6)
-    $invalidos = if ($Exhaustiva) { @() } else { @(0x02, 0x0F, 0x6C, 0x6F, 0xA7, 0xAF, 0xB8, 0xFF) }
+    $invalidos = if ($Exhaustiva) { @() } else { @(0x02, 0x0F, 0x6C, 0x6F, 0xA7, 0xAF, 0xB8, 0xC4, 0xCC, 0xFF) }
     $estados = @(
         @{ regs = @(200, 60, 127, 128); fl = '1010'; ops = $(if ($Exhaustiva) { @(0..255) } else { $definidos + $invalidos }) },
         @{ regs = @(1, 255, 0, 129); fl = '0101'; ops = $(if ($Exhaustiva) { @(0..255) } else { $opsSalto }) }
@@ -702,7 +740,8 @@ try {
     foreach ($nom in $fuentes.Keys) {
         $fuente = SinBlancosFinales @(Get-Content $fuentes[$nom].ruta -Encoding UTF8 | Where-Object { $_ -notmatch '^Attribute\s+VB_' })
         $cm = $fuentes[$nom].comp.CodeModule
-        $enLibro = SinBlancosFinales @(if ($cm.CountOfLines -gt 0) { $cm.Lines(1, $cm.CountOfLines) -split "`r`n" })
+        $enLibro = SinBlancosFinales @(if ($cm.CountOfLines -gt 0) { $cm.Lines(1, $cm.CountOfLines) -split "
+" })
         if ($fuente.Count -ne $enLibro.Count) { $otrasLineas += ('{0}: {1} líneas en vba/ y {2} en el libro' -f $nom, $fuente.Count, $enLibro.Count) }
         for ($i = 0; $i -lt [Math]::Min($fuente.Count, $enLibro.Count); $i++) {
             if ([string]$fuente[$i] -ceq [string]$enLibro[$i]) { continue }
@@ -1070,17 +1109,17 @@ try {
     # mapa: los que no están en Z (En = emite, sin marca = Ld, X = colisión)
     # y cuántos quedan en Z
     [void]$xl.Run('Test_Cargar', '2. c = a + b (diapositiva C++ y ASM)')
-    Comprobar 'T13 · tras LOAD, todo en Z' ([string]$xl.Run('Test_TriMapa')) 'ninguno | Z 24'
+    Comprobar 'T13 · tras LOAD, todo en Z' ([string]$xl.Run('Test_TriMapa')) 'ninguno | Z 25'
     [void]$xl.Run('Test_Programa', 'LOAD AX, [80h]|STORE [81h], AX|LOAD BX, [80h]|HLT|ORG 80h|DB 7', 0)
     $opT13 = '{0:X2}' -f [int]$xl.Run('Test_MemV', 0)
     Comprobar 'T13 · F1: el PC emite hacia el MAR' ([string]$xl.Run('Test_TriPasos', 1)) 'F1 DIRI: PCA 000 > MAR'
     Comprobar 'T13 · F2 en frío: emite la RAM' ([string]$xl.Run('Test_TriPasos', 1)) "F2 VA: MARX 000 > MMU_VA; PA: MMU_PA 00 > CACHE_A+RAM_A; DAT: RAM_D $opT13 > MDRX; CTL: CU MEM_R"
-    Comprobar 'T13 · F2 en el mapa' ([string]$xl.Run('Test_TriMapa')) "MARX=000 En · MDRX=Ld · CU=MEM_R En · MMU_VA=Ld · MMU_PA=00 En · RAM_A=Ld · RAM_D=$opT13 En · CACHE_A=Ld | Z 16"
+    Comprobar 'T13 · F2 en el mapa' ([string]$xl.Run('Test_TriMapa')) "MARX=000 En · MDRX=Ld · CU=MEM_R En · MMU_VA=Ld · MMU_PA=00 En · RAM_A=Ld · RAM_D=$opT13 En · CACHE_A=Ld | Z 17"
     $f3T13 = [string]$xl.Run('Test_TriPasos', 1)
     $f4T13 = [string]$xl.Run('Test_TriPasos', 1)
     $mapaF4T13 = [string]$xl.Run('Test_TriMapa')
     Comprobar 'T13 · F3 a F5' ("{0} | {1} | {2}" -f $f3T13, $f4T13, $xl.Run('Test_TriPasos', 1)) "F3 INT: MDR $opT13 > IR | F4 -- | F5 INT: ALU 01 > PC"
-    Comprobar 'T13 · F4 sin bus: todo en Z' $mapaF4T13 'ninguno | Z 24'
+    Comprobar 'T13 · F4 sin bus: todo en Z' $mapaF4T13 'ninguno | Z 25'
     # D3 lee el operando de la línea 00h, que ya está en L1I: emite la caché.
     # La celda física de 080h la da la MMU (con fallos de página, #20, puede
     # no ser la 80h): se pide después de ejecutar
@@ -1093,7 +1132,7 @@ try {
     Comprobar 'T13 · E2 de STORE: AX > MDR' ($pasosT13 -replace '^.* \| (E2 .*)$', '$1') 'E2 INT: AX 07 > MDR'
     $pa81T13 = '{0:X2}' -f ([int]('0x' + $pa80T13) + 1)
     Comprobar 'T13 · S1 de STORE (escritura)' ([string]$xl.Run('Test_TriPasos', 1)) "S1 VA: MARX 081 > MMU_VA; PA: MMU_PA $pa81T13 > CACHE_A+RAM_A; DAT: MDRX 07 > RAM_D+CACHE_D; CTL: CU MEM_W"
-    Comprobar 'T13 · S1 en el mapa' ([string]$xl.Run('Test_TriMapa')) "MARX=081 En · MDRX=07 En · CU=MEM_W En · MMU_VA=Ld · MMU_PA=$pa81T13 En · RAM_A=Ld · RAM_D=Ld · CACHE_A=Ld · CACHE_D=Ld | Z 15"
+    Comprobar 'T13 · S1 en el mapa' ([string]$xl.Run('Test_TriMapa')) "MARX=081 En · MDRX=07 En · CU=MEM_W En · MMU_VA=Ld · MMU_PA=$pa81T13 En · RAM_A=Ld · RAM_D=Ld · CACHE_A=Ld · CACHE_D=Ld | Z 16"
     $pasosT13 = [string]$xl.Run('Test_TriPasos', 13)
     Comprobar 'T13 · E2 de LOAD BX: acierto en L1D' ($pasosT13 -replace '^.* \| (E2 .*)$', '$1') "E2 VA: MARX 080 > MMU_VA; PA: MMU_PA $pa80T13 > CACHE_A; DAT: CACHE_D 07 > MDRX; CTL: CU MEM_R"
     # la regla del bus en cada micro-operación del ejemplo 1 entero (bucle,
@@ -1116,12 +1155,12 @@ try {
     [void]$xl.Run('TriEmisor', 'INT', 'AX', '05')
     [void]$xl.Run('TriEmisor', 'INT', 'BX', '03')
     [void]$xl.Run('TriCarga', 'INT', 'MDR')
-    Comprobar 'T13 · dos emisores: colisión visible' ("{0} | {1} | {2} | {3}" -f $xl.Run('TriEstado', 'INT'), $xl.Run('TriEmisores', 'INT'), $xl.Run('TriColisiones'), $xl.Run('Test_TriMapa')) 'AX 05 + BX 03 > MDR | 2 | 1 | AX=05 X · BX=03 X · MDR=Ld | Z 21'
+    Comprobar 'T13 · dos emisores: colisión visible' ("{0} | {1} | {2} | {3}" -f $xl.Run('TriEstado', 'INT'), $xl.Run('TriEmisores', 'INT'), $xl.Run('TriColisiones'), $xl.Run('Test_TriMapa')) 'AX 05 + BX 03 > MDR | 2 | 1 | AX=05 X · BX=03 X · MDR=Ld | Z 22'
     [void]$xl.Run('BusReposo')
-    Comprobar 'T13 · el reposo vuelve a Z' ("{0} | {1}" -f $xl.Run('Test_TriMapa'), $xl.Run('TriColisiones')) 'ninguno | Z 24 | 0'
+    Comprobar 'T13 · el reposo vuelve a Z' ("{0} | {1}" -f $xl.Run('Test_TriMapa'), $xl.Run('TriColisiones')) 'ninguno | Z 25 | 0'
     [void]$xl.Run('Test_Programa', 'MOV AX, 1|HLT', 2)
     [void]$xl.Run('Btn_Reset')
-    Comprobar 'T13 · RESET: todo en Z' ([string]$xl.Run('Test_TriMapa')) 'ninguno | Z 24'
+    Comprobar 'T13 · RESET: todo en Z' ([string]$xl.Run('Test_TriMapa')) 'ninguno | Z 25'
 
     Seccion "19. Fallos de página con FIFO y LRU (T20)"
     # El swap se siembra de dos formas: LOAD carga en él el programa (#21), o
@@ -1393,7 +1432,8 @@ try {
     [void]$xl.Run('Btn_Reset')
     Comprobar 'T14 · RESET: panel a cero' ([string]$xl.Run('Test_ControlPanel')) '- | H 0x00000000 · 0000 0000 0000 0000 0000 0000 0000 0000 | V 0x0000 = EMISOR -, DESTINO -, ALU -, MEM/IO 0000'
     # la especificación del README es la de ModControl
-    $readmeT14 = (Get-Content "$RaizProyecto\README.md" -Raw -Encoding UTF8) -replace "`r`n", "`n"
+    $readmeT14 = (Get-Content "$RaizProyecto\README.md" -Raw -Encoding UTF8) -replace "
+", "`n"
     Comprobar 'T14 · especificación en el README' ($readmeT14.Contains([string]$xl.Run('Doc_ControlMarkdown'))) 'True'
 
     Seccion "23. Cargador en las páginas virtuales (T21)"
@@ -1474,13 +1514,25 @@ try {
     $pfT31 = $logoT31.PictureFormat
     $margenT31 = [Math]::Min([Math]::Min($logoT31.Top, $logoT31.Left), [double]$ws.Rows(1).Height - $logoT31.Top - $logoT31.Height)
     Comprobar 'T31 · logo entero, cuadrado y con margen' ("tipo {0} | {1:N0} x {2:N0} pt | recorte {3} {4} {5} {6} | margen >= 10 %: {7} | >= 2,5 cm: {8}" -f $logoT31.Type, $logoT31.Width, $logoT31.Height, $pfT31.CropLeft, $pfT31.CropTop, $pfT31.CropRight, $pfT31.CropBottom, ($margenT31 -ge 0.1 * $logoT31.Width), ($logoT31.Width -ge 70.9)) 'tipo 13 | 74 x 74 pt | recorte 0 0 0 0 | margen >= 10 %: True | >= 2,5 cm: True'
-    $textosT31 = @(@('LBL_EQUIPO', 'EDEBDE', 'En mi compu sí le daba'), @('LBL_INTEGRANTES', 'BCBEB1', 'Leonardo Durán · Luna Gallego · Belén Mejía'), @('LBL_PROYECTO', '2DA865', 'Simulador de CPU de 8 bits*'))
+    # EF-26: la banda identifica el Examen Final y suma la línea de la cátedra
+    $textosT31 = @(@('LBL_EQUIPO', 'EDEBDE', 'En mi compu sí le daba'), @('LBL_INTEGRANTES', 'BCBEB1', 'Leonardo Durán · Luna Gallego · Belén Mejía'),
+        @('LBL_PROYECTO', '2DA865', 'Simulador de CPU de 8 bits · Von Neumann · Arquitectura de Computadoras (SIS-131) · Examen Final'),
+        @('LBL_CATEDRA', 'BCBEB1', 'UCB «San Pablo» · Santa Cruz · Ing. Paulo César Loayza Carrasco · II-2026'))
     foreach ($tx in $textosT31) {
         $tr = $ws.Shapes.Item($tx[0]).TextFrame2.TextRange
         $colorT31 = [int]$tr.Font.Fill.ForeColor.RGB
         Comprobar ("T31 · {0}: paleta y contraste" -f $tx[0]) ("{0} | color {1} | {2:N2}:1 >= 4,5: {3}" -f $tr.Text, ($colorT31 -eq (BgrT31 $tx[1])), (ContrasteT31 $colorT31 $fondoT31), ((ContrasteT31 $colorT31 $fondoT31) -ge 4.5)) ("{0} | color True | *:1 >= 4,5: True" -f $tx[2])
     }
     Comprobar 'T31 · sin la reserva del logo' (@($ws.Shapes | ForEach-Object { $_.Name }) -contains 'RES_LOGO') 'False'
+    # EF-26: ninguna celda de ninguna hoja ni ninguna forma de Simulador dice
+    # «Segundo Parcial» o «Second Partial» (el libro es el del Examen Final).
+    # Se leen los valores de golpe (UsedRange) para no recorrer celda a celda
+    $parcialT31 = @()
+    foreach ($hojaT31 in $wb.Worksheets) {
+        foreach ($valT31 in @($hojaT31.UsedRange.Value2)) { if ($valT31 -is [string] -and $valT31 -match 'Segundo Parcial|Second Partial') { $parcialT31 += "$($hojaT31.Name): $valT31" } }
+    }
+    foreach ($formaT31 in $ws.Shapes) { try { $txtT31 = [string]$formaT31.TextFrame2.TextRange.Text } catch { $txtT31 = '' }; if ($txtT31 -match 'Segundo Parcial|Second Partial') { $parcialT31 += "forma $($formaT31.Name)" } }
+    Comprobar 'T31 · el libro no dice «Segundo Parcial»' ("{0} apariciones" -f $parcialT31.Count) '0 apariciones'
     # una sola leyenda de buses y estados, con los colores del mapa, y la
     # de la matriz de RAM en el mismo idioma
     Comprobar 'T31 · leyenda única del mapa' ([string]$ws.Shapes.Item('LBL_LEYENDA_DIAG').TextFrame2.TextRange.Text) 'Legend · buses: blue address · light blue virtual address · green data · purple control · orange = path in use · dashed = idle or reserved · amber = register just changed · navy = current value · tri-state: value = En, Ld, Z, X = collision'
@@ -1576,7 +1628,7 @@ try {
     Comprobar 'T28 · al menos tres programas' ("{0} | {1} | rúbrica {2}" -f ($nT28 -ge 3), (@($listaT28.Split('|'))[0..2] -join '|'), ($rubricaT28 -join ' ')) 'True | 1. Multiplicación por sumas sucesivas|2. c = a + b (diapositiva C++ y ASM)|3. Mayor de dos números (CMP + JC) | rúbrica True True True'
     # con más programas que filas, la última fila del panel dice cuántos
     # quedan en el desplegable (T29)
-    Comprobar 'T28 · panel: lista y elegido' ([string]$xl.Run('Test_CatalogoPanel')) '1 1. Multiplicación por sumas sucesivas * example | 2 2. c = a + b (diapositiva C++ y ASM) * example | 3 * example | 4 Programa 1 * example | 5 Programa 2 * example | 6 Programa 3 * example | +* más en el desplegable Program || elegida 1'
+    Comprobar 'T28 · panel: lista y elegido' ([string]$xl.Run('Test_CatalogoPanel')) '1 1. Multiplicación por sumas sucesivas * example | 2 2. c = a + b (diapositiva C++ y ASM) * example | 3 * example | 4 4. Suma de un arreglo con ?BX? * example | 5 Programa 1 * example | 6 Programa 2 * example | +* más en el desplegable Program || elegida 1'
     Comprobar 'T28 · Open: al editor y elegido' ("{0} | {1} | {2}" -f $xl.Run('CatalogoAbrir', '3. Mayor de dos números (CMP + JC)'), $ws.Range('EJEMPLO_SEL').Text, ([string]$xl.Run('Test_CatalogoPanel') -replace '^.*\|\| ', '')) 'OK 3. Mayor de dos números (CMP + JC) abierto en el editor: * líneas* | 3. Mayor de dos números (CMP + JC) | elegida 3'
     Comprobar 'T28 · Open de un programa que no existe' ([string]$xl.Run('CatalogoAbrir', 'no existe')) 'ERR no existe el programa no existe'
     # Verify con un error en la línea 5, con el ejemplo 1 cargado y a medias:
@@ -1593,11 +1645,13 @@ try {
     # Load: abre el programa y lo carga en las páginas virtuales (T21)
     Comprobar 'T28 · Load: a las páginas virtuales' ("{0} | RAM {1} | residentes {2}" -f $xl.Run('CatalogoCargar', '2. c = a + b (diapositiva C++ y ASM)'), ($ramT28.Range('A1:A224').Value2 | Measure-Object -Sum).Sum, @(0..15 | Where-Object { [int]$xl.Run('SwapResidente', $_) -ge 0 }).Count) 'OK 11 bytes cargados en las páginas virtuales: STEP o RUN | RAM 0 | residentes 0'
     Comprobar 'T28 · y se ejecuta' ("{0} | M[82h] = {1}" -f ([string]$xl.Run('Test_Correr', 20000) -replace ' micro=.*$', ''), $xl.Run('Test_MemV', 0x82)) 'HALT | M?82h? = 8'
-    # Save as: un programa editado, con nombre nuevo; los ejemplos no se pisan
+    # Save as: un programa editado, con nombre nuevo; un nombre que ya existe
+    # pregunta antes y Cancel deja el ejemplo como estaba (EF-19)
     $nomT28 = 'Prueba T28'
     EditorT28 @('LOAD AX, [80h]', 'LOAD BX, [80h]', 'ADD AX, BX', 'STORE [81h], AX', 'HLT', 'ORG 80h', 'DB 21')
     Comprobar 'T28 · Save as: nombre nuevo' ([string]$xl.Run('CatalogoGuardar', $nomT28)) 'OK Prueba T28 guardado en el catálogo: 7 líneas'
-    Comprobar 'T28 · Save as no pisa un ejemplo' ([string]$xl.Run('CatalogoGuardar', '1. Multiplicación por sumas sucesivas')) 'ERR 1. Multiplicación por sumas sucesivas es un ejemplo del libro*'
+    $fuenteT28 = [string]$xl.Run('CatalogoFuente', '1. Multiplicación por sumas sucesivas')
+    Comprobar 'T28 · Save as sobre un ejemplo pregunta' ("{0} || {1} | sin cambios {2}" -f $xl.Run('CatalogoGuardar', '1. Multiplicación por sumas sucesivas'), $xl.Run('CatalogoCancelar'), ([string]$xl.Run('CatalogoFuente', '1. Multiplicación por sumas sucesivas') -ceq $fuenteT28)) 'ASK 1. Multiplicación por sumas sucesivas ya existe: Confirm lo reemplaza*|| OK cancelado: 1. Multiplicación por sumas sucesivas no ha cambiado | sin cambios True'
     Comprobar 'T28 · Save as sin nombre' ([string]$xl.Run('CatalogoGuardar', '  ')) 'ERR escribe un nombre*'
     $panelT28 = [string]$xl.Run('Test_CatalogoPanel')
     Comprobar 'T28 · el panel lo lista' ("{0} | {1}" -f ($panelT28 -match '\d+ Prueba T28 7 user'), ($panelT28 -notmatch 'elegida 0$')) 'True | True'
@@ -1608,8 +1662,9 @@ try {
     $ramT28 = $wb.Worksheets.Item('_RAM'); $swpT28 = $wb.Worksheets.Item('_Swap')
     Comprobar 'T28 · tras cerrar y reabrir sigue' ("{0} | {1}" -f ([string]$xl.Run('CatalogoListar') -replace '^.*\|', ''), $xl.Run('CatalogoCargar', $nomT28)) 'Prueba T28 | OK * bytes cargados en las páginas virtuales: STEP o RUN'
     Comprobar 'T28 · el programa guardado se ejecuta' ("{0} | M[81h] = {1}" -f ([string]$xl.Run('Test_Correr', 20000) -replace ' micro=.*$', ''), $xl.Run('Test_MemV', 0x81)) 'HALT | M?81h? = 42'
-    # limpieza: el libro vuelve a su catálogo de ejemplos
-    Comprobar 'T28 · Delete (limpieza)' ("{0} | {1}" -f $xl.Run('CatalogoBorrar', $nomT28), @(([string]$xl.Run('CatalogoListar')).Split('|')).Count) ("OK Prueba T28 borrado del catálogo | {0}" -f $nT28)
+    # limpieza: el libro vuelve a su catálogo de ejemplos (Delete pregunta
+    # y Confirm borra, EF-19)
+    Comprobar 'T28 · Delete (limpieza)' ("{0} || {1} | {2}" -f $xl.Run('CatalogoBorrar', $nomT28), $xl.Run('CatalogoConfirmar'), @(([string]$xl.Run('CatalogoListar')).Split('|')).Count) ("ASK ¿borrar Prueba T28? Confirm lo quita del catálogo; Cancel lo deja || OK Prueba T28 borrado del catálogo | {0}" -f $nT28)
     Comprobar 'T28 · botones del panel' ((@('BTN_CAT_ABRIR', 'BTN_CAT_VERIFICAR', 'BTN_CAT_CARGAR', 'BTN_CAT_GUARDAR') | ForEach-Object { $ws.Shapes.Item($_).OnAction -replace '^.*!', '' }) -join ' ') 'Btn_CatAbrir Btn_CatVerificar Btn_CatCargar Btn_CatGuardar'
     # una marca de RUN huérfana (VBA detenido a mitad del bucle, p. ej. con
     # Esc) no bloquea los botones: el siguiente la limpia y hace su trabajo
@@ -1652,16 +1707,31 @@ try {
     function FinT29 { "{0} | {1} | infracciones {2} | colisiones {3}" -f ([string]$xl.Run('Test_Correr', 20000) -replace ' micro=.*$', ''), ([string]$xl.Run('Test_Regs') -replace ' ZF=.*$', ''), $xl.Run('ControlInfracciones'), $xl.Run('TriColisiones') }
     $catT29 = @(([string]$xl.Run('CatalogoListar')).Split('|'))
     Comprobar 'T29 · los dos en el catálogo' ("{0} {1}" -f ($catT29 -contains $p1T29), ($catT29 -contains $p2T29)) 'True True'
-    # programa 1, entrada 1: A = 12, B = 10 -> 120 sin desborde
+    # EF-21: el programa 1 es el «aritmético con bucles decrecientes usando
+    # CX y saltos JNZ» del Final (§2.6). Usa los cuatro registros (AX = A,
+    # BX = B, CX cuenta hacia atrás, DX = producto). En su código, sin
+    # comentarios, CX baja con DEC CX y el bucle cierra con JNZ; ya no hay
+    # INC CX, CMP CX, BX ni un JMP hacia atrás
+    [void]$xl.Run('CatalogoAbrir', $p1T29)
+    $codT29 = (@($ws.Range('EDITOR_COD').Value2) | ForEach-Object { ([string]$_ -replace ';.*$', '').Trim() } | Where-Object { $_ }) -join "`n"
+    Comprobar 'T29 · P1: bucle decreciente con CX' ("DEC CX {0} | JNZ bucle {1} | INC CX {2} | CMP CX, BX {3} | JMP bucle {4}" -f ($codT29 -match '(?m)\bDEC CX$'), ($codT29 -match '(?m)\bJNZ bucle$'), ($codT29 -match '\bINC CX\b'), ($codT29 -match 'CMP CX, BX'), ($codT29 -match '\bJMP bucle\b')) 'DEC CX True | JNZ bucle True | INC CX False | CMP CX, BX False | JMP bucle False'
+    # programa 1, entrada 1: A = 12, B = 10 -> 120 sin desborde; CX termina en 0
     Comprobar 'T29 · P1: carga' ([string]$xl.Run('CatalogoCargar', $p1T29)) 'OK * bytes cargados en las páginas virtuales*'
     $finT29 = FinT29
-    Comprobar 'T29 · P1 entrada 1 (12 x 10)' ("{0} | PROD {1} DESB {2} | CF {3}" -f $finT29, $xl.Run('Test_MemV', 0x82), $xl.Run('Test_MemV', 0x83), [int][bool]$xl.Run('FlagLeer', 'CF')) 'HALT | AX=12 BX=10 CX=10 DX=120 | infracciones 0 | colisiones 0 | PROD 120 DESB 0 | CF 0'
+    Comprobar 'T29 · P1 entrada 1 (12 x 10)' ("{0} | PROD {1} DESB {2} | CF {3}" -f $finT29, $xl.Run('Test_MemV', 0x82), $xl.Run('Test_MemV', 0x83), [int][bool]$xl.Run('FlagLeer', 'CF')) 'HALT | AX=12 BX=10 CX=0 DX=120 | infracciones 0 | colisiones 0 | PROD 120 DESB 0 | CF 0'
     # entrada 2 (documentada en el programa): A = 30 en el swap tras LOAD; la
-    # novena suma da 270 -> PROD = 14, DESB = 1 y CF = 1 al terminar
+    # novena suma da 270 -> PROD = 14, DESB = 1 y CF = 1 al terminar. Tras 8
+    # sumas CX bajó de 10 a 2: quedaban 2 vueltas cuando saltó a desborde
     [void]$xl.Run('CatalogoCargar', $p1T29)
     [void]$xl.Run('SwapEscribir', 0x80, 30)
     $finT29 = FinT29
-    Comprobar 'T29 · P1 entrada 2 (30 x 10, desborde)' ("{0} | PROD {1} DESB {2} | CF {3}" -f $finT29, $xl.Run('Test_MemV', 0x82), $xl.Run('Test_MemV', 0x83), [int][bool]$xl.Run('FlagLeer', 'CF')) 'HALT | AX=1 BX=10 CX=8 DX=14 | infracciones 0 | colisiones 0 | PROD 14 DESB 1 | CF 1'
+    Comprobar 'T29 · P1 entrada 2 (30 x 10, desborde)' ("{0} | PROD {1} DESB {2} | CF {3}" -f $finT29, $xl.Run('Test_MemV', 0x82), $xl.Run('Test_MemV', 0x83), [int][bool]$xl.Run('FlagLeer', 'CF')) 'HALT | AX=1 BX=10 CX=2 DX=14 | infracciones 0 | colisiones 0 | PROD 14 DESB 1 | CF 1'
+    # entrada 3: B = 0. CMP CX, 0 salta a fin antes del bucle; sin la guarda,
+    # DEC CX pasaría de 00h a FFh y daría 256 vueltas
+    [void]$xl.Run('CatalogoCargar', $p1T29)
+    [void]$xl.Run('SwapEscribir', 0x81, 0)
+    $finT29 = FinT29
+    Comprobar 'T29 · P1 entrada 3 (12 x 0, sin bucle)' ("{0} | PROD {1} DESB {2} | CF {3}" -f $finT29, $xl.Run('Test_MemV', 0x82), $xl.Run('Test_MemV', 0x83), [int][bool]$xl.Run('FlagLeer', 'CF')) 'HALT | AX=12 BX=0 CX=0 DX=0 | infracciones 0 | colisiones 0 | PROD 0 DESB 0 | CF 0'
     # programa 2 con 8 teclas: caben en la cola de 8 B y el LCD las repite
     Comprobar 'T29 · P2: carga' ([string]$xl.Run('CatalogoCargar', $p2T29)) 'OK * bytes cargados en las páginas virtuales*'
     [void]$xl.Run('TecladoEscribir', 'ABCDEFGH')
@@ -2234,7 +2304,8 @@ try {
     $sigueT53 = '{0} | en la lista {1} | {2}' -f $guardaT53, (@(([string]$xl.Run('CatalogoListar')).Split('|')) -contains $nomT53), (([string]$xl.Run('CatalogoAbrir', $nomT53)) -replace ' abierto.*$', '')
     [void]$xl.Run('Test_Cargar', $p1T53)
     $pasoT53 = ([string]$xl.Run('Test_Consola', 'PASO 2')) -replace ' micro-operaci.*$', ''
-    [void]$xl.Run('CatalogoBorrar', $nomT53)
+    # limpieza: Delete pregunta y Confirm borra (EF-19)
+    [void]$xl.Run('CatalogoBorrar', $nomT53); [void]$xl.Run('CatalogoConfirmar')
     Comprobar 'T53 · 6 cambios; catálogo y consola' ("{0} | {1} | {2}" -f (PowerT53), $sigueT53, $pasoT53) 'True | Power: ON | color 3506772 | SEC * | reloj T * | OK Prueba T53 | en la lista True | OK Prueba T53 | OK: PASO → 2'
 
     Seccion "40. Subconjunto C/C++ (T42)"
@@ -2954,7 +3025,8 @@ try {
     # Cada generador frente a su bloque, las dos tablas de la ISA con las
     # mismas filas y Comprobar-Docs.ps1, que no necesita Excel
     function BloqueEF14([string]$archivo, [string]$marca) {
-        $md = [IO.File]::ReadAllText("$RaizProyecto\$archivo", [Text.UTF8Encoding]::new($false)) -replace "`r`n", "`n"
+        $md = [IO.File]::ReadAllText("$RaizProyecto\$archivo", [Text.UTF8Encoding]::new($false)) -replace "
+", "`n"
         $ini = "<!-- $($marca):INICIO -->"; $fin = "<!-- $($marca):FIN -->"
         $a = $md.IndexOf($ini); $b = $md.IndexOf($fin)
         if ($a -lt 0 -or $b -lt $a) { return "sin marcadores $marca" }
@@ -2981,6 +3053,509 @@ try {
     # la paridad de los documentos, sin Excel (también la corre el workflow)
     $docsEF14 = @(& powershell -NoProfile -ExecutionPolicy Bypass -File "$RaizProyecto\build\Comprobar-Docs.ps1" 2>&1)
     Comprobar 'EF-14 · Comprobar-Docs.ps1' ("salida {0} | {1}" -f $LASTEXITCODE, ($docsEF14 | Where-Object { "$_" -like 'RESUMEN*' })) 'salida 0 | RESUMEN: * correctas, 0 fallos'
+
+    Seccion "50. Vista Demo: palabra de control y log (#145)"
+    # La vista Demo divide la ventana en dos paneles que comparten las filas:
+    # VISTA_DEMO_UC (la Unidad de Control: reloj, Sequencer, palabra de
+    # control y los botones STEP, STEP INSTR y Vista CPU) y VISTA_DEMO_LOG
+    # (las 18 últimas líneas del log). El zoom de lectura, con el área útil
+    # de 1360×768 de T49 (1004 × 446 pt): los dos anchos juntos lo limitan.
+    # Luego, la vista con la ventana de esta instancia, STEP a STEP desde el
+    # botón de la vista y «Seguir la acción», que en la Demo no mueve nada
+    $ucEF145 = $ws.Range('VISTA_DEMO_UC'); $logEF145 = $ws.Range('VISTA_DEMO_LOG')
+    function ZoomEF145([double]$ancho, [double]$alto) { [Math]::Floor([Math]::Max([double]25, [Math]::Min([double]400, [Math]::Min(100 * 0.97 * $ancho / ([double]$ucEF145.Width + [double]$logEF145.Width), 100 * 0.97 * $alto / [double]$ucEF145.Height)))) }
+    # (Application.Intersect no se deja llamar por COM con dos argumentos)
+    function CeldaEnEF145($c, $r) { return ($c.Row -ge $r.Row) -and ($c.Row -lt $r.Row + $r.Rows.Count) -and ($c.Column -ge $r.Column) -and ($c.Column -lt $r.Column + $r.Columns.Count) }
+    function DentroEF145($sh, $r) { return (CeldaEnEF145 $sh.TopLeftCell $r) -and (CeldaEnEF145 $sh.BottomRightCell $r) }
+    $zoomEF145 = ZoomEF145 1004 446
+    Comprobar 'EF-145 · paneles y zoom en 1360×768' ("UC {0:N0} x {1:N0} pt | log {2:N0} pt | zoom {3} % | palabra de control {4:N1} pt | log {5:N1} pt" -f $ucEF145.Width, $ucEF145.Height, $logEF145.Width, $zoomEF145, ($ws.Shapes.Item('CW_HEX').TextFrame2.TextRange.Font.Size * $zoomEF145 / 100), ($logEF145.Cells(3, 1).Font.Size * $zoomEF145 / 100)) 'UC 384 x 331 pt | log 408 pt | zoom 122 % | palabra de control 7.9 pt | log 10.4 pt'
+    $enUcEF145 = @('CAJA_RELOJ', 'VAL_RELOJ', 'CAJA_SEC', 'PANEL_CW', 'CW_HEX', 'CW_VERT', 'CW_En_PC', 'CW_Ld_LCD', 'BTN_DEMO_STEP', 'BTN_DEMO_INSTR', 'BTN_DEMO_CPU' | Where-Object { DentroEF145 $ws.Shapes.Item($_) $ucEF145 }).Count
+    # las 18 líneas del log del mapa (fórmulas sobre la columna S de la hoja
+    # Log), en las filas 3 a 20 del panel y a todo su ancho (17 columnas)
+    $logEnEF145 = '{0} líneas | {1} columnas' -f @(3..20 | Where-Object { [string]$logEF145.Cells($_, 1).Formula -like '*INDEX(Log!$S:$S*' -and $logEF145.Cells($_, 1).MergeArea.Columns.Count -eq $logEF145.Columns.Count }).Count, $logEF145.Columns.Count
+    $accionesEF145 = ('BTN_DEMO_STEP', 'BTN_DEMO_INSTR', 'BTN_DEMO_CPU', 'BTN_VISTA_DEMO' | ForEach-Object { ($ws.Shapes.Item($_).OnAction -replace '^.*!', '').Trim("'") }) -join ' '
+    Comprobar 'EF-145 · qué muestra cada panel' ("UC {0} de 11 formas | log {1} | {2}" -f $enUcEF145, $logEnEF145, $accionesEF145) 'UC 11 de 11 formas | log 18 líneas | 17 columnas | Btn_Step Btn_StepInstr Btn_VistaCPU Btn_VistaDemo'
+    [void]$xl.Run('Test_Cargar', '1. Multiplicación por sumas sucesivas')
+    $uwEF145 = [double]$xl.ActiveWindow.UsableWidth; $uhEF145 = [double]$xl.ActiveWindow.UsableHeight
+    [void]$xl.Run('Btn_VistaDemo')
+    $demoEF145 = "dividida si | zoom {0} | fila {1} | paneles 2 | columna {2} | columna {3}" -f (ZoomEF145 $uwEF145 $uhEF145), $ucEF145.Row, $ucEF145.Column, $logEF145.Column
+    Comprobar 'EF-145 · Btn_VistaDemo' ([string]$xl.Run('Test_VistaVentana')) $demoEF145
+    # STEP con la macro del botón de la vista: el reloj («T n»), la línea de
+    # arriba del log («[000n]»), la última fila de la hoja Log y la palabra
+    # de control (CW_HEX frente a la columna T) son del mismo micropaso
+    $lgEF145 = $wb.Worksheets.Item('Log')
+    $pasoEF145 = ($ws.Shapes.Item('BTN_DEMO_STEP').OnAction -replace '^.*!', '').Trim("'")
+    $igualesEF145 = 0; $ultimoEF145 = ''
+    for ($k = 1; $k -le 12; $k++) {
+        [void]$xl.Run($pasoEF145)
+        $relojK = [string]$ws.Shapes.Item('VAL_RELOJ').TextFrame2.TextRange.Text
+        $cwK = [string]$ws.Shapes.Item('CW_HEX').TextFrame2.TextRange.Text
+        $arribaK = [string]$logEF145.Cells(3, 1).Text
+        $nK = [int]$lgEF145.Cells($lgEF145.Rows.Count, 1).End(-4162).Value2
+        $hexK = [string]$lgEF145.Cells($nK + 1, 20).Text
+        if ($relojK -eq "T $k" -and $nK -eq $k -and $arribaK.StartsWith(('[{0:0000}]' -f $k)) -and $cwK.StartsWith("H $hexK ")) { $igualesEF145++ }
+        $ultimoEF145 = "{0} | {1} | {2}" -f $relojK, ($arribaK.Substring(0, [Math]::Min(26, $arribaK.Length)).TrimEnd() -replace '[\[\]]', ''), ($cwK -split ' ')[1]
+    }
+    Comprobar 'EF-145 · STEP: reloj, log y palabra de control a la par' ("{0} de 12 | {1} | paneles quietos {2}" -f $igualesEF145, $ultimoEF145, ([string]$xl.Run('Test_VistaVentana') -eq $demoEF145)) '12 de 12 | T 12 | 0012 EXECUTE E1  MOV no | 0x00000000 | paneles quietos True'
+    # con «Seguir la acción» encendido (el valor del control se fija con la
+    # ventana restaurada, T36), STEP INSTR no desplaza los paneles
+    $xl.WindowState = -4143; $ws.Shapes.Item('CTL_SEGUIR').ControlFormat.Value = 1; $xl.WindowState = -4140
+    [void]$xl.Run(($ws.Shapes.Item('BTN_DEMO_INSTR').OnAction -replace '^.*!', '').Trim("'"))
+    $trasInstrEF145 = [string]$xl.Run('Test_VistaVentana')
+    $xl.WindowState = -4143; $ws.Shapes.Item('CTL_SEGUIR').ControlFormat.Value = -4146; $xl.WindowState = -4140
+    Comprobar 'EF-145 · Seguir la acción no mueve la Demo' ("{0} | {1}" -f ($trasInstrEF145 -eq $demoEF145), [string]$ws.Shapes.Item('VAL_RELOJ').TextFrame2.TextRange.Text) 'True | T *'
+    # Vista CPU (el botón de la Demo) quita la división y encuadra la CPU
+    $cpuEF145 = $ws.Range('VISTA_CPU')
+    [void]$xl.Run(($ws.Shapes.Item('BTN_DEMO_CPU').OnAction -replace '^.*!', '').Trim("'"))
+    $zCpuEF145 = [Math]::Floor([Math]::Max([double]25, [Math]::Min([double]400, [Math]::Min(100 * 0.97 * $uwEF145 / [double]$cpuEF145.Width, 100 * 0.97 * $uhEF145 / [double]$cpuEF145.Height))))
+    Comprobar 'EF-145 · Vista CPU vuelve a una sola vista' ([string]$xl.Run('Test_VistaVentana')) ("dividida no | zoom {0} | fila {1} | paneles 1 | columna {2}" -f $zCpuEF145, $cpuEF145.Row, $cpuEF145.Column)
+    $xl.ActiveWindow.Zoom = 50; $xl.ActiveWindow.ScrollRow = 1; $xl.ActiveWindow.ScrollColumn = 1
+
+    Seccion "51. Editor CRUD del catálogo (EF-19)"
+    # El ciclo completo del panel del disco con las macros de sus botones,
+    # como un clic: New con y sin cambios, guardar un programa propio y
+    # reemplazarlo, editar un ejemplo del libro, Delete con Cancel y Confirm,
+    # cerrar y reabrir, Restore examples (texto, bytes y orden) y Assemble &
+    # Run con y sin error. La pregunta vive en la hoja (CATALOGO_PREGUNTA,
+    # Confirm y Cancel), sin diálogos. Al final el catálogo es el de fábrica
+    $swpC51 = $wb.Worksheets.Item('_Swap'); $ramC51 = $wb.Worksheets.Item('_RAM'); $cpuC51 = $wb.Worksheets.Item('_CPU')
+    $ej1C51 = '1. Multiplicación por sumas sucesivas'; $ej2C51 = '2. c = a + b (diapositiva C++ y ASM)'; $ej3C51 = '3. Mayor de dos números (CMP + JC)'
+    $propioC51 = 'Prueba EF-19'
+    function AvisoC51 { [string]$ws.Range('CATALOGO_AVISO').Text }
+    function PreguntaC51 { [string]$xl.Run('Test_CatalogoPregunta') }
+    function PulsarC51([string]$boton) { [void]$xl.Run(($ws.Shapes.Item($boton).OnAction -replace '^.*!', '').Trim("'")) }
+    function EditorC51([string[]]$lineas) { $ws.Range('EDITOR_COD').ClearContents(); for ($k = 0; $k -lt $lineas.Count; $k++) { Set-Valor ($ws.Range('EDITOR_COD').Cells($k + 1, 1)) $lineas[$k] } }
+    function LineasC51 { @(1..40 | ForEach-Object { [string]$ws.Range('EDITOR_COD').Cells($_, 1).Text } | Where-Object { $_.Trim() -ne '' }).Count }
+    function ListaC51 { @(([string]$xl.Run('CatalogoListar')).Split('|')) }
+    function FuenteC51([string]$p) { [string]$xl.Run('CatalogoFuente', $p) }
+    function BytesC51([string]$p) { [void]$xl.Run('CatalogoCargar', $p); (($swpC51.Range('A1:A512').Value2 | ForEach-Object { [int]$_ }) -join ',') }
+    function FotoC51 { "{0}|{1}|{2}" -f (($ramC51.Range('A1:A256').Value2 | ForEach-Object { [int]$_ }) -join ','), (($swpC51.Range('A1:A512').Value2 | ForEach-Object { [int]$_ }) -join ','), $cpuC51.Range('B18').Value2 }
+    function ReabrirC51 {
+        $script:wb.Close($false)
+        $script:wb = $xl.Workbooks.Open($Libro)
+        $script:ws = $script:wb.Worksheets.Item('Simulador')
+        $script:swpC51 = $script:wb.Worksheets.Item('_Swap'); $script:ramC51 = $script:wb.Worksheets.Item('_RAM'); $script:cpuC51 = $script:wb.Worksheets.Item('_CPU')
+    }
+    # la fábrica, en un libro sin estrenar: lista, texto y bytes de cada ejemplo
+    $fabricaC51 = ListaC51
+    $fuentesC51 = @{}; $bytesC51 = @{}
+    foreach ($pC51 in $fabricaC51) { $fuentesC51[$pC51] = FuenteC51 $pC51; $bytesC51[$pC51] = BytesC51 $pC51 }
+    $botonesC51 = 'BTN_CAT_NUEVO', 'BTN_CAT_ABRIR', 'BTN_CAT_BORRAR', 'BTN_CAT_VERIFICAR', 'BTN_CAT_CARGAR', 'BTN_CAT_EJECUTAR', 'BTN_CAT_GUARDAR', 'BTN_CAT_RESTAURAR', 'BTN_CAT_CONFIRMAR', 'BTN_CAT_CANCELAR'
+    $accionesC51 = ($botonesC51 | ForEach-Object { "{0}={1}" -f $ws.Shapes.Item($_).TextFrame2.TextRange.Text, ($ws.Shapes.Item($_).OnAction -replace '^.*!', '').Trim("'") }) -join ' '
+    Comprobar 'EF-19 · botones del panel' ("{0} | {1} ejemplos | {2}" -f $accionesC51, $fabricaC51.Count, ((PreguntaC51) -replace ' \| cambios \d$', '')) 'New=Btn_CatNuevo Open=Btn_CatAbrir Delete=Btn_CatBorrar Verify=Btn_CatVerificar Load=Btn_CatCargar Assemble & Run=Btn_CatEnsamblarCorrer Save=Btn_CatGuardar Restore examples=Btn_CatRestaurar Confirm=Btn_CatConfirmar Cancel=Btn_CatCancelar | 11 ejemplos | pendiente | pregunta  | botones ocultos'
+    # New sin cambios: Open pone el nombre en Save as; New vacía editor y nombre
+    [void]$xl.Run('CatalogoAbrir', $ej3C51)
+    $abiertoC51 = "{0} | {1} líneas" -f $ws.Range('CATALOGO_NOMBRE').Text, (LineasC51)
+    PulsarC51 'BTN_CAT_NUEVO'
+    Comprobar 'EF-19 · New sin cambios: vacía' ("{0} || {1} | {2} líneas | nombre «{3}» | {4}" -f $abiertoC51, (AvisoC51), (LineasC51), $ws.Range('CATALOGO_NOMBRE').Text, (PreguntaC51)) ('{0} | * líneas || OK editor vacío: escribe el programa, ponle nombre en Save as y pulsa Save | 0 líneas | nombre «» | pendiente | pregunta  | botones ocultos | cambios 0' -f $ej3C51)
+    # New con cambios: el primer clic avisa y no pierde nada; Cancel los
+    # conserva; el segundo clic seguido los descarta
+    EditorC51 @('MOV AX, 1', 'HLT')
+    PulsarC51 'BTN_CAT_NUEVO'
+    $avisoNuevoC51 = "{0} | {1} líneas | {2}" -f (AvisoC51), (LineasC51), (PreguntaC51)
+    PulsarC51 'BTN_CAT_CANCELAR'
+    Comprobar 'EF-19 · New con cambios: avisa; Cancel' ("{0} || {1} | {2} líneas | {3}" -f $avisoNuevoC51, (AvisoC51), (LineasC51), (PreguntaC51)) 'ASK el editor tiene cambios sin guardar: New otra vez (o Confirm) los descarta; Cancel los conserva | 2 líneas | pendiente NUEVO | pregunta ¿Descartar los cambios del editor? | botones visibles | cambios 1 || OK cancelado: el editor conserva sus cambios | 2 líneas | pendiente | pregunta  | botones ocultos | cambios 1'
+    PulsarC51 'BTN_CAT_NUEVO'
+    $primeroC51 = "{0} líneas" -f (LineasC51)
+    PulsarC51 'BTN_CAT_NUEVO'
+    Comprobar 'EF-19 · New: el segundo clic descarta' ("{0} || {1} | {2} líneas | {3}" -f $primeroC51, (AvisoC51), (LineasC51), (PreguntaC51)) '2 líneas || OK editor vacío* | 0 líneas | pendiente | pregunta  | botones ocultos | cambios 0'
+    # un programa propio nuevo con Save, y después reemplazado: Save
+    # pregunta; Cancel no lo toca y Confirm lo reemplaza
+    EditorC51 @('MOV AX, 5', 'MOV BX, 7', 'ADD AX, BX', 'STORE [80h], AX', 'HLT')
+    Set-Valor $ws.Range('CATALOGO_NOMBRE') $propioC51
+    PulsarC51 'BTN_CAT_GUARDAR'
+    Comprobar 'EF-19 · Save: programa propio nuevo' ("{0} | {1} | {2}" -f (AvisoC51), (([string]$xl.Run('Test_CatalogoPanel')) -match ('\d+ {0} 5 user' -f $propioC51)), (PreguntaC51)) ('OK {0} guardado en el catálogo: 5 líneas | True | pendiente | pregunta  | botones ocultos | cambios 0' -f $propioC51)
+    EditorC51 @('MOV AX, 5', 'MOV BX, 7', 'ADD AX, BX', 'ADD AX, BX', 'STORE [80h], AX', 'HLT')
+    PulsarC51 'BTN_CAT_GUARDAR'
+    $preguntaC51 = "{0} | {1}" -f (AvisoC51), (PreguntaC51)
+    PulsarC51 'BTN_CAT_CANCELAR'
+    Comprobar 'EF-19 · Save sobre un nombre: pregunta; Cancel' ("{0} || {1} | {2} líneas guardadas" -f $preguntaC51, (AvisoC51), @((FuenteC51 $propioC51) -split "`n").Count) ('ASK {0} ya existe: Confirm lo reemplaza con el editor; Cancel lo deja como estaba | pendiente GUARDAR {0} | pregunta ¿Reemplazar "{0}" con el editor? | botones visibles | cambios 1 || OK cancelado: {0} no ha cambiado | 5 líneas guardadas' -f $propioC51)
+    PulsarC51 'BTN_CAT_GUARDAR'
+    PulsarC51 'BTN_CAT_CONFIRMAR'
+    Comprobar 'EF-19 · Save y Confirm: reemplazado' ("{0} | {1} líneas guardadas | {2}" -f (AvisoC51), @((FuenteC51 $propioC51) -split "`n").Count, (PreguntaC51)) ('OK {0} guardado en el catálogo: 6 líneas | 6 líneas guardadas | pendiente | pregunta  | botones ocultos | cambios 0' -f $propioC51)
+    # editar un ejemplo del libro: Open, cambiar NUM1 (5 -> 6) y Save con su
+    # nombre; la lista lo marca como «edited» y el título lo cuenta
+    [void]$xl.Run('CatalogoAbrir', $ej1C51)
+    Set-Valor ($ws.Range('EDITOR_COD').Cells(18, 1)) 'NUM1:   DB 6'
+    PulsarC51 'BTN_CAT_GUARDAR'
+    $askEjC51 = AvisoC51
+    PulsarC51 'BTN_CAT_CONFIRMAR'
+    Comprobar 'EF-19 · editar un ejemplo del libro' ("{0} || {1} | {2} | {3}" -f $askEjC51, (AvisoC51), ([string]$xl.Run('Test_CatalogoPanel') -replace ' \| 2 .*$', ''), $ws.Range('CATALOGO_TITULO').Text) ('ASK {0} ya existe* || OK {0} guardado en el catálogo: 20 líneas (ejemplo modificado: Restore examples devuelve el original) | 1 {0} 20 edited | Program catalog · 12 programs (11 examples, 1 edited, 1 yours)' -f $ej1C51)
+    Comprobar 'EF-19 · el ejemplo editado se ejecuta' ("{0} | {1} | PROD = {2}" -f $xl.Run('CatalogoCargar', $ej1C51), ([string]$xl.Run('Test_Correr', 20000) -replace ' micro=.*$', ''), $xl.Run('Test_MemV', 0x82)) 'OK * bytes cargados en las páginas virtuales: STEP o RUN | HALT | PROD = 18'
+    # Delete de un ejemplo: pregunta en la hoja; Cancel, y otro botón, lo
+    # dejan; Confirm lo quita y elige el primero
+    Set-Valor $ws.Range('EJEMPLO_SEL') $ej2C51
+    PulsarC51 'BTN_CAT_BORRAR'
+    $borrarC51 = "{0} | {1}" -f (AvisoC51), (PreguntaC51)
+    PulsarC51 'BTN_CAT_CANCELAR'
+    $cancelC51 = "{0} | sigue {1}" -f (AvisoC51), ((ListaC51) -contains $ej2C51)
+    PulsarC51 'BTN_CAT_BORRAR'
+    PulsarC51 'BTN_CAT_VERIFICAR'
+    Comprobar 'EF-19 · Delete: pregunta; Cancel u otro botón' ("{0} || {1} || {2} | sigue {3}" -f $borrarC51, $cancelC51, ((PreguntaC51) -replace ' \| cambios \d$', ''), ((ListaC51) -contains $ej2C51)) ('ASK ¿borrar {0}? Confirm lo quita del catálogo; Cancel lo deja (es un ejemplo: Restore examples lo devuelve) | pendiente BORRAR {0} | pregunta ¿Borrar "{0}"? | botones visibles | cambios 0 || OK cancelado: {0} sigue en el catálogo | sigue True || pendiente | pregunta  | botones ocultos | sigue True' -f $ej2C51)
+    PulsarC51 'BTN_CAT_BORRAR'
+    PulsarC51 'BTN_CAT_CONFIRMAR'
+    Comprobar 'EF-19 · Delete y Confirm: borrado' ("{0} | {1} programas | sigue {2} | elegido {3} | {4}" -f (AvisoC51), (ListaC51).Count, ((ListaC51) -contains $ej2C51), $ws.Range('EJEMPLO_SEL').Text, ((PreguntaC51) -replace ' \| cambios \d$', '')) ('OK {0} borrado del catálogo | 11 programas | sigue False | elegido {1} | pendiente | pregunta  | botones ocultos' -f $ej2C51, $ej1C51)
+    # cerrar sin guardar y reabrir: el programa propio, el ejemplo editado y
+    # el borrado siguen así (cada acción guarda el libro)
+    ReabrirC51
+    Comprobar 'EF-19 · tras cerrar y reabrir' ("{0} programas | {1} sin borrar | propio {2} líneas | NUM1 = {3} | {4}" -f (ListaC51).Count, ((ListaC51) -contains $ej2C51), @((FuenteC51 $propioC51) -split "`n").Count, ((FuenteC51 $ej1C51) -match 'NUM1:   DB 6'), ((PreguntaC51) -replace ' \| cambios \d$', '')) '11 programas | False sin borrar | propio 6 líneas | NUM1 = True | pendiente | pregunta  | botones ocultos'
+    Comprobar 'EF-19 · al reabrir tras Delete queda el aviso final' (AvisoC51) ('OK {0} borrado del catálogo' -f $ej2C51)
+    # Restore examples: pregunta; Cancel no cambia nada; Confirm devuelve los
+    # 11 de fábrica (texto y orden) y deja el programa propio detrás
+    PulsarC51 'BTN_CAT_RESTAURAR'
+    $restC51 = "{0} | {1}" -f (AvisoC51), (PreguntaC51)
+    PulsarC51 'BTN_CAT_CANCELAR'
+    Comprobar 'EF-19 · Restore: pregunta; Cancel' ("{0} || {1} | {2} programas" -f $restC51, (AvisoC51), (ListaC51).Count) 'ASK 2 ejemplos cambiados o borrados vuelven a su versión original; tus programas se quedan. Confirm o Cancel | pendiente RESTAURAR | pregunta ¿Restaurar los 11 ejemplos originales? | botones visibles | cambios * || OK cancelado: el catálogo no ha cambiado | 11 programas'
+    PulsarC51 'BTN_CAT_RESTAURAR'
+    PulsarC51 'BTN_CAT_CONFIRMAR'
+    $listaRestC51 = ListaC51
+    $igualesC51 = @($fabricaC51 | Where-Object { (FuenteC51 $_) -ceq $fuentesC51[$_] }).Count
+    Comprobar 'EF-19 · Restore y Confirm: los de fábrica' ("{0} | orden {1} | texto {2} de 11 | propio {3} líneas | {4}" -f (AvisoC51), (($listaRestC51 -join '|') -ceq ((@($fabricaC51) + $propioC51) -join '|')), $igualesC51, @((FuenteC51 $propioC51) -split "`n").Count, $ws.Range('CATALOGO_TITULO').Text) 'OK 11 ejemplos restaurados (2 habían cambiado); tus 1 programas se quedan | orden True | texto 11 de 11 | propio 6 líneas | Program catalog · 12 programs (11 examples, 1 yours)'
+    PulsarC51 'BTN_CAT_RESTAURAR'
+    Comprobar 'EF-19 · Restore sin nada que restaurar' ("{0} | {1}" -f (AvisoC51), ((PreguntaC51) -replace ' \| cambios \d$', '')) 'OK 11 ejemplos ya están como en el libro original: nada que restaurar | pendiente | pregunta  | botones ocultos'
+    # tras reabrir, los bytes que carga cada ejemplo restaurado son los de un
+    # libro sin estrenar
+    ReabrirC51
+    Comprobar 'EF-19 · al reabrir tras Restore queda el aviso final' (AvisoC51) 'OK 11 ejemplos restaurados (2 habían cambiado); tus 1 programas se quedan'
+    $bytesIgualesC51 = @($fabricaC51 | Where-Object { (BytesC51 $_) -ceq $bytesC51[$_] }).Count
+    Comprobar 'EF-19 · Restore: bytes de fábrica tras reabrir' ("{0} de {1} ejemplos con sus bytes | {2} programas" -f $bytesIgualesC51, $fabricaC51.Count, (ListaC51).Count) '11 de 11 ejemplos con sus bytes | 12 programas'
+    # Assemble & Run: un clic ensambla el editor, lo carga y corre hasta HLT
+    # (sin animación, velocidad 10, como T36)
+    $velocidadC51 = $cpuC51.Range('B23').Value2; $animabaC51 = $cpuC51.Range('B24').Value2
+    Set-Valor $cpuC51.Range('B24') $false
+    Set-Valor $cpuC51.Range('B23') 10
+    PulsarC51 'BTN_CAT_NUEVO'; if ((LineasC51) -gt 0) { PulsarC51 'BTN_CAT_NUEVO' }
+    EditorC51 @('MOV AX, 5', 'MOV BX, 7', 'ADD AX, BX', 'STORE [80h], AX', 'HLT')
+    PulsarC51 'BTN_CAT_EJECUTAR'
+    Comprobar 'EF-19 · Assemble & Run hasta HLT' ("{0} | HALT {1} | corriendo {2} | M[80h] = {3}" -f (AvisoC51), $cpuC51.Range('B20').Value2, $cpuC51.Range('B21').Value2, $xl.Run('Test_MemV', 0x80)) 'OK * bytes ensamblados desde el editor y cargados: RUN | HALT 1 | corriendo 0 | M?80h? = 12'
+    # con un error de ensamblado no carga nada (RAM, swap y ciclos igual), no
+    # corre y marca la línea
+    EditorC51 @('MOV AX, 1', 'MOV BX, 2', 'MULT AX, BX', 'HLT')
+    $antesC51 = FotoC51
+    PulsarC51 'BTN_CAT_EJECUTAR'
+    Comprobar 'EF-19 · Assemble & Run con un error' ("{0} | nada cambia {1} | línea 3 marcada {2} | corriendo {3}" -f (AvisoC51), ((FotoC51) -eq $antesC51), ($ws.Range('EDITOR_COD').Cells(3, 1).Interior.Color -eq 13551615), $cpuC51.Range('B21').Value2) 'ERR linea 3: * | nada cambia True | línea 3 marcada True | corriendo 0'
+    # apagado, Assemble & Run no hace nada y lo dice
+    [void]$xl.Run('Btn_Power')
+    EditorC51 @('MOV AX, 1', 'HLT')
+    PulsarC51 'BTN_CAT_EJECUTAR'
+    $apagadoC51 = [string]$ws.Range('ESTADO').Text
+    [void]$xl.Run('Btn_Power')
+    Comprobar 'EF-19 · Assemble & Run apagado' ("{0} | encendido {1}" -f $apagadoC51, $xl.Run('SimEncendido')) 'Simulador apagado: Assemble & Run no hace nada. Pulsa Power para encenderlo. | encendido True'
+    Set-Valor $cpuC51.Range('B23') $velocidadC51
+    $cpuC51.Range('B24').Value2 = [bool]$animabaC51
+    # limpieza: sin el programa propio, el catálogo es el de fábrica, y el
+    # libro queda guardado con el ejemplo 1 en el editor y elegido
+    [void]$xl.Run('CatalogoAbrir', $ej1C51)
+    Set-Valor $ws.Range('EJEMPLO_SEL') $propioC51
+    PulsarC51 'BTN_CAT_BORRAR'
+    PulsarC51 'BTN_CAT_CONFIRMAR'
+    Comprobar 'EF-19 · limpieza: catálogo de fábrica' ("{0} | {1} | {2}" -f ((ListaC51) -join '|' -ceq ($fabricaC51 -join '|')), ($xl.Run('CatalogoRestaurar') -replace ':.*$', ''), $ws.Range('CATALOGO_TITULO').Text) 'True | OK 11 ejemplos ya están como en el libro original | Program catalog · 11 programs (11 examples, 0 yours)'
+
+
+    Seccion "52. Direccionamiento indirecto por BX (EF-22)"
+    # LOAD reg, [BX] (C0h-C3h) y STORE [BX], reg (C8h-CBh), de 1 byte, con la
+    # dirección = BX y A8 = 0: la ISA, el ensamblador y el desensamblador; el
+    # microprograma con MAR <- BX por su camino de direcciones (En_BX y
+    # Ld_MAR), su ruta en el mapa y su buffer tri-estado (BXA); el fallo de
+    # página y la caché, igual que con un acceso directo; el ejemplo 4 contra
+    # su resultado calculado a mano, y las reglas de los buses. Sin animación
+    # («Animar datos» se restaura al final)
+    $cpuI52 = $wb.Worksheets.Item('_CPU'); $microI52 = $wb.Worksheets.Item('_Micro')
+    $animabaI52 = $cpuI52.Range('B24').Value2
+    Set-Valor $cpuI52.Range('B24') $false
+    # «[BX]» se compara como «BX» entre comillas latinas: -like toma los
+    # corchetes como una clase de caracteres
+    function SinCorchetesI52([string]$s) { $s.Replace('[', '«').Replace(']', '»') }
+    function FlagsI52 { 'ZF={0} CF={1} SF={2} OF={3}' -f $cpuI52.Range('B11').Value2, $cpuI52.Range('B12').Value2, $cpuI52.Range('B13').Value2, $cpuI52.Range('B14').Value2 }
+    # la ISA: los 8 opcodes, su modo (ES/EN) y su formato; C4h-C7h y CCh-CFh,
+    # los de A8 = 1, quedan libres
+    $textosI52 = (@(0xC0..0xC3) + @(0xC8..0xCB) | ForEach-Object { '{0:X2} {1}' -f $_, (SinCorchetesI52 ([string]$xl.Run('Test_Texto', $_, 0))) }) -join ' | '
+    Comprobar 'I52 · ISA: los 8 opcodes' $textosI52 'C0 LOAD AX, «BX» | C1 LOAD BX, «BX» | C2 LOAD CX, «BX» | C3 LOAD DX, «BX» | C8 STORE «BX», AX | C9 STORE «BX», BX | CA STORE «BX», CX | CB STORE «BX», DX'
+    Comprobar 'I52 · ISA: modo, formato y libres' ("{0} | {1} | {2} | {3} | {4} | {5} opcodes" -f $xl.Run('IsaModo', 0xC0), $xl.Run('IsaModo', 0xC8, 'en'), (SinCorchetesI52 ([string]$xl.Run('IsaFormato', 0xC9))), $xl.Run('Test_Texto', 0xC4, 0), $xl.Run('Test_Texto', 0xCC, 0), @($xl.Run('IsaListaOpcodes')).Count) 'indirecto por registro (BX), A8 = 0 | register indirect (BX), A8 = 0 | STORE «BX», BX | DB C4h | DB CCh | 165 opcodes'
+    # el ensamblador: [BX] (con espacios o en minúsculas), el alias MOV y 1
+    # byte por instrucción; [CX] y un inmediato son errores
+    $ensI52 = ([string]$xl.Run('Test_Programa', 'LOAD AX, [BX]|MOV CX, [ BX ]|STORE [BX], DX|mov [bx], ax|HLT', 0)) -replace ' \|.*$', ''
+    $bytesI52 = (1..5 | ForEach-Object { [string]$xl.Run('Test_Editor', $_) }) -join ' / '
+    Comprobar 'I52 · ensamblador: [BX], MOV y 1 byte' ("{0} | {1}" -f $ensI52, $bytesI52) 'OK | 000 | C0 / 001 | C2 / 002 | CB / 003 | C8 / 004 | 00'
+    $errI52 = '{0} | {1}' -f $xl.Run('Test_Programa', 'LOAD AX, [CX]|HLT', 0), $xl.Run('Test_Programa', 'STORE [BX], 5|HLT', 0)
+    Comprobar 'I52 · ensamblador: solo BX es base' (SinCorchetesI52 $errI52) 'ERR linea 1: Solo BX sirve para el direccionamiento indirecto: usa «BX» en lugar de «CX» | ERR linea 1: Combinación no soportada: STORE «BX», inmediato'
+    # LOAD AX, [BX] paso a paso, tras MOV BX, 90h (13 micro-operaciones):
+    # F1-F5 y D1 (1 byte: sin D2-D6), E1 MAR <- BX, E2 lectura y S1 AX <- MDR
+    [void]$xl.Run('Test_Programa', 'MOV BX, 90h|LOAD AX, [BX]|HLT|ORG 90h|DB 7', 0)
+    [void]$xl.Run('Test_TriPasos', 13)
+    $previoI52 = [string]$xl.Run('Test_TriPasos', 6)
+    $e1I52 = [string]$xl.Run('Test_TriPasos', 1)
+    $palabraI52 = [string]$xl.Run('ControlPalabra')
+    $mapaI52 = '{0} | ruta {1} | {2} | V {3}' -f $xl.Run('Test_TriMapa'), ($ws.Shapes.Item('E_BX_MAR').Line.ForeColor.RGB -eq 3243501), $xl.Run('ControlActivas', $palabraI52), $xl.Run('ControlCodificar', $palabraI52)
+    $restoI52 = [string]$xl.Run('Test_TriPasos', 2)
+    $microTxtI52 = (2..10 | ForEach-Object { '{0} {1}' -f $microI52.Cells($_, 2).Text, (SinCorchetesI52 $microI52.Cells($_, 3).Text) }) -join ' | '
+    Comprobar 'I52 · microprograma de LOAD AX, [BX]' ("{0} | {1} | {2}" -f ($microTxtI52 -replace '^F1 .* \| (E1 )', '$1'), ($previoI52 -replace ' \| F2 .*$', ''), ($previoI52 -replace '^.* \| (D1 )', '$1')) 'E1 MAR ← BX | E2 MDR ← M«MAR» | S1 AX ← MDR | F1 DIRI: PCA 002 > MAR | D1 --'
+    Comprobar 'I52 · E1: MAR <- BX por su camino' ("{0} | {1}" -f $e1I52, $mapaI52) 'E1 DIRI: BXA 090 > MAR | BXA=090 En · MAR=Ld | Z 23 | ruta True | Ld_MAR En_BX | V 0110000100000000'
+    Comprobar 'I52 · E2 y S1: lectura y AX' ("{0} | {1}" -f $restoI52, $xl.Run('Test_Regs')) 'E2 VA: MARX 090 > MMU_VA; PA: MMU_PA * > CACHE_A+RAM_A; DAT: RAM_D 07 > MDRX; CTL: CU MEM_R | S1 INT: MDR 07 > AX | AX=7 BX=144 CX=0 DX=0'
+    # STORE [BX], CX tras MOV BX, 91h y MOV CX, 42 (13 + 13 micro-operaciones)
+    [void]$xl.Run('Test_Programa', 'MOV BX, 91h|MOV CX, 42|STORE [BX], CX|HLT|ORG 90h|DB 7, 0', 0)
+    [void]$xl.Run('Test_TriPasos', 26)
+    $stI52 = @(([string]$xl.Run('Test_TriPasos', 9)) -split ' \| ' | Where-Object { $_ -match '^(E1|E2|S1) ' }) -join ' | '
+    Comprobar 'I52 · STORE [BX], CX' ("{0} | M[091h] = {1}" -f $stI52, $xl.Run('Test_MemV', 0x91)) 'E1 DIRI: BXA 091 > MAR | E2 INT: CX 2A > MDR | S1 VA: MARX 091 > MMU_VA; PA: MMU_PA * > *; DAT: MDRX 2A > RAM_D*; CTL: CU MEM_W | M?091h? = 42'
+    # fallo de página y caché: los accesos a datos de [BX] son los mismos que
+    # los de un acceso directo a la misma dirección (página 4, no residente)
+    function DatosI52([string]$prog) {
+        [void]$xl.Run('Test_Programa', $prog, 0)
+        $traza = [string]$xl.Run('Test_CacheTraza', 20000, $false)
+        $datos = @(($traza -replace '^[^|]*\| ', '') -split ' / ' | Where-Object { $_ -match '^[DW] ' }) -join ' / '
+        '{0} | {1}' -f $datos, $xl.Run('MmuPaginacion')
+    }
+    $directoI52 = DatosI52 'MOV BX, 90h|LOAD AX, [90h]|STORE [91h], AX|HLT|ORG 90h|DB 7, 0'
+    $indirectoI52 = DatosI52 'MOV BX, 90h|LOAD AX, [BX]|INC BX|STORE [BX], AX|HLT|ORG 90h|DB 7, 0'
+    Comprobar 'I52 · fallo de página y caché como directo' ("{0} | iguales {1}" -f $indirectoI52, ($indirectoI52 -ceq $directoI52)) 'D *L1D MISS* / W *L1D HIT* | F=2 E=0 W=0 | iguales True'
+    # el ejemplo 4, calculado a mano: 3 + 7 + 12 + 20 + 9 = 51 en SUMA (085h);
+    # 30 instrucciones y 310 micro-operaciones (3 MOV de 13, 5 vueltas de
+    # LOAD 9 + ADD 10 + INC 9 + DEC 9 + JNZ 14, STORE 9 y HLT 7)
+    $p4I52 = '4. Suma de un arreglo con [BX]'
+    $cargaI52 = ([string]$xl.Run('CatalogoCargar', $p4I52)) -replace ' cargados.*$', ''
+    $finI52 = ([string]$xl.Run('Test_Correr', 20000)) -replace ' PC=.*$', ''
+    Comprobar 'I52 · ejemplo 4 calculado a mano' ("{0} | {1} | {2} | SUMA = {3} | {4} | {5}" -f $cargaI52, $finI52, $xl.Run('Test_Regs'), $xl.Run('Test_MemV', 0x85), (FlagsI52), $xl.Run('MmuPaginacion')) 'OK 20 bytes | HALT micro=310 instr=30 | AX=51 BX=133 CX=0 DX=9 | SUMA = 51 | ZF=1 CF=0 SF=0 OF=0 | F=2 E=0 W=0'
+    [void]$xl.Run('CatalogoCargar', $p4I52)
+    $controlI52 = [string]$xl.Run('Test_ControlRevisar', 20000)
+    $infI52 = '{0} {1}' -f $xl.Run('ControlInfracciones'), $xl.Run('TriColisiones')
+    [void]$xl.Run('CatalogoCargar', $p4I52)
+    Comprobar 'I52 · ejemplo 4: micro-palabra y buses' ("{0} | {1} | infracciones y colisiones {2}" -f $controlI52, $xl.Run('Test_TriRevisar', 20000), $infI52) 'OK 310 pasos, * palabras distintas | OK 310 pasos, * con algun bus activo | infracciones y colisiones 0 0'
+    $cpuI52.Range('B24').Value2 = [bool]$animabaI52
+
+
+    Seccion "53. Política Reloj (EF-23)"
+    # Reloj (segunda oportunidad) sobre los marcos 0-6: los programas 3 y 4
+    # con Clock frente a las tablas calculadas a mano en el README (cada
+    # fallo con su marco, su víctima, el write-back y la manecilla después),
+    # R borrado al pasar la manecilla, el marco 7 fuera de la rotación, el
+    # panel Policy y RESET y Power, que vuelven la manecilla al marco 0. FIFO
+    # y LRU no cambian (secciones 19, 30 y 41). Sin animación («Animar datos»
+    # y la política se restauran al final)
+    $cpuR53 = $wb.Worksheets.Item('_CPU'); $swpR53 = $wb.Worksheets.Item('_Swap')
+    $animabaR53 = $cpuR53.Range('B24').Value2
+    Set-Valor $cpuR53.Range('B24') $false
+    $p3R53 = 'Programa 3 · Fallos de página y caché (FIFO/LRU)'
+    $p4R53 = 'Programa 4 · Presión del swap (16 páginas)'
+    function ResidentesR53 { @(0..15 | Where-Object { $xl.Run('TablaPresente', $_) } | ForEach-Object { '{0}{1}' -f $_, $(if ($xl.Run('TablaSucia', $_)) { 'D' } else { '' }) }) -join ' ' }
+    # la lista Policy ofrece Clock; «Reloj» también vale al fijarla
+    [void]$xl.Run('MmuFijarPolitica', 'Reloj')
+    Comprobar 'R53 · Policy ofrece Clock' ("{0} | {1} | {2}" -f $ws.Range('MMU_POLITICA').Validation.Formula1, $xl.Run('MmuPolitica'), $ws.Range('MMU_POLITICA').Text) 'FIFO,LRU,Clock | Clock | Clock'
+    # programa 4 (tabla del README): 19 fallos, 12 expulsiones y 10
+    # write-back; la manecilla termina en el marco 6
+    [void]$xl.Run('CatalogoCargar', $p4R53); [void]$xl.Run('MmuFijarPolitica', 'Clock')
+    $fin4R53 = [string]$xl.Run('Test_Correr', 20000) -replace ' micro=.*$', ''
+    Comprobar 'R53 · programa 4: contadores a mano' ("{0} | {1} | {2} | {3} | en RAM {4} | manecilla {5} | {6}" -f $fin4R53, $xl.Run('MmuPaginacion'), $xl.Run('MmuContadores'), $xl.Run('Test_Regs'), (ResidentesR53), $xl.Run('MmuManecilla'), $ws.Range('MMU_REEMPLAZOS').Text) 'HALT | F=19 E=12 W=10 | T=77 F=19 | AX=255 BX=34 CX=136 DX=0 | en RAM 1 2 8 12D 13D 14D 15D | manecilla 6 | Evicted 12 · written back 10 · hand → frame 6'
+    Comprobar 'R53 · programa 4: cada fallo' ([string]$xl.Run('MmuTrazaFallos')) 'P0>M0 h0 | P2>M1 h0 | P3>M2 h0 | P4>M3 h0 | P5>M4 h0 | P6>M5 h0 | P7>M6 h0 | P8>M0 -P0 h1 | P0>M1 -P2* h2 | P9>M2 -P3* h3 | P1>M3 -P4* h4 | P10>M4 -P5* h5 | P11>M5 -P6* h6 | P12>M6 -P7* h0 | P13>M0 -P8* h1 | P14>M1 -P0 h2 | P15>M2 -P9* h3 | P2>M4 -P10* h5 | P8>M5 -P11* h6'
+    # R se borra al pasar la manecilla: en el fallo 8 (STORE [100h]) la
+    # primera vuelta deja R = 0 en las páginas 2-7, saca la 0 y la 8 entra
+    # en el marco 0 con R = 1; la manecilla queda en el marco 1
+    [void]$xl.Run('CatalogoCargar', $p4R53); [void]$xl.Run('MmuFijarPolitica', 'Clock')
+    for ($k = 0; $k -lt 400 -and [int]$swpR53.Range('I4').Value2 -lt 8; $k++) { [void]$xl.Run('Test_Correr', 1) }
+    $rR53 = (2..7 | ForEach-Object { [int][bool]$xl.Run('TablaReferida', $_) }) -join ' '
+    Comprobar 'R53 · R se borra al pasar la manecilla' ("F={0} | R de las páginas 2-7: {1} | página 8 en el marco {2} con R = {3} | página 0 presente {4} | manecilla {5}" -f $swpR53.Range('I4').Value2, $rR53, $xl.Run('SwapResidente', 8), [int][bool]$xl.Run('TablaReferida', 8), $xl.Run('TablaPresente', 0), $xl.Run('MmuManecilla')) 'F=8 | R de las páginas 2-7: 0 0 0 0 0 0 | página 8 en el marco 0 con R = 1 | página 0 presente False | manecilla 1'
+    # programa 3 (tabla del README): 16 fallos, 9 expulsiones y 1 write-back;
+    # los mismos resultados que con FIFO y LRU
+    [void]$xl.Run('CatalogoCargar', $p3R53); [void]$xl.Run('MmuFijarPolitica', 'Clock')
+    $fin3R53 = [string]$xl.Run('Test_Correr', 20000) -replace ' micro=.*$', ''
+    Comprobar 'R53 · programa 3: contadores a mano' ("{0} | {1} | {2} | M[080h] = {3} | manecilla {4} | infracciones {5}" -f $fin3R53, $xl.Run('MmuPaginacion'), $xl.Run('Test_Regs'), $xl.Run('Test_MemV', 0x80), $xl.Run('MmuManecilla'), $xl.Run('ControlInfracciones')) 'HALT | F=16 E=9 W=1 | AX=119 BX=34 CX=0 DX=0 | M?080h? = 34 | manecilla 3 | infracciones 0'
+    Comprobar 'R53 · programa 3: cada fallo' ([string]$xl.Run('MmuTrazaFallos')) 'P0>M0 h0 | P1>M1 h0 | P2>M2 h0 | P3>M3 h0 | P4>M4 h0 | P5>M5 h0 | P6>M6 h0 | P8>M0 -P0 h1 | P0>M1 -P1 h2 | P1>M2 -P2 h3 | P2>M3 -P3 h4 | P3>M4 -P4* h5 | P4>M5 -P5 h6 | P5>M6 -P6 h0 | P6>M0 -P8 h1 | P8>M2 -P1 h3'
+    # el marco 7 (E/S) nunca entra en la rotación: ningún fallo de las dos
+    # trazas usa M7, y la RAM de E/S sigue fuera de la tabla
+    Comprobar 'R53 · el marco 7 no rota' ("M7 en la traza: {0} | página en el marco 7: {1}" -f ([string]$xl.Run('MmuTrazaFallos') -match 'M7'), $xl.Run('SwapPaginaEnMarco', 7)) 'M7 en la traza: False | página en el marco 7: -1'
+    # RESET y Power vuelven la manecilla al marco 0
+    [void]$xl.Run('Btn_Reset')
+    $resetR53 = '{0} | {1} | «{2}»' -f $xl.Run('MmuManecilla'), $ws.Range('MMU_REEMPLAZOS').Text, $xl.Run('MmuTrazaFallos')
+    [void]$xl.Run('CatalogoCargar', $p4R53); [void]$xl.Run('MmuFijarPolitica', 'Clock'); [void]$xl.Run('Test_Correr', 20000)
+    $antesR53 = $xl.Run('MmuManecilla')
+    [void]$xl.Run('Btn_Power'); [void]$xl.Run('Btn_Power')
+    Comprobar 'R53 · RESET y Power: marco 0' ("RESET {0} || antes de Power {1} | después {2} | {3} | encendido {4}" -f $resetR53, $antesR53, $xl.Run('MmuManecilla'), $ws.Range('MMU_REEMPLAZOS').Text, $xl.Run('SimEncendido')) 'RESET 0 | Evicted 0 · written back 0 · hand → frame 0 | «» || antes de Power 6 | después 0 | Evicted 0 · written back 0 · hand → frame 0 | encendido True'
+    [void]$xl.Run('MmuFijarPolitica', 'FIFO')
+    $cpuR53.Range('B24').Value2 = [bool]$animabaR53
+
+    Seccion "54. Lámpara FAULT (EF-24)"
+    # Un programa por causa. Cada fallo enciende en rojo la lámpara FAULT de
+    # la Unidad de Control con su causa y su dirección, rodea la celda de la
+    # matriz, escribe una fila FAULT en el Log detrás de su micro-operación y
+    # detiene la CPU:
+    #   - opcode inválido y E/S sin dispositivo, con el byte cambiado en el
+    #     swap tras el LOAD (el ensamblador no los genera);
+    #   - el PC que pasa de FFh, en F1 y en D2, y un salto en FEh-FFh que no
+    #     falla;
+    #   - un dato ejecutado;
+    #   - el marco 7 de E/S, que la MMU nunca asigna, forzado en la tabla para
+    #     probar la guarda, directo y con [BX];
+    #   - una colisión inyectada.
+    # RESET, LOAD y Power la apagan, y ningún programa del catálogo la
+    # enciende. Sin animación («Animar datos» se restaura al final)
+    $cpuF54 = $wb.Worksheets.Item('_CPU'); $swpF54 = $wb.Worksheets.Item('_Swap'); $lgF54 = $wb.Worksheets.Item('Log')
+    $animabaF54 = $cpuF54.Range('B24').Value2
+    Set-Valor $cpuF54.Range('B24') $false
+    $apagadaF54 = '- | - | FAULT / none (grey) | - | -'
+    # carga sin ejecutar; la fila del Log anterior a la última: la micro-operación que vio el fallo
+    function CargarF54([string]$lineas) { [string]$xl.Run('Test_Programa', $lineas, 0) -replace ' \|.*$', '' }
+    function CorrerF54 { [string]$xl.Run('Test_Correr', 20000) -replace ' instr=.*$', '' }
+    function PreviaF54 { $n = [int]$cpuF54.Range('B27').Value2; '{0} {1}' -f $lgF54.Cells($n, 3).Value2, $lgF54.Cells($n, 4).Value2 }
+    function FalloF54 { "{0} | {1} | {2} | {3}" -f (CorrerF54), $xl.Run('Test_Fallo'), (PreviaF54), $xl.Run('Test_Accesos') }
+
+    [void]$xl.Run('Test_Cargar', '1. Multiplicación por sumas sucesivas')
+    $lampF54 = $ws.Shapes.Item('FAULT_LAMP')
+    function DentroF54($r) { ($lampF54.Left -ge $r.Left) -and ($lampF54.Top -ge $r.Top) -and ($lampF54.Left + $lampF54.Width -le $r.Left + $r.Width) -and ($lampF54.Top + $lampF54.Height -le $r.Top + $r.Height) }
+    Comprobar 'F54 · apagada tras LOAD' ([string]$xl.Run('Test_Fallo')) $apagadaF54
+    Comprobar 'F54 · en la Control Unit, vistas CPU y Demo' ("PANEL_UC {0} | CPU {1} | Demo {2}" -f (DentroF54 $ws.Shapes.Item('PANEL_UC')), (DentroF54 $ws.Range('VISTA_CPU')), (DentroF54 $ws.Range('VISTA_DEMO_UC'))) 'PANEL_UC True | CPU True | Demo True'
+
+    # opcode inválido: 02h en 001h, donde el cargador dejó un NOP (origen I).
+    # NOP: 8 micro-operaciones; la segunda instrucción se detiene en D1
+    $cargaF54 = CargarF54 'NOP|NOP|HLT'
+    Set-Valor $swpF54.Cells(2, 1) 2
+    Comprobar 'F54 · opcode inválido 02h' ("{0} | {1}" -f $cargaF54, (FalloF54)) 'OK | HALT micro=14 | OPCODE | 01h | FAULT / Invalid opcode 02h / at 01h (red) | 01h | FAULT OPCODE Opcode inválido 02h en 01h | DECODE D1 | I=2 D=0 W=0'
+    $estadoF54 = $ws.Range('ESTADO').Text
+    $pasoF54 = [string]$xl.Run('Test_Correr', 1) -replace ' instr=.*$', ''
+    $nF54 = [int]$cpuF54.Range('B27').Value2
+    Comprobar 'F54 · aviso, CPU detenida y fila en rojo' ("{0} || {1} || {2} | R_HALT {3} | {4} {5}" -f $estadoF54, $pasoF54, $ws.Range('ESTADO').Text, $cpuF54.Range('B20').Value2, $lgF54.Cells($nF54 + 1, 3).Value2, $lgF54.Cells($nF54 + 1, 3).DisplayFormat.Font.Color) 'Opcode inválido 02h en 01h. ¿Se está ejecutando un dato? || HALT micro=0 || CPU detenida por un FAULT (opcode inválido). RESET, LOAD o Power lo apagan. | R_HALT 1 | FAULT 192'
+
+    # E/S sin dispositivo: B8h es del grupo de E/S, pero solo B0h-B7h tienen
+    # puerto (KBD y LCD)
+    $cargaF54 = CargarF54 'NOP|NOP|HLT'
+    # ([int]...): un 0xB8 suelto llega a COM envuelto en un PSObject que
+    # guarda su texto, y Excel lo rechaza (0x800A03EC)
+    Set-Valor $swpF54.Cells(2, 1) ([int]0xB8)
+    Comprobar 'F54 · E/S sin dispositivo (B8h)' ("{0} | {1}" -f $cargaF54, (FalloF54)) 'OK | HALT micro=14 | PUERTO | 01h | FAULT / No I/O port: B8h / at 01h (red) | 01h | FAULT PUERTO Opcode B8h de E/S sin dispositivo en 01h | DECODE D1 | I=2 D=0 W=0'
+
+    # el PC pasa de FFh: JMP (13) a MOV AX, BX en 0FEh (8) y NOP en 0FFh
+    # (8), cuyo F5 deja el PC en 00h; la búsqueda siguiente (F1) no sale al
+    # bus. La página 7 entra en el marco 1: 0FFh es la celda 3Fh
+    $cargaF54 = CargarF54 'JMP fin|ORG 0FEh|fin: MOV AX, BX|NOP'
+    Comprobar 'F54 · el PC pasa de FFh (F1)' ("{0} | {1} | PC {2}" -f $cargaF54, (FalloF54), $cpuF54.Range('B1').Value2) 'OK | HALT micro=30 | PC | FFh | FAULT / PC ran past FFh / FFh → 00h (red) | 3Fh | FAULT PC El PC pasó de FFh a 00h sin un salto | FETCH F1 | I=4 D=0 W=0 | PC 0'
+    # en D2: un MOV AX, imm (10h, 2 bytes) puesto en 0FFh; su operando
+    # estaría en 00h
+    $cargaF54 = CargarF54 'JMP fin|ORG 0FFh|fin: NOP'
+    Set-Valor $swpF54.Cells(256, 1) ([int]0x10)
+    Comprobar 'F54 · el PC pasa de FFh (D2)' ("{0} | {1}" -f $cargaF54, (FalloF54)) 'OK | HALT micro=20 | PC | FFh | FAULT / PC ran past FFh / FFh → 00h (red) | 3Fh | FAULT PC El PC pasó de FFh a 00h sin un salto | DECODE D2 | I=3 D=0 W=0'
+    # un JMP en 0FEh-0FFh: D6 deja el PC en 00h, pero E1 lo carga con el destino
+    $cargaF54 = CargarF54 'JMP salto|fin: HLT|ORG 0FEh|salto: JMP fin'
+    Comprobar 'F54 · salto en FEh-FFh: sin FAULT' ("{0} | {1} | {2}" -f $cargaF54, (CorrerF54), ([string]$xl.Run('Test_Fallo') -replace ' \| [^|]*$', '')) 'OK | HALT micro=33 | - | - | FAULT / none (grey) | -'
+
+    # un dato ejecutado: falta el HLT y el PC llega al DB de 002h. F2 lo trae
+    # y la CPU se detiene antes de decodificarlo
+    $cargaF54 = CargarF54 'MOV AX, 1|DB 7'
+    Comprobar 'F54 · dato ejecutado' ("{0} | {1} | IR {2}" -f $cargaF54, (FalloF54), $cpuF54.Range('B2').Value2) 'OK | HALT micro=15 | DATO | 02h | FAULT / Fetched data / at 02h (red) | 02h | FAULT DATO El PC busca el dato (DB) de 02h como si fuera una instrucción | FETCH F2 | I=3 D=0 W=0 | IR 16'
+
+    # el marco 7 de E/S: la MMU nunca le asigna una página, así que la
+    # prueba fuerza la tabla (la página en el marco 7) para comprobar la
+    # guarda. El acceso no se hace: ni lectura de dato ni escritura
+    $cargaF54 = CargarF54 'LOAD AX, [110h]|HLT'
+    Set-Valor $swpF54.Cells(9, 3) 7
+    Comprobar 'F54 · marco 7: LOAD directo (F0h)' ("{0} | {1}" -f $cargaF54, (FalloF54)) 'OK | HALT micro=13 | RESERVADA | F0h | FAULT / Reserved area F0h / VA 110h (red) | F0h | FAULT RESERVADA Acceso de memoria al marco 7 de E/S: PA F0h, VA 110h | EXECUTE E2 | I=2 D=0 W=0'
+    $cargaF54 = CargarF54 'MOV BX, 0F5h|STORE [BX], AX|HLT'
+    Set-Valor $swpF54.Cells(8, 3) 7
+    Comprobar 'F54 · marco 7: STORE [BX] (F5h)' ("{0} | {1} | RAM F5h {2}" -f $cargaF54, (FalloF54), $xl.Run('Test_Mem', 0xF5)) 'OK | HALT micro=22 | RESERVADA | F5h | FAULT / Reserved area F5h / VA 0F5h (red) | F5h | FAULT RESERVADA Acceso de memoria al marco 7 de E/S: PA F5h, VA 0F5h | STORE S1 | I=3 D=0 W=0 | RAM F5h 0'
+    $cargaF54 = CargarF54 'MOV BX, 0E3h|LOAD AX, [BX]|HLT'
+    Set-Valor $swpF54.Cells(8, 3) 7
+    Comprobar 'F54 · marco 7: LOAD [BX] (cola, E3h)' ("{0} | {1}" -f $cargaF54, (FalloF54)) 'OK | HALT micro=21 | RESERVADA | E3h | FAULT / I/O buffer E3h / VA 0E3h (red) | E3h | FAULT RESERVADA Acceso de memoria al marco 7 de E/S: PA E3h, VA 0E3h | EXECUTE E2 | I=3 D=0 W=0'
+    [void]$xl.Run('Btn_Reset')
+
+    # colisión inyectada tras F1-F3 (la página 0 ya está en el marco 0)
+    [void]$xl.Run('Test_Cargar', '2. c = a + b (diapositiva C++ y ASM)')
+    [void]$xl.Run('Test_Correr', 3)
+    Comprobar 'F54 · colisión de buses' ("{0} | {1} | {2}" -f $xl.Run('Test_ControlInyectar', 'En_AX En_BX Ld_MDR'), $xl.Run('Test_Fallo'), (PreviaF54)) 'bus INT: En_AX + En_BX | HALT | BUS | 00h | FAULT / Bus collision / at 00h (red) | 00h | FAULT BUS Colisión de buses: bus INT: En_AX + En_BX | FETCH F3'
+
+    # RESET, LOAD y Power la apagan
+    [void]$xl.Run('Btn_Reset')
+    $resetF54 = [string]$xl.Run('Test_Fallo')
+    [void](CargarF54 'MOV AX, 1|DB 7'); [void](CorrerF54)
+    $antesF54 = [string]$xl.Run('Test_Fallo') -replace ' \|.*$', ''
+    Set-Valor $cpuF54.Range('B36') 0          # LOAD ensambla el editor, no un programa elegido en el catálogo
+    [void]$xl.Run('Btn_Load')
+    $loadF54 = [string]$xl.Run('Test_Fallo')
+    [void]$xl.Run('Test_Correr', 20000)
+    $antes2F54 = [string]$xl.Run('Test_Fallo') -replace ' \|.*$', ''
+    [void]$xl.Run('Btn_Power')
+    $offF54 = [string]$xl.Run('Test_Fallo')
+    [void]$xl.Run('Btn_Power')
+    Comprobar 'F54 · RESET, LOAD y Power la apagan' ("RESET {0} || {1} -> LOAD {2} || {3} -> Power OFF {4} | ON {5} | encendido {6}" -f $resetF54, $antesF54, $loadF54, $antes2F54, $offF54, $xl.Run('Test_Fallo'), $xl.Run('SimEncendido')) ("RESET {0} || DATO -> LOAD {0} || DATO -> Power OFF {0} | ON {0} | encendido True" -f $apagadaF54)
+
+    # ningún programa del catálogo (ejemplos y programas) la enciende: cada
+    # uno hasta HLT, con las teclas que espera (como en la sección 37)
+    $programasF54 = @(([string]$xl.Run('CatalogoListar')).Split('|'))
+    $malosF54 = @()
+    foreach ($pF54 in $programasF54) {
+        [void]$xl.Run('CatalogoCargar', $pF54)
+        if ($pF54 -like 'Programa 2*') { [void]$xl.Run('TecladoEscribir', 'ABCDEFGH') }
+        if ($pF54 -like 'Programa 5*') { [void]$xl.Run('TecladoEscribir', 'A') }
+        if ($pF54 -like 'Programa 7*') { [void]$xl.Run('TecladoEscribir', 'AB') }
+        $finF54 = (CorrerF54) -replace ' micro=.*$', ''
+        $causaF54 = [string]$cpuF54.Range('B38').Value2
+        if ($finF54 -ne 'HALT' -or $causaF54) { $malosF54 += ('{0}: {1} {2}' -f $pF54, $finF54, $causaF54) }
+    }
+    Comprobar 'F54 · el catálogo llega a HLT sin FAULT' ("{0} de {1}{2}" -f ($programasF54.Count - $malosF54.Count), $programasF54.Count, $(if ($malosF54) { ' (' + ($malosF54 -join '; ') + ')' })) ("{0} de {0}" -f $programasF54.Count)
+    $cpuF54.Range('B24').Value2 = [bool]$animabaF54
+
+    Seccion "55. Ecuaciones de la micro-palabra (EF-29)"
+    # Cada bit de la micro-palabra como suma de productos del micro-paso y de
+    # las líneas del Decoder, generadas desde los microprogramas (ModControl).
+    # Se evalúa el TEXTO de las 33 ecuaciones (los 32 bits y En_MAR) en cada
+    # micro-paso de los 256 opcodes con COND = 0 y 1, y se compara con
+    # ControlDerivar; [BX] también por separado. Además:
+    #   - cinco ecuaciones frente a las calculadas a mano en los microprogramas;
+    #   - un control negativo (MEM_R sin E2·LOAD);
+    #   - En_MAR frente al buffer MARX del bus externo, al ejecutar el ejemplo 4
+    #     (memoria) y el programa 2 (E/S);
+    #   - el generador frente a los bloques de README.md y README_EN.md, y
+    #     Comprobar-Docs.ps1.
+    # Sin animación («Animar datos» se restaura al final)
+    $cpuE55 = $wb.Worksheets.Item('_CPU')
+    $animabaE55 = $cpuE55.Range('B24').Value2
+    Set-Valor $cpuE55.Range('B24') $false
+    $relojE55 = [Diagnostics.Stopwatch]::StartNew()
+    Comprobar 'E55 · las 33 ecuaciones en los 256 opcodes' ([string]$xl.Run('Test_EcuacionesRevisar')) 'OK 256 opcodes, * micro-pasos (COND = 0 y 1), 33 ecuaciones: 0 diferencias'
+    Write-Host ("  INFO  generación y evaluación de las ecuaciones: {0:N1} s" -f $relojE55.Elapsed.TotalSeconds)
+    # [BX] (EF-22): LOAD reg, [BX] y STORE [BX], reg, 9 micro-pasos cada uno
+    Comprobar 'E55 · [BX]: C0h-C3h y C8h-CBh' ([string]$xl.Run('Test_EcuacionesRevisar', 'C0 C1 C2 C3 C8 C9 CA CB')) 'OK 8 opcodes, 144 micro-pasos (COND = 0 y 1), 33 ecuaciones: 0 diferencias'
+    # a mano, desde los microprogramas: el PC sale en F1 y D2; se lee la
+    # memoria en las búsquedas (F2, D3) y en el E2 de LOAD; el PC carga el
+    # incremento (F5, D6), el destino de JMP (E1) y el de un salto
+    # condicional que se cumple (E2); el IR pone su operando, dirección o
+    # puerto en E1 (JMP, IN, OUT y [dir]), el inmediato en E2 (ALU y CMP) y en
+    # S1 (MOV), y el destino de un JCC tomado; BX sale hacia el MAR con [BX],
+    # hacia TMP1 como destino de ALU, CMP y UNARY, como fuente en E2 y en S1
+    # de MOV
+    $pE55 = [char]0xB7
+    $manoE55 = [ordered]@{
+        En_PC  = 'F1 + D2'
+        MEM_R  = "F2 + D3 + E2${pE55}LOAD"
+        Ld_PC  = "F5 + D6 + E1${pE55}JMP + E2${pE55}JCC${pE55}COND"
+        En_IR  = "E1${pE55}(JMP + IN + OUT + MEM) + E2${pE55}(IMM + JCC${pE55}COND) + S1${pE55}MOV${pE55}IMM"
+        En_BX  = "E1${pE55}(BXI + dBX${pE55}(ALU + CMP + UNARY)) + E2${pE55}sBX + S1${pE55}MOV${pE55}sBX"
+        En_MAR = 'MEM_R + MEM_W + IO_R + IO_W'
+    }
+    $difE55 = @($manoE55.Keys | Where-Object { [string]$xl.Run('ControlEcuacion', $_) -cne $manoE55[$_] } | ForEach-Object { '{0} = {1}' -f $_, $xl.Run('ControlEcuacion', $_) })
+    Comprobar 'E55 · cinco ecuaciones y En_MAR a mano' ("{0} de {1} iguales{2}" -f ($manoE55.Count - $difE55.Count), $manoE55.Count, $(if ($difE55) { ' (' + ($difE55 -join '; ') + ')' })) '6 de 6 iguales'
+    # control negativo: sin E2·LOAD, MEM_R falla en los 12 LOAD con COND = 0 y 1
+    Comprobar 'E55 · control negativo: MEM_R sin E2·LOAD' ([string]$xl.Run('Test_EcuacionEvaluar', 'MEM_R', 'F2 + D3')) '24 diferencias en * micro-pasos (primera: MEM_R en 20h E2 COND=0: la ecuacion da 0 y la palabra 1)'
+    # En_MAR frente al buffer MARX: un ciclo del bus externo por cada acceso
+    # a memoria (I + D + W) y por cada IN u OUT
+    [void]$xl.Run('CatalogoCargar', '4. Suma de un arreglo con [BX]')
+    $marE55 = [string]$xl.Run('Test_EnMarRevisar', 20000)
+    $accE55 = @(([string]$xl.Run('Test_Accesos')) -split '[ =]' | Where-Object { $_ -match '^\d+$' } | ForEach-Object { [int]$_ })
+    Comprobar 'E55 · En_MAR = MARX (ejemplo 4, memoria)' ("{0} | accesos {1}" -f $marE55, ($accE55 | Measure-Object -Sum).Sum) ("OK 310 pasos, {0} con En_MAR | accesos {0}" -f ($accE55 | Measure-Object -Sum).Sum)
+    [void]$xl.Run('CatalogoCargar', 'Programa 2 · Eco del teclado en el LCD')
+    [void]$xl.Run('TecladoEscribir', 'ABCDEFGH')
+    Comprobar 'E55 · En_MAR = MARX (programa 2, E/S)' ("{0} | {1}" -f $xl.Run('Test_EnMarRevisar', 20000), $xl.Run('LcdTexto')) 'OK * pasos, * con En_MAR | ABCDEFGH'
+    # el generador frente a los bloques de los dos README (Exportar-Doc.ps1)
+    function BloqueE55([string]$archivo) {
+        $md = [IO.File]::ReadAllText("$RaizProyecto\$archivo", [Text.UTF8Encoding]::new($false)) -replace "`r", ''
+        $ini = '<!-- ECUACIONES:INICIO -->'; $fin = '<!-- ECUACIONES:FIN -->'
+        $a = $md.IndexOf($ini); $b = $md.IndexOf($fin)
+        if ($a -lt 0 -or $b -lt $a) { return 'sin marcadores ECUACIONES' }
+        return $md.Substring($a + $ini.Length, $b - $a - $ini.Length).Trim()
+    }
+    $esE55 = (([string]$xl.Run('Doc_EcuacionesMarkdown')) -replace "`r", '').Trim()
+    $enE55 = (([string]$xl.Run('Doc_EcuacionesMarkdown', 'en')) -replace "`r", '').Trim()
+    $filasE55 = @($esE55, $enE55 | ForEach-Object { @($_.Split("`n") | Where-Object { $_.StartsWith('|') }).Count }) -join ' y '
+    Comprobar 'E55 · README.md y README_EN.md = generador' ("ES {0} | EN {1} | filas {2} | {3}" -f ($esE55 -ceq (BloqueE55 'README.md')), ($enE55 -ceq (BloqueE55 'README_EN.md')), $filasE55, $enE55.Split("`n")[0]) 'ES True | EN True | filas 48 y 48 | | Bit | Signal | Activation equation |'
+    $docsE55 = @(& powershell -NoProfile -ExecutionPolicy Bypass -File "$RaizProyecto\build\Comprobar-Docs.ps1" 2>&1)
+    Comprobar 'E55 · Comprobar-Docs.ps1 con ECUACIONES' ("salida {0} | {1} | {2}" -f $LASTEXITCODE, (@($docsE55 | Where-Object { "$_" -like '*ECUACIONES*' }) -join ' / '), ($docsE55 | Where-Object { "$_" -like 'RESUMEN*' })) 'salida 0 | *OK    ECUACIONES: 48 filas en los dos, cabecera en el idioma de cada README / *OK    README_EN.md, ECUACIONES: sin términos en español | RESUMEN: * correctas, 0 fallos'
+    $cpuE55.Range('B24').Value2 = [bool]$animabaE55
 
 
     if ($Guardar) {

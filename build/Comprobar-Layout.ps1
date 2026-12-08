@@ -48,6 +48,7 @@ foreach ($ln in $BusExterno.lineas) { $hojas += Rect $ln.n $ln.x $BusExterno.lin
 foreach ($tb in $Triestado) { $hojas += Rect $tb.n $tb.x $tb.y $(if ($tb.w) { $tb.w } else { $TriGeo.w }) $TriGeo.h }
 $hojas += Rect $TriNota.n $TriNota.x $TriNota.y $TriNota.w $TriNota.h
 $hojas += Rect $PanelControl.n $PanelControl.x $PanelControl.y $PanelControl.w $PanelControl.h
+$hojas += Rect $LamparaFault.n $LamparaFault.x $LamparaFault.y $LamparaFault.w $LamparaFault.h   # EF-24
 
 # 1. sin solapes
 for ($i = 0; $i -lt $hojas.Count; $i++) {
@@ -127,6 +128,24 @@ foreach ($c in $EnBus.Keys) {
     $largo = [Math]::Abs($p[1] - $j[1]) + [Math]::Abs($p[0] - $j[0])
     if ($largo -lt 40) { Falla ("ramal de {0} corto ({1})" -f $c, $largo) }
 }
+
+# 7. vista Demo (#145): sus botones, en la fila 0 sobre la Unidad de Control,
+#    dentro del panel izquierdo, por encima de las zonas, a la derecha del
+#    título CPU (300 pt de etiqueta = 375 de lámina) y sin solaparse
+$izqDemo = $VistaDemo.izquierda
+$filaDemo = Rect 'VISTA_DEMO_UC fila 0' ($izqDemo.c0 * $GRID_X) 0 (($izqDemo.c1 - $izqDemo.c0 + 1) * $GRID_X) $GRID_Y
+$titCpu = $Zonas | Where-Object { $_.n -eq 'PANEL_CPU' }
+$titCpu = Rect 'TIT_PANEL_CPU' $titCpu.x ($titCpu.y - 17) 375 14
+$botDemo = @($VistaDemo.botones | ForEach-Object { Rect $_.n $_.x $VistaDemo.botonesY $_.w $VistaDemo.botonesH })
+for ($i = 0; $i -lt $botDemo.Count; $i++) {
+    if (-not (Dentro $botDemo[$i] $filaDemo)) { Falla ("{0} fuera de la fila 0 del panel izquierdo de la vista Demo" -f $botDemo[$i].n) }
+    if (Cruza $botDemo[$i] $titCpu) { Falla ("{0} tapa el título CPU" -f $botDemo[$i].n) }
+    for ($j = $i + 1; $j -lt $botDemo.Count; $j++) { if (Cruza $botDemo[$i] $botDemo[$j]) { Falla ("solape {0} / {1}" -f $botDemo[$i].n, $botDemo[$j].n) } }
+}
+$logDemo = $PanelesCeldas | Where-Object { $_.n -eq 'CELDAS_LOG' }
+if ($VistaDemo.derecha.c0 -ne $logDemo.col -or $VistaDemo.derecha.c1 -ne $logDemo.col + $logDemo.cols - 1 -or $VistaDemo.derecha.f1 -lt $logDemo.fila + $logDemo.filas - 1) { Falla 'el panel derecho de la vista Demo no encuadra CELDAS_LOG' }
+$ucDemo = $Paneles | Where-Object { $_.n -eq 'PANEL_UC' }
+if ($ucDemo.x -lt $izqDemo.c0 * $GRID_X -or $ucDemo.x + $ucDemo.w -gt ($izqDemo.c1 + 1) * $GRID_X -or $ucDemo.y + $ucDemo.h -gt ($izqDemo.f1 + 1) * $GRID_Y) { Falla 'el panel izquierdo de la vista Demo no encuadra PANEL_UC' }
 
 Write-Host ("Formas {0}, zonas {1}, reservas {2}, guías {3}, aristas {4}, rutas {5}, flujos {6}; fallos: {7}" -f $hojas.Count, $rectZonas.Count, $Reservas.Count, $Guias.Count, $Aristas.Count, $rutas.Count, $Flujos.Count, $script:fallos)
 if ($script:fallos -gt 0) { exit 1 }

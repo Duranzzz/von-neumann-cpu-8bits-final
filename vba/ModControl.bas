@@ -28,7 +28,8 @@ Option Explicit
 '    14     Ld_ALU    la ALU calcula y retiene el resultado
 '    13     Ld_FLG    el registro de estado carga los flags
 '    12     En_ALU    la ALU pone el resultado en el bus interno
-'    11-4   Ld_AX En_AX Ld_BX En_BX Ld_CX En_CX Ld_DX En_DX
+'    11-4   Ld_AX En_AX Ld_BX En_BX Ld_CX En_CX Ld_DX En_DX (En_BX tambien pone
+'           BX en el camino de direcciones hacia el MAR con [BX], EF-22)
 '    3      IO_R      ciclo de lectura de E/S
 '    2      IO_W      ciclo de escritura de E/S
 '    1      En_KBD    el teclado pone la cabeza de su cola en el bus de datos
@@ -68,6 +69,10 @@ Option Explicit
 '  comprueba que cada bus tiene como mucho un emisor y que hay como mucho
 '  una linea MEM_R, MEM_W, IO_R o IO_W; si no, la CPU se detiene y dice que
 '  senales chocan (ControlReglas, ControlInfracciones).
+'
+'  Ecuaciones de activacion (EF-29): cada bit como suma de productos del
+'  micro-paso y de las lineas del Decoder, generadas desde los
+'  microprogramas reales (ver la seccion ECUACIONES, al final).
 ' =====================================================================
 
 Private Const CW_N As Long = 32
@@ -99,6 +104,17 @@ Private mPalabra As String      ' ultima palabra horizontal emitida
 Private mPintada As String      ' la que muestra el panel ("" = sin saber)
 Private mInfracciones As Long   ' colisiones de buses desde LOAD o RESET (T15)
 Private mUltimaInfraccion As String
+
+' ecuaciones de activacion (EF-29)
+Private Const EC_PASOS As String = "F1 F2 F3 F4 F5 D1 D2 D3 D4 D5 D6 E1 E2 E3 S1"
+' lineas del Decoder: clases y operaciones (EC_N_CLASES) y despues los campos
+Private Const EC_LINEAS As String = "HLT NOP MOV LOAD STORE ALU CMP UNARY JMP JCC IN OUT " & _
+    "ADD SUB AND OR XOR INC DEC NOT IMM MEM BXI dAX dBX dCX dDX sAX sBX sCX sDX COND"
+Private Const EC_N_CLASES As Long = 20
+Private Const EC_U As Long = 512                ' universo: opcode * 2 + COND
+Private Const EC_TROZOS As Long = 32            ' 16 elementos del universo por Long
+Private mFilas As Collection                    ' lista abierta por MicroprogramaDe (ModSecuenciador)
+Private mEcuaciones As Variant                  ' 1-32 los bits (1 = bit 31), 33 En_MAR; Empty sin generar
 
 ' =====================================================================
 '  DERIVACION, CODIFICACION Y DECODIFICACION
@@ -221,6 +237,7 @@ Public Function ControlObservado() As String
     If EmiteTri("MDR") Or EmiteTri("MDRX") Then Activar h, "En_MDR"
     If EmiteTri("ALU") Then Activar h, "En_ALU"
     If EmiteTri("KBD_D") Then Activar h, "En_KBD"
+    If EmiteTri("BXA") Then Activar h, "En_BX"          ' MAR <- BX con [BX] (EF-22)
     For Each r In Array("AX", "BX", "CX", "DX")
         If EmiteTri(CStr(r)) Then Activar h, "En_" & r
         If TriComp(CStr(r)) = "Ld" Then Activar h, "Ld_" & r
@@ -301,11 +318,13 @@ Public Function ControlUltimaInfraccion() As String
     ControlUltimaInfraccion = mUltimaInfraccion
 End Function
 
-' La CPU se detiene y dice que senales chocan
+' La CPU se detiene y dice que senales chocan; la lampara FAULT se enciende
+' (EF-24)
 Private Sub ControlDetener(ByVal choque As String)
     mInfracciones = mInfracciones + 1
     mUltimaInfraccion = choque
-    CpuSet R_HALT, 1
+    FalloDisparar FALLO_BUS, CpuNum(R_PCINSTR), AccesoDireccionFisica(CpuNum(R_PCINSTR)), _
+                  "Bus collision" & vbCr & "at " & HexH(CpuNum(R_PCINSTR)), T("Colisi~on de buses: ") & choque
     Estado T("Colisi~on de buses en ") & HexH(CpuNum(R_PCINSTR)) & ": " & choque & T(". La CPU se detiene."), True
     Narrar T("Colisi~on de buses: ") & choque & T(". Con dos emisores en un bus, o dos l~ineas de memoria o E/S a la vez, ") & _
            T("el valor ser~ia indeterminado: la CPU se detiene (l~amina 17). LOAD o RESET para seguir.")
@@ -323,6 +342,7 @@ Private Function SenalesEmisoras(ByVal bus As String) As String
         Select Case q
             Case "PC", "PCA": q = "En_PC"
             Case "IR", "IRA": q = "En_IR"
+            Case "BXA": q = "En_BX"
             Case "MDR", "MDRX": q = "En_MDR"
             Case "ALU", "AX", "BX", "CX", "DX": q = "En_" & q
             Case "KBD_D": q = "En_KBD"
@@ -602,6 +622,503 @@ End Function
 
 Private Function UltimoCodigo() As String
     UltimoCodigo = CStr(Hoja(HOJA_LOG).Cells(CpuNum(R_LOGN) + 1, 4).Value)
+End Function
+
+' =====================================================================
+'  ECUACIONES DE ACTIVACION (EF-29)
+'  Cada bit de la palabra horizontal es una suma de productos de:
+'    el micro-paso  F1-F5, D1-D6, E1-E3, S1 (el codigo de su fila de _Micro)
+'    las lineas del Decoder (EcLineas):
+'      clase      HLT NOP MOV LOAD STORE ALU CMP UNARY JMP JCC IN OUT
+'                 (ALU: ADD SUB AND OR XOR, que guardan el resultado;
+'                 UNARY: INC DEC NOT; JCC: los saltos condicionales)
+'      operacion  ADD SUB AND OR XOR INC DEC NOT
+'      modo       IMM (inmediato), MEM ([dir]) y BXI ([BX], EF-22)
+'      registros  dAX-dDX (destino, primer operando), sAX-sDX (fuente)
+'      COND       se cumple la condicion que evaluo CHK (cuenta en JMPIF)
+'  EcGenerar recorre los microprogramas reales (MicroprogramaDe, de
+'  ModSecuenciador) de los 256 opcodes con COND = 0 y 1 y deriva cada
+'  palabra con ControlDerivar. Para cada bit y cada paso, el conjunto de
+'  instrucciones en que la senal vale 1 se cubre con terminos que nunca la
+'  encienden de mas: el paso solo, si vale en todas las que lo tienen; si
+'  no, primero clases u operaciones, despues campos y por ultimo productos
+'  de una clase u operacion por un campo, en cada nivel el que mas
+'  instrucciones nuevas cubre. Los conjuntos son mapas de bits sobre el
+'  universo opcode * 2 + COND (512). El texto agrupa por paso y saca factor
+'  comun el campo: "S1*dAX*(MOV + LOAD + ALU + UNARY + IN)".
+'  En_MAR no ocupa un bit: es el buffer del MAR hacia el bus externo (MARX,
+'  ModBus), activo en cada ciclo de memoria o de E/S.
+'    ControlEcuacion(senal)          el texto, con ChrW(183) como producto
+'    Doc_EcuacionesMarkdown(idioma)  la tabla de README.md o README_EN.md
+'    Test_EcuacionesRevisar          evalua el TEXTO de cada ecuacion en
+'                                    cada micro-paso y lo compara con la
+'                                    palabra de ControlDerivar
+'    Test_EcuacionEvaluar(senal, texto)   lo mismo con otro texto (para el
+'                                    control negativo)
+'    Test_EnMarRevisar(n)            En_MAR frente al buffer MARX al ejecutar
+' =====================================================================
+' MicroprogramaDe abre y cierra la lista (Nothing la cierra); mientras
+' esta abierta, AM anota en ella cada fila
+Public Sub ControlListaAbrir(ByVal lista As Collection)
+    Set mFilas = lista
+End Sub
+
+Public Function ControlListando() As Boolean
+    ControlListando = Not (mFilas Is Nothing)
+End Function
+
+Public Sub ControlAnotarFila(ByVal fila As Variant)
+    mFilas.Add fila
+End Sub
+
+' La ecuacion de una senal: uno de los 32 bits o En_MAR ("" si no existe)
+Public Function ControlEcuacion(ByVal senal As String) As String
+    Dim k As Long
+    If IsEmpty(mEcuaciones) Then EcGenerar
+    k = EcIndice(senal)
+    If k > 0 Then ControlEcuacion = mEcuaciones(k)
+End Function
+
+' 1-32 los bits (1 = bit 31), 33 En_MAR; 0 si no es una senal
+Private Function EcIndice(ByVal senal As String) As Long
+    If senal = "En_MAR" Then EcIndice = CW_N + 1 Else EcIndice = Posicion(senal)
+End Function
+
+Private Function EcNombre(ByVal k As Long) As String
+    If k = CW_N + 1 Then EcNombre = "En_MAR" Else EcNombre = Elemento(CW_NOMBRES, k - 1)
+End Function
+
+' Las lineas del Decoder que valen 1 para un opcode y un valor de COND,
+' con un espacio a cada lado: " COND ALU ADD dAX sBX ". Un opcode invalido
+' o reservado no activa ninguna (su microprograma acaba en D1)
+Private Function EcLineas(ByVal op As Long, ByVal cond As Long) As String
+    Dim i As TInstr, s As String, r As Variant
+    If cond = 1 Then s = " COND"
+    If IsaExiste(op) And Len(IsaReservado(op)) = 0 Then
+        i = IsaInfo(op)
+        Select Case i.Grupo
+            Case "CTRL", "ES": s = s & " " & i.Mnem            ' HLT y NOP; IN y OUT
+            Case "TRANS": s = s & " MOV"
+            Case "MEMR": s = s & " LOAD"
+            Case "MEMW": s = s & " STORE"
+            Case "ALU": s = s & " ALU " & i.Mnem
+            Case "CMP": s = s & " CMP"
+            Case "UNARIA": s = s & " UNARY " & i.Mnem
+            Case "SALTO": If Len(IsaCondicion(op)) = 0 Then s = s & " JMP" Else s = s & " JCC"
+        End Select
+        If i.Op2 = "IMM" Then s = s & " IMM"
+        If i.Op1 = "MEM" Or i.Op2 = "MEM" Then s = s & " MEM"
+        If i.Op1 = "BXI" Or i.Op2 = "BXI" Then s = s & " BXI"
+        For Each r In Array("AX", "BX", "CX", "DX")
+            If i.Op1 = r Then s = s & " d" & r
+            If i.Op2 = r Then s = s & " s" & r
+        Next r
+    End If
+    EcLineas = s & " "
+End Function
+
+' Genera las 33 ecuaciones en mEcuaciones (ver la cabecera de la seccion)
+Private Sub EcGenerar()
+    Dim pasos As Variant, nombres As Variant, np As Long, nl As Long, nc As Long
+    Dim lin(0 To EC_U - 1) As String, pal() As String, cand() As Long, candNom() As String
+    Dim pb(0 To EC_TROZOS - 1) As Long, ab(0 To EC_TROZOS - 1) As Long, resto(0 To EC_TROZOS - 1) As Long
+    Dim bitU(0 To 15) As Long, pop(0 To 255) As Long, res(1 To CW_N + 1) As Variant
+    Dim op As Long, cond As Long, u As Long, s As Long, k As Long, j As Long, tz As Long, c As Long
+    Dim m As Long, nivel As Long, desde As Long, hasta As Long, mejor As Long, gana As Long, g As Long, q As Long
+    Dim filas As Collection, f As Variant, terminos As Collection, ec As String
+    Dim valido As Boolean, igual As Boolean, vacio As Boolean
+    pasos = Split(EC_PASOS, " "): np = UBound(pasos) + 1
+    nombres = Split(EC_LINEAS, " "): nl = UBound(nombres) + 1
+    For k = 0 To 15: bitU(k) = 2 ^ k: Next k
+    For k = 1 To 255: pop(k) = pop(k \ 2) + (k And 1): Next k
+    ' 1. las lineas del Decoder y la palabra de cada paso, por (opcode, COND)
+    ReDim pal(0 To EC_U - 1, 0 To np - 1)
+    For op = 0 To 255
+        Set filas = MicroprogramaDe(op)
+        For cond = 0 To 1
+            u = op * 2 + cond
+            lin(u) = EcLineas(op, cond)
+            For Each f In filas
+                s = EcPaso(pasos, CStr(f(1)))
+                pal(u, s) = ControlDerivar(CStr(f(3)), CStr(f(4)), CStr(f(5)), cond = 1)
+            Next f
+        Next cond
+    Next op
+    ' 2. candidatos: cada linea sola (clases y operaciones, y despues los
+    ' campos) y cada clase u operacion por un campo
+    nc = nl + EC_N_CLASES * (nl - EC_N_CLASES)
+    ReDim cand(0 To nc - 1, 0 To EC_TROZOS - 1): ReDim candNom(0 To nc - 1)
+    For k = 0 To nl - 1
+        candNom(k) = nombres(k)
+        For u = 0 To EC_U - 1
+            If InStr(lin(u), " " & nombres(k) & " ") > 0 Then cand(k, u \ 16) = cand(k, u \ 16) Or bitU(u Mod 16)
+        Next u
+    Next k
+    c = nl
+    For k = 0 To EC_N_CLASES - 1
+        For j = EC_N_CLASES To nl - 1
+            candNom(c) = nombres(k) & " " & nombres(j)
+            For tz = 0 To EC_TROZOS - 1
+                cand(c, tz) = cand(k, tz) And cand(j, tz)
+            Next tz
+            c = c + 1
+        Next j
+    Next k
+    ' 3. cada bit y cada paso: pb = las instrucciones que tienen el paso,
+    ' ab = aquellas en que la senal vale 1
+    For m = 1 To CW_N
+        ec = ""
+        For s = 0 To np - 1
+            Erase pb: Erase ab
+            For u = 0 To EC_U - 1
+                If Len(pal(u, s)) > 0 Then
+                    pb(u \ 16) = pb(u \ 16) Or bitU(u Mod 16)
+                    If Mid$(pal(u, s), m, 1) = "1" Then ab(u \ 16) = ab(u \ 16) Or bitU(u Mod 16)
+                End If
+            Next u
+            vacio = True: igual = True
+            For tz = 0 To EC_TROZOS - 1
+                If ab(tz) <> 0 Then vacio = False
+                If ab(tz) <> pb(tz) Then igual = False
+                resto(tz) = ab(tz)
+            Next tz
+            If Not vacio Then
+                Set terminos = New Collection
+                If igual Then
+                    terminos.Add ""
+                Else
+                    Do
+                        mejor = -1
+                        For nivel = 1 To 3
+                            Select Case nivel
+                                Case 1: desde = 0: hasta = EC_N_CLASES - 1
+                                Case 2: desde = EC_N_CLASES: hasta = nl - 1
+                                Case Else: desde = nl: hasta = nc - 1
+                            End Select
+                            gana = 0
+                            For c = desde To hasta
+                                valido = True: g = 0
+                                For tz = 0 To EC_TROZOS - 1
+                                    q = cand(c, tz) And pb(tz)
+                                    If (q And Not ab(tz)) <> 0 Then valido = False: Exit For
+                                    q = q And resto(tz)
+                                    g = g + pop(q And 255) + pop(q \ 256)
+                                Next tz
+                                If valido And g > gana Then mejor = c: gana = g
+                            Next c
+                            If mejor >= 0 Then Exit For
+                        Next nivel
+                        If mejor < 0 Then terminos.Add "?": Exit Do     ' sin cobertura: Test_EcuacionesRevisar lo dira
+                        terminos.Add candNom(mejor)
+                        vacio = True
+                        For tz = 0 To EC_TROZOS - 1
+                            resto(tz) = resto(tz) And Not (cand(mejor, tz) And pb(tz))
+                            If resto(tz) <> 0 Then vacio = False
+                        Next tz
+                    Loop Until vacio
+                End If
+                ec = ec & IIf(Len(ec) > 0, " + ", "") & EcTexto(CStr(pasos(s)), terminos, nombres)
+            End If
+        Next s
+        If Len(ec) = 0 Then ec = "0"
+        res(m) = ec
+    Next m
+    res(CW_N + 1) = "MEM_R + MEM_W + IO_R + IO_W"
+    mEcuaciones = res
+End Sub
+
+Private Function EcPaso(ByVal pasos As Variant, ByVal codigo As String) As Long
+    Dim k As Long
+    For k = 0 To UBound(pasos)
+        If pasos(k) = codigo Then EcPaso = k: Exit Function
+    Next k
+    Err.Raise vbObjectError + 29, "EcPaso", "Micro-paso desconocido: " & codigo
+End Function
+
+' Los terminos de un paso como texto: el paso solo ("" -> "F1"); si no,
+' las lineas sueltas y despues los productos agrupados por su campo, que
+' sale factor comun, todo en el orden de EC_LINEAS:
+' "E1*(JMP + IN + OUT + MEM)", "S1*dAX*(MOV + LOAD + ALU + UNARY + IN)"
+Private Function EcTexto(ByVal paso As String, ByVal terminos As Collection, ByVal nombres As Variant) As String
+    Dim y As String, x As Variant, it As Variant, items As Collection, k As Long, j As Long
+    Dim juntos As String, ng As Long, s As String
+    y = ChrW(183)
+    If terminos.Count = 1 Then
+        If terminos(1) = "" Then EcTexto = paso: Exit Function
+    End If
+    Set items = New Collection
+    For k = 0 To UBound(nombres)
+        For Each x In terminos
+            If x = nombres(k) Then items.Add nombres(k)
+        Next x
+    Next k
+    For j = 0 To UBound(nombres)
+        juntos = "": ng = 0
+        For k = 0 To UBound(nombres)
+            For Each x In terminos
+                If x = nombres(k) & " " & nombres(j) Then juntos = juntos & IIf(ng > 0, " + ", "") & nombres(k): ng = ng + 1
+            Next x
+        Next k
+        If ng = 1 Then items.Add juntos & y & nombres(j)
+        If ng > 1 Then items.Add nombres(j) & y & "(" & juntos & ")"
+    Next j
+    For Each x In terminos
+        If x = "?" Then items.Add "?"
+    Next x
+    If items.Count = 1 Then
+        EcTexto = paso & y & items(1)
+    Else
+        For Each it In items
+            s = s & IIf(Len(s) > 0, " + ", "") & it
+        Next it
+        EcTexto = paso & y & "(" & s & ")"
+    End If
+End Function
+
+' Tabla del README (EF-29): bit, senal y ecuacion, En_MAR y la leyenda de
+' los terminos; en espanol (por defecto, README.md) o en ingles ("en",
+' README_EN.md, como EF-14). Las ecuaciones son las mismas en los dos
+Public Function Doc_EcuacionesMarkdown(Optional ByVal idioma As String = "es") As String
+    Dim s As String, k As Long, y As String, r As String, raya As String, pasos As String, clases As String, ops As String
+    y = ChrW(183): r = ChrW(8211): raya = ChrW(8212)
+    If idioma = "en" Then s = "| Bit | Signal | Activation equation |" Else s = T("| Bit | Se~nal | Ecuaci~on de activaci~on |")
+    s = s & vbLf & "|---:|---|---|" & vbLf
+    For k = 1 To CW_N
+        s = s & "| " & (CW_N - k) & " | `" & EcNombre(k) & "` | `" & ControlEcuacion(EcNombre(k)) & "` |" & vbLf
+    Next k
+    s = s & "| " & raya & " | `En_MAR` | `" & ControlEcuacion("En_MAR") & "` |" & vbLf & vbLf
+    pasos = "| `F1`" & r & "`F5`, `D1`" & r & "`D6`, `E1`" & r & "`E3`, `S1` | "
+    clases = "| `HLT`, `NOP`, `MOV`, `LOAD`, `STORE`, `CMP`, `JMP`, `IN`, `OUT` | "
+    ops = "| `ADD`, `SUB`, `AND`, `OR`, `XOR`, `INC`, `DEC`, `NOT` | "
+    If idioma = "en" Then
+        s = s & "| Term | Equals 1 when |" & vbLf & "|---|---|" & vbLf
+        s = s & pasos & "It is the micro-step being executed (the phase table above). `D2`" & r & "`D6` exist only for 2-byte instructions, and `E3` only for `ALU` and `CMP`. |" & vbLf
+        s = s & clases & "The Decoder recognizes that instruction (`LOAD` and `STORE`, with `[dir]` or `[BX]`). |" & vbLf
+        s = s & "| `ALU` | A two-operand operation that keeps its result: `ADD`, `SUB`, `AND`, `OR` or `XOR`. |" & vbLf
+        s = s & "| `UNARY` | `INC`, `DEC` or `NOT`. |" & vbLf
+        s = s & "| `JCC` | A conditional jump: `JZ`, `JNZ`, `JC`, `JNC`, `JS` or `JNS`. |" & vbLf
+        s = s & ops & "That ALU operation (`CMP` subtracts like `SUB`). |" & vbLf
+        s = s & "| `IMM` " & y & " `MEM` " & y & " `BXI` | The second operand is immediate " & y & " an operand is a direct address `[dir]` " & y & " an operand is `[BX]`. |" & vbLf
+        s = s & "| `dAX`" & r & "`dDX` " & y & " `sAX`" & r & "`sDX` | The destination (first operand) " & y & " the source (second operand) is that register. |" & vbLf
+        s = s & "| `COND` | The condition tested by `CHK` in `E1` holds; it only matters in `E2` of `JCC`. |" & vbLf
+        s = s & "| `" & y & "` " & y & " `+` | Logical AND " & y & " OR. |" & vbLf
+        s = s & "| `En_MAR` | It takes no bit: it is the MAR buffer towards the external bus, active in every memory or I/O cycle. |" & vbLf
+    Else
+        s = s & T("| T~ermino | Vale 1 cuando |") & vbLf & "|---|---|" & vbLf
+        s = s & pasos & T("Es el micro-paso en curso (la tabla de fases de arriba). `D2`") & r & T("`D6` solo existen en las instrucciones de 2 bytes, y `E3`, en `ALU` y `CMP`. |") & vbLf
+        s = s & clases & T("El Decoder reconoce esa instrucci~on (`LOAD` y `STORE`, con `[dir]` o con `[BX]`). |") & vbLf
+        s = s & T("| `ALU` | Una operaci~on de dos operandos que guarda el resultado: `ADD`, `SUB`, `AND`, `OR` o `XOR`. |") & vbLf
+        s = s & "| `UNARY` | `INC`, `DEC` o `NOT`. |" & vbLf
+        s = s & "| `JCC` | Un salto condicional: `JZ`, `JNZ`, `JC`, `JNC`, `JS` o `JNS`. |" & vbLf
+        s = s & ops & T("Esa operaci~on de la ALU (`CMP` resta como `SUB`). |") & vbLf
+        s = s & "| `IMM` " & y & " `MEM` " & y & " `BXI` | El segundo operando es inmediato " & y & T(" un operando es una direcci~on directa `[dir]` ") & y & " un operando es `[BX]`. |" & vbLf
+        s = s & "| `dAX`" & r & "`dDX` " & y & " `sAX`" & r & "`sDX` | El destino (primer operando) " & y & " la fuente (segundo operando) es ese registro. |" & vbLf
+        s = s & T("| `COND` | Se cumple la condici~on que evalu~o `CHK` en `E1`; solo cuenta en el `E2` de `JCC`. |") & vbLf
+        s = s & "| `" & y & "` " & y & " `+` | Y " & y & T(" O l~ogicos. |") & vbLf
+        s = s & T("| `En_MAR` | No ocupa un bit: es el buffer del MAR hacia el bus externo, activo en cada ciclo de memoria o de E/S. |") & vbLf
+    End If
+    Doc_EcuacionesMarkdown = s
+End Function
+
+' --- evaluacion del texto de una ecuacion -----------------------------------
+' Una ecuacion como suma de productos: Array de terminos, cada uno un Array
+' de literales " a " (con un espacio a cada lado). Admite "+", el producto
+' ChrW(183) y parentesis anidados; "0" no vale nunca
+Private Function EcCompilar(ByVal texto As String) As Variant
+    Dim pos As Long, dnf As Collection, r() As Variant, k As Long, term As Variant, v As Variant, j As Long
+    pos = 1
+    Set dnf = EcSuma(texto, pos)
+    EcBlancos texto, pos
+    If pos <= Len(texto) Then Err.Raise vbObjectError + 29, "EcCompilar", "Sobra texto en: " & texto
+    ReDim r(0 To dnf.Count - 1)
+    For Each term In dnf
+        v = Split(Trim$(term), " ")
+        For j = 0 To UBound(v)
+            v(j) = " " & v(j) & " "
+        Next j
+        r(k) = v
+        k = k + 1
+    Next term
+    EcCompilar = r
+End Function
+
+Private Function EcSuma(ByVal s As String, ByRef pos As Long) As Collection
+    Dim r As Collection, x As Variant
+    Set r = New Collection
+    Do
+        For Each x In EcProducto(s, pos)
+            r.Add x
+        Next x
+        EcBlancos s, pos
+        If pos > Len(s) Then Exit Do
+        If Mid$(s, pos, 1) <> "+" Then Exit Do
+        pos = pos + 1
+    Loop
+    Set EcSuma = r
+End Function
+
+' Cada termino es un String " a b " con sus literales
+Private Function EcProducto(ByVal s As String, ByRef pos As Long) As Collection
+    Dim r As Collection, n As Collection, a As Variant, b As Variant
+    Set r = New Collection
+    r.Add " "
+    Do
+        Set n = New Collection
+        For Each b In EcFactor(s, pos)
+            For Each a In r
+                n.Add a & Mid$(b, 2)
+            Next a
+        Next b
+        Set r = n
+        EcBlancos s, pos
+        If pos > Len(s) Then Exit Do
+        If Mid$(s, pos, 1) <> ChrW(183) Then Exit Do
+        pos = pos + 1
+    Loop
+    Set EcProducto = r
+End Function
+
+Private Function EcFactor(ByVal s As String, ByRef pos As Long) As Collection
+    Dim r As Collection, ini As Long
+    EcBlancos s, pos
+    If Mid$(s, pos, 1) = "(" Then
+        pos = pos + 1
+        Set r = EcSuma(s, pos)
+        EcBlancos s, pos
+        If Mid$(s, pos, 1) <> ")" Then Err.Raise vbObjectError + 29, "EcFactor", "Falta ) en: " & s
+        pos = pos + 1
+    Else
+        ini = pos
+        Do While pos <= Len(s)
+            If Not (Mid$(s, pos, 1) Like "[A-Za-z0-9_]") Then Exit Do
+            pos = pos + 1
+        Loop
+        If pos = ini Then Err.Raise vbObjectError + 29, "EcFactor", "Se esperaba un nombre en: " & s
+        Set r = New Collection
+        r.Add " " & Mid$(s, ini, pos - ini) & " "
+    End If
+    Set EcFactor = r
+End Function
+
+Private Sub EcBlancos(ByVal s As String, ByRef pos As Long)
+    Do While pos <= Len(s)
+        If Mid$(s, pos, 1) <> " " Then Exit Do
+        pos = pos + 1
+    Loop
+End Sub
+
+' True si algun termino tiene todos sus literales en ctx (" F1 ALU dAX ")
+Private Function EcVale(ByVal dnf As Variant, ByVal ctx As String) As Boolean
+    Dim term As Variant, k As Long, bien As Boolean
+    For Each term In dnf
+        bien = True
+        For k = 0 To UBound(term)
+            If InStr(ctx, term(k)) = 0 Then bien = False: Exit For
+        Next k
+        If bien Then EcVale = True: Exit Function
+    Next term
+End Function
+
+' Evalua ecuaciones en cada micro-paso de los opcodes pedidos ("" = los
+' 256; si no, en hex separados por espacios: "C0 C8"), con COND = 0 y 1, y
+' las compara con la palabra de ControlDerivar. senal = "": las 33, con su
+' texto de ControlEcuacion; si no, solo esa, con el texto dado. En_MAR se
+' evalua con las senales activas de la palabra. "opcodes|pasos|diferencias|primera"
+Private Function EcRevisar(ByVal opcodes As String, ByVal senal As String, ByVal texto As String) As String
+    Dim dnf(1 To CW_N + 1) As Variant, usar(1 To CW_N + 1) As Boolean, k As Long, lista As Variant, n As Long
+    Dim op As Long, cond As Long, filas As Collection, f As Variant, base As String, ctx As String, activas As String
+    Dim h As String, vale As Boolean, real As Boolean, pasos As Long, mal As Long, primera As String
+    For k = 1 To CW_N + 1
+        If Len(senal) = 0 Then
+            dnf(k) = EcCompilar(ControlEcuacion(EcNombre(k))): usar(k) = True
+        ElseIf EcNombre(k) = senal Then
+            dnf(k) = EcCompilar(texto): usar(k) = True
+        End If
+    Next k
+    If Len(Trim$(opcodes)) = 0 Then
+        ReDim lista(0 To 255)
+        For k = 0 To 255: lista(k) = k: Next k
+    Else
+        lista = Split(Trim$(opcodes), " ")
+        For k = 0 To UBound(lista): lista(k) = CLng("&H" & lista(k)): Next k
+    End If
+    For n = 0 To UBound(lista)
+        op = lista(n)
+        Set filas = MicroprogramaDe(op)
+        For cond = 0 To 1
+            base = EcLineas(op, cond)
+            For Each f In filas
+                h = ControlDerivar(CStr(f(3)), CStr(f(4)), CStr(f(5)), cond = 1)
+                ctx = " " & f(1) & base
+                activas = " " & ControlActivas(h) & " "
+                pasos = pasos + 1
+                For k = 1 To CW_N + 1
+                    If usar(k) Then
+                        If k <= CW_N Then
+                            vale = EcVale(dnf(k), ctx): real = (Mid$(h, k, 1) = "1")
+                        Else
+                            vale = EcVale(dnf(k), activas)
+                            real = EstaActiva(h, "MEM_R") Or EstaActiva(h, "MEM_W") Or EstaActiva(h, "IO_R") Or EstaActiva(h, "IO_W")
+                        End If
+                        If vale <> real Then
+                            mal = mal + 1
+                            If Len(primera) = 0 Then primera = EcNombre(k) & " en " & HexH(op) & " " & f(1) & " COND=" & cond & _
+                                                             ": la ecuacion da " & IIf(vale, 1, 0) & " y la palabra " & IIf(real, 1, 0)
+                        End If
+                    End If
+                Next k
+            Next f
+        Next cond
+    Next n
+    EcRevisar = (UBound(lista) + 1) & "|" & pasos & "|" & mal & "|" & primera
+End Function
+
+' "OK 256 opcodes, 4436 micro-pasos (COND = 0 y 1), 33 ecuaciones: 0
+' diferencias" o "MAL ..." con la primera diferencia
+Public Function Test_EcuacionesRevisar(Optional ByVal opcodes As String = "") As String
+    Dim r As Variant
+    On Error GoTo fallo
+    r = Split(EcRevisar(opcodes, "", ""), "|")
+    Test_EcuacionesRevisar = IIf(r(2) = "0", "OK ", "MAL ") & r(0) & " opcodes, " & r(1) & " micro-pasos (COND = 0 y 1), 33 ecuaciones: " & _
+                             r(2) & " diferencias" & IIf(Len(r(3)) > 0, " (primera: " & r(3) & ")", "")
+    Exit Function
+fallo:
+    Test_EcuacionesRevisar = "ERR " & Err.Description
+End Function
+
+' Control negativo: un texto cualquiera para una senal, en los 256
+' opcodes. "N diferencias en M micro-pasos (primera: ...)"
+Public Function Test_EcuacionEvaluar(ByVal senal As String, ByVal texto As String) As String
+    Dim r As Variant
+    On Error GoTo fallo
+    If EcIndice(senal) = 0 Then Test_EcuacionEvaluar = "ERR senal desconocida: " & senal: Exit Function
+    r = Split(EcRevisar("", senal, texto), "|")
+    Test_EcuacionEvaluar = r(2) & " diferencias en " & r(1) & " micro-pasos" & IIf(Len(r(3)) > 0, " (primera: " & r(3) & ")", "")
+    Exit Function
+fallo:
+    Test_EcuacionEvaluar = "ERR " & Err.Description
+End Function
+
+' Ejecuta hasta n micro-operaciones (o hasta HLT) y comprueba en cada una
+' que la ecuacion de En_MAR, con las senales de la palabra emitida, da lo
+' mismo que el buffer MARX del bus externo. "OK 310 pasos, 41 con En_MAR"
+Public Function Test_EnMarRevisar(ByVal n As Long) As String
+    Dim dnf As Variant, k As Long, vale As Boolean, activos As Long
+    On Error GoTo fallo
+    dnf = EcCompilar(ControlEcuacion("En_MAR"))
+    For k = 1 To n
+        If Not MicroPaso() Then Exit For
+        vale = EcVale(dnf, " " & ControlActivas(ControlPalabra()) & " ")
+        If vale <> EmiteTri("MARX") Then
+            Test_EnMarRevisar = "MAL " & UltimoCodigo() & " paso " & k & ": En_MAR = " & IIf(vale, 1, 0) & ", MARX " & TriComp("MARX")
+            Exit Function
+        End If
+        If vale Then activos = activos + 1
+    Next k
+    Test_EnMarRevisar = "OK " & (k - 1) & " pasos, " & activos & " con En_MAR"
+    Exit Function
+fallo:
+    Test_EnMarRevisar = "ERR " & Err.Description
 End Function
 
 ' =====================================================================

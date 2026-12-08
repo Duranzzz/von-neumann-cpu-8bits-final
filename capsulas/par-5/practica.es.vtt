@@ -1,0 +1,172 @@
+WEBVTT
+
+1
+00:00:00.000 --> 00:00:05.920
+Hola, soy Belén Mejía. En esta práctica
+usamos el teclado del simulador.
+
+2
+00:00:05.920 --> 00:00:09.000
+Seguimos un carácter desde la
+cola hasta la pantalla LCD.
+
+3
+00:00:09.000 --> 00:00:16.000
+Elijo el Programa 2 del catálogo,
+el eco del teclado, y pulso LOAD.
+
+4
+00:00:16.000 --> 00:00:20.000
+La primera instrucción carga en
+CX cuántas teclas hay que leer.
+
+5
+00:00:20.000 --> 00:00:27.000
+En este caso son ocho. La ejecuto
+con STEP INSTR, marco Animar datos
+
+6
+00:00:27.000 --> 00:00:32.000
+y paso a la vista de entrada y salida.
+
+7
+00:00:32.000 --> 00:00:36.000
+Arriba, la cola del teclado vacía;
+debajo, el LCD en blanco.
+
+8
+00:00:36.000 --> 00:00:40.000
+A la derecha está la consola y abajo,
+el teclado en pantalla.
+
+9
+00:00:40.000 --> 00:00:43.000
+Ahora escribo «HOLA CPU».
+
+10
+00:00:43.000 --> 00:00:48.000
+Cada clic mete un byte en la
+cola con su código ASCII.
+
+11
+00:00:48.000 --> 00:00:53.000
+H es 48h. O es 4Fh.
+
+12
+00:00:53.000 --> 00:00:59.000
+T avanza con cada tecla.
+Con ocho teclas la cola está llena.
+
+13
+00:00:59.000 --> 00:01:02.000
+La novena, X, se rechaza.
+La cola solo tiene ocho bytes.
+
+14
+00:01:02.000 --> 00:01:06.190
+Avanzo ocho micro-operaciones con la consola
+
+15
+00:01:06.190 --> 00:01:10.000
+y me detengo en la lectura del teclado.
+
+16
+00:01:10.000 --> 00:01:15.920
+Se enciende IO_R, la lectura de E/S.
+El teclado habilita su búfer.
+
+17
+00:01:15.920 --> 00:01:21.540
+En_KBD vale 1 y pone la H en el bus de datos.
+
+18
+00:01:21.540 --> 00:01:24.950
+La cabeza de la cola pasa a E1h.
+
+19
+00:01:24.950 --> 00:01:29.000
+Quedan siete teclas y AX recibe la H.
+
+20
+00:01:29.000 --> 00:01:34.000
+El programa compara AX con cero.
+
+21
+00:01:34.000 --> 00:01:38.500
+Con cero, la cola estaría vacía y volvería a leer.
+
+22
+00:01:38.500 --> 00:01:43.900
+Aquí no es cero, así que sigue y ejecuta OUT.
+
+23
+00:01:43.900 --> 00:01:48.520
+En el último pulso de OUT se enciende IO_W,
+la escritura de E/S.
+
+24
+00:01:48.520 --> 00:01:54.000
+Se activa Ld_LCD. La H aparece
+en la primera posición, E8h.
+
+25
+00:01:54.000 --> 00:01:58.060
+El cursor pasa a E9h.
+
+26
+00:01:58.060 --> 00:02:01.497
+Para el resto desmarco Animar datos y
+
+27
+00:02:01.497 --> 00:02:05.120
+vuelvo a la vista de entrada y salida.
+
+28
+00:02:05.120 --> 00:02:08.160
+Con EJECUTAR, el programa corre hasta el final.
+
+29
+00:02:08.160 --> 00:02:12.864
+La cabeza avanza letra por letra.
+
+30
+00:02:12.864 --> 00:02:19.420
+El LCD muestra O, L, A, el espacio, C, P y U.
+
+31
+00:02:19.420 --> 00:02:23.200
+En cada vuelta, IN lee la cabeza de la cola.
+
+32
+00:02:23.200 --> 00:02:26.020
+CMP comprueba que el valor no sea cero.
+
+33
+00:02:26.020 --> 00:02:30.760
+OUT lo manda al LCD y DEC descuenta una tecla.
+
+34
+00:02:30.760 --> 00:02:36.000
+Si la cola se vaciara antes,
+el programa seguiría preguntando sin avanzar.
+
+35
+00:02:36.000 --> 00:02:42.800
+Eso es el sondeo. Se ven parpadear IO_R y IO_W.
+
+36
+00:02:42.800 --> 00:02:46.562
+Ya está: «HOLA CPU». La cola está
+
+37
+00:02:46.562 --> 00:02:50.210
+vacía y el cursor volvió a E8h.
+
+38
+00:02:50.210 --> 00:02:55.500
+ESTADO lo resume: 50 instrucciones
+y 581 micro-operaciones.
+
+39
+00:02:55.500 --> 00:02:59.700
+La cola guarda, IN lee y OUT muestra.

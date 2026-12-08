@@ -162,26 +162,51 @@ $Ejemplos = [ordered]@{
     )
     # T57: los ejemplos 4 (cuenta regresiva, DEC + JNZ) y 5 (Fibonacci, ADD
     # + JC) salieron del catálogo: los programas 1 y 2 hacen lo mismo. Su
-    # código sigue en v2.1.0 y en el historial
+    # código sigue en v2.1.0 y en el historial.
+    # EF-22: el nuevo ejemplo 4 recorre un arreglo con [BX]. Calculado a
+    # mano: 3 + 7 + 12 + 20 + 9 = 51 (33h); al salir del bucle BX = 85h, que
+    # es SUMA, así que STORE [BX], AX deja M[085h] = 51
+    '4. Suma de un arreglo con [BX]' = @(
+        '; SUMA = suma de los 5 bytes de ARR, con [BX]'
+        '; BX = puntero, CX = elementos que faltan, AX = suma'
+        '        MOV AX, 0      ; suma = 0'
+        '        MOV BX, ARR    ; BX apunta al primero (80h)'
+        '        MOV CX, 5      ; 5 elementos'
+        'bucle:  LOAD DX, [BX]  ; DX = M[BX] (indirecto)'
+        '        ADD AX, DX     ; suma += elemento'
+        '        INC BX         ; siguiente elemento'
+        '        DEC CX'
+        '        JNZ bucle'
+        '        STORE [BX], AX ; BX = 85h = SUMA'
+        '        HLT'
+        ''
+        '        ORG 80h'
+        'ARR:    DB 3, 7, 12, 20, 9'
+        'SUMA:   DB 0'
+    )
     # programas 1 y 2 del catálogo (enunciado 3.2, T29); los resultados
-    # esperados van en sus comentarios
+    # esperados van en sus comentarios. EF-21: el programa 1 es el
+    # «aritmético con bucles decrecientes usando CX y saltos JNZ» del Final
+    # (§2.6): CX cuenta hacia atrás con DEC CX + JNZ
     'Programa 1 · A x B con CX y DX (desborde)' = @(
         '; PROD = A x B por sumas sucesivas. AX = A, BX = B,'
-        '; CX = vueltas hechas, DX = producto. Si una suma pasa'
-        '; de 255: DESB = 1, PROD = resto mod 256 y CF = 1'
+        '; CX = vueltas que faltan (baja con DEC CX + JNZ),'
+        '; DX = producto. Si una suma pasa de 255: DESB = 1,'
+        '; PROD = resto mod 256 y CF = 1. B = 0: sin bucle'
         '; Entrada 1 (A=12, B=10): PROD = 120, DESB = 0, CF = 0'
         '; Entrada 2 (A=30, B=10): 9a suma = 270, PROD = 14,'
-        ';   DESB = 1, CF = 1, CX = 8'
+        ';   DESB = 1, CF = 1, CX = 2 (vueltas que faltaban)'
         '        LOAD AX, [A]   ; AX = A'
-        '        LOAD BX, [B]   ; BX = B (vueltas)'
-        '        MOV CX, 0      ; CX = vueltas hechas'
+        '        LOAD BX, [B]   ; BX = B'
+        '        MOV CX, BX     ; CX = vueltas que faltan'
         '        MOV DX, 0      ; DX = producto'
-        'bucle:  CMP CX, BX     ; ZF=1 si CX = B'
+        '        CMP CX, 0      ; B = 0: no hay vueltas'
         '        JZ fin'
-        '        ADD DX, AX     ; CF=1 si pasa de 255'
+        'bucle:  ADD DX, AX     ; CF=1 si pasa de 255'
         '        JC desborde'
-        '        INC CX         ; INC no toca CF'
-        '        JMP bucle'
+        '        DEC CX         ; ZF=1 al llegar a 0; CF igual'
+        '        JNZ bucle      ; quedan vueltas'
+        '        JMP fin'
         'desborde: MOV AX, 1    ; MOV no toca los flags'
         '        STORE [DESB], AX'
         'fin:    STORE [PROD], DX'
@@ -217,7 +242,7 @@ $Ejemplos = [ordered]@{
     'Programa 3 · Fallos de página y caché (FIFO/LRU)' = @(
         '; Dos vueltas por 8 páginas virtuales (código en la 0 y'
         '; datos en 1-6 y 8) con solo 7 marcos: hay sustituciones.'
-        '; FIFO echa también la página del código; LRU la guarda.'
+        '; FIFO echa el código; LRU lo guarda (Clock: 16/9/1).'
         '; Esperado tras LOAD (README, programa 3):'
         '; FIFO: 17 fallos, 10 expulsiones, 1 write-back'
         ';       L1I 33/8, L1D 2/14, L2 0/22 (aciertos/fallos)'
@@ -261,7 +286,7 @@ $Ejemplos = [ordered]@{
         '; Las sucias que salen vuelven al swap (write-back);'
         '; 12-15 siguen en RAM hasta RESET. Esperado tras LOAD:'
         '; FIFO: 20 fallos, 13 expulsiones, 10 write-back'
-        '; LRU:  18 fallos, 11 expulsiones, 10 write-back'
+        '; LRU 18/11/10 y Clock 19/12/10 (igual orden)'
         '; BX = 22h (la página 2 vuelve del swap), CX = 88h'
         '        MOV AX, 22h'
         '        STORE [040h], AX  ; página 2'
@@ -510,8 +535,10 @@ try {
 
     # --- catálogo de programas (T28), bajo el programa elegido: título,
     #     cabecera, 7 filas de la lista (# | programa | líneas | origen),
-    #     Open / Verify / Load, Save as con su nombre y el resultado.
-    #     ModCatalogo pinta la lista y resalta el elegido ---
+    #     New / Open / Delete / Verify / Load / Assemble & Run, Save as con
+    #     su nombre y Restore examples, el resultado y la pregunta del
+    #     editor CRUD (EF-19) con Confirm y Cancel, ocultos mientras no hay
+    #     nada que confirmar. ModCatalogo pinta la lista y resalta el elegido ---
     $p = $pc['CELDAS_CATALOGO']; $c0 = $p.col; $f0 = $p.fila
     $r = RangoMapa $c0 $f0 ($c0 + 17) $f0; $r.Merge(); $r.Value2 = 'Program catalog'
     $r.Font.Bold = $true; $r.Font.Size = 10.5; $r.Font.Color = (Hex2Rgb '1F3864')
@@ -531,23 +558,32 @@ try {
     $lista.Font.Size = 8.5; $lista.ShrinkToFit = $true
     $lista.Borders.Item(12).LineStyle = 1; $lista.Borders.Item(12).Color = (Hex2Rgb 'D9D9D9')
     [void]$wb.Names.Add('CATALOGO_LISTA', "='Simulador'!" + $lista.Address(), $false)
-    $botonesCat = @(@('BTN_CAT_ABRIR', 'Open', 'Btn_CatAbrir', '44546A', 0, 5), @('BTN_CAT_VERIFICAR', 'Verify', 'Btn_CatVerificar', '2E75B6', 6, 11), @('BTN_CAT_CARGAR', 'Load', 'Btn_CatCargar', '1F3864', 12, 17))
+    # botones: nombre, rótulo, macro, color, fila del panel, primera y última columna
+    $botonesCat = @(
+        @('BTN_CAT_NUEVO', 'New', 'Btn_CatNuevo', '44546A', 9, 0, 2), @('BTN_CAT_ABRIR', 'Open', 'Btn_CatAbrir', '44546A', 9, 3, 5),
+        @('BTN_CAT_BORRAR', 'Delete', 'Btn_CatBorrar', 'C00000', 9, 6, 8), @('BTN_CAT_VERIFICAR', 'Verify', 'Btn_CatVerificar', '2E75B6', 9, 9, 11),
+        @('BTN_CAT_CARGAR', 'Load', 'Btn_CatCargar', '1F3864', 9, 12, 14), @('BTN_CAT_EJECUTAR', 'Assemble & Run', 'Btn_CatEnsamblarCorrer', '375623', 9, 15, 17),
+        @('BTN_CAT_GUARDAR', 'Save', 'Btn_CatGuardar', '548235', 10, 11, 13), @('BTN_CAT_RESTAURAR', 'Restore examples', 'Btn_CatRestaurar', '595959', 10, 14, 17),
+        @('BTN_CAT_CONFIRMAR', 'Confirm', 'Btn_CatConfirmar', 'C00000', 12, 12, 14), @('BTN_CAT_CANCELAR', 'Cancel', 'Btn_CatCancelar', '595959', 12, 15, 17))
     foreach ($bc in $botonesCat) {
-        $rb = RangoMapa ($c0 + $bc[4]) ($f0 + 9) ($c0 + $bc[5]) ($f0 + 9)
+        $rb = RangoMapa ($c0 + $bc[5]) ($f0 + $bc[4]) ($c0 + $bc[6]) ($f0 + $bc[4])
         $sh = Nuevo-Boton $ws $bc[0] ([double]$rb.Left + 2) ([double]$rb.Top + 1) ([double]$rb.Width - 4) ([double]$rb.Height - 2) $bc[1] $bc[2] $bc[3]
         $sh.TextFrame2.TextRange.Font.Size = 8.5
     }
     $r = RangoMapa $c0 ($f0 + 10) ($c0 + 2) ($f0 + 10); $r.Merge(); $r.Value2 = 'Save as:'; $r.Font.Bold = $true
-    $r = RangoMapa ($c0 + 3) ($f0 + 10) ($c0 + 13) ($f0 + 10); $r.Merge()
+    $r = RangoMapa ($c0 + 3) ($f0 + 10) ($c0 + 10) ($f0 + 10); $r.Merge()
     $r.Interior.Color = (Hex2Rgb 'FFF2CC'); $r.Borders.LineStyle = 1; $r.ShrinkToFit = $true
     [void]$wb.Names.Add('CATALOGO_NOMBRE', "='Simulador'!" + $r.Cells(1, 1).Address(), $false)
-    $rb = RangoMapa ($c0 + 14) ($f0 + 10) ($c0 + 17) ($f0 + 10)
-    $sh = Nuevo-Boton $ws 'BTN_CAT_GUARDAR' ([double]$rb.Left + 2) ([double]$rb.Top + 1) ([double]$rb.Width - 4) ([double]$rb.Height - 2) 'Save' 'Btn_CatGuardar' '548235'
-    $sh.TextFrame2.TextRange.Font.Size = 8.5
     $r = RangoMapa $c0 ($f0 + 11) ($c0 + 17) ($f0 + 11); $r.Merge(); $r.Font.Size = 8; $r.ShrinkToFit = $true
-    $r.Value2 = 'Open copies the program to the editor · Verify assembles it without loading · Load puts it in the virtual pages · Save as keeps your version'
+    $r.Value2 = 'New empties the editor · Open copies a program to it · Save keeps it (asks before replacing) · Delete asks first · Restore examples brings back the originals'
     $r.Font.Color = (Hex2Rgb '595959')
     [void]$wb.Names.Add('CATALOGO_AVISO', "='Simulador'!" + $r.Cells(1, 1).Address(), $false)
+    # la pregunta del editor CRUD (EF-19): ModCatalogo la escribe y muestra
+    # Confirm y Cancel; vacía, con sus dos botones ocultos
+    $r = RangoMapa $c0 ($f0 + 12) ($c0 + 11) ($f0 + 12); $r.Merge(); $r.Font.Size = 8.5; $r.ShrinkToFit = $true
+    $r.IndentLevel = 1
+    [void]$wb.Names.Add('CATALOGO_PREGUNTA', "='Simulador'!" + $r.Cells(1, 1).Address(), $false)
+    foreach ($n in 'BTN_CAT_CONFIRMAR', 'BTN_CAT_CANCELAR') { $ws.Shapes.Item($n).Visible = 0 }
 
     # --- matriz de memoria 16 x 16, en la zona de la RAM: 8 marcos de 32 B ---
     #   columna c0 = rótulos de fila, c0+1..c0+16 = bytes, c0+17 = marco y
@@ -941,14 +977,15 @@ try {
     }
 
     # --- fallos de página (T20), bajo el panel MMU: la política de reemplazo
-    #     (MMU_POLITICA, FIFO o LRU) y la cuenta de expulsiones y write-back
+    #     (MMU_POLITICA, FIFO, LRU o Clock, EF-23) y la cuenta de expulsiones y
+    #     write-back, con la manecilla del Reloj
     #     (MMU_REEMPLAZOS, la pinta ModVirtual) ---
     $p = $pc['CELDAS_POLITICA']; $c0 = $p.col; $f0 = $p.fila
     $r = RangoMapa $c0 $f0 ($c0 + 1) $f0; $r.Merge(); $r.Value2 = 'Policy'; $r.Font.Bold = $true; $r.Font.Size = 8.5
     $r = RangoMapa ($c0 + 2) $f0 ($c0 + 3) $f0; $r.Merge()
     $r.Font.Name = 'Consolas'; $r.Font.Bold = $true; $r.HorizontalAlignment = -4108
     $r.Interior.Color = (Hex2Rgb 'FFF2CC'); $r.Borders.LineStyle = 1; $r.Borders.Color = (Hex2Rgb 'BF8F00')
-    $vp = $r.Validation; $vp.Delete(); $vp.Add(3, 1, 1, 'FIFO,LRU')
+    $vp = $r.Validation; $vp.Delete(); $vp.Add(3, 1, 1, 'FIFO,LRU,Clock')
     Set-Valor $r.Cells(1, 1) 'FIFO'
     [void]$wb.Names.Add('MMU_POLITICA', "='Simulador'!" + $r.Cells(1, 1).Address(), $false)
     $r = RangoMapa ($c0 + 4) $f0 ($c0 + $p.cols - 1) $f0; $r.Merge()
@@ -1061,9 +1098,11 @@ try {
     $kpi = Nueva-Etiqueta $ws 'LBL_CONTADOR' 4 ($y0 + 90) 322 17 'Instrucciones: 0    Ciclos T: 0' 10 $true '1F3864' 1
     $kpi.Fill.Visible = -1; $kpi.Fill.ForeColor.RGB = (Hex2Rgb 'E3EAF6'); $kpi.TextFrame2.MarginLeft = 6; $kpi.TextFrame2.VerticalAnchor = 3
     # vistas del mapa (ModVista) y seguimiento de la acción
+    # (#145: con Demo son seis; un poco más estrechos para que «Seguir la
+    # acción» siga cabiendo en la fila)
     $bx = 4
-    foreach ($v in $Vistas) {
-        $ancho = 14 + 6 * $v.t.Length
+    foreach ($v in @($Vistas) + @($VistaDemo)) {
+        $ancho = 10 + 5.5 * $v.t.Length
         $sh = Nuevo-Boton $ws ('BTN_' + $v.n) $bx ($y0 + 110) $ancho 16 $v.t $v.macro '44546A'
         $sh.TextFrame2.TextRange.Font.Size = 8
         $bx += $ancho + 4
@@ -1086,6 +1125,11 @@ try {
     foreach ($p in $Paneles) {
         [void](Nueva-Caja $ws $p.n (PX $p.x) (PY $p.y) (PL $p.w) (PL $p.h) $p.fill $p.line 1)
         if ($p.titulo) { [void](Nueva-Etiqueta $ws ("TIT_" + $p.n) (PX $p.x) (PY ($p.y - 17)) 240 14 $p.titulo (10.5 * $FS) $true $p.tc 1) }
+    }
+    # --- mandos de la vista Demo (#145), sobre la Unidad de Control ---
+    foreach ($b in $VistaDemo.botones) {
+        $sh = Nuevo-Boton $ws $b.n (PX $b.x) (PY $VistaDemo.botonesY) (PL $b.w) (PL $VistaDemo.botonesH) $b.t $b.macro $b.color
+        $sh.TextFrame2.TextRange.Font.Size = 8
     }
 
     # --- regiones reservadas: recuadro discontinuo con su bloque y su tarea ---
@@ -1278,6 +1322,16 @@ try {
     foreach ($e in $ControlTextos) {
         [void](Nueva-Etiqueta $ws $e.n (PX $e.x) (PY $e.y) (PL $e.w) (PL $e.h) $e.t ($e.size * $FS) $e.bold $e.color 1 $false 3)
     }
+    # --- lámpara FAULT (EF-24): apagada; ModSecuenciador la enciende en rojo
+    # con la causa y la dirección ---
+    $lf = $LamparaFault
+    $sh = Nueva-Caja $ws $lf.n (PX $lf.x) (PY $lf.y) (PL $lf.w) (PL $lf.h) 'F2F2F2' 'BFBFBF' 1 5
+    $sh.Adjustments.Item(1) = 0.08
+    # las líneas, separadas con CR (párrafos), como las repinta el VBA; el
+    # título son los 5 caracteres de «FAULT»
+    Set-Texto $sh "FAULT`rnone" (7 * $FS) $false '595959' 2 $true 3
+    $sh.TextFrame2.TextRange.Characters(1, 5).Font.Bold = -1
+    $sh.TextFrame2.TextRange.Characters(1, 5).Font.Size = 9 * $FS
 
     # --- ARISTAS DEL CABLEADO (encima de todo lo anterior) ---
     $puntas = PuntasReposo
@@ -1345,7 +1399,8 @@ try {
     $cpu = $wb.Worksheets.Item('_CPU')
     $nombresCpu = @('PC', 'IR_OP', 'IR_ARG', 'MAR', 'MDR', 'AX', 'BX', 'REN1', 'REN2', 'ALU', 'ZF', 'CF', 'SF', 'OF',
         'FASE', 'MICRO', 'NMICRO', 'CICLOS', 'INSTR', 'HALT', 'CORRIENDO', 'PAUSA', 'VELOCIDAD', 'ANIMAR',
-        'SALTO', 'PROG_OK', 'LOG_N', 'PC_INSTR', 'ULT_MEM', 'ULT_MEM_T', 'ULT_PC', 'ULT_LINEA', 'SEL', 'CX', 'DX', 'ELEGIDO', 'ENCENDIDO')
+        'SALTO', 'PROG_OK', 'LOG_N', 'PC_INSTR', 'ULT_MEM', 'ULT_MEM_T', 'ULT_PC', 'ULT_LINEA', 'SEL', 'CX', 'DX', 'ELEGIDO', 'ENCENDIDO',
+        'FALLO', 'FALLO_DIR', 'PC_VUELTA')                # EF-24: la lámpara FAULT
     for ($k = 0; $k -lt $nombresCpu.Count; $k++) {
         Set-Valor $cpu.Cells(($k + 1), 1) $nombresCpu[$k]
         Set-Valor $cpu.Cells(($k + 1), 2) ([double]0)
@@ -1398,6 +1453,8 @@ try {
     $swp.Range('I3:I4').Value2 = 0
     # fallos de página (T20): I5 = expulsiones, I6 = write-back
     $swp.Range('I5:I6').Value2 = 0
+    # Reloj (EF-23): la manecilla, en el marco 0
+    $swp.Range('I7').Value2 = 0
 
     $mic = $wb.Worksheets.Item('_Micro')
     $enc = @('fase', 'codigo', 'texto', 'accion', 'arg1', 'arg2')
@@ -1406,12 +1463,20 @@ try {
     # ejemplos
     $ej = $wb.Worksheets.Item('_Ejemplos')
     Set-Valor $ej.Range('A1') 'ejemplo'; Set-Valor $ej.Range('B1') 'linea'; Set-Valor $ej.Range('D1') 'lista'; Set-Valor $ej.Range('E1') 'origen'
+    # editor CRUD (EF-19): la pregunta pendiente (G2, H2), los cambios sin
+    # guardar del editor (I2) y la copia de fábrica de los ejemplos (K:L
+    # líneas, N lista), de donde Restore examples los devuelve
+    Set-Valor $ej.Range('G1') 'pendiente'; Set-Valor $ej.Range('H1') 'programa'; Set-Valor $ej.Range('I1') 'cambios'
+    Set-Valor $ej.Range('I2') 0
+    Set-Valor $ej.Range('K1') 'fabrica'; Set-Valor $ej.Range('L1') 'linea'; Set-Valor $ej.Range('N1') 'ejemplos'
     $fe = 2; $fl2 = 2
     foreach ($nom in $Ejemplos.Keys) {
-        Set-Valor $ej.Cells($fl2, 4) $nom; Set-Valor $ej.Cells($fl2, 5) 'example'; $fl2++
+        Set-Valor $ej.Cells($fl2, 4) $nom; Set-Valor $ej.Cells($fl2, 5) 'example'; Set-Valor $ej.Cells($fl2, 14) $nom; $fl2++
         foreach ($linea in $Ejemplos[$nom]) {
             Set-Valor $ej.Cells($fe, 1) $nom
             Set-Valor $ej.Cells($fe, 2) ("'" + $linea)
+            Set-Valor $ej.Cells($fe, 11) $nom
+            Set-Valor $ej.Cells($fe, 12) ("'" + $linea)
             $fe++
         }
     }
@@ -1447,7 +1512,8 @@ try {
     $banda = $lg.Range('A2:V5000').FormatConditions.Add(2, 0, '=AND($A2<>"",MOD(ROW(),2)=0)')
     $banda.Interior.Color = (Hex2Rgb 'F3F5F9')
     $banda.StopIfTrue = $false
-    foreach ($fz in @(@('FETCH', '2E75B6'), @('DECODE', 'B7791F'), @('EXECUTE', '6B4FA0'), @('STORE', '3F7D32'))) {
+    # EF-24: la fila FAULT, en rojo
+    foreach ($fz in @(@('FETCH', '2E75B6'), @('DECODE', 'B7791F'), @('EXECUTE', '6B4FA0'), @('STORE', '3F7D32'), @('FAULT', 'C00000'))) {
         $fc = $lg.Range('C2:C5000').FormatConditions.Add(1, 3, ('="' + $fz[0] + '"'))
         $fc.Font.Color = (Hex2Rgb $fz[1]); $fc.Font.Bold = $true
     }
@@ -1465,7 +1531,7 @@ try {
     $lineas = @(
         @('Simulador de CPU de 8 bits — guía de referencia', 16, $true),
         @('', 10, $false),
-        @('1. Componentes (nombres de la lámina y del parcial)', 13, $true),
+        @('1. Componentes (nombres de la lámina y del enunciado)', 13, $true),
         @('C.P. = PC (Program Counter): dirección de la siguiente instrucción.', 10, $false, @('C.P. = PC (Program Counter)')),
         @('R.I. = IR (Instruction Register): opcode + operando de la instrucción en curso.', 10, $false, @('R.I. = IR (Instruction Register)')),
         @('RDM = MAR (Memory Address Register): dirección de la celda que se lee o escribe.', 10, $false, @('RDM = MAR (Memory Address Register)')),
@@ -1473,7 +1539,7 @@ try {
         @('Acumulador = AX (Accumulator), BX, CX (Counter) y DX (Data): registros de propósito general de 8 bits.', 10, $false, @('Acumulador = AX (Accumulator), BX, CX (Counter) y DX (Data)')),
         @('REN1 y REN2 = TMP1 y TMP2: registros temporales de entrada de la ALU.', 10, $false, @('REN1 y REN2 = TMP1 y TMP2')),
         @('Operand 1, Operand 2 y Operation: las tres señales del Sequencer a la ALU. Los selectores eligen los operandos (TMP1 o PC; TMP2 o la constante 1) y Operation, la operación (ADD, SUB, INC, DEC, AND, OR, XOR, NOT).', 10, $false, @('Operand 1, Operand 2 y Operation')),
-        @('R. Estado = Flags (Status Register): ZF, CF, SF (exigidos por el parcial) y OF (de las diapositivas).', 10, $false, @('R. Estado = Flags (Status Register)')),
+        @('R. Estado = Flags (Status Register): ZF, CF, SF (exigidos por el enunciado) y OF (de las diapositivas).', 10, $false, @('R. Estado = Flags (Status Register)')),
         @('Decodificador = Decoder y Secuenciador = Sequencer: forman la Control Unit; interpretan el opcode y emiten las control signals.', 10, $false, @('Decodificador = Decoder y Secuenciador = Sequencer')),
         @('Internal data bus: conecta PC, IR, AX, BX, CX, DX, MDR, ALU y TMP1/TMP2 (como en los diagramas del 8085/8086).', 10, $false, @('Internal data bus')),
         @('', 10, $false),
@@ -1515,7 +1581,7 @@ try {
         @('Tabla de marcos: por página, P (presente), PFN, D (modificada: solo la pone una escritura), R (referenciada), el orden de carga (FIFO) y el último uso en ciclos T (LRU).', 10, $false, @('Tabla de marcos')),
         @('Una celda vacía vale 00h, que es el opcode de HLT: si el programa se sale de su código, la CPU se detiene.', 10, $false),
         @('', 10, $false),
-        @('7. Fallos de página y reemplazo (FIFO / LRU)', 13, $true),
+        @('7. Fallos de página y reemplazo (FIFO / LRU / Reloj)', 13, $true),
         @('Un acceso a una página con P = 0 detiene la micro-operación mientras la MMU la trae del swap; después el acceso sigue y la instrucción termina con normalidad:', 10, $false, @('P = 0')),
         @('   1. El panel MMU marca el fallo en rojo y la narración lo explica.', 10, $false),
         @('   2. La página ocupa el marco libre de número más bajo (0–6). Si no queda ninguno, sale la víctima de la política elegida en el panel (Policy).', 10, $false),
@@ -1523,7 +1589,8 @@ try {
         @('   4. Los 32 bytes de la página pasan del swap al marco.', 10, $false),
         @('   5. La tabla marca la página (P = 1) y las cachés invalidan las 4 líneas de ese marco.', 10, $false),
         @('FIFO (por defecto): sale la página que entró antes, aunque se use mucho. LRU: sale la usada hace más tiempo (el último uso de la tabla). Con más páginas que marcos, los dos pueden dar distinto número de fallos.', 10, $false, @('FIFO (por defecto)', 'LRU')),
-        @('El panel Policy cuenta las expulsiones y los write-back; el de la MMU, las traducciones y los fallos de página.', 10, $false),
+        @('Reloj (Clock, segunda oportunidad): una manecilla recorre en círculo los marcos 0–6 (el 7 de E/S no entra). Si la página del marco tiene R = 1, pasa a R = 0 y la manecilla avanza; la primera con R = 0 es la víctima y la manecilla queda en el marco siguiente. LOAD, RESET y Power la vuelven al marco 0.', 10, $false, @('Reloj (Clock, segunda oportunidad)')),
+        @('El panel Policy cuenta las expulsiones y los write-back (con Clock, también dice a qué marco apunta la manecilla); el de la MMU, las traducciones y los fallos de página.', 10, $false),
         @('', 10, $false),
         @('8. Jerarquía de caché', 13, $true),
         @('Entre la MMU y la RAM, con la dirección física y líneas de 8 B: L1I (1 línea: búsquedas de instrucción, F2 y D3), L1D (1 línea: el E2 de LOAD y el S1 de STORE) y L2 común (4 líneas, totalmente asociativa).', 10, $false, @('L1I', 'L1D', 'L2')),
@@ -1551,15 +1618,17 @@ try {
         @('ORG n  = seguir ensamblando en la dirección n (hasta 1FFh).     DB a, b, ...  = reservar bytes con esos valores.', 10, $false, @('ORG n', 'DB a, b, ...')),
         @('Las instrucciones van en 000h–0FFh; los datos, en cualquier dirección virtual (cada una tiene su propio byte en el swap).', 10, $false),
         @('Alias x86 aceptados: MOV reg,[dir] = LOAD · MOV [dir],reg = STORE · JE = JZ · JNE = JNZ.', 10, $false, @('Alias x86 aceptados')),
+        @('Indirecto por BX: LOAD reg, [BX] y STORE [BX], reg (también con MOV). La dirección es BX, en 000h–0FFh; solo BX sirve de registro base.', 10, $false, @('Indirecto por BX:')),
         @('E/S: IN reg, [KBD] lee la cabeza de la cola del teclado (00h si está vacía) · OUT [LCD], reg escribe en el LCD. KBD y LCD son nombres reservados.', 10, $false, @('E/S:')),
         @('', 10, $false),
         @('12. Codificación de las instrucciones', 13, $true),
-        @('Nibble alto del opcode = operación (1 MOV, 2 LOAD/STORE, 3 ADD, 4 SUB, 5 CMP, 6 INC/DEC/NOT, 7 AND, 8 OR, 9 XOR, A saltos, B E/S).', 10, $false, @('Nibble alto del opcode')),
+        @('Nibble alto del opcode = operación (1 MOV, 2 LOAD/STORE, 3 ADD, 4 SUB, 5 CMP, 6 INC/DEC/NOT, 7 AND, 8 OR, 9 XOR, A saltos, B E/S, C LOAD/STORE con [BX]).', 10, $false, @('Nibble alto del opcode')),
         @('Nibble bajo = modo: x0–x3 reg,imm (AX, BX, CX, DX) · x4–xF reg,reg.   Instrucciones con inmediato, dirección o destino ocupan 2 bytes.', 10, $false, @('Nibble bajo')),
         @('Pares reg,reg (destino, fuente), nibbles 4 a F: AX,BX · AX,CX · AX,DX · BX,AX · BX,CX · BX,DX · CX,AX · CX,BX · CX,DX · DX,AX · DX,BX · DX,CX.', 10, $false, @('Pares reg,reg')),
         @('Registro en los bits 1–0: LOAD 20h–27h · STORE 28h–2Fh (bit 2 = A8) · INC 60h–63h · DEC 64h–67h · NOT 68h–6Bh (AX = 0, BX = 1, CX = 2, DX = 3).', 10, $false, @('Registro en los bits 1–0')),
         @('LOAD y STORE llevan el bit A8 en el opcode (bit 2) y los 8 bits bajos de la dirección en el operando: LOAD AX, [1A0h] = 24 A0.', 10, $false, @('LOAD y STORE')),
         @('E/S, 1 byte: IN reg, [KBD] B0h–B3h y OUT [LCD], reg B4h–B7h. El puerto (KBD = 00h, LCD = 01h) va implícito en el opcode.', 10, $false, @('E/S, 1 byte')),
+        @('Indirecto por BX, 1 byte: LOAD reg, [BX] C0h–C3h y STORE [BX], reg C8h–CBh, con los bits de LOAD/STORE (bit 3 = STORE, bit 2 = A8 = 0). E1 hace MAR ← BX (En_BX, Ld_MAR).', 10, $false, @('Indirecto por BX, 1 byte')),
         @('', 10, $false),
         @('13. Nomenclatura', 13, $true),
         @('En la lámina RDM es el registro de DIRECCIONES y RIM el de DATOS. El audio del vídeo los intercambia en algún momento;', 10, $false, @('RDM', 'RIM')),
@@ -1736,6 +1805,10 @@ try {
         $rv = RangoMapa $v.c0 $v.f0 $v.c1 $v.f1
         if ($v.hojaEntera) { $rv = $ws.Range($ws.Cells(1, 1), $rv.Cells($rv.Rows.Count, $rv.Columns.Count)) }
         [void]$wb.Names.Add($v.n, "='Simulador'!" + $rv.Address(), $false)
+    }
+    # los dos paneles de la vista Demo (#145)
+    foreach ($v in @($VistaDemo.izquierda, $VistaDemo.derecha)) {
+        [void]$wb.Names.Add($v.n, "='Simulador'!" + (RangoMapa $v.c0 $v.f0 $v.c1 $v.f1).Address(), $false)
     }
     [void]$wb.Names.Add('IMPRESION', "='Simulador'!" + $ws.Range($ws.Cells(1, 1), $ws.Cells($FILN, $COLN)).Address(), $false)
 

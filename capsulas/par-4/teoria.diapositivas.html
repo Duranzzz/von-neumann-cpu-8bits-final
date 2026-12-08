@@ -1,0 +1,144 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Par 4 · Teoría · Memoria virtual y fallos de página</title>
+<!-- Diapositivas de apoyo del guion teoria.guion.md (EF-63). Sin conexión.
+     Teclas: → ← para avanzar, F pantalla completa, C esquina de la cámara. -->
+<link rel="stylesheet" href="../diapositivas.css">
+<style>
+.va { display: grid; grid-template-columns: repeat(9, 74px); gap: 6px; margin: 8px 0; }
+.va div { height: 74px; display: flex; align-items: center; justify-content: center; font-family: var(--f-mono); font-size: 36px; border-radius: 10px; border: 2px solid; }
+.va .p { background: var(--azul-t); border-color: var(--azul); }
+.va .o { background: var(--ambar-t); border-color: var(--ambar); }
+</style>
+</head>
+<body data-par="4" data-entrada="teoria" data-raiz="../../">
+<main class="lienzo" id="lienzo">
+
+<!-- 1 · portada -->
+<section class="slide portada" data-portada="teoria"></section>
+
+<!-- 2 · dos memorias -->
+<section class="slide">
+  <h2>Dos memorias: la virtual y la física</h2>
+  <p class="en">512 B of virtual memory in 16 pages, 256 B of RAM in 8 frames</p>
+  <svg viewBox="0 0 1680 600" width="1680" height="600" role="img" aria-label="Las 16 páginas virtuales en el disco y los 8 marcos de la RAM; algunas páginas están en marcos, el marco 7 es de E/S">
+    <text x="0" y="40" font-size="32" font-weight="700" fill="#0E1B14">Memoria virtual · 16 páginas × 32 B · 000h–1FFh</text>
+    <g font-size="24" class="m">
+      <rect x="0" y="60" width="96" height="70" rx="8" fill="#DCE7F5" stroke="#2F6DB5" stroke-width="2"/><text x="48" y="104" text-anchor="middle">P0</text>
+      <rect x="104" y="60" width="96" height="70" rx="8" fill="#DCE7F5" stroke="#2F6DB5" stroke-width="2"/><text x="152" y="104" text-anchor="middle">P1</text>
+      <rect x="208" y="60" width="96" height="70" rx="8" fill="#DCE7F5" stroke="#2F6DB5" stroke-width="2"/><text x="256" y="104" text-anchor="middle">P2</text>
+      <rect x="312" y="60" width="96" height="70" rx="8" fill="#FFFFFF" stroke="#BCBEB1" stroke-width="2"/><text x="360" y="104" text-anchor="middle">P3</text>
+      <rect x="416" y="60" width="96" height="70" rx="8" fill="#DCE7F5" stroke="#2F6DB5" stroke-width="2"/><text x="464" y="104" text-anchor="middle">P4</text>
+      <rect x="520" y="60" width="96" height="70" rx="8" fill="#FFFFFF" stroke="#BCBEB1" stroke-width="2"/><text x="568" y="104" text-anchor="middle">P5</text>
+      <rect x="624" y="60" width="96" height="70" rx="8" fill="#FFFFFF" stroke="#BCBEB1" stroke-width="2"/><text x="672" y="104" text-anchor="middle">P6</text>
+      <rect x="728" y="60" width="96" height="70" rx="8" fill="#FFFFFF" stroke="#BCBEB1" stroke-width="2"/><text x="776" y="104" text-anchor="middle">P7</text>
+      <rect x="832" y="60" width="96" height="70" rx="8" fill="#FFFFFF" stroke="#BCBEB1" stroke-width="2"/><text x="880" y="104" text-anchor="middle">P8</text>
+      <rect x="936" y="60" width="96" height="70" rx="8" fill="#FFFFFF" stroke="#BCBEB1" stroke-width="2"/><text x="984" y="104" text-anchor="middle">P9</text>
+      <rect x="1040" y="60" width="96" height="70" rx="8" fill="#DCE7F5" stroke="#2F6DB5" stroke-width="2"/><text x="1088" y="104" text-anchor="middle">P10</text>
+      <rect x="1144" y="60" width="96" height="70" rx="8" fill="#FFFFFF" stroke="#BCBEB1" stroke-width="2"/><text x="1192" y="104" text-anchor="middle">P11</text>
+      <rect x="1248" y="60" width="96" height="70" rx="8" fill="#FFFFFF" stroke="#BCBEB1" stroke-width="2"/><text x="1296" y="104" text-anchor="middle">P12</text>
+      <rect x="1352" y="60" width="96" height="70" rx="8" fill="#FFFFFF" stroke="#BCBEB1" stroke-width="2"/><text x="1400" y="104" text-anchor="middle">P13</text>
+      <rect x="1456" y="60" width="96" height="70" rx="8" fill="#FFFFFF" stroke="#BCBEB1" stroke-width="2"/><text x="1504" y="104" text-anchor="middle">P14</text>
+      <rect x="1560" y="60" width="96" height="70" rx="8" fill="#FFFFFF" stroke="#BCBEB1" stroke-width="2"/><text x="1608" y="104" text-anchor="middle">P15</text>
+    </g>
+    <text x="0" y="168" font-size="24" fill="#5E6A62">Están guardadas en el área de swap del disco. En azul, las que ahora tienen marco (P = 1).</text>
+    <line x1="48" y1="130" x2="150" y2="390" stroke="#2F6DB5" stroke-width="4"/>
+    <line x1="152" y1="130" x2="360" y2="390" stroke="#2F6DB5" stroke-width="4"/>
+    <line x1="256" y1="130" x2="570" y2="390" stroke="#2F6DB5" stroke-width="4"/>
+    <line x1="464" y1="130" x2="780" y2="390" stroke="#2F6DB5" stroke-width="4"/>
+    <line x1="1088" y1="130" x2="990" y2="390" stroke="#2F6DB5" stroke-width="4"/>
+    <g font-size="26" class="m">
+      <rect x="60" y="390" width="180" height="90" rx="10" fill="#DDF0E1" stroke="#3C9A52" stroke-width="2"/><text x="150" y="445" text-anchor="middle">M0 · P0</text>
+      <rect x="270" y="390" width="180" height="90" rx="10" fill="#DDF0E1" stroke="#3C9A52" stroke-width="2"/><text x="360" y="445" text-anchor="middle">M1 · P1</text>
+      <rect x="480" y="390" width="180" height="90" rx="10" fill="#DDF0E1" stroke="#3C9A52" stroke-width="2"/><text x="570" y="445" text-anchor="middle">M2 · P2</text>
+      <rect x="690" y="390" width="180" height="90" rx="10" fill="#DDF0E1" stroke="#3C9A52" stroke-width="2"/><text x="780" y="445" text-anchor="middle">M3 · P4</text>
+      <rect x="900" y="390" width="180" height="90" rx="10" fill="#DDF0E1" stroke="#3C9A52" stroke-width="2"/><text x="990" y="445" text-anchor="middle">M4 · P10</text>
+      <rect x="1110" y="390" width="180" height="90" rx="10" fill="#FFFFFF" stroke="#BCBEB1" stroke-width="2"/><text x="1200" y="445" text-anchor="middle">M5 · libre</text>
+      <rect x="1320" y="390" width="180" height="90" rx="10" fill="#FFFFFF" stroke="#BCBEB1" stroke-width="2"/><text x="1410" y="445" text-anchor="middle">M6 · libre</text>
+      <rect x="1530" y="390" width="140" height="90" rx="10" fill="#FBEFD5" stroke="#E1A744" stroke-width="2"/><text x="1600" y="445" text-anchor="middle">M7 E/S</text>
+    </g>
+    <text x="60" y="530" font-size="32" font-weight="700" fill="#0E1B14">RAM física · 8 marcos × 32 B · 00h–FFh</text>
+    <text x="60" y="575" font-size="24" fill="#5E6A62">7 marcos paginables para 16 páginas. El marco 7 queda fijo para la cola del teclado y el LCD.</text>
+  </svg>
+</section>
+
+<!-- 3 · traducción -->
+<section class="slide">
+  <h2>La traducción: página y desplazamiento</h2>
+  <p class="en">Translation: VA = page number + offset, PA = frame × 32 + offset</p>
+  <div class="dos">
+    <div>
+      <p>La dirección virtual <code>081h</code> (9 bits):</p>
+      <div class="va"><div class="p">0</div><div class="p">0</div><div class="p">1</div><div class="p">0</div><div class="o">0</div><div class="o">0</div><div class="o">0</div><div class="o">0</div><div class="o">1</div></div>
+      <p class="chica"><span style="color:var(--azul)">■</span> VPN = 4 bits altos = página 4 &nbsp; <span style="color:var(--ambar)">■</span> offset = 5 bits bajos = 1</p>
+      <p class="formula">PA = PFN × 32 + offset</p>
+      <p class="chica">Si la página 4 está en el marco 1: PA = 1 × 32 + 1 = <code>21h</code>.</p>
+    </div>
+    <div class="panel azul">
+      <h3>La MMU</h3>
+      <p class="chica">Cambia el número de página por el número de marco. El desplazamiento pasa sin cambiar.</p>
+      <p class="chica" style="margin-top:14px">Cada acceso pasa por ella: la búsqueda F2, el operando D3, el E2 de LOAD y el S1 de STORE.</p>
+      <p class="chica" style="margin-top:14px">Si la página no está en la RAM (P = 0), hay un <b>fallo de página</b>.</p>
+    </div>
+  </div>
+</section>
+
+<!-- 4 · tabla de marcos -->
+<section class="slide">
+  <h2>La tabla de marcos</h2>
+  <p class="en">The frame table: one row per virtual page</p>
+  <div class="dos-b">
+    <table class="tabla">
+      <tr><th>Columna</th><th>Qué dice</th></tr>
+      <tr><td><code>P</code></td><td>Presente: la página está en un marco</td></tr>
+      <tr><td><code>PFN</code></td><td>En qué marco está</td></tr>
+      <tr><td><code>D</code></td><td>Modificada (dirty): la puso un <code>STORE</code></td></tr>
+      <tr><td><code>R</code></td><td>Referenciada: se usó hace poco</td></tr>
+      <tr><td><code>FIFO</code></td><td>Orden en que entró</td></tr>
+      <tr><td><code>LRU</code></td><td>Ciclo T de su último uso</td></tr>
+    </table>
+    <figure class="figura">
+      <img src="../../docs/img/clock-politica.png" width="747" height="907" alt="Tabla de marcos del simulador con la política Clock tras el octavo fallo de página del programa 4" style="max-height:600px">
+      <figcaption>La zona de memoria virtual del simulador: tabla de marcos, MMU y política.</figcaption>
+    </figure>
+  </div>
+</section>
+
+<!-- 5 · el fallo de página -->
+<section class="slide">
+  <h2>Un fallo de página, en cinco pasos</h2>
+  <p class="en">A page fault in five steps</p>
+  <ol class="pasos">
+    <li><p>La MMU ve <code>P = 0</code>: el reloj se detiene y la alerta se pinta en rojo.</p></li>
+    <li><p>Se elige el marco: el libre de número más bajo, o una víctima según la política.</p></li>
+    <li><p>Si la víctima tiene <code>D = 1</code>, sus 32 bytes vuelven antes al swap: <b>write-back</b>.</p></li>
+    <li><p>Los 32 bytes de la página pasan del swap al marco.</p></li>
+    <li><p>La tabla marca <code>P = 1</code>, las cachés invalidan las líneas del marco y la instrucción sigue donde estaba.</p></li>
+  </ol>
+</section>
+
+<!-- 6 · FIFO, LRU y Reloj -->
+<section class="slide">
+  <h2>FIFO, LRU y Reloj</h2>
+  <p class="en">Three replacement policies on the same program</p>
+  <div class="tres">
+    <div class="panel azul"><h3>FIFO</h3><p class="chica">Sale la página que entró primero, aunque se use mucho.</p></div>
+    <div class="panel verde"><h3>LRU</h3><p class="chica">Sale la usada hace más tiempo.</p></div>
+    <div class="panel ambar"><h3>Reloj</h3><p class="chica">Una manecilla recorre los marcos: con R = 1 da una segunda oportunidad; sale la primera con R = 0.</p></div>
+  </div>
+  <table class="tabla" style="margin-top:30px">
+    <tr><th>Programa 3, tras LOAD</th><th class="n">Fallos</th><th class="n">Expulsiones</th><th class="n">Write-back</th></tr>
+    <tr><td>FIFO</td><td class="n">17</td><td class="n">10</td><td class="n">1</td></tr>
+    <tr><td>LRU</td><td class="n">15</td><td class="n">8</td><td class="n">1</td></tr>
+    <tr><td>Reloj</td><td class="n">16</td><td class="n">9</td><td class="n">1</td></tr>
+  </table>
+  <p class="idea">FIFO saca la página del código, la más antigua, y hay que traerla otra vez. LRU la conserva porque se usa en cada búsqueda.</p>
+</section>
+
+</main>
+<script src="../diapositivas.js"></script>
+</body>
+</html>

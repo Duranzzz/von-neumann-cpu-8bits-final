@@ -1,0 +1,147 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Par 1 · Teoría · Von Neumann y el ciclo de instrucción</title>
+<!-- Diapositivas de apoyo del guion teoria.guion.md (EF-63). Sin conexión.
+     Teclas: → ← para avanzar, F pantalla completa, C esquina de la cámara. -->
+<link rel="stylesheet" href="../diapositivas.css">
+</head>
+<body data-par="1" data-entrada="teoria" data-raiz="../../">
+<main class="lienzo" id="lienzo">
+
+<!-- 1 · portada -->
+<section class="slide portada" data-portada="teoria"></section>
+
+<!-- 2 · el modelo -->
+<section class="slide">
+  <h2>La máquina de Von Neumann</h2>
+  <p class="en">The Von Neumann machine: one memory for code and data</p>
+  <svg viewBox="0 0 1680 560" width="1680" height="560" role="img" aria-label="CPU con Unidad de Control, ALU y registros, unida por los buses de direcciones, datos y control a una sola memoria con código y datos y a la entrada/salida">
+    <rect x="0" y="10" width="620" height="440" rx="18" fill="#FFFFFF" stroke="#2B3441" stroke-width="3"/>
+    <text x="30" y="58" font-size="38" font-weight="700" fill="#0E1B14">CPU</text>
+    <rect x="30" y="90" width="270" height="150" rx="12" fill="#DCE7F5" stroke="#2F6DB5" stroke-width="2"/>
+    <text x="50" y="135" font-size="28" font-weight="700" fill="#0E1B14">Unidad de Control</text>
+    <text x="50" y="175" font-size="25" fill="#3B4740">reloj · Decoder</text>
+    <text x="50" y="210" font-size="25" fill="#3B4740">Sequencer · micro-palabra</text>
+    <rect x="320" y="90" width="270" height="150" rx="12" fill="#FBE3D2" stroke="#E8772E" stroke-width="2"/>
+    <text x="340" y="135" font-size="28" font-weight="700" fill="#0E1B14">ALU</text>
+    <text x="340" y="175" font-size="25" fill="#3B4740">TMP1 · TMP2</text>
+    <text x="340" y="210" font-size="25" fill="#3B4740">Flags ZF CF SF OF</text>
+    <rect x="30" y="262" width="560" height="160" rx="12" fill="#DDF0E1" stroke="#3C9A52" stroke-width="2"/>
+    <text x="50" y="305" font-size="28" font-weight="700" fill="#0E1B14">Registros</text>
+    <text x="50" y="348" class="m" font-size="26" fill="#0E1B14">AX  BX  CX  DX</text>
+    <text x="50" y="392" class="m" font-size="26" fill="#0E1B14">PC  IR  MAR  MDR</text>
+    <rect x="1060" y="10" width="620" height="270" rx="18" fill="#FFFFFF" stroke="#2B3441" stroke-width="3"/>
+    <text x="1090" y="58" font-size="38" font-weight="700" fill="#0E1B14">Memoria</text>
+    <rect x="1090" y="85" width="270" height="165" rx="10" fill="#DCE7F5" stroke="#2F6DB5" stroke-width="2"/>
+    <text x="1110" y="140" font-size="30" font-weight="700" fill="#0E1B14">Código</text>
+    <text x="1110" y="182" class="m" font-size="24" fill="#3B4740">20 80  21 81</text>
+    <text x="1110" y="220" class="m" font-size="24" fill="#3B4740">34  28 82  00</text>
+    <rect x="1380" y="85" width="270" height="165" rx="10" fill="#DDF0E1" stroke="#3C9A52" stroke-width="2"/>
+    <text x="1400" y="140" font-size="30" font-weight="700" fill="#0E1B14">Datos</text>
+    <text x="1400" y="182" class="m" font-size="24" fill="#3B4740">a = 05</text>
+    <text x="1400" y="220" class="m" font-size="24" fill="#3B4740">b = 03  c = 00</text>
+    <rect x="1060" y="330" width="620" height="120" rx="18" fill="#FFFFFF" stroke="#2B3441" stroke-width="3"/>
+    <text x="1090" y="380" font-size="34" font-weight="700" fill="#0E1B14">Entrada / salida</text>
+    <text x="1090" y="425" font-size="25" fill="#3B4740">teclado · LCD 8×1</text>
+    <line x1="620" y1="110" x2="1060" y2="110" stroke="#2F6DB5" stroke-width="10"/>
+    <text x="660" y="95" font-size="25" fill="#2F6DB5">bus de direcciones →</text>
+    <line x1="620" y1="200" x2="1060" y2="200" stroke="#3C9A52" stroke-width="10"/>
+    <text x="660" y="185" font-size="25" fill="#3C9A52">← bus de datos →</text>
+    <line x1="620" y1="290" x2="1060" y2="290" stroke="#7A4FB3" stroke-width="10" stroke-dasharray="20 10"/>
+    <text x="660" y="275" font-size="25" fill="#7A4FB3">bus de control →</text>
+    <line x1="1000" y1="110" x2="1000" y2="390" stroke="#2F6DB5" stroke-width="6"/>
+    <line x1="1000" y1="390" x2="1060" y2="390" stroke="#2F6DB5" stroke-width="6"/>
+    <text x="0" y="520" font-size="30" fill="#3B4740">Un solo camino a la memoria: cada ciclo trae una instrucción o un dato, nunca los dos a la vez.</text>
+  </svg>
+</section>
+
+<!-- 3 · registros -->
+<section class="slide">
+  <h2>Los registros de la CPU</h2>
+  <p class="en">CPU registers: general purpose, control and flags</p>
+  <div class="dos">
+    <table class="tabla">
+      <tr><th>Registro</th><th>Para qué sirve</th></tr>
+      <tr><td><code>AX</code></td><td>Acumulador: operaciones de la ALU</td></tr>
+      <tr><td><code>BX</code></td><td>Base: dirección indirecta <code>[BX]</code></td></tr>
+      <tr><td><code>CX</code></td><td>Contador de bucles</td></tr>
+      <tr><td><code>DX</code></td><td>Datos auxiliares y E/S</td></tr>
+      <tr><td><code>PC</code></td><td>Dirección de la próxima instrucción</td></tr>
+      <tr><td><code>IR</code></td><td>Opcode y operando en curso</td></tr>
+      <tr><td><code>MAR</code></td><td>Dirección hacia la memoria (9 bits)</td></tr>
+      <tr><td><code>MDR</code></td><td>Dato que entra o sale de la memoria</td></tr>
+    </table>
+    <div>
+      <table class="tabla">
+        <tr><th>Flag</th><th>Se activa cuando</th><th>Ejemplo</th></tr>
+        <tr><td><code>ZF</code></td><td>el resultado es 0</td><td><code>42 − 42</code></td></tr>
+        <tr><td><code>CF</code></td><td>hay acarreo sin signo</td><td><code>200 + 60</code></td></tr>
+        <tr><td><code>SF</code></td><td>el bit 7 es 1</td><td><code>5 − 7</code></td></tr>
+        <tr><td><code>OF</code></td><td>sale de −128..127</td><td><code>100 + 30</code></td></tr>
+      </table>
+      <p class="idea">Todos son de 8 bits, salvo el MAR: la memoria virtual tiene 512 direcciones.</p>
+    </div>
+  </div>
+</section>
+
+<!-- 4 · las cuatro fases -->
+<section class="slide">
+  <h2>El ciclo de instrucción en cuatro fases</h2>
+  <p class="en">The instruction cycle: Fetch, Decode, Execute, Store</p>
+  <div class="cuatro">
+    <div class="panel azul"><h3>FETCH</h3>
+      <p class="chica"><code>F1 MAR ← PC</code><br><code>F2 MDR ← M[MAR]</code><br><code>F3 IR ← MDR</code><br><code>F4 ALU: PC + 1</code><br><code>F5 PC ← ALU</code></p></div>
+    <div class="panel morado"><h3>DECODE</h3>
+      <p class="chica"><code>D1</code> el Decoder lee el opcode.<br>Si la instrucción ocupa 2 bytes, <code>D2–D6</code> traen el operando a <code>IR.op</code>.</p></div>
+    <div class="panel naranja"><h3>EXECUTE</h3>
+      <p class="chica">La ALU opera y cambia los flags, o se lee la memoria, o se hace la E/S, o se evalúa un salto.</p></div>
+    <div class="panel verde"><h3>STORE</h3>
+      <p class="chica">Write-back: el resultado vuelve a un registro o a la memoria. <code>S1 AX ← ALU</code></p></div>
+  </div>
+  <p class="idea">Cada micro-operación dura un pulso de reloj. Una instrucción de 1 byte con la ALU tarda 10 pulsos.</p>
+</section>
+
+<!-- 5 · ADD AX, BX por dentro -->
+<section class="slide">
+  <h2>Una suma por dentro: ADD AX, BX</h2>
+  <p class="en">Inside one addition: ADD AX, BX, opcode 34h, ten clock pulses</p>
+  <table class="tabla densa">
+    <tr><th>Pulso</th><th>Fase</th><th>Micro-operación</th><th>Qué cambia (con a = 5 y b = 3)</th></tr>
+    <tr><td>F1</td><td>FETCH</td><td><code>MAR ← PC</code></td><td>MAR = <code>004h</code></td></tr>
+    <tr><td>F2</td><td>FETCH</td><td><code>MDR ← M[MAR]</code></td><td>MDR = <code>34h</code>, el opcode</td></tr>
+    <tr><td>F3</td><td>FETCH</td><td><code>IR ← MDR</code></td><td>IR = <code>34 --</code></td></tr>
+    <tr><td>F4 · F5</td><td>FETCH</td><td><code>ALU INC</code> y <code>PC ← ALU</code></td><td>PC = <code>05h</code>, sin tocar los flags</td></tr>
+    <tr><td>D1</td><td>DECODE</td><td>Decodificar</td><td>Decoder: <code>ADD AX, BX</code>, 1 byte</td></tr>
+    <tr><td>E1</td><td>EXECUTE</td><td><code>TMP1 ← AX</code></td><td>TMP1 = <code>05h</code></td></tr>
+    <tr><td>E2</td><td>EXECUTE</td><td><code>TMP2 ← BX</code></td><td>TMP2 = <code>03h</code></td></tr>
+    <tr><td>E3</td><td>EXECUTE</td><td><code>ALU ADD</code></td><td>ALU = <code>08h</code>; ZF = CF = SF = OF = 0</td></tr>
+    <tr class="marca"><td>S1</td><td>STORE</td><td><code>AX ← ALU</code></td><td>AX = <code>08h (8)</code></td></tr>
+  </table>
+</section>
+
+<!-- 6 · en el simulador -->
+<section class="slide">
+  <h2>Dónde se ve en el simulador</h2>
+  <p class="en">Where to look in the simulator: CPU view</p>
+  <div class="dos-a">
+    <figure class="figura">
+      <img src="../../docs/img/vista-cpu.png" width="2146" height="751" alt="Vista CPU: fases, Microprogram, Unidad de Control, ALU, registros, bus interno y log">
+      <figcaption>Vista CPU: arriba a la izquierda las fases y el Microprogram; al centro la Unidad de Control y la ALU; abajo los registros; a la derecha el log.</figcaption>
+    </figure>
+    <ul class="lista">
+      <li>La fase activa se enciende en naranja.</li>
+      <li>El Microprogram marca la micro-operación del pulso.</li>
+      <li>Cada registro que cambia parpadea en ámbar.</li>
+      <li>El log guarda cada pulso, el último arriba.</li>
+    </ul>
+  </div>
+  <p class="idea">Tres ideas: una memoria para todo, un pulso por micro-operación y cuatro fases que se repiten.</p>
+</section>
+
+</main>
+<script src="../diapositivas.js"></script>
+</body>
+</html>

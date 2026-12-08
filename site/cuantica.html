@@ -1,0 +1,177 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title data-i18n="titulo">Computación cuántica · Simulador de CPU de 8 bits</title>
+  <meta name="description" content="El estado de Bell con Qiskit: el circuito, 1024 disparos en AerSimulator y los capítulos de teoría y hardware cuántico." data-i18n-content="descripcion">
+  <link rel="icon" href="assets/branding/team-logo.jpeg" type="image/jpeg">
+  <link rel="stylesheet" href="css/estilo.css">
+  <script src="js/idioma.js"></script>
+  <script src="js/portal.js" defer></script>
+</head>
+<body data-pagina="cuantica">
+<!-- CABECERA:INICIO -->
+<a class="saltar" href="#contenido" data-i18n="comun.saltar">Saltar al contenido</a>
+<header class="cabecera">
+  <div class="membrete" id="membrete">
+    <div class="envoltura membrete__fila">
+      <a class="membrete__ucb" href="https://www.ucb.edu.bo/"><img src="assets/branding/ucb-horizontal-claro.png" width="171" height="72" alt="Universidad Católica Boliviana «San Pablo»" data-i18n-alt="comun.ucb_alt"></a>
+      <div class="membrete__sede">
+        <p class="membrete__unidad" data-i18n="comun.sede">Sede Santa Cruz</p>
+        <p data-i18n="comun.departamento">CIR · Ciencias Informáticas y Robótica UCB</p>
+        <p data-i18n="comun.carrera">Carrera de Ingeniería en Inteligencia Artificial</p>
+      </div>
+      <dl class="catedra" aria-label="Datos de la cátedra" data-i18n-aria-label="comun.catedra">
+        <div><dt data-i18n="comun.asignatura_t">Asignatura</dt><dd data-i18n="comun.asignatura">Arquitectura de Computadoras (SIS-131)</dd></div>
+        <div><dt data-i18n="comun.docente_t">Docente</dt><dd>Ing. Paulo César Loayza Carrasco</dd></div>
+        <div><dt data-i18n="comun.semestre_t">Semestre</dt><dd>II-2026</dd></div>
+        <div><dt data-i18n="comun.evaluacion_t">Evaluación</dt><dd data-i18n="comun.evaluacion">Examen Final · Proyecto integrador</dd></div>
+      </dl>
+    </div>
+  </div>
+  <div class="banda">
+    <div class="envoltura banda__fila">
+      <a class="equipo-marca" href="index.html">
+        <img src="assets/branding/team-logo.jpeg" width="100" height="100" alt="Logo de «En mi compu sí le daba»: un chip de 8 × 8 celdas con una marca de verificación verde" data-i18n-alt="comun.logo_alt">
+        <span class="equipo-marca__texto">
+          <span class="equipo-marca__nombre">«En mi compu sí le daba»</span>
+          <span class="equipo-marca__lema" data-i18n="comun.lema">Simulador de CPU de 8 bits en Excel y VBA</span>
+        </span>
+      </a>
+      <div class="idioma" role="group" aria-label="Idioma" data-i18n-aria-label="comun.idioma">
+        <button type="button" data-idioma="es" lang="es" aria-label="Español" aria-pressed="true">ES</button>
+        <button type="button" data-idioma="en" lang="en" aria-label="English" aria-pressed="false">EN</button>
+      </div>
+      <button type="button" class="menu-boton" aria-expanded="false" aria-controls="navegacion" data-i18n="comun.menu">Menú</button>
+    </div>
+    <nav id="navegacion" class="navegacion" aria-label="Principal" data-i18n-aria-label="comun.nav">
+      <ul class="envoltura">
+        <li><a href="index.html" data-pagina="inicio" data-i18n="comun.nav_inicio">Inicio</a></li>
+        <li><a href="simulador.html" data-pagina="simulador" data-i18n="comun.nav_simulador">Simulador</a></li>
+        <li><a href="documentacion.html" data-pagina="documentacion" data-i18n="comun.nav_documentacion">Documentación</a></li>
+        <li><a href="videos.html" data-pagina="videos" data-i18n="comun.nav_videos">Videos</a></li>
+        <li><a href="cuantica.html" data-pagina="cuantica" data-i18n="comun.nav_cuantica">Cuántica</a></li>
+        <li><a href="equipo.html" data-pagina="equipo" data-i18n="comun.nav_equipo">Equipo</a></li>
+        <li><a href="enlaces.html" data-pagina="enlaces" data-i18n="comun.nav_enlaces">Enlaces</a></li>
+      </ul>
+    </nav>
+  </div>
+</header>
+<!-- CABECERA:FIN -->
+
+<main id="contenido" tabindex="-1">
+  <div class="envoltura">
+    <p class="antetitulo" data-i18n="antetitulo">Python y Qiskit</p>
+    <h1 data-i18n="h1">Computación cuántica</h1>
+    <p class="entradilla" data-i18n="entradilla">Un módulo aparte, en Python con Qiskit, prepara el estado de Bell |Φ⁺⟩ = (|00⟩ + |11⟩)/√2 con una compuerta H y una CNOT, lo mide 1024 veces en AerSimulator y compara el resultado con la teoría.</p>
+
+    <section class="seccion" aria-labelledby="experimento">
+      <h2 id="experimento" data-i18n="experimento_titulo">El experimento</h2>
+      <div class="figuras">
+        <figure>
+          <img src="cuantica/salida/circuito.png" width="651" height="358" alt="Circuito de dos qubits: una compuerta H en q0, una CNOT de q0 a q1, una barrera y la medida de q0 y q1 en los bits clásicos 0 y 1" data-i18n-alt="circuito_alt">
+          <figcaption data-i18n="circuito_pie">El circuito: H en q0, CNOT de q0 a q1 y la medida de los dos qubits.</figcaption>
+        </figure>
+        <figure>
+          <img src="cuantica/salida/histograma.png" width="943" height="703" alt="Histograma de 1024 disparos: 516 resultados 00, 508 resultados 11 y ninguno 01 ni 10" data-i18n-alt="histograma_alt">
+          <figcaption data-i18n="histograma_pie">1024 disparos con la semilla 2026: 516 veces 00 y 508 veces 11. Nunca sale 01 ni 10.</figcaption>
+        </figure>
+      </div>
+    </section>
+
+    <section class="seccion seccion--alterna" aria-labelledby="derivacion">
+      <h2 id="derivacion" data-i18n="derivacion_titulo">Por qué solo salen 00 y 11</h2>
+      <ol class="derivacion">
+        <li data-i18n-html="paso_inicio">El circuito empieza con los dos qubits en <span class="formula">|00⟩</span>.</li>
+        <li data-i18n-html="paso_h">La compuerta H pone el qubit 0 en superposición: <span class="formula">(|00⟩ + |10⟩)/√2</span>.</li>
+        <li data-i18n-html="paso_cnot">La CNOT, con el qubit 0 como control, deja <span class="formula">|00⟩</span> igual y convierte <span class="formula">|10⟩</span> en <span class="formula">|11⟩</span>. El resultado es el estado de Bell <span class="formula">|Φ⁺⟩ = (|00⟩ + |11⟩)/√2</span>.</li>
+        <li data-i18n-html="paso_born">Por la regla de Born, cada resultado sale con el cuadrado de su amplitud: <span class="formula">00</span> y <span class="formula">11</span> con probabilidad 1/2, y <span class="formula">01</span> y <span class="formula">10</span> nunca, porque su amplitud es 0.</li>
+      </ol>
+      <div class="tabla-desplazable">
+        <table class="tabla">
+          <thead><tr><th data-i18n="th_resultado">Resultado</th><th data-i18n="th_probabilidad">Probabilidad teórica</th><th data-i18n="th_esperado">Esperado en 1024 disparos</th><th data-i18n="th_obtenido">Obtenido (semilla 2026)</th></tr></thead>
+          <tbody>
+            <tr><td><code>00</code></td><td>1/2</td><td>512</td><td>516</td></tr>
+            <tr><td><code>01</code></td><td>0</td><td>0</td><td>0</td></tr>
+            <tr><td><code>10</code></td><td>0</td><td>0</td><td>0</td></tr>
+            <tr><td><code>11</code></td><td>1/2</td><td>512</td><td>508</td></tr>
+          </tbody>
+        </table>
+      </div>
+      <p data-i18n="medida_texto">Los dos qubits están entrelazados: al medir, el qubit 0 sale 0 o 1 al azar, pero el qubit 1 siempre da lo mismo. Las cuentas se alejan de 512 solo por el azar de los disparos, a menos de 3 desviaciones típicas, que es lo que comprueba el script.</p>
+    </section>
+
+    <section class="seccion" aria-labelledby="codigo">
+      <h2 id="codigo" data-i18n="codigo_titulo">Del circuito al código</h2>
+      <p data-i18n-html="codigo_texto">Cada paso es una línea de <a href="https://github.com/Duranzzz/von-neumann-cpu-8bits-final/blob/develop/cuantica/bell.py"><code>cuantica/bell.py</code></a>:</p>
+      <div class="tabla-desplazable">
+        <table class="tabla">
+          <thead><tr><th data-i18n="th_paso">Paso</th><th>Qiskit</th><th data-i18n="th_hace">Qué hace</th></tr></thead>
+          <tbody>
+          <tr><td data-i18n="c1_paso">Estado inicial</td><td><code>QuantumCircuit(2, 2)</code></td><td data-i18n="c1_hace">Dos qubits en |0⟩ y dos bits clásicos para los resultados</td></tr>
+          <tr><td data-i18n="c2_paso">Paso 1</td><td><code>qc.h(0)</code></td><td data-i18n="c2_hace">Hadamard en el qubit 0</td></tr>
+          <tr><td data-i18n="c3_paso">Paso 2</td><td><code>qc.cx(0, 1)</code></td><td data-i18n="c3_hace">CNOT, con el qubit 0 como control</td></tr>
+          <tr><td data-i18n="c4_paso">Barrera</td><td><code>qc.barrier()</code></td><td data-i18n="c4_hace">Separa la preparación de la medición</td></tr>
+          <tr><td data-i18n="c5_paso">Medición</td><td><code>qc.measure([0, 1], [0, 1])</code></td><td data-i18n="c5_hace">Mide cada qubit en su bit clásico</td></tr>
+          <tr><td data-i18n="c6_paso">1024 disparos</td><td><code>AerSimulator(seed_simulator=2026)</code></td><td data-i18n="c6_hace">Repite el experimento 1024 veces en un simulador ideal, con semilla fija</td></tr>
+          </tbody>
+        </table>
+      </div>
+      <p data-i18n-html="pruebas_texto">Siete pruebas de pytest, en <a href="https://github.com/Duranzzz/von-neumann-cpu-8bits-final/blob/develop/cuantica/test_bell.py"><code>test_bell.py</code></a>, comprueban el vector de estado, las cuentas y la semilla. El workflow <a href="https://github.com/Duranzzz/von-neumann-cpu-8bits-final/actions/workflows/cuantica.yml">Cuántica (Qiskit)</a> las corre en cada cambio, con un control negativo: sin la CNOT, las pruebas tienen que fallar.</p>
+      <p data-i18n="ejecutar_texto">Para ejecutarlo en Windows hace falta Python 3.12:</p>
+      <pre class="codigo"><code>cd cuantica
+py -3.12 -m venv .venv
+.venv\Scripts\activate
+python -m pip install -r requirements.txt
+python bell.py</code></pre>
+    </section>
+
+    <section class="seccion" aria-labelledby="teoria-resumen">
+      <h2 id="teoria-resumen" data-i18n="teoria_titulo">La teoría, en resumen</h2>
+      <ul class="lista-claves">
+        <li data-i18n-html="teo1"><strong>Del bit al qubit.</strong> Un qubit es un vector de dos amplitudes complejas, α|0⟩ + β|1⟩ con |α|² + |β|² = 1, que se puede dibujar como un punto de la esfera de Bloch.</li>
+        <li data-i18n-html="teo2"><strong>Varios qubits.</strong> n qubits tienen 2ⁿ amplitudes: dos qubits ya describen los cuatro resultados 00, 01, 10 y 11 a la vez.</li>
+        <li data-i18n-html="teo3"><strong>Compuertas.</strong> Son matrices unitarias y, por tanto, reversibles: H crea la superposición y CNOT invierte el objetivo si el control vale 1.</li>
+        <li data-i18n-html="teo4"><strong>Medición.</strong> Da un resultado al azar con la probabilidad de la regla de Born, y el estado colapsa a ese resultado.</li>
+        <li data-i18n-html="teo5"><strong>Entrelazamiento.</strong> |Φ⁺⟩ no se puede escribir como el producto de dos qubits independientes; por eso sus medidas siempre coinciden.</li>
+      </ul>
+    </section>
+
+    <section class="seccion" aria-labelledby="hardware-resumen">
+      <h2 id="hardware-resumen" data-i18n="hardware_titulo">El hardware, en resumen</h2>
+      <ul class="lista-claves">
+        <li data-i18n-html="hw1"><strong>Qué necesita un qubit.</strong> Los criterios de DiVincenzo: qubits bien definidos, un estado inicial conocido, coherencia mucho más larga que una compuerta, compuertas universales y medición.</li>
+        <li data-i18n-html="hw2"><strong>Dos tecnologías.</strong> Los transmones superconductores y los iones atrapados, las más maduras, cumplen esos criterios de formas casi opuestas.</li>
+        <li data-i18n-html="hw3"><strong>Decoherencia.</strong> El entorno degrada el estado: T₁ mide la pérdida de energía y T₂ la de fase, y siempre T₂ ≤ 2T₁.</li>
+        <li data-i18n-html="hw4"><strong>Frío extremo.</strong> Un procesador de transmones trabaja a 10–15 mK, en un refrigerador de dilución, para que el ruido térmico no excite los qubits.</li>
+        <li data-i18n-html="hw5"><strong>Arquitectura híbrida.</strong> La QPU es un coprocesador: una CPU Von Neumann, como la del simulador, transpila el circuito a pulsos, repite los disparos y arma el histograma.</li>
+        <li data-i18n-html="hw6"><strong>Frente al simulador.</strong> Medir destruye el estado, un estado desconocido no se puede copiar, la QPU no tiene contador de programa y cada compuerta tiene un error de alrededor de 10⁻³.</li>
+      </ul>
+    </section>
+
+    <section class="seccion" aria-labelledby="leer">
+      <h2 id="leer" data-i18n="leer_titulo">Para leer más</h2>
+      <ul class="enlaces">
+        <li><a href="https://github.com/Duranzzz/von-neumann-cpu-8bits-final/blob/develop/docs/cuantica/TEORIA.md" data-i18n-href="teoria_href" data-i18n="teoria">Teoría: del bit al qubit y al estado de Bell</a><p data-i18n="teoria_texto">Los qubits, las compuertas, la medida y la derivación del resultado que muestra el histograma.</p></li>
+        <li><a href="https://github.com/Duranzzz/von-neumann-cpu-8bits-final/blob/develop/docs/cuantica/HARDWARE.md" data-i18n-href="hardware_href" data-i18n="hardware">Hardware y arquitectura híbrida</a><p data-i18n="hardware_texto">Cómo se construye un qubit físico, por qué hay que enfriarlo y cómo lo gobierna un computador clásico.</p></li>
+        <li><a href="https://github.com/Duranzzz/von-neumann-cpu-8bits-final/blob/develop/cuantica/README.md" data-i18n-href="modulo_href" data-i18n="modulo">El módulo en Python</a><p data-i18n="modulo_texto">La instalación, las pruebas y cómo reproducir el histograma en tu computadora.</p></li>
+      </ul>
+    </section>
+  </div>
+</main>
+
+<!-- PIE:INICIO -->
+<footer class="pie">
+  <div class="envoltura pie__fila">
+    <a class="pie__ucb" href="https://www.ucb.edu.bo/"><img src="assets/branding/ucb-horizontal-oscuro.png" width="152" height="64" alt="Universidad Católica Boliviana «San Pablo»" data-i18n-alt="comun.ucb_alt"></a>
+    <div>
+      <p data-i18n="comun.pie_proyecto">Proyecto integrador del Examen Final de Arquitectura de Computadoras (SIS-131) · Semestre II-2026 · UCB Sede Santa Cruz.</p>
+      <p data-i18n-html="comun.pie_licencia">El código y la documentación del equipo están bajo la <a href="https://github.com/Duranzzz/von-neumann-cpu-8bits-final/blob/develop/LICENSE">licencia MIT</a>. Las marcas de la UCB, el logo del equipo y las fotos de sus integrantes tienen sus propias condiciones: consulta el <a href="documentacion.html?doc=aviso">aviso de licencias</a>.</p>
+      <p><a href="https://github.com/Duranzzz/von-neumann-cpu-8bits-final" data-i18n="comun.pie_repo">Código fuente en GitHub</a></p>
+    </div>
+  </div>
+</footer>
+<!-- PIE:FIN -->
+</body>
+</html>

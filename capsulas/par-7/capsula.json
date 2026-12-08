@@ -1,0 +1,25 @@
+{
+  "par": 7,
+  "tema": {
+    "es": "Kanban y Gitflow · GitHub Projects y Git",
+    "en": "Kanban and Gitflow · GitHub Projects and Git"
+  },
+  "teoria": {
+    "tarjeta": "EF-46",
+    "estado": "lista",
+    "expositor": "Luna Gallego",
+    "titulo": {"es": "Kanban y Gitflow: cómo trabajamos en equipo", "en": "Kanban and Gitflow: how we work as a team"},
+    "duracion_s": 200,
+    "video": "https://github.com/Duranzzz/von-neumann-cpu-8bits-final/releases/download/capsulas-final-media/par-7-teoria.mp4",
+    "subtitulos": { "es": "teoria.es.vtt", "en": "teoria.en.vtt" }
+  },
+  "practica": {
+    "tarjeta": "EF-47",
+    "estado": "lista",
+    "expositor": "Leonardo Durán",
+    "titulo": {"es": "GitHub Projects y Git en vivo: de la tarjeta al merge", "en": "GitHub Projects and Git live: from card to merge"},
+    "duracion_s": 162,
+    "video": "https://github.com/Duranzzz/von-neumann-cpu-8bits-final/releases/download/capsulas-final-media/par-7-practica.mp4",
+    "subtitulos": { "es": "practica.es.vtt", "en": "practica.en.vtt" }
+  }
+}

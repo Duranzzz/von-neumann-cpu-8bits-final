@@ -75,8 +75,8 @@ Option Explicit
 '  micro-operacion del acceso, que despues sigue con la pagina presente:
 '    1. aviso en rojo y narracion
 '    2. marco: el libre de numero mas bajo (0-6) o, si no hay, el de la
-'       victima que elige la politica: FIFO (orden de carga) o LRU (ultimo
-'       uso). El marco 7, el fijo de E/S, nunca se usa
+'       victima que elige la politica: FIFO (orden de carga), LRU (ultimo
+'       uso) o Reloj (Clock, EF-23). El marco 7, el fijo de E/S, nunca se usa
 '    3. una victima con D = 1 vuelve antes al swap (write-back)
 '    4. los 32 bytes pasan del swap al marco
 '    5. la tabla se actualiza y la cache invalida el marco
@@ -87,6 +87,19 @@ Option Explicit
 '  La politica se elige en el panel (MMU_POLITICA): MmuPolitica y
 '  MmuFijarPolitica. _Swap I5 cuenta las expulsiones e I6 los write-back;
 '  MmuPaginacion da "F=3 E=1 W=1" (fallos, expulsiones y write-back).
+'
+'  Reloj (Clock, segunda oportunidad, EF-23): una manecilla (_Swap I7)
+'  recorre en circulo los marcos 0-6; el 7, el de E/S, nunca entra en la
+'  rotacion. Los fallos con marco libre no la mueven. Sin marco libre, mira
+'  el marco al que apunta: si su pagina tiene R = 1, le pone R = 0 (segunda
+'  oportunidad) y avanza; la primera con R = 0 es la victima, y la
+'  manecilla queda en el marco siguiente. El write-back es el de siempre
+'  (D = 1). R lo pone cada acceso (TablaUsar), asi que una pagina que se
+'  usa entre dos pasadas se salva. LOAD, RESET y Power (MmuReiniciar) la
+'  vuelven al marco 0. MmuManecilla da el marco al que apunta, y el panel
+'  (MMU_REEMPLAZOS) la muestra con Clock. MmuTrazaFallos guarda cada fallo
+'  desde LOAD o RESET: "P8>M0 -P0* h1" (pagina > marco, victima, * si hubo
+'  write-back, y la manecilla despues).
 ' =====================================================================
 
 Public Const PAG_TAM As Long = 32       ' bytes por pagina
@@ -112,6 +125,10 @@ Private Const SWAP_TIPO As Long = 11       ' K: I, O o D
 
 ' panel MMU: 0 = sin saber (proyecto VBA reiniciado), 1 = en gris, 2 = encendido
 Private mMmuPanel As Long
+' cada fallo de pagina desde LOAD o RESET (MmuTrazaFallos, EF-23)
+Private mTrazaFallos As String
+' Reloj (EF-23): la manecilla, el marco 0-6 al que apunta, vive en _Swap I7
+Private Const CEL_MANECILLA As String = "I7"
 ' los recuadros de la fila seleccionada en la tabla de marcos se ven (EF-12)
 Private mSelVisible As Boolean
 
@@ -496,18 +513,40 @@ Public Function MmuLeerVirtual(ByVal va As Long) As Long
     If pa >= 0 Then MmuLeerVirtual = MemRead(pa) Else MmuLeerVirtual = SwapLeer(va)
 End Function
 
-' Politica de reemplazo elegida en el panel: "FIFO" (por defecto) o "LRU"
+' Politica de reemplazo elegida en el panel: "FIFO" (por defecto), "LRU" o
+' "Clock" (Reloj, EF-23)
 Public Function MmuPolitica() As String
-    If UCase$(Trim$(CStr(Sim().Range("MMU_POLITICA").Value))) = "LRU" Then MmuPolitica = "LRU" Else MmuPolitica = "FIFO"
+    MmuPolitica = NombrePolitica(CStr(Sim().Range("MMU_POLITICA").Value))
 End Function
 
 Public Sub MmuFijarPolitica(ByVal politica As String)
     Dim eventos As Boolean
     eventos = Application.EnableEvents
     Application.EnableEvents = False
-    If UCase$(politica) = "LRU" Then Sim().Range("MMU_POLITICA").Value = "LRU" Else Sim().Range("MMU_POLITICA").Value = "FIFO"
+    Sim().Range("MMU_POLITICA").Value = NombrePolitica(politica)
     Application.EnableEvents = eventos
+    MmuPintarCuenta                     ' con Clock, el panel muestra la manecilla
 End Sub
+
+' "LRU", "Clock" (tambien "Reloj") o, para cualquier otra cosa, "FIFO"
+Private Function NombrePolitica(ByVal texto As String) As String
+    Select Case UCase$(Trim$(texto))
+        Case "LRU": NombrePolitica = "LRU"
+        Case "CLOCK", "RELOJ": NombrePolitica = "Clock"
+        Case Else: NombrePolitica = "FIFO"
+    End Select
+End Function
+
+' Reloj (EF-23): el marco (0-6) al que apunta la manecilla
+Public Function MmuManecilla() As Long
+    MmuManecilla = CampoSwap(CEL_MANECILLA)
+End Function
+
+' Los fallos de pagina desde LOAD o RESET: "P0>M0 h0 | P8>M0 -P0 h1 | ..."
+' (pagina > marco, la victima con * si hubo write-back, y la manecilla)
+Public Function MmuTrazaFallos() As String
+    MmuTrazaFallos = mTrazaFallos
+End Function
 
 ' "F=3 E=1 W=1": fallos de pagina, expulsiones y write-back desde LOAD o RESET
 Public Function MmuPaginacion() As String
@@ -540,7 +579,7 @@ Private Function MmuPaginaAusente(ByVal vpn As Long) As String
         SumarCampoSwap "I5"
         MarcoResaltar pfn
         PaginacionPaso T("No queda marco libre: ") & MmuPolitica() & T(" elige la p~agina ") & victima & _
-                       T(" del marco ") & pfn & IIf(MmuPolitica() = "LRU", T(" (la usada hace m~as tiempo)."), T(" (la que entr~o antes)."))
+                       T(" del marco ") & pfn & ExplicarVictima()
         If sucia Then
             SumarCampoSwap "I6"
             SwapMarcoAPagina pfn, victima
@@ -555,6 +594,8 @@ Private Function MmuPaginaAusente(ByVal vpn As Long) As String
     SwapPaginaAMarco vpn, pfn
     PaginacionPaso T("Los 32 bytes de la p~agina ") & vpn & T(" pasan del swap al marco ") & pfn & "."
     TablaCargar vpn, pfn
+    mTrazaFallos = mTrazaFallos & IIf(Len(mTrazaFallos) > 0, " | ", "") & "P" & vpn & ">M" & pfn & _
+                   IIf(victima >= 0, " -P" & victima & IIf(sucia, "*", ""), "") & " h" & MmuManecilla()
     AccesoMarcoReemplazado pfn                 ' la cache olvida las lineas del marco
     SwapResaltarPagina vpn, False
     PaginacionPaso T("La tabla marca la p~agina ") & vpn & T(" en el marco ") & pfn & _
@@ -579,10 +620,20 @@ Private Function MarcoLibre() As Long
     MarcoLibre = -1
 End Function
 
+' Por que sale la victima, para la narracion del fallo
+Private Function ExplicarVictima() As String
+    Select Case MmuPolitica()
+        Case "LRU": ExplicarVictima = T(" (la usada hace m~as tiempo).")
+        Case "Clock": ExplicarVictima = T(" (la manecilla la encontr~o con R = 0; ahora apunta al marco ") & MmuManecilla() & ")."
+        Case Else: ExplicarVictima = T(" (la que entr~o antes).")
+    End Select
+End Function
+
 ' La pagina presente que sale: FIFO, la de menor orden de carga; LRU, la
-' de ultimo uso mas antiguo
+' de ultimo uso mas antiguo; Reloj, la que la manecilla encuentra con R = 0
 Private Function ElegirVictima() As Long
     Dim vpn As Long, clave As Long, mejor As Long, lru As Boolean, k As Long
+    If MmuPolitica() = "Clock" Then ElegirVictima = VictimaReloj(): Exit Function
     lru = (MmuPolitica() = "LRU")
     mejor = -1
     For vpn = 0 To PAG_NUM - 1
@@ -597,6 +648,36 @@ Private Function ElegirVictima() As Long
     Next vpn
     ElegirVictima = mejor
 End Function
+
+' Reloj (segunda oportunidad, EF-23). Solo se llama sin marco libre, asi
+' que los marcos 0-6 tienen pagina. Desde la manecilla: R = 1 -> R = 0 y la
+' manecilla avanza; R = 0 -> esa es la victima y la manecilla queda en el
+' marco siguiente. Como mucho da una vuelta entera borrando R y la segunda
+' encuentra una victima. El marco 7 (E/S) nunca entra en la rotacion
+Private Function VictimaReloj() As Long
+    Dim mano As Long, vpn As Long, paso As Long
+    mano = MmuManecilla() Mod MARCO_ES
+    For paso = 1 To 2 * MARCO_ES + 1
+        vpn = SwapPaginaEnMarco(mano)
+        If vpn >= 0 Then
+            If Not TablaReferida(vpn) Then
+                FijarManecilla (mano + 1) Mod MARCO_ES
+                VictimaReloj = vpn
+                Exit Function
+            End If
+            Hoja(HOJA_SWAP).Cells(vpn + 1, TAB_R).Value = 0
+            TablaPintar vpn
+            PaginacionPaso T("Reloj: el marco ") & mano & T(" (p~agina ") & vpn & T(") tiene R = 1: segunda oportunidad, R = 0 y la manecilla avanza.")
+        End If
+        mano = (mano + 1) Mod MARCO_ES
+        FijarManecilla mano
+    Next paso
+    VictimaReloj = -1
+End Function
+
+Private Sub FijarManecilla(ByVal marco As Long)
+    Hoja(HOJA_SWAP).Range(CEL_MANECILLA).Value = marco
+End Sub
 
 ' Un paso del fallo: se narra y, con "Animar datos", se deja ver
 Private Sub PaginacionPaso(ByVal texto As String)
@@ -690,7 +771,8 @@ Public Sub MmuReiniciar()
     Dim c As Range, k As Variant, eventos As Boolean
     eventos = Application.EnableEvents
     Application.EnableEvents = False
-    Hoja(HOJA_SWAP).Range("I3:I6").Value = 0
+    Hoja(HOJA_SWAP).Range("I3:I7").Value = 0       ' I7: la manecilla del Reloj vuelve al marco 0 (EF-23)
+    mTrazaFallos = ""
     Set c = Sim().Range("MMU_CAMPOS")
     For Each k In Array(MMU_COL_VA, MMU_COL_VPN, MMU_COL_OFF, MMU_COL_PFN, MMU_COL_PA)
         c.Cells(1, k).Value = "-"
@@ -733,7 +815,8 @@ End Function
 
 Private Sub MmuPintarCuenta()
     Sim().Range("MMU_CUENTA").Value = "Accesses " & CampoSwap("I3") & " " & ChrW(183) & " faults " & CampoSwap("I4")
-    Sim().Range("MMU_REEMPLAZOS").Value = "Evicted " & CampoSwap("I5") & " " & ChrW(183) & " written back " & CampoSwap("I6")
+    Sim().Range("MMU_REEMPLAZOS").Value = "Evicted " & CampoSwap("I5") & " " & ChrW(183) & " written back " & CampoSwap("I6") & _
+        IIf(MmuPolitica() = "Clock", " " & ChrW(183) & " hand " & ChrW(8594) & " frame " & MmuManecilla(), "")
 End Sub
 
 ' Los n bits de v: MmuBin(9, 4) = "1001"

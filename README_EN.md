@@ -7,16 +7,30 @@ An interactive, visual simulator of an 8-bit Von Neumann computer built in
 buses with tri-state buffers and a control word, paged virtual memory, a
 two-level cache, and input/output devices (a keyboard and an 8×1 LCD).
 
-Project for the **Second Partial of Computer Architecture (SIS-131)**,
-Universidad Católica Boliviana "San Pablo". It starts from the First Partial
-simulator (CPU, assembler and 256-byte RAM) and extends it with everything
-described here.
+Capstone project for the **Final Exam of Computer Architecture (SIS-131)**,
+Universidad Católica Boliviana "San Pablo", Santa Cruz Campus, semester
+II-2026, taught by Ing. Paulo César Loayza Carrasco. The Final brings the
+simulator of both partial exams together in one workbook, without the
+technical debt they carried, and adds a CRUD program editor, register
+indirect addressing through BX, the Clock replacement policy and the FAULT
+lamp. Around the workbook are the bilingual portal on GitHub Pages, the
+library of video capsules with Spanish and English subtitles, published in
+batches, and a quantum computing module in Python with Qiskit.
+
+**History.** The First Partial built the CPU, the assembler and a 256-byte
+RAM. The Second Partial added the buses with tri-state buffers, the control
+word, paged virtual memory, the caches and I/O, and was delivered as v2.2.0.
+Release v2.3.0 closed its pending items before the Final.
 
 | | |
 |---|---|
-| **Direct download** | [`SimuladorCPU8bits.xlsm`](https://github.com/Duranzzz/von-neumann-simulador-cpu-8bits-excel-vba-parcial-2/raw/main/SimuladorCPU8bits.xlsm) (see [Download and open](#2-download-and-open)) |
+| **Portal** | [duranzzz.github.io/von-neumann-cpu-8bits-final](https://duranzzz.github.io/von-neumann-cpu-8bits-final/), in Spanish and English |
+| **Direct download** | [`SimuladorCPU8bits.xlsm`](https://github.com/Duranzzz/von-neumann-cpu-8bits-final/releases/latest/download/SimuladorCPU8bits.xlsm), from the latest release (see [Download and open](#2-download-and-open)) |
 | **User manual** | [`docs/MANUAL_EN.md`](docs/MANUAL_EN.md) |
-| **Kanban board** | [GitHub Projects](https://github.com/users/Duranzzz/projects/7) |
+| **Kanban board** | [Project 9 on GitHub Projects](https://github.com/users/Duranzzz/projects/9) |
+| **Quantum module** | [`cuantica/`](cuantica/README_EN.md): the Bell state with Qiskit, with its [theory](docs/cuantica/TEORIA_EN.md) and [hardware](docs/cuantica/HARDWARE_EN.md) |
+| **Defense slides** | [Open on the portal](https://duranzzz.github.io/von-neumann-cpu-8bits-final/docs/Defensa-Final.html?lang=en), in Spanish and English. [`docs/Defensa-Final.html`](docs/Defensa-Final.html) also opens offline from a copy of the repository |
+| **License** | [MIT](LICENSE) for the code and documentation; the marks, logo and photos, in [`NOTICE.md`](NOTICE.md) |
 | **Team** | «En mi compu sí le daba» |
 
 The workbook's interface mixes English component names (from the class
@@ -52,9 +66,11 @@ them in English for this document.
 
 <p align="center"><img src="assets/branding/team-logo.jpeg" alt="«En mi compu sí le daba» logo: an 8 × 8 cell chip with a green check mark" width="200"></p>
 
-<p align="center"><a href="https://www.ucb.edu.bo/"><picture><source media="(prefers-color-scheme: dark)" srcset="assets/branding/ucb-white.png"><img src="assets/branding/ucb-60-blue.png" alt="Universidad Católica Boliviana San Pablo" width="239"></picture></a></p>
+<p align="center"><a href="https://www.ucb.edu.bo/"><picture><source media="(prefers-color-scheme: dark)" srcset="assets/branding/ucb-horizontal-oscuro.png"><img src="assets/branding/ucb-horizontal-claro.png" alt="Universidad Católica Boliviana San Pablo" width="239"></picture></a></p>
 
 Official UCB identity: the 60th-anniversary variant on light backgrounds and the white logo on dark backgrounds. [Sources and usage](assets/branding/README.md).
+
+**In the Second Partial:**
 
 | Member | GitHub | Responsibilities (tasks assigned on the board) |
 |---|---|---|
@@ -62,9 +78,16 @@ Official UCB identity: the 60th-anniversary variant on light backgrounds and the
 | Luna Gallego | [@Luugallego17](https://github.com/Luugallego17) | Palette and identity; virtual address format and memory map; system map on the sheet; swap, frames, frame table, MMU, FIFO/LRU page faults and the virtual loader; RESET with write-back; program 3; matrix format buttons and polish; readability of the views; this README |
 | Belén Mejía | [@belenmejia07](https://github.com/belenmejia07) | Design and implementation of the L1I, L1D and L2 caches and their panels; keyboard, LCD and the IN/OUT instructions; program catalog, programs 1 and 2 and the system console; Log and Teoria sheets; VBA name cleanup and test ordering; user manual and project document |
 
+**In the Final Exam** (cards on [Project 9](https://github.com/users/Duranzzz/projects/9)):
+
+| Member | Cards they own |
+|---|---|
+| Leonardo Durán | Verification of the travelling token, CLK and RESET on the control bus and the v2.3.0 baseline release; the catalog CRUD editor; register indirect addressing through BX; the Clock policy; the public repository and license; the quantum theory chapter; the capsules of pairs 2 and 6 and the GitHub Projects and Git practice; the final workbook release |
+| Luna Gallego | Interactive frame table, code and data distinction in the matrix and the Second Partial acceptance checks; the workbook band for the Final; the manual screenshots; the Final READMEs and manuals; the portal; the capsule gallery; the capsules of pairs 1 and 4 and the Kanban and Gitflow theory; the quantum hardware chapter |
+| Belén Mejía | Generated English tables, documentation consistency and CI with section selection; program 1 with `DEC CX` and `JNZ`; the FAULT lamp; the control-word equations; the team profiles and quantum page on the portal; the capsule format; the capsules of pairs 3, 5 and 8; the Qiskit Bell-state module; the defense slides |
+
 The team consists of Leonardo, Luna, and Belén. Each task has an owner, and
-each pull request is assigned to another team member for review. The split
-comes from the tasks on the [board](https://github.com/users/Duranzzz/projects/7)
+each pull request is assigned to another team member for review
 ([Project management](#14-project-management)).
 
 ---
@@ -72,18 +95,33 @@ comes from the tasks on the [board](https://github.com/users/Duranzzz/projects/7
 ## 2. Download and open
 
 1. Download **`SimuladorCPU8bits.xlsm`** from the
-   [direct link](https://github.com/Duranzzz/von-neumann-simulador-cpu-8bits-excel-vba-parcial-2/raw/main/SimuladorCPU8bits.xlsm)
-   (`main` branch).
-2. **Unblock it before opening it.** Windows marks files downloaded from the
-   Internet and Office blocks their macros (red *Security risk* bar).
-   Right-click the file → **Properties** → tick **Unblock** → **OK**.
-3. Open it with **Excel for Windows desktop** (Excel for the web does not run
-   VBA) and click **Enable Content** on the yellow bar. Without macros the
-   map is visible but no button responds.
+   [direct link](https://github.com/Duranzzz/von-neumann-cpu-8bits-final/releases/latest/download/SimuladorCPU8bits.xlsm),
+   which always points to the workbook of the latest release. Earlier ones,
+   with their notes, are in [Releases](https://github.com/Duranzzz/von-neumann-cpu-8bits-final/releases).
+2. **Unblock it before opening it.** Right-click the file downloaded from
+   the link above, open **Properties**, tick **Unblock** and click **OK**.
+
+   ![Windows file properties with the Unblock checkbox selected](docs/img/instalacion-1-desbloquear.png)
+
+   If Excel shows the red *Security Risk* banner, close the workbook
+   and repeat the unblock step.
+
+   ![Red Excel Security Risk banner explaining that macros are blocked](docs/img/instalacion-2-riesgo.png)
+3. Open it with **Excel for Windows desktop**. If *Protected View*
+   appears, click **Enable Editing**.
+
+   ![Excel Protected View banner with the Enable Editing button](docs/img/instalacion-3-vista-protegida.png)
+
+   Click **Enable Content** on the yellow bar. The map is visible
+   with macros disabled and the buttons remain inactive. Excel for the
+   web does not run VBA.
+
+   ![Yellow Excel warning with the Enable Content button](docs/img/instalacion-4-habilitar-contenido.png)
 4. The workbook always opens in its initial state: registers at zero, empty
    log and the chosen program already loaded. It does not ask to save on
-   close; to keep a program of your own, use the catalog's **Save as** (it
-   saves the workbook) or **Ctrl+S**.
+   close; to keep a program of your own, give it a name in the catalog's
+   **Save as** cell and press **Save** (it saves the workbook), or use
+   **Ctrl+S**.
 
 ---
 
@@ -96,11 +134,14 @@ and, at the bottom, the RAM, the caches and the I/O. The **Log** and
 **Teoria** sheets are for reference. The [user manual](docs/MANUAL_EN.md)
 explains every control in more detail.
 
+![The whole Simulador sheet with example 1 halfway through: the team band, the controls with the editor, the disk, the MMU, the CPU and the trace at the top; the external bus in the middle; RAM, caches and input/output at the bottom](docs/img/vista-todo.png)
+
 ### Program and execution
 
 1. Choose a program in the disk **catalog** (click its row or use the
    **Program** drop-down) and press **Load**, or type your own in the
-   editor's *Código* column and press **LOAD**.
+   editor's *Código* column and press **LOAD**. **Assemble & Run**, in the
+   catalog, assembles the editor, loads it and starts RUN in one click.
 2. The program is assembled and written to the **virtual pages** of the
    swap. The RAM starts empty: the first fetch causes a page fault that
    brings page 0 into a frame. If there is an error, the line is marked in
@@ -120,11 +161,19 @@ explains every control in more detail.
    With **Animar datos** the data travels along the buses; without it, RUN
    only lights up paths and registers and is much faster.
 
+![The controls (Power, LOAD, STEP, STEP INSTR, RUN, PAUSE, RESET, the speed, Animar datos and the view buttons), the editor with example 1 and, on the right, the program catalog](docs/img/crud-catalogo.png)
+
 ### What you see while it runs
 
 - The **yellow editor line** is the instruction being executed; the **phase
   indicator** and the **Microprogram** list mark the current
   micro-operation, and the **Control word** panel shows its control word.
+- The **FAULT** lamp, below the Control Unit's clock, lights red when a
+  fault stops the CPU: an invalid opcode, I/O with no device, the PC past
+  `FFh`, executed data, an access to frame 7 or a bus collision. It shows the
+  cause and the address, outlines the cell in the matrix and adds a `FAULT`
+  row to the log; RESET, LOAD and Power turn it off
+  ([manual, section 13](docs/MANUAL_EN.md#13-error-messages)).
 - Buses have the color of their type (**blue** addresses, **light blue**
   virtual address, **green** data, **purple** control). The active path
   lights up in **orange** and each external bus lane shows its value.
@@ -147,6 +196,10 @@ explains every control in more detail.
   micro-operation with the registers and the control word in hex, binary and
   vertical form.
 
+![CPU view with example 1 at micro-operation D5: the Microprogram list, the Control Unit with the FAULT lamp off, the ALU, the registers, the internal bus and, on the right, the log and the narration](docs/img/vista-cpu.png)
+
+![CPU view after the DATO fault of a program with no HLT: the red lamp with «Fetched data at 02h», the narration and the FAULT row on top of the log](docs/img/fault-lampara.png)
+
 ### Matrix, inspector and live editing
 
 - Select a matrix cell to see it in the **inspector**: physical and virtual
@@ -159,28 +212,49 @@ explains every control in more detail.
   `0x3F`) to change data or an instruction without reassembling; the cache
   line of that address is invalidated.
 
+![Memoria view: the RAM matrix in hexadecimal with example 1, code in blue, data in green and the PC border](docs/img/memoria-hex.png)
+
 ### Navigation and reading
 
-- The **Todo**, **CPU**, **Memoria**, **Disco** and **E/S** buttons set the
-  zoom and scroll to each area; **Todo** is an overview for orientation. The
+- The **Todo**, **CPU**, **Memoria**, **Disco**, **E/S** and **Demo** buttons
+  set the zoom and scroll to each area; **Todo** is an overview for orientation. The
   zoom is computed from the size of the Excel window.
 - **Memoria** frames only the RAM matrix (the 16 × 16 byte one) and brings it
   as close as it fits, up to Excel's 400 %. On a 1360×768 monitor with Excel
   maximized and the ribbon shown it opened at 130 %: hexadecimal and decimal
   read at about 12 pt, and binary and mnemonic, in two lines per cell, at
-  about 6 pt, small but readable. The other views stay below 100 % (on that
+  about 6 pt, small but readable. The overview views stay below 100 % (on that
   monitor, Todo 35 %, CPU 65 %, Disco 51 % and E/S 65 %, which reaches down
   to the on-screen keyboard); other screens give other zooms.
+- **Demo** is the recommended view to follow each STEP. It splits the window
+  into two panes: on the left, the Control Unit (clock, Sequencer and
+  control word); on the right, the last 18 log lines. STEP, STEP INSTR and
+  Vista CPU sit above them. On that monitor it opened at 121 %, with the log
+  at about 10 pt and the hexadecimal word at about 8 pt. **Vista CPU**
+  removes the split to show registers and buses. Details in the
+  [manual](docs/MANUAL_EN.md#recommended-view-for-the-demonstration-demo).
 - With **Seguir la acción** ticked, the map scrolls by itself to the path
   that lights up, without changing the zoom.
 - To read the small text of a panel, zoom Excel in on that area; the sheet
   has no frozen panes.
 
+![Demo view: on the left the Control Unit with the clock at T 23, the Decoder, the IR, the PC and the control word; on the right the log, with the latest micro-operation on top](docs/img/vista-demo.png)
+
 ### Catalog, keyboard, LCD and console
 
-- **Catalog** (disk): **Open** copies the program to the editor, **Verify**
-  assembles it without loading it, **Load** loads it into the virtual pages
-  and **Save as** stores the editor as a user program.
+- **Catalog** (disk), a complete CRUD editor:
+  - **New** empties the editor and the name.
+  - **Open** copies the chosen program to the editor and puts its name in
+    *Save as*.
+  - **Save** stores the editor under that name, also over a workbook
+    example.
+  - **Delete** removes the chosen program.
+  - **Restore examples** brings back the 11 original examples.
+  - **Verify** assembles without loading, **Load** loads the chosen
+    program and **Assemble & Run** loads the editor and runs it.
+
+  Replacing and deleting ask first on the sheet itself, with **Confirm** and
+  **Cancel** ([section 11](#catalog-crud-editor)).
 - **Keyboard:** type into the *Type* cell and press Enter, or click the
   **on-screen keyboard** (below the LCD and the console: letters, digits,
   `,` `.` `-` and **Space**, with **Caps**, **Shift** and **Backspace**);
@@ -189,6 +263,8 @@ explains every control in more detail.
 - **System console** (next to the keyboard): Spanish commands with English
   aliases to load, run and inspect the state
   ([section 12](#12-system-console)).
+
+![E/S view after program 2 with «HOLA CPU» in the queue: the keyboard, the LCD showing HOLA CPU, the console with some commands and the on-screen keyboard](docs/img/vista-es.png)
 
 ---
 
@@ -225,6 +301,7 @@ flowchart TB
         MDR <--> BUSI
         PC -- "address path" --> MAR
         IR -- "address path" --> MAR
+        REG -- "BX with [BX]: address path" --> MAR
     end
     subgraph BUSX["External bus"]
         VA["Virtual address · 9 bits"]
@@ -311,10 +388,28 @@ the value in orange when its buffer is enabled (*Enable* = 1: it drives the
 bus), `Ld` in green when it loads what the bus carries (*Load* = 1), and `Z`
 in grey when it is disconnected (high impedance).
 
+On each pulse, at most one buffer drives each bus; the others stay in `Z`.
+For example, in `E1 TMP1 ← AX` of `ADD AX, DX`, only AX puts its value on the
+internal bus and only TMP1 loads it:
+
+```mermaid
+flowchart LR
+    AX["AX"] --> bAX{{"En_AX = 1<br/>drives"}}
+    DX["DX"] --> bDX{{"En_DX = 0<br/>Z"}}
+    MDR["MDR"] --> bMDR{{"En_MDR = 0<br/>Z"}}
+    ALU["ALU"] --> bALU{{"En_ALU = 0<br/>Z"}}
+    bAX ==> BUS(("Internal<br/>data bus"))
+    bDX -.- BUS
+    bMDR -.- BUS
+    bALU -.- BUS
+    BUS ==>|"Ld_TMP1 = 1"| TMP1["TMP1"]
+    BUS -.->|"Ld_TMP2 = 0"| TMP2["TMP2"]
+```
+
 | Bus | Drivers | Receivers |
 |---|---|---|
 | Internal data | PC, IR, AX, BX, CX, DX, ALU and MDR | PC, IR, AX, BX, CX, DX, MDR, TMP1 and TMP2 |
-| Address path | PC or IR | MAR |
+| Address path | PC, IR or, with `[BX]`, BX | MAR |
 | Virtual address | MAR | MMU |
 | Address | MMU (in `IN`/`OUT`, the MAR with the port) | cache and RAM |
 | Data | on reads, whoever serves the access: `L1I`, `L1D`, `L2`, the RAM or the keyboard; on writes, the MDR | on reads, the MDR; on writes, the RAM, the cache if it holds the line, or the LCD |
@@ -340,7 +435,7 @@ stateDiagram-v2
     EXECUTE --> STORE: ALU, memory access, I/O or jump
     STORE --> FETCH: write-back to the register or to memory
     EXECUTE --> FETCH: jump or instruction without write-back
-    FETCH --> HALT: HLT, invalid opcode or broken bus rule
+    FETCH --> HALT: HLT or FAULT (invalid opcode, PC past FFh, executed data, collision...)
     HALT --> [*]
 ```
 
@@ -365,6 +460,32 @@ there is no separate incrementer: the Sequencer sets Operand 1 = PC,
 Operand 2 = 1 and Operation = `INC`, and in the next cycle the result goes
 back to the PC. That operation **does not load the flags**: if the increment
 changed ZF, a `CMP` followed by `JZ` would lose its result.
+
+### Control Unit
+
+The Control Unit does not execute anything itself: on each pulse it decides
+which paths open. The **Decoder** looks up the IR opcode in the ISA table
+(the decoding ROM in `ModISA`) and tells the **Sequencer** the group, mode
+and length of the instruction. The Sequencer builds the microprogram, issues
+one row per pulse as the **control word** and, for conditional jumps, checks
+the flags. Every control word is checked as it is issued: a bus with two
+drivers, like an invalid opcode or an impossible access, stops the CPU and
+lights the **FAULT lamp** with its cause.
+
+```mermaid
+flowchart LR
+    CLK["Clock<br/>one pulse per micro-operation"] --> SEC
+    IR["IR<br/>opcode"] --> DEC["Decoder<br/>ISA ROM"]
+    DEC -->|"group, mode and length"| SEC["Sequencer<br/>microprogram of the instruction"]
+    FLG["Flags<br/>ZF CF SF OF"] -->|"jump condition"| SEC
+    SEC -->|"one row per pulse"| CW["Control word<br/>32 bits"]
+    CW -->|"En_* and Ld_*"| BUF["Tri-state buffers<br/>of registers, ALU, MDR and I/O"]
+    CW -->|"ALU_OP, SEL_A, SEL_B, Ld_FLG"| ALU["ALU"]
+    CW -->|"MEM_R, MEM_W, IO_R, IO_W"| CTL["Control bus"]
+    CW -.->|"bus rules"| CHK["Check<br/>one driver per bus"]
+    CHK -.->|"collision"| FAULT["FAULT lamp"]
+    DEC -.->|"invalid opcode"| FAULT
+```
 
 ### Control word
 
@@ -449,6 +570,70 @@ horizontal vector.
 | F4 | `ALU INC` (PC + 1) | `0x000D4000` | `0x0090` | `SEL_A`, `SEL_B`, `ALU_OP1`, `Ld_ALU` |
 | F5 | `PC ← ALU` | `0x40001000` | `0x4500` | `Ld_PC`, `En_ALU` |
 
+### Activation equations
+
+Each control-word bit is a **Boolean function** of the current micro-step and
+of the lines the Decoder derives from the opcode: a sum of products, where
+`+` is OR and `·` is AND. For example, `MEM_R` is 1 in `F2` and `D3` (the
+fetches) and in `E2` of a `LOAD`. The equations come from the workbook's
+microprograms (`ModControl.Doc_EcuacionesMarkdown`) through
+`build\Exportar-Doc.ps1`, so they cannot drift from the code. Section 55 of
+`Verificar.ps1` evaluates this same text in every micro-step of the 256
+opcodes, with the jump condition at 0 and at 1, and checks that it gives
+exactly the control word, `[BX]` included.
+
+<!-- ECUACIONES:INICIO -->
+| Bit | Signal | Activation equation |
+|---:|---|---|
+| 31 | `En_PC` | `F1 + D2` |
+| 30 | `Ld_PC` | `F5 + D6 + E1·JMP + E2·JCC·COND` |
+| 29 | `Ld_MAR` | `F1 + D2 + E1·(LOAD + STORE + IN + OUT)` |
+| 28 | `MEM_R` | `F2 + D3 + E2·LOAD` |
+| 27 | `MEM_W` | `S1·STORE` |
+| 26 | `Ld_MDR` | `F2 + D3 + E2·(LOAD + STORE + IN + OUT)` |
+| 25 | `En_MDR` | `F3 + D4 + S1·(LOAD + STORE + IN + OUT)` |
+| 24 | `Ld_IR` | `F3` |
+| 23 | `Ld_IRop` | `D4` |
+| 22 | `En_IR` | `E1·(JMP + IN + OUT + MEM) + E2·(IMM + JCC·COND) + S1·MOV·IMM` |
+| 21 | `Ld_TMP1` | `E1·(ALU + CMP + UNARY)` |
+| 20 | `Ld_TMP2` | `E2·(ALU + CMP)` |
+| 19 | `SEL_A` | `F4 + D5` |
+| 18 | `SEL_B` | `F4 + D5 + E2·(INC + DEC)` |
+| 17 | `ALU_OP2` | `E2·NOT + E3·(AND + OR + XOR)` |
+| 16 | `ALU_OP1` | `F4 + D5 + E2·UNARY + E3·XOR` |
+| 15 | `ALU_OP0` | `E2·(DEC + NOT) + E3·(CMP + SUB + OR)` |
+| 14 | `Ld_ALU` | `F4 + D5 + E2·UNARY + E3` |
+| 13 | `Ld_FLG` | `E2·(INC + DEC) + E3` |
+| 12 | `En_ALU` | `F5 + D6 + S1·(ALU + UNARY)` |
+| 11 | `Ld_AX` | `S1·dAX·(MOV + LOAD + ALU + UNARY + IN)` |
+| 10 | `En_AX` | `E1·dAX·(ALU + CMP + UNARY) + E2·sAX + S1·MOV·sAX` |
+| 9 | `Ld_BX` | `S1·dBX·(MOV + LOAD + ALU + UNARY + IN)` |
+| 8 | `En_BX` | `E1·(BXI + dBX·(ALU + CMP + UNARY)) + E2·sBX + S1·MOV·sBX` |
+| 7 | `Ld_CX` | `S1·dCX·(MOV + LOAD + ALU + UNARY + IN)` |
+| 6 | `En_CX` | `E1·dCX·(ALU + CMP + UNARY) + E2·sCX + S1·MOV·sCX` |
+| 5 | `Ld_DX` | `S1·dDX·(MOV + LOAD + ALU + UNARY + IN)` |
+| 4 | `En_DX` | `E1·dDX·(ALU + CMP + UNARY) + E2·sDX + S1·MOV·sDX` |
+| 3 | `IO_R` | `E2·IN` |
+| 2 | `IO_W` | `S1·OUT` |
+| 1 | `En_KBD` | `E2·IN` |
+| 0 | `Ld_LCD` | `S1·OUT` |
+| — | `En_MAR` | `MEM_R + MEM_W + IO_R + IO_W` |
+
+| Term | Equals 1 when |
+|---|---|
+| `F1`–`F5`, `D1`–`D6`, `E1`–`E3`, `S1` | It is the micro-step being executed (the phase table above). `D2`–`D6` exist only for 2-byte instructions, and `E3` only for `ALU` and `CMP`. |
+| `HLT`, `NOP`, `MOV`, `LOAD`, `STORE`, `CMP`, `JMP`, `IN`, `OUT` | The Decoder recognizes that instruction (`LOAD` and `STORE`, with `[dir]` or `[BX]`). |
+| `ALU` | A two-operand operation that keeps its result: `ADD`, `SUB`, `AND`, `OR` or `XOR`. |
+| `UNARY` | `INC`, `DEC` or `NOT`. |
+| `JCC` | A conditional jump: `JZ`, `JNZ`, `JC`, `JNC`, `JS` or `JNS`. |
+| `ADD`, `SUB`, `AND`, `OR`, `XOR`, `INC`, `DEC`, `NOT` | That ALU operation (`CMP` subtracts like `SUB`). |
+| `IMM` · `MEM` · `BXI` | The second operand is immediate · an operand is a direct address `[dir]` · an operand is `[BX]`. |
+| `dAX`–`dDX` · `sAX`–`sDX` | The destination (first operand) · the source (second operand) is that register. |
+| `COND` | The condition tested by `CHK` in `E1` holds; it only matters in `E2` of `JCC`. |
+| `·` · `+` | Logical AND · OR. |
+| `En_MAR` | It takes no bit: it is the MAR buffer towards the external bus, active in every memory or I/O cycle. |
+<!-- ECUACIONES:FIN -->
+
 ---
 
 ## 6. Virtual memory
@@ -515,7 +700,7 @@ sequenceDiagram
     alt P = 1
         Table-->>MMU: PFN
     else P = 0: page fault
-        MMU->>Table: lowest free frame (0–6) or FIFO / LRU victim
+        MMU->>Table: lowest free frame (0–6) or FIFO / LRU / Clock victim
         opt the victim has D = 1
             RAM->>Swap: write-back of its 32 bytes
         end
@@ -533,12 +718,35 @@ instruction finishes normally:
 1. The MMU panel marks the fault in red and the narration explains it.
 2. The page takes the **lowest-numbered free frame** (0–6). If none is free,
    the victim chosen by the panel's policy (*Policy*) leaves: **FIFO**, the
-   one that entered first, or **LRU**, the one used longest ago.
+   one that entered first; **LRU**, the one used longest ago; or **Clock**,
+   the first one the hand finds with `R = 0`.
 3. If the victim has `D = 1`, its 32 bytes go back to the swap first
    (*write-back*); with `D = 0` it is simply dropped.
 4. The 32 bytes of the page are copied from the swap into the frame.
 5. The table marks the page (`P = 1`) and the caches invalidate the frame's
    lines.
+
+**Clock (second chance).** A hand points to one of frames 0–6 and goes round
+them in a circle; frame 7, the I/O frame, never joins the rotation.
+- **With a free frame,** the page takes the lowest-numbered one and the hand
+  does not move.
+- **Without a free frame,** the hand looks at the page in its frame. If it
+  has `R = 1`, it was used since the last pass: it gets a **second chance**,
+  goes to `R = 0` and the hand moves on to the next frame. The first page
+  with `R = 0` is the victim, and the hand stays on the next frame.
+- **Every access sets R,** so a page still in use, like the code page, is
+  back at `R = 1` before the hand reaches it.
+- **LOAD, RESET and Power** put the hand back on frame 0. With *Clock*, the
+  *Policy* panel says which frame it points to (`hand → frame 3`).
+
+Example with program 4. When it writes to page 8, the seven frames are full
+and all their pages have `R = 1`. The hand goes all the way round, leaving
+`R = 0` in frames 0–6, and comes back to frame 0. Its page, code page 0,
+already has `R = 0`: it is the victim. Page 8 enters frame 0 and the hand
+moves to 1. Later, `LOAD BX, [040h]` finds code page 1 in frame 3 with
+`R = 1`, because it was just used. That page is saved, and page 10 leaves
+frame 4. The full table is in
+[program 4](#program-4--swap-pressure-16-pages-112).
 
 With *Animar datos* each step is shown separately. The *Policy* panel counts
 evictions and write-backs; the MMU panel, translations and faults.
@@ -547,6 +755,64 @@ evictions and write-backs; the MMU panel, translations and faults.
 in the swap, together with its origin (editor row and kind: instruction
 start, operand or data). The RAM is left at `00h` and every page has
 `P = 0`, so the first fetch faults on page 0.
+
+### The three policies on the same reference string
+
+[Program 3](#program-3--page-faults-and-cache-misses-30) is the benchmark
+for comparing the policies. Its code lives in page 0, and each of its two
+rounds reads pages 1, 2, 3, 5, 6 and 8 and writes to page 4. Every
+instruction fetch references page 0, and every `LOAD` or `STORE` also
+references its data page. Without repeating consecutive references to the
+same page, the **reference string** is (`*` marks a write, which sets
+`D = 1`; `‖` separates the two rounds):
+
+```text
+0 1 0 1 0 2 0 3 0 4* 0 5 0 6 0 8 0 ‖ 1 0 1 0 2 0 3 0 4* 0 5 0 6 0 8 0
+```
+
+That is 57 accesses for 7 pageable frames (M0–M6). The first seven faults
+fill the free frames and are the same under all three policies. From then
+on, for every reference that faults under some policy:
+
+| Access | Reference | FIFO | LRU | Clock |
+|:---:|---|---|---|---|
+| 1–23 | 0, 1, 2, 3, 4*, 5 and 6 | P0–P6 → M0–M6, no victim | same | same |
+| 26 | 8 (`LOAD AX, [100h]`) | P8 → M0; P0 leaves, the first one in | P8 → M1; P1 leaves, because P0 was just used | The hand goes round setting `R = 0` in M0–M6; P8 → M0 and P0 leaves |
+| 27 | 0 (fetch of `DEC`) | P0 → M1, P1 leaves | hit | P0 → M1, P1 leaves |
+| 32 | 1 | P1 → M2, P2 leaves | P1 → M2, P2 leaves | P1 → M2, P2 leaves |
+| 38 | 2 | P2 → M3, P3 leaves | P2 → M3, P3 leaves | P2 → M3, P3 leaves |
+| 41 | 3 | P3 → M4; P4 leaves with `D = 1`: **write-back** | same as FIFO | same as FIFO |
+| 44 | 4* | P4 → M5, P5 leaves | P4 → M5, P5 leaves | P4 → M5, P5 leaves |
+| 47 | 5 | P5 → M6, P6 leaves | P5 → M6, P6 leaves | P5 → M6, P6 leaves |
+| 50 | 6 | P6 → M0, P8 leaves | P6 → M1, P8 leaves | Another round with `R = 0`; P6 → M0 and P8 leaves |
+| 53 | 8 | P8 → M1, P0 leaves | P8 → M2, P1 leaves | In M1, P0 has `R = 1`: second chance. P8 → M2 and P1 leaves |
+| 54 | 0 (fetch of `DEC`) | P0 → M2, P1 leaves | hit | hit |
+| **Total** | | **17 faults, 10 evictions, 1 write-back** | **15 faults, 8 evictions, 1 write-back** | **16 faults, 9 evictions, 1 write-back** |
+
+FIFO evicts the code page twice, because it came in first, and brings it
+back on the next fetch. LRU never evicts it, because every fetch uses it.
+Clock starts like FIFO, because its first round clears every `R`, but at
+access 53 it saves the code page, which was just used.
+
+**On reaching `HLT`:**
+
+| Frame | FIFO | LRU | Clock |
+|:---:|---|---|---|
+| M0 | P6 | P0 | P6 |
+| M1 | P8 | P6 | P0 |
+| M2 | P0 | P8 | P8 |
+| M3 | P2 | P2 | P2, `R = 0` |
+| M4 | P3 | P3 | P3, `R = 0` |
+| M5 | P4, `D = 1` | P4, `D = 1` | P4, `D = 1` and `R = 0` |
+| M6 | P5 | P5 | P5, `R = 0` |
+
+With FIFO and LRU every resident page has `R = 1`, because only Clock clears
+it; with Clock the hand ends at M3. Page 4 was written again in the second
+round and stays in RAM with `D = 1`: a RESET would write it back to the swap
+before emptying the frames. The caches and counters of this run are under
+[program 3](#program-3--page-faults-and-cache-misses-30). Section 30 of
+`Verificar.ps1` checks the FIFO and LRU counters, and section 53 the Clock
+trace fault by fault.
 
 ### LOAD and RESET
 
@@ -570,10 +836,12 @@ hit counts**; to repeat a run exactly, use LOAD.
 - **Turning it on** is a cold start, like RESET: the program is still in the
   swap, and STEP or RUN execute it from PC 0.
 - **While it is off, these do nothing**: LOAD, STEP, STEP INSTR, RUN, RESET,
-  the catalog **Load** buttons, the keyboard, editing the matrix and their
-  console commands. They say that the simulator has to be turned on.
-- **While it is off, these still work**: Power, the views, the editor, Open,
-  Verify, Save as, the formats and the query commands.
+  the catalog **Load** buttons, **Assemble & Run**, the keyboard, editing
+  the matrix and their console commands. They say that the simulator has to
+  be turned on.
+- **While it is off, these still work**: Power, the views, the editor, New,
+  Open, Verify, Save, Delete, Restore examples, the formats and the query
+  commands.
 - The catalog and the swap are on the disk, so turning the simulator off
   does not change them.
 
@@ -757,6 +1025,7 @@ the opcode is the operation** and the **low nibble, the mode**:
 | `6` | `INC`, `DEC`, `NOT` | `0`–`3` `INC` · `4`–`7` `DEC` · `8`–`B` `NOT` (AX, BX, CX, DX) | 1 |
 | `A` | jumps | `0` `JMP` · `1` `JZ` · `2` `JNZ` · `3` `JC` · `4` `JNC` · `5` `JS` · `6` `JNS` | 2 |
 | `B` | I/O | `0`–`3` `IN reg, [KBD]` · `4`–`7` `OUT [LCD], reg` | 1 |
+| `C` | `LOAD` / `STORE` with `[BX]` | bit 3: 0 = `LOAD`, 1 = `STORE` · bit 2: A8 = 0 · bits 1–0: register | 1 |
 
 Register codes: `AX` = 00, `BX` = 01, `CX` = 10, `DX` = 11.
 
@@ -775,6 +1044,34 @@ low 8 bits of the address and the A8 bit travels in the opcode. With A8 = 0
 (`24h`–`27h`, `2Ch`–`2Fh`) `100h`–`1FFh`; in EXECUTE,
 `E1 MAR ← (A8, IR.op)`. Jumps keep 8-bit targets.
 
+**Register-indirect addressing through BX.** BX is the base register the
+assignment asks for (§2.1): `LOAD reg, [BX]` reads the cell whose address is
+the value of BX, and `STORE [BX], reg` writes to it.
+- **Opcodes:** they take 1 byte, because the address does not travel in
+  the instruction. They use the high nibble `C` with the same bits as group
+  2. Bit 3: 0 = `LOAD` (`C0h`–`C3h`) and 1 = `STORE` (`C8h`–`CBh`). Bits
+  1–0: the register.
+- **The A8 bit.** In direct mode A8 comes from the opcode because the
+  operand only carries 8 bits. Here the opcode sets it to 0 (bit 2 = 0), so
+  the effective address is the 8-bit value of BX: `[BX]` reaches
+  `000h`–`0FFh`, pages 0–7, where the programs' code and data live.
+  `C4h`–`C7h` and `CCh`–`CFh`, the A8 = 1 ones, stay free. For
+  `100h`–`1FFh`, direct `LOAD` and `STORE` are still used.
+- **Only BX can be the base:** `[AX]`, `[CX]` and `[DX]` are assembler
+  errors.
+
+| Micro-operation | `LOAD reg, [BX]` | `STORE [BX], reg` |
+|---|---|---|
+| `E1` | `MAR ← BX`: `En_BX` + `Ld_MAR` along the address path (`BXA` indicator) | same |
+| `E2` | `MDR ← M[MAR]`: `MEM_R` cycle | `MDR ← reg` |
+| `S1` | `reg ← MDR` | `M[MAR] ← MDR`: `MEM_W` cycle |
+
+On the map, the `BX → MAR` wire leaves the top edge of BX and enters the MAR
+next to the PC input; in `E1` it lights up in orange. From `E2` on the
+access is like any other: the MMU translates the address (with a page fault
+if its page is not in RAM) and L1D serves it like a direct access to that
+address.
+
 | Example | Bytes |
 |---|---|
 | `LOAD AX, [080h]` | `20 80` |
@@ -784,10 +1081,13 @@ low 8 bits of the address and the A8 bit travels in the opcode. With A8 = 0
 | `ADD BX, 05h` | `31 05` |
 | `IN AX, [KBD]` | `B0` |
 | `OUT [LCD], AX` | `B4` |
+| `LOAD DX, [BX]` | `C3` |
+| `STORE [BX], AX` | `C8` |
 
-**Opcodes.** 157 are defined and 99 are invalid (`02h`–`0Fh`, `6Ch`–`6Fh`,
-`A7h`–`AFh` and `B8h`–`FFh`), which halt the CPU. `HLT` is `00h`: if a
-program runs out of its code into an empty area, the CPU halts.
+**Opcodes.** 165 are defined and 91 are invalid (`02h`–`0Fh`, `6Ch`–`6Fh`,
+`A7h`–`AFh`, `B8h`–`BFh`, `C4h`–`C7h` and `CCh`–`FFh`), which halt the CPU.
+`HLT` is `00h`: if a program runs out of its code into an empty area, the
+CPU halts.
 
 Full table, generated in English from the workbook's code (`ModISA`) by
 `build\Exportar-Doc.ps1` (*Operation* is the RTL operation, *Mode* the
@@ -953,7 +1253,59 @@ addressing mode):
 | `B5h` | `OUT [LCD], BX` | 1 | LCD ← BX | - | I/O (LCD port) |
 | `B6h` | `OUT [LCD], CX` | 1 | LCD ← CX | - | I/O (LCD port) |
 | `B7h` | `OUT [LCD], DX` | 1 | LCD ← DX | - | I/O (LCD port) |
+| `C0h` | `LOAD AX, [BX]` | 1 | AX ← M[BX] | - | register indirect (BX), A8 = 0 |
+| `C1h` | `LOAD BX, [BX]` | 1 | BX ← M[BX] | - | register indirect (BX), A8 = 0 |
+| `C2h` | `LOAD CX, [BX]` | 1 | CX ← M[BX] | - | register indirect (BX), A8 = 0 |
+| `C3h` | `LOAD DX, [BX]` | 1 | DX ← M[BX] | - | register indirect (BX), A8 = 0 |
+| `C8h` | `STORE [BX], AX` | 1 | M[BX] ← AX | - | register indirect (BX), A8 = 0 |
+| `C9h` | `STORE [BX], BX` | 1 | M[BX] ← BX | - | register indirect (BX), A8 = 0 |
+| `CAh` | `STORE [BX], CX` | 1 | M[BX] ← CX | - | register indirect (BX), A8 = 0 |
+| `CBh` | `STORE [BX], DX` | 1 | M[BX] ← DX | - | register indirect (BX), A8 = 0 |
 <!-- ISA:FIN -->
+
+### Addressing modes
+
+The mode tells where the operand is, and the last column of the ISA table
+gives it for every opcode. Every instruction starts with `F1`–`F5` (fetch)
+and `D1` (decode); 2-byte instructions add `D2`–`D6`, which leave the
+second byte in `IR.op`. The last column counts the total micro-operations,
+measured on the workbook.
+
+| Mode | Syntax | Bytes | Effective address | EXECUTE and STORE | Micro-ops |
+|---|---|:---:|---|---|:---:|
+| Implicit | `HLT` · `NOP` | 1 | None: the whole operation is in the opcode | `HLT`: `E1` stops the clock. `NOP`: `E1` and `S1`, with no effect | 7 · 8 |
+| Immediate | `MOV reg, imm` · `ADD`, `SUB`, `CMP`, `AND`, `OR` and `XOR reg, imm` | 2 | None: the data is the second byte, in `IR.op` | `MOV`: `E1` without the ALU and `S1 reg ← IR.op`. ALU: `E1 TMP1 ← reg`, `E2 TMP2 ← IR.op`, `E3 ALU` and `S1 reg ← ALU` | 13 · 15 |
+| Register | `MOV reg, reg` · `ADD reg, reg` and the rest · `INC`, `DEC` and `NOT reg` | 1 | None: the operands are registers | `MOV`: `E1` without the ALU and `S1 dst ← src`. ALU: `E1 TMP1 ← dst`, `E2 TMP2 ← src`, `E3 ALU` and `S1 dst ← ALU`. `INC`, `DEC` and `NOT`: `E1 TMP1 ← reg`, `E2 ALU` and `S1 reg ← ALU` | 8 · 10 · 9 |
+| Direct, with A8 | `LOAD reg, [addr]` · `STORE [addr], reg` | 2 | `A8 × 100h + IR.op`, with A8 in bit 2 of the opcode: `000h`–`1FFh` | `E1 MAR ← (A8, IR.op)`. `LOAD`: `E2 MDR ← M[MAR]` (`MEM_R`) and `S1 reg ← MDR`. `STORE`: `E2 MDR ← reg` and `S1 M[MAR] ← MDR` (`MEM_W`) | 14 |
+| Indirect through BX | `LOAD reg, [BX]` · `STORE [BX], reg` | 1 | `BX`, with A8 = 0: `000h`–`0FFh` | `E1 MAR ← BX` through the address path; `E2` and `S1` as in direct mode | 9 |
+| Jump | `JMP addr` · `JZ`, `JNZ`, `JC`, `JNC`, `JS` and `JNS addr` | 2 | `IR.op`, 8 bits: the new PC, in `00h`–`FFh` | `JMP`: `E1 PC ← IR.op`. Conditional: `E1` checks the flag and `E2 PC ← IR.op` only if it holds. `S1`, no write | 13 · 14 |
+| Port | `IN reg, [KBD]` · `OUT [LCD], reg` | 1 | The port is implicit in the opcode: `KBD` = `00h` and `LCD` = `01h` | `E1 MAR ← port`. `IN`: `E2 MDR ← KBD` (`IO_R`) and `S1 reg ← MDR`. `OUT`: `E2 MDR ← reg` and `S1 LCD ← MDR` (`IO_W`) | 9 |
+
+**A program with all seven modes.** Type it in the editor and run it with
+**LOAD** and **RUN**:
+
+```asm
+        MOV BX, 40h        ; 000  11 40  immediate: BX ← 40h
+        LOAD AX, [BX]      ; 002  C0     indirect through BX: AX ← M[040h] = 20h
+        LOAD DX, [140h]    ; 003  27 40  direct, A8 = 1: DX ← M[140h] = 21h
+        ADD AX, DX         ; 005  36     register: AX ← 20h + 21h = 41h
+        STORE [041h], AX   ; 006  28 41  direct, A8 = 0: M[041h] ← 41h
+        OUT [LCD], AX      ; 008  B4     port: the LCD shows «A» (41h)
+        JMP fin            ; 009  A0 0D  jump: PC ← 0Dh
+        MOV AX, 0FFh       ; 00B  10 FF  not executed
+fin:    HLT                ; 00D  00     implicit
+        ORG 40h
+        DB 20h             ; 040
+        ORG 140h
+        DB 21h             ; 140, in page 10
+```
+
+On reaching `HLT`: `AX = 41h`, `BX = 40h`, `CX = 0`, `DX = 21h`,
+`M[041h] = 41h` and the LCD shows `A`. `JMP` skips `MOV AX, 0FFh`, so AX
+keeps 41h. That is 8 instructions and 89 micro-operations
+(13 + 9 + 14 + 10 + 14 + 9 + 13 + 7), with 3 page faults, in pages 0, 2
+and 10, and no evictions. In all 89 steps, each bus has at most one driver
+and no control word breaks the rules.
 
 ---
 
@@ -975,8 +1327,11 @@ second resolves operands and writes the bytes).
 - Jump targets and instructions: `000h`–`0FFh` (the PC is 8 bits wide).
 - Directives: `ORG n` (continue at address `n`, up to `1FFh`) and
   `DB a, b, …` (data bytes).
-- x86 aliases: `MOV reg, [addr]` = `LOAD`, `MOV [addr], reg` = `STORE`,
-  `JE` = `JZ`, `JNE` = `JNZ`.
+- Indirect through BX: `LOAD reg, [BX]` and `STORE [BX], reg`, 1 byte each;
+  the address is BX, in `000h`–`0FFh`. Only BX can be the base: `[AX]`,
+  `[CX]` and `[DX]` give an error.
+- x86 aliases: `MOV reg, [addr]` = `LOAD`, `MOV [addr], reg` = `STORE`
+  (also with `[BX]`), `JE` = `JZ`, `JNE` = `JNZ`.
 - I/O: `IN reg, [KBD]` and `OUT [LCD], reg`; `KBD` and `LCD` are reserved
   names.
 
@@ -1079,15 +1434,17 @@ accesses).
 
 ## 11. Catalog programs and traces
 
-The disk **catalog** stores the workbook's programs and the user's own
-(`Save as`). The built-in ones:
+The disk **catalog** stores the workbook's programs and the user's own, and
+it is edited from the sheet ([CRUD editor](#catalog-crud-editor)). The
+built-in ones:
 
 | Program | What it shows |
 |---|---|
 | 1. Multiplicación por sumas sucesivas | Loop with `CMP` + `JZ` (trace below) |
 | 2. c = a + b | The example from the *Conexión con C++ y ASM* slide |
 | 3. Mayor de dos números | `CMP` + `JC` |
-| Programa 1 · A x B con CX y DX (desborde) | The four registers, a loop and overflow (`CF`) |
+| 4. Suma de un arreglo con [BX] | Register-indirect addressing: `LOAD DX, [BX]` in a loop and `STORE [BX], AX` (trace below) |
+| Programa 1 · A x B con CX y DX (desborde) | The four registers, a countdown loop (`DEC CX` + `JNZ`) and overflow (`CF`) |
 | Programa 2 · Eco del teclado en el LCD | Polling with `IN`, echo with `OUT` and the 8-byte queue |
 | Programa 3 · Fallos de página y caché (FIFO/LRU) | More pages than frames: replacement, write-back and caches |
 | Programa 4 · Presión del swap (16 páginas) | All 16 swap pages with 7 frames: write-back and a full swap |
@@ -1101,15 +1458,17 @@ The disk **catalog** stores the workbook's programs and the user's own
 - *Programa 2 · Eco del teclado en el LCD*;
 - *Programa 3 · Fallos de página y caché (FIFO/LRU)*.
 
-Programs 4 to 7 are extra demonstrations (#112–#115) and examples 1 to 3
-are classroom examples. The automated tests load each program by name and
+Programs 4 to 7 are extra demonstrations (#112–#115); examples 1 to 3 are
+classroom examples and example 4 shows indirect addressing through BX. The
+automated tests load each program by name and
 check its results and that the bus rules hold on every run.
 
 **What was kept and what was removed (#115).** The catalog review removed
 two examples that added nothing:
 
 - *4. Cuenta regresiva* (countdown): the `DEC` + `JNZ` loop is already in
-  programs 1 and 2;
+  programs 1 and 2 (number 4 now belongs to *4. Suma de un arreglo con
+  [BX]*, from EF-22);
 - *5. Fibonacci hasta desbordar 8 bits*: the overflow with `ADD` + `JC` is
   already in program 1.
 
@@ -1122,8 +1481,38 @@ Their code is still in release v2.1.0 and in the history. These were kept:
 - **example 3**: it is the only assembly example with `CMP` and `JC`;
 - the three rubric programs and demonstrations 4 to 7.
 
-Programs the user saves with *Save as* belong to their workbook and are not
-touched.
+Programs the user saves belong to their workbook: *Restore examples* leaves
+them alone.
+
+### Catalog CRUD editor
+
+The disk panel creates, opens, edits, saves, deletes and runs programs
+without leaving the sheet. Each change saves the workbook, so it is still
+there after closing and reopening it.
+
+| Button | What it does |
+|---|---|
+| **New** | Empties the editor and the *Save as* name. With unsaved changes, the first click only warns and the second one, or **Confirm**, discards them |
+| **Open** | Copies the chosen program to the editor and puts its name in *Save as* |
+| **Save** | Stores the editor under the *Save as* name. If it already exists (a workbook example or one of your programs), it asks before replacing it |
+| **Delete** | Asks and, with **Confirm**, removes the chosen program. A workbook example can be deleted too |
+| **Restore examples** | Asks and, with **Confirm**, brings back the 11 factory examples, with their text and their order. Your programs stay |
+| **Assemble & Run** | Assembles the editor, loads it and starts RUN in one click. With an error it loads nothing and marks the line in red |
+| **Confirm** / **Cancel** | They appear in the last row of the panel, with the question, only when there is something to confirm. **Cancel** leaves everything as it was |
+
+- **No dialogs.** The question lives on the sheet: a `MsgBox` would block
+  the automated tests.
+- **Cancelling by accident.** Any other catalog button, choosing another
+  program or typing in the editor cancels the pending question.
+- **Edited examples.** An example saved with other text says `edited` in the
+  *Origin* column, in amber, and the catalog title counts them. **Restore
+  examples** uses a factory copy hidden in the `_Ejemplos` sheet: the
+  workbook gets it when it is generated and nothing changes it.
+- **Assembling without running.** STEP and STEP INSTR still work after a
+  plain **Load** or **LOAD**.
+- **Tests:** section 51 of `build/Verificar.ps1` goes through the whole
+  cycle, closes and reopens the workbook, and compares the restored examples
+  with those of a new workbook, text and bytes.
 
 ### Repeated-addition multiplication (example 1)
 
@@ -1197,23 +1586,72 @@ running the program in the workbook (`build\Exportar-Doc.ps1`):
 Total: 36 instructions, 470 clock cycles.
 <!-- TRAZA:FIN -->
 
+### Array sum with [BX] (example 4)
+
+From the catalog: *4. Suma de un arreglo con [BX]* (array sum with `[BX]`).
+It adds the 5 bytes of `ARR`, walking through them with BX as a pointer: it
+is the example of indirect addressing.
+
+```asm
+        MOV AX, 0      ; suma = 0
+        MOV BX, ARR    ; BX apunta al primero (80h)
+        MOV CX, 5      ; 5 elementos
+bucle:  LOAD DX, [BX]  ; DX = M[BX] (indirecto)
+        ADD AX, DX     ; suma += elemento
+        INC BX         ; siguiente elemento
+        DEC CX
+        JNZ bucle
+        STORE [BX], AX ; BX = 85h = SUMA
+        HLT
+
+        ORG 80h
+ARR:    DB 3, 7, 12, 20, 9
+SUMA:   DB 0
+```
+
+**Result, computed by hand.** 3 + 7 + 12 + 20 + 9 = 51 (`33h`). When the
+loop ends, BX has gone past the last element (`84h`) to `85h`, which is
+`SUMA`, so `STORE [BX], AX` stores the result there.
+
+| At `HLT` | Value |
+|---|---|
+| `SUMA` (`085h`) | 51 |
+| AX · BX · CX · DX | 51 · `85h` (133) · 0 · 9 |
+| Flags | ZF = 1 (the last `DEC CX`), CF = SF = OF = 0 |
+| Instructions | 30: 3 `MOV`, 5 rounds of 5, `STORE` and `HLT` |
+| Micro-operations | 310 = 3 × 13 + 5 × (9 + 10 + 9 + 9 + 14) + 9 + 7 |
+| Page faults | 2: page 0 (code) and page 4 (`080h`–`09Fh`), brought in by the first `LOAD DX, [BX]` |
+
+Section 52 of `Verificar.ps1` runs this example against the table and
+checks every micro-operation of `LOAD AX, [BX]` and `STORE [BX], CX`: the
+`E1 MAR ← BX` along its path, with `En_BX` and `Ld_MAR` in the control word.
+It also checks that the data accesses and the page fault are the same as
+with a direct access, and the bus rules (0 violations and 0 collisions).
+
 ### Program 1 · A x B with CX and DX (overflow)
 
-`PROD = A × B` by repeated addition: `AX = A`, `BX = B`, `CX` = turns done
-and `DX` = product. If an addition goes past 255 it jumps out with `JC`:
-`PROD` keeps the sum modulo 256, `DESB = 1` and `CF = 1`.
+`PROD = A × B` by repeated addition, with a **countdown loop**: `AX = A`,
+`BX = B`, `CX` = turns left and `DX` = product. `CX` starts at `B` and goes
+down with `DEC CX`; `JNZ` repeats the loop until it reaches 0. It is the
+arithmetic program «with decreasing loops using CX and JNZ jumps» required by
+the Final exam. If an addition goes past 255 it jumps out with `JC`: `PROD`
+keeps the sum modulo 256, `DESB = 1` and `CF = 1`.
+
+With `B = 0`, `CMP CX, 0` and `JZ` skip the loop. Without that guard,
+`DEC CX` would go from `00h` to `FFh` and the loop would run 256 times.
 
 ```asm
         LOAD AX, [A]       ; AX = A
-        LOAD BX, [B]       ; BX = B (turns)
-        MOV CX, 0          ; CX = turns done
+        LOAD BX, [B]       ; BX = B
+        MOV CX, BX         ; CX = turns left
         MOV DX, 0          ; DX = product
-bucle:  CMP CX, BX         ; ZF = 1 if CX = B
+        CMP CX, 0          ; B = 0: no turns
         JZ fin
-        ADD DX, AX         ; CF = 1 if it goes past 255
+bucle:  ADD DX, AX         ; CF = 1 if it goes past 255
         JC desborde
-        INC CX             ; INC leaves CF unchanged
-        JMP bucle
+        DEC CX             ; ZF = 1 at 0; CF unchanged
+        JNZ bucle          ; turns left
+        JMP fin
 desborde: MOV AX, 1        ; MOV changes no flag
         STORE [DESB], AX
 fin:    STORE [PROD], DX
@@ -1228,8 +1666,9 @@ DESB:   DB 0
 
 | Input | Result at `HLT` |
 |---|---|
-| `A = 12`, `B = 10` | `AX = 12`, `BX = 10`, `CX = 10`, `DX = 120`; `PROD = 120`, `DESB = 0`, `CF = 0` |
-| `A = 30`, `B = 10` (30 written to `080h` after LOAD) | the ninth addition gives 270: `AX = 1`, `CX = 8`, `DX = 14`; `PROD = 14`, `DESB = 1`, `CF = 1` |
+| `A = 12`, `B = 10` | `AX = 12`, `BX = 10`, `CX = 0`, `DX = 120`; `PROD = 120`, `DESB = 0`, `CF = 0` |
+| `A = 30`, `B = 10` (30 written to `080h` after LOAD) | the ninth addition gives 270: `AX = 1`, `CX = 2` (2 turns were left), `DX = 14`; `PROD = 14`, `DESB = 1`, `CF = 1` |
+| `A = 12`, `B = 0` (0 written to `081h` after LOAD) | no turns: `CX = 0`, `DX = 0`; `PROD = 0`, `DESB = 0`, `CF = 0` |
 
 ### Program 2 · Keyboard echo on the LCD
 
@@ -1294,11 +1733,11 @@ fetches, 14 data reads and 2 writes.
 **Page faults** (lowest-numbered free frame; if none is free, the policy's
 victim):
 
-| Turn | FIFO | LRU |
-|---|---|---|
-| 1 | P0–P6 enter M0–M6 (7 faults, no eviction). P8 → M0, evicts P0 (the oldest). The fetch of `DEC` (`012h`) faults: P0 → M1, evicts P1 | P0–P6 enter M0–M6. P8 → M1, evicts P1 (P0 was just used by the fetch) |
-| 2 | P1 → M2 (P2 leaves), P2 → M3 (P3 leaves), P3 → M4 (P4 leaves, dirty: write-back), P4 → M5 (P5 leaves), P5 → M6 (P6 leaves), P6 → M0 (P8 leaves), P8 → M1 (P0 leaves) and once more P0 → M2 at `012h` (P1 leaves) | P1 → M2 (P2 leaves), P2 → M3 (P3 leaves), P3 → M4 (P4 leaves, dirty: write-back), P4 → M5 (P5 leaves), P5 → M6 (P6 leaves), P6 → M1 (P8 leaves), P8 → M2 (P1 leaves) |
-| **Total** | **17 faults, 10 evictions, 1 write-back** | **15 faults, 8 evictions, 1 write-back** |
+| Turn | FIFO | LRU | Clock |
+|---|---|---|---|
+| 1 | P0–P6 enter M0–M6 (7 faults, no eviction). P8 → M0, evicts P0 (the oldest). The fetch of `DEC` (`012h`) faults: P0 → M1, evicts P1 | P0–P6 enter M0–M6. P8 → M1, evicts P1 (P0 was just used by the fetch) | P0–P6 enter M0–M6. P8: the hand goes round setting `R = 0` and comes back to M0: P8 → M0, P0 leaves. The fetch of `012h` faults: P0 → M1 (P1 leaves) |
+| 2 | P1 → M2 (P2 leaves), P2 → M3 (P3 leaves), P3 → M4 (P4 leaves, dirty: write-back), P4 → M5 (P5 leaves), P5 → M6 (P6 leaves), P6 → M0 (P8 leaves), P8 → M1 (P0 leaves) and once more P0 → M2 at `012h` (P1 leaves) | P1 → M2 (P2 leaves), P2 → M3 (P3 leaves), P3 → M4 (P4 leaves, dirty: write-back), P4 → M5 (P5 leaves), P5 → M6 (P6 leaves), P6 → M1 (P8 leaves), P8 → M2 (P1 leaves) | P1 → M2 (P2 leaves), P2 → M3 (P3 leaves), P3 → M4 (P4 leaves, dirty: write-back), P4 → M5 (P5 leaves), P5 → M6 (P6 leaves). P6: another round setting `R = 0`; P6 → M0 (P8 leaves). P8: M1 holds P0 with `R = 1` (second chance), so P8 → M2 (P1 leaves). The hand ends on M3 |
+| **Total** | **17 faults, 10 evictions, 1 write-back** | **15 faults, 8 evictions, 1 write-back** | **16 faults, 9 evictions, 1 write-back** |
 
 **Caches** (hits/misses; rules of the [cache hierarchy](#7-cache-hierarchy)).
 Every page entering a frame invalidates that frame's lines, so no data is
@@ -1367,14 +1806,39 @@ victim):
   **20 faults and 13 evictions**.
 - **LRU keeps the code page in use.** Page 0 only leaves once it is no
   longer used, and page 1 never does. Total: **18 faults and 11 evictions**.
+- **Clock gives a second chance.** The hand's first round leaves `R = 0`
+  everywhere, so at first it behaves like FIFO and evicts the code. But at
+  fault 18 code page 1 has `R = 1` and is saved. Total: **19 faults and 12
+  evictions**, between FIFO and LRU (table below).
 - **`LOAD BX, [040h]` proves the write-back:** page 2 is no longer in RAM and
-  comes back from the swap with the `22h` written to it. Both policies end
-  with `BX = 22h`, `CX = 88h` and `AX = FFh`.
+  comes back from the swap with the `22h` written to it. The three policies
+  end with `BX = 22h`, `CX = 88h` and `AX = FFh`.
 
 | After LOAD | Faults | Evictions | Write-backs | Translations | Pages in RAM at `HLT` |
 |---|:---:|:---:|:---:|:---:|---|
 | FIFO | 20 | 13 | 10 | 77 | 1, 2, 8 and 12–15 (12–15 with `D = 1`) |
 | LRU | 18 | 11 | 10 | 77 | 1, 2, 8 and 12–15 (12–15 with `D = 1`) |
+| Clock | 19 | 12 | 10 | 77 | 1, 2, 8 and 12–15 (12–15 with `D = 1`) |
+
+**Clock, fault by fault** (computed by hand: M = frame; the hand, after the
+fault):
+
+| # | Access | Page → frame | Victim | Write-back | Hand |
+|---:|---|---|---|:---:|:---:|
+| 1 | fetch of `000h` | P0 → M0 | — (free frame) | — | 0 |
+| 2–7 | `STORE` to pages 2–7 | P2 → M1 … P7 → M6 | — (free frames) | — | 0 |
+| 8 | `STORE [100h]` | P8 → M0 | P0, after a round that leaves `R = 0` in M0–M6 | no | 1 |
+| 9 | fetch of `01Ch` | P0 → M1 | P2 | yes | 2 |
+| 10 | `STORE [120h]` | P9 → M2 | P3 | yes | 3 |
+| 11 | fetch of `020h` | P1 → M3 | P4 | yes | 4 |
+| 12 | `STORE [140h]` | P10 → M4 | P5 | yes | 5 |
+| 13 | `STORE [160h]` | P11 → M5 | P6 | yes | 6 |
+| 14 | `STORE [180h]` | P12 → M6 | P7 | yes | 0 |
+| 15 | `STORE [1A0h]` | P13 → M0 | P8, after another round with `R = 0` in M0–M6 | yes | 1 |
+| 16 | `STORE [1C0h]` | P14 → M1 | P0 | no | 2 |
+| 17 | `STORE [1E0h]` | P15 → M2 | P9 | yes | 3 |
+| 18 | `LOAD BX, [040h]` | P2 → M4 | P10 (in M3, code page 1 has `R = 1`: second chance) | yes | 5 |
+| 19 | `LOAD CX, [100h]` | P8 → M5 | P11 | yes | 6 |
 
 **The swap only receives a page when it leaves the RAM.** At `HLT`, the first
 byte of pages 2–15 in the swap is `22 33 44 55 66 77 88 99 AA BB 00 00 00 00`:
@@ -1400,8 +1864,9 @@ INSTR) with the **Disco** view, which shows the swap and the frame table. At
 `HLT`, compare the swap with the table, then press RESET.
 
 Section 41 of `Verificar.ps1` checks the counters, the pages in RAM, the swap
-bytes before and after RESET, and the limits. Section 37 runs it with RUN:
-413 micro-operations.
+bytes before and after RESET, and the limits. Section 53 checks this table
+under Clock, fault by fault, and the one of program 3. Section 37 runs it
+with RUN: 413 micro-operations.
 
 ### Program 5 · From the keyboard to the swap (write-back) (#113)
 
@@ -1686,23 +2151,30 @@ powershell -ExecutionPolicy Bypass -File build\Exportar-Doc.ps1
 - `Verificar.ps1` groups the tests into numbered sections: ALU and flags,
   assembler, examples, virtual memory, MMU, page faults, caches, buses,
   control word, I/O, catalog, programs 1–3, console, matrix formats and the
-  Teoria sheet, among others. If any test fails, it exits with code 1.
-- `Exportar-Doc.ps1` regenerates, from the workbook, the ISA table, the
-  example 1 trace and the control-word specification: in Spanish in
-  `README.md` and in English in `README_EN.md`.
-- `Comprobar-Docs.ps1` checks, without Excel, that the Spanish and English
-  documents match: the same numbered sections, the generated blocks, the
-  relative links and their anchors, English documents linking to English
-  documents, and no Spanish terms in the English generated tables.
   Teoria sheet, among others. If any test fails, it exits with code 1. With
   `-Secciones "9,28-30"` it runs only those sections; if you ask for 8, 20
   or 25, it adds 3, 19 or 23, which they depend on. At the end it summarizes,
   per section, passed and failed checks, seconds and memory: the system's
   committed memory, Excel's private memory and its shared GPU memory, which
   also comes out of RAM with integrated graphics.
-- `Exportar-Doc.ps1` regenerates, from the workbook, the ISA table and the
-  example 1 trace in `README.md` and `README_EN.md`, and the control-word
-  specification in `README.md`.
+- `Exportar-Doc.ps1` regenerates, from the workbook, the ISA table, the
+  example 1 trace, the control-word specification and its activation
+  equations: in Spanish in `README.md` and in English in `README_EN.md`.
+- `Comprobar-Docs.ps1` checks, without Excel, that the Spanish and English
+  documents match: the same numbered sections, the generated blocks, the
+  relative links and their anchors, English documents linking to English
+  documents, no Spanish terms in the English generated tables, and that each
+  image in `docs/img` exists, weighs 250 KB or less, has alt text and is used
+  in both languages. It also requires the same Mermaid diagrams in both
+  languages, and at least 7 in each README.
+- `Capturas-Manual.ps1` regenerates with one command the workbook screenshots
+  that illustrate this README and the manuals (`docs/img`). The installation
+  ones are taken by hand in Windows.
+- `Comprobar-Capsulas.ps1` checks the records in `capsulas/` and, for the
+  ready capsules, the length, the titles and the ES/EN subtitle tracks
+  ([capsule format](capsulas/README.md)).
+- `Comprobar-Sitio.ps1` assembles the portal as it is published and checks
+  its pages, the texts in both languages and its links.
 - `Comprobar-Layout.ps1` checks the map geometry without opening Excel.
 - `Comprobar-Vba.ps1` checks the VBA without opening Excel: ASCII only,
   `Option Explicit`, module-level declarations before the first procedure
@@ -1710,13 +2182,19 @@ powershell -ExecutionPolicy Bypass -File build\Exportar-Doc.ps1
   letter case across the whole project; if `vba/` spells a name two ways, the
   workbook no longer matches `vba/`.
 
-**Continuous integration.** On every push and pull request, GitHub Actions
-(`.github/workflows/comprobaciones.yml`) checks, without Excel, the syntax of
-the `build/` scripts, the map geometry, the palette and the VBA (on Windows),
-and the documentation once `build/Comprobar-Docs.ps1` exists (on Linux). The
-Excel test battery runs locally, because GitHub runners have no Office: a
-task only needs its own sections, and the full battery is kept for the end of
-each batch or release.
+**Continuous integration.** GitHub Actions runs four workflows, none of
+them with Excel:
+
+| Workflow | When | What it checks |
+|---|---|---|
+| `comprobaciones.yml` | Every push and pull request | On Windows, the syntax of the `build/` scripts, the map geometry, the palette and the VBA; on Linux, the documentation (`Comprobar-Docs.ps1`) |
+| `capsulas.yml` | Changes in `capsulas/` | The 8 records and the tracks of the ready capsules, plus a self-test with broken cases |
+| `cuantica.yml` | Changes in `cuantica/` | Python 3.12 with pinned versions: the pytest tests, a negative control (without the CNOT the tests fail) and `bell.py`, whose circuit and histogram are kept as an artifact |
+| `sitio.yml` | Every pull request and every push to `develop` | The assembled portal, its ES/EN texts and its links, with its self-test; a push to `develop` publishes it on GitHub Pages |
+
+The Excel test battery runs locally, because GitHub runners have no Office:
+a task only needs its own sections, and the full battery is kept for the end
+of each batch or release.
 
 ### Workbook integration rule
 
@@ -1748,25 +2226,37 @@ each batch or release.
 ```
 SimuladorCPU8bits.xlsm     The simulator (generated workbook; see the integration rule)
 README.md · README_EN.md   This documentation, in Spanish and English
+LICENSE · NOTICE.md        MIT license and what it does not cover: marks, logo and photos
 docs/MANUAL.md             User manual (Spanish)
 docs/MANUAL_EN.md          User manual (English)
+docs/img/                  Screenshots of the README and manuals (Capturas-Manual.ps1)
+docs/cuantica/             Quantum theory and hardware chapters (ES/EN)
+docs/AUDITORIA-PARCIAL2.md Audit of the Second Partial release
+docs/Defensa-Final.html    Final defense slides (ES/EN, offline)
+docs/*-P2.*                Second Partial document and defense (history)
+cuantica/                  Bell state with Qiskit: bell.py, tests and results
+capsulas/                  Records, scripts and subtitles of the 16 capsules
+site/                      GitHub Pages portal: pages, styles, scripts and ES/EN texts
 assets/branding/           Team and UCB logos with provenance
 imgs/                      Local images/evidence, ignored by Git
-.github/workflows/         Checks without Excel on GitHub Actions
+.github/workflows/         Checks, capsules, quantum and portal on GitHub Actions
 build/
 ├── Layout.ps1             System map: zones, panels, views and wiring
 ├── Generar-Simulador.ps1  Builds the whole workbook
 ├── Verificar.ps1          Tests, by section
-├── Exportar-Doc.ps1       Regenerates the ISA table, trace and control word in the READMEs
+├── Exportar-Doc.ps1       Regenerates the ISA table, trace, control word and its equations in the READMEs
 ├── Comprobar-Layout.ps1   Map geometry, without Excel
 ├── Comprobar-Paleta.ps1   Palette against the logo, and contrast
 ├── Comprobar-Docs.ps1     Spanish/English documentation parity, without Excel
+├── Comprobar-Capsulas.ps1 Capsule records and subtitles, without Excel
+├── Comprobar-Sitio.ps1    Assembled portal: pages, ES/EN texts and links
 ├── Comprobar-Vba.ps1      VBA without Excel: ASCII, declarations and letter case
 ├── Captura.ps1            PNG image of a sheet or range
+├── Capturas-Manual.ps1    The docs/img screenshots, with one command
 ├── Emitir-Svg.ps1         SVG preview of the map
 ├── Probar-Vba.ps1         Reloads only the VBA into a generated workbook
 ├── Diagnosticar-Vba.ps1   Finds the module that breaks compilation
-├── Pdf-A-Png.ps1          Rasterizes a PDF (used by Captura.ps1)
+├── Pdf-A-Png.ps1          Rasterizes a PDF (used by Captura.ps1 and Capturas-Manual.ps1)
 └── Comun.ps1              Dedicated Excel instance and utilities
 vba/
 ├── ModISA.bas             Instruction table (decoding ROM)
@@ -1797,8 +2287,9 @@ vba/
 
 ## 14. Project management
 
-**Kanban.** Tasks live on the [board](https://github.com/users/Duranzzz/projects/7)
-in GitHub Projects, with the columns *Backlog*, *To Do*, *In Progress*,
+**Kanban.** The Final tasks live on the public
+[Project 9](https://github.com/users/Duranzzz/projects/9) in GitHub Projects,
+with the columns *Backlog*, *To Do*, *In Progress*,
 *In Review / Testing* and *Done*. Each task is an issue with a description,
 objective, acceptance criteria, tests, owner, priority, estimate and
 milestone.
@@ -1832,6 +2323,14 @@ gitGraph
   reviewer. The review and its outcome are recorded in the pull request
   history. During the Second Partial, approvals were recorded by delegation.
   The assignment identifies the team member responsible for the review.
+- **In the Final**, each pull request is opened from its owner's account,
+  approved from the account of the assigned reviewer, who is another member,
+  and merged into `develop` by Leonardo. Each card moves across the board in
+  order: *Backlog*, *To Do*, *In Progress*, *In Review / Testing* and *Done*,
+  and only reaches *Done* with the evidence of its tests.
+- Each card carries its closing test. The Excel test battery, the checks
+  without Excel and the continuous-integration workflows are the evidence
+  each pull request cites.
 - Each release is prepared on `release/<version>`, the only branch where the
   workbook is regenerated.
 - Commits follow the `type(scope): description` format (`feat`, `fix`,

@@ -1,0 +1,198 @@
+WEBVTT
+
+1
+00:00:00.000 --> 00:00:04.600
+Hola, soy Leonardo Durán, del equipo «En mi compu sí le
+daba».
+
+2
+00:00:04.600 --> 00:00:10.000
+En esta cápsula vemos cómo se comunican las partes de la
+computadora: buses, buffers triestado y micro-palabra de
+control.
+
+3
+00:00:10.000 --> 00:00:14.050
+Un bus es un conjunto de cables compartidos, y hay tres.
+
+4
+00:00:14.050 --> 00:00:18.000
+El bus de direcciones sale de la CPU e indica a qué
+celda o puerto queremos llegar.
+
+5
+00:00:18.000 --> 00:00:24.320
+Lleva la dirección virtual de 9 bits hasta la unidad de
+gestión de memoria,
+
+6
+00:00:24.320 --> 00:00:26.050
+que la traduce a una física de 8.
+
+7
+00:00:26.050 --> 00:00:30.863
+El bus de datos va en ambos sentidos y transporta el
+byte: de la memoria al registro de datos al leer,
+
+8
+00:00:30.863 --> 00:00:33.600
+y en sentido contrario al escribir.
+
+9
+00:00:33.600 --> 00:00:37.200
+El bus de control lleva las órdenes: leer o escribir
+memoria, leer o escribir E/S,
+
+10
+00:00:37.200 --> 00:00:40.783
+además del reloj y el reinicio. Y hay dos niveles.
+
+11
+00:00:40.783 --> 00:00:46.423
+El bus interno conecta los registros y la ALU dentro de
+la CPU. El externo conecta la memoria, las cachés y los
+periféricos.
+
+12
+00:00:47.503 --> 00:00:51.943
+Si muchos componentes comparten un mismo cable, ¿cómo
+evitamos que hablen todos a la vez?
+
+13
+00:00:51.967 --> 00:00:57.127
+Con el buffer triestado. Tiene una entrada, una salida y
+una señal de habilitación.
+
+14
+00:00:57.127 --> 00:01:02.587
+Cuando se habilita en 1, deja pasar el dato y pone un 0
+o un 1 en el bus.
+
+15
+00:01:02.587 --> 00:01:08.167
+Cuando está en 0, su salida queda en alta impedancia,
+marcada con Z. Es como si el cable estuviera cortado.
+
+16
+00:01:08.167 --> 00:01:13.407
+Eso no es un 0 lógico. Significa «no estoy conectado».
+
+17
+00:01:13.407 --> 00:01:17.951
+Así, los registros generales, el de datos y la ALU
+pueden colgar del mismo bus.
+
+18
+00:01:17.951 --> 00:01:22.831
+De ahí sale la regla de oro: en cada pulso, como mucho
+un emisor por bus.
+
+19
+00:01:22.831 --> 00:01:26.511
+Miremos el primer paso al sumar AX con DX. El primer
+registro temporal recibe el valor de AX.
+
+20
+00:01:26.511 --> 00:01:30.551
+Solo AX tiene su habilitación en 1 y envía su dato.
+
+21
+00:01:30.551 --> 00:01:35.351
+DX, el registro de datos y la ALU quedan desconectados,
+en alta impedancia.
+
+22
+00:01:35.351 --> 00:01:41.100
+Del otro lado, la entrada del registro temporal tiene la
+señal de carga en 1 y toma el dato del bus.
+
+23
+00:01:41.100 --> 00:01:45.300
+Varios destinos pueden cargar a la vez. Dos emisores
+provocan un choque eléctrico.
+
+24
+00:01:45.300 --> 00:01:48.935
+El simulador lo revisa en cada pulso.
+
+25
+00:01:48.935 --> 00:01:53.500
+Si dos chocaran, marcaría un error, se detendría y
+encendería la alerta de fallo.
+
+26
+00:01:53.500 --> 00:01:57.800
+¿Y quién decide qué componente habla y cuál escucha? La
+micro-palabra.
+
+27
+00:01:57.800 --> 00:02:04.895
+Un vector de 32 bits, una señal por bit, que la unidad
+de control emite en cada pulso de reloj.
+
+28
+00:02:04.895 --> 00:02:09.919
+En el primer paso de la búsqueda, el registro de
+direcciones toma el contador de programa.
+
+29
+00:02:09.919 --> 00:02:15.200
+Solo dos bits valen uno: se habilita el contador para
+enviar y se carga el registro de direcciones.
+
+30
+00:02:15.200 --> 00:02:19.639
+En hexadecimal, una A seguida de siete ceros.
+
+31
+00:02:19.639 --> 00:02:24.159
+En el segundo paso, se activan la lectura de memoria y
+la carga del registro de datos.
+
+32
+00:02:24.159 --> 00:02:28.919
+En el tercero, se habilita el registro de datos y se
+carga el registro de instrucción.
+
+33
+00:02:28.919 --> 00:02:33.100
+En los dos últimos pulsos, la ALU suma uno al contador
+de programa y le devuelve el resultado.
+
+34
+00:02:33.100 --> 00:02:37.903
+Toda esa información cabe en 16 bits: la palabra
+vertical.
+
+35
+00:02:37.903 --> 00:02:42.663
+Como hay, a lo sumo, un emisor y un destino por pulso,
+basta con guardar sus códigos,
+
+36
+00:02:42.663 --> 00:02:46.703
+la operación de la ALU y las cuatro líneas de control.
+
+37
+00:02:46.703 --> 00:02:51.200
+Al decodificarla sale exactamente la palabra de 32 bits.
+Cada señal puede escribirse como ecuación.
+
+38
+00:02:51.200 --> 00:02:55.100
+La lectura de memoria se activa al buscar la instrucción
+o su segundo byte,
+
+39
+00:02:55.100 --> 00:02:57.623
+o durante la ejecución si la instrucción lee memoria.
+
+40
+00:02:57.623 --> 00:03:01.887
+Para cerrar: tres buses, un emisor por bus en cada
+pulso,
+
+41
+00:03:01.887 --> 00:03:04.127
+y la micro-palabra decide quién habla y quién escucha.
+Gracias por ver.

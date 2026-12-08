@@ -1,0 +1,25 @@
+{
+  "par": 2,
+  "tema": {
+    "es": "Buses, buffers tri-estado y palabra de control",
+    "en": "Buses, tri-state buffers and the control word"
+  },
+  "teoria": {
+    "tarjeta": "EF-41",
+    "estado": "lista",
+    "expositor": "Leonardo Durán",
+    "titulo": {"es": "Buses, buffers tri-estado y la micro-palabra", "en": "Buses, tri-state buffers and the control word"},
+    "duracion_s": 185,
+    "video": "https://github.com/Duranzzz/von-neumann-cpu-8bits-final/releases/download/capsulas-final-media/par-2-teoria.mp4",
+    "subtitulos": { "es": "teoria.es.vtt", "en": "teoria.en.vtt" }
+  },
+  "practica": {
+    "tarjeta": "EF-41",
+    "estado": "lista",
+    "expositor": "Leonardo Durán",
+    "titulo": {"es": "Transferencias por bus, pulso a pulso", "en": "Bus transfers, pulse by pulse"},
+    "duracion_s": 246,
+    "video": "https://github.com/Duranzzz/von-neumann-cpu-8bits-final/releases/download/capsulas-final-media/par-2-practica.mp4",
+    "subtitulos": { "es": "practica.es.vtt", "en": "practica.en.vtt" }
+  }
+}

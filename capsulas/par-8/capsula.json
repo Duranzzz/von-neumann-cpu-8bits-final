@@ -1,0 +1,25 @@
+{
+  "par": 8,
+  "tema": {
+    "es": "Computación cuántica y Qiskit",
+    "en": "Quantum computing and Qiskit"
+  },
+  "teoria": {
+    "tarjeta": "EF-48",
+    "estado": "lista",
+    "expositor": "Belén Mejía",
+    "titulo": {"es": "Qubits, entrelazamiento y el hardware que los sostiene", "en": "Qubits, entanglement and the hardware behind them"},
+    "duracion_s": 211,
+    "video": "https://github.com/Duranzzz/von-neumann-cpu-8bits-final/releases/download/capsulas-final-media/par-8-teoria.mp4",
+    "subtitulos": { "es": "teoria.es.vtt", "en": "teoria.en.vtt" }
+  },
+  "practica": {
+    "tarjeta": "EF-48",
+    "estado": "lista",
+    "expositor": "Belén Mejía",
+    "titulo": {"es": "El estado de Bell en Qiskit: circuito e histograma", "en": "The Bell state in Qiskit: circuit and histogram"},
+    "duracion_s": 143,
+    "video": "https://github.com/Duranzzz/von-neumann-cpu-8bits-final/releases/download/capsulas-final-media/par-8-practica.mp4",
+    "subtitulos": { "es": "practica.es.vtt", "en": "practica.en.vtt" }
+  }
+}

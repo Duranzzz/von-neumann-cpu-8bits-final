@@ -5,7 +5,9 @@
 A practical guide to the `SimuladorCPU8bits.xlsm` workbook: what is on the
 sheet, where the code goes, what each control does and how to read each
 panel. The architecture (buses, control word, virtual memory, caches, ISA)
-is explained in the [README](../README_EN.md).
+is explained in the [README](../README_EN.md). The [project portal](https://duranzzz.github.io/von-neumann-cpu-8bits-final/)
+brings together this manual, the download, the videos and the quantum
+module, in Spanish and English.
 
 On-screen labels are quoted as they appear in the workbook: the map uses
 English names (`MAR`, `Sequencer`, `Cache hierarchy`…), while some controls,
@@ -34,14 +36,27 @@ parentheses.
 
 ## 1. Opening the simulator
 
-1. Download `SimuladorCPU8bits.xlsm` and, **before opening it**, unblock it:
-   right-click the file → **Properties** → tick **Unblock** → **OK**.
-   Windows marks downloaded files and Office blocks their macros (red
-   *Security Risk* bar).
-2. Open it with **Excel for Windows desktop** (Excel for the web does not run
-   VBA). If *Protected View* appears, click **Enable Editing**; then, in the
-   yellow bar, **Enable Content**. Without macros the map is visible, but no
-   button responds.
+1. Download **SimuladorCPU8bits.xlsm** from the
+   [direct link](https://github.com/Duranzzz/von-neumann-cpu-8bits-final/releases/latest/download/SimuladorCPU8bits.xlsm),
+   which always points to the latest release. Before opening it, right-click
+   the file, open **Properties**, tick **Unblock** and click **OK**.
+
+   ![Windows file properties with the Unblock checkbox selected](img/instalacion-1-desbloquear.png)
+
+   If Excel shows the red *Security Risk* banner, close the workbook
+   and repeat the unblock step.
+
+   ![Red Excel Security Risk banner explaining that macros are blocked](img/instalacion-2-riesgo.png)
+2. Open it with **Excel for Windows desktop**. If *Protected View*
+   appears, click **Enable Editing**.
+
+   ![Excel Protected View banner with the Enable Editing button](img/instalacion-3-vista-protegida.png)
+
+   Click **Enable Content** on the yellow bar. The map is visible with
+   macros disabled and the buttons remain inactive. Excel for the web
+   does not run VBA.
+
+   ![Yellow Excel warning with the Enable Content button](img/instalacion-4-habilitar-contenido.png)
 3. Work on the **Simulador** sheet. The **Log** sheet (the full
    micro-operation trace) and the **Teoria** sheet (theory summary and ISA
    table) are for reference. The **C++ (subconjunto)** sheet translates a
@@ -50,7 +65,7 @@ parentheses.
    the CPU is in its **initial state**: registers at zero, empty log and the
    selected program already loaded.
 5. When closing, it **does not ask to save**: what happened during the run
-   is not kept. To keep a program of your own, use the catalog's **Save as**
+   is not kept. To keep a program of your own, use the catalog's **Save**
    (section 6), which also saves the workbook, or **Ctrl+S**.
 
 ---
@@ -73,14 +88,16 @@ The **Simulador** sheet is a large, flat map with no frozen panes.
 | **Caches** | Bottom centre | The **L1I**, **L1D** and **L2** panels and the traffic with the RAM. |
 | **Input / Output** | Bottom right | **Keyboard** (8-byte queue), **LCD 8×1**, **system console** and, below them, the **on-screen keyboard**. |
 
+![The whole Simulador sheet with example 1 halfway through: the team band, the controls with the editor, the disk, the MMU, the CPU and the trace at the top; the external bus in the middle; RAM, caches and input/output at the bottom](img/vista-todo.png)
+
 ---
 
 ## 3. Navigating and reading
 
-The **Todo** (all), **CPU**, **Memoria** (memory), **Disco** (disk) and
-**E/S** (I/O) buttons, under the controls, set the zoom and scroll to each
-zone. The zoom is computed from the size of the Excel window, so it changes
-from one computer to another.
+The **Todo** (all), **CPU**, **Memoria** (memory), **Disco** (disk), **E/S**
+(I/O) and **Demo** buttons, under the controls, set the zoom and scroll to
+each zone. The zoom is computed from the size of the Excel window, so it
+changes from one computer to another.
 
 | View | What it frames | Observed zoom* |
 |---|---|:---:|
@@ -89,10 +106,42 @@ from one computer to another.
 | **Memoria** | **Only the RAM matrix**, to read its bytes | 130 % |
 | **Disco** | Catalog, swap, frame table and MMU | 51 % |
 | **E/S** | Keyboard, LCD, console and on-screen keyboard | 65 % |
+| **Demo** | **The Control Unit and the log, side by side**, to follow each STEP | 121 % |
 
 \* On a 1360×768 monitor with Excel maximized and the ribbon shown. Other
-screens give other zooms: the Memoria view brings the matrix as close as it
-fits (up to Excel's 400 %) and the other views stay below 100 %.
+screens give other zooms: the Memoria and Demo views bring their content as
+close as it fits (up to Excel's 400 %) and the other views stay below 100 %.
+
+![CPU view with example 1 at micro-operation D5: the Microprogram list, the Control Unit with the FAULT lamp off, the ALU, the registers, the internal bus and, on the right, the log and the narration](img/vista-cpu.png)
+
+![Disco view: the chosen program with its Load, the catalog, the swap area with its 16 pages, the frame table and the MMU panel](img/vista-disco.png)
+
+### Recommended view for the demonstration: Demo
+
+To explain the instruction cycle with **STEP**, use the **Demo** view. It
+splits the window into two panes that share the rows:
+
+- **On the left, the Control Unit:** the clock (*Clock*, `T n`), the
+  *Sequencer* with the phase, the *Decoder*, the IR, the PC and the **Control
+  word** panel with its 32 signals and the word in hexadecimal, binary and
+  vertical form.
+- **On the right, the log:** its last 18 lines, with the most recent one on
+  top and highlighted.
+- **Above the Control Unit:** the **STEP**, **STEP INSTR** and **Vista CPU**
+  (CPU view) buttons. They are the usual controls, so you do not need to
+  leave the view.
+
+![Demo view: on the left the Control Unit with the clock at T 23, the Decoder, the IR, the PC and the control word; on the right the log, with the latest micro-operation on top](img/vista-demo.png)
+
+On 1360×768, with Excel maximized and the ribbon shown, it opened at
+**121 %**. At that zoom the hexadecimal word reads at about 8 pt, the signals
+at about 7 pt and the log at about 10 pt, with no scrolling and no sheet
+change. On each STEP, the clock (`T 5`), the top log line (`[0005] FETCH F5
+…`) and the lit signals belong to the same micro-step.
+
+To show the **registers and buses**, press **Vista CPU** (above the Control
+Unit or among the controls): it removes the split and frames the whole CPU
+again. *Seguir la acción* does not move the panes of the Demo view.
 
 - In the **Memoria** view, at that 130 %, hexadecimal and decimal read at
   about 12 pt. **Binary** and **mnemonic** use two lines inside each cell and
@@ -104,7 +153,8 @@ fits (up to Excel's 400 %) and the other views stay below 100 %.
   itself to the route that lights up, without changing the zoom. It starts
   unticked.
 - To read a small panel, Excel's own zoom also works (Ctrl + mouse wheel):
-  the sheet has no frozen panes.
+  the sheet has no frozen panes. The Demo view splits the window, and any
+  other view makes it whole again.
 
 ---
 
@@ -145,6 +195,7 @@ and the *Dir · Código · Bytes* header.
 | Register | `AX`, `BX`, `CX` or `DX` | `ADD CX, DX` |
 | Immediate | a one-byte number | `MOV AX, 5` |
 | Memory | in brackets, from `000h` to `1FFh` | `LOAD AX, [80h]` · `STORE [1A0h], BX` · `LOAD CX, [NUM1]` |
+| Indirect through BX | `[BX]`: the address is the value of BX (`000h`–`0FFh`); BX only | `LOAD DX, [BX]` · `STORE [BX], AX` |
 | Jump target | label or address, **without** brackets, in `000h`–`0FFh` | `JNZ bucle` |
 | I/O ports | `[KBD]` and `[LCD]` | `IN AX, [KBD]` · `OUT [LCD], AX` |
 | Comment | from `;` to the end of the line | `; product = 0` |
@@ -161,10 +212,19 @@ different data.
 **Directives:** `ORG n` continues assembling at address `n` (up to `1FFh`);
 `DB a, b, …` reserves bytes with those values (`NUM1: DB 5`).
 
-**x86 aliases:** `MOV reg, [addr]` = `LOAD`, `MOV [addr], reg` = `STORE`,
-`JE` = `JZ`, `JNE` = `JNZ`. There are no 32-bit registers, indexed
-addressing, `MUL`, `DIV`, `PUSH`, `POP`, `CALL` or `RET`: multiplication is
-a loop of additions (catalog program 1).
+**x86 aliases:** `MOV reg, [addr]` = `LOAD`, `MOV [addr], reg` = `STORE`
+(also with `[BX]`), `JE` = `JZ`, `JNE` = `JNZ`. There are no 32-bit
+registers, indexed addressing with a displacement, `MUL`, `DIV`, `PUSH`,
+`POP`, `CALL` or `RET`: multiplication is a loop of additions (catalog
+program 1).
+
+**Indirect through BX:** `LOAD reg, [BX]` reads the cell whose address is
+BX, and `STORE [BX], reg` writes to it. They take 1 byte (`C0h`–`C3h` and
+`C8h`–`CBh`), and the A8 bit is 0, so they reach `000h`–`0FFh`. With STEP
+you see `E1 MAR ← BX`: the `BX → MAR` wire lights up and the control word
+carries `En_BX` and `Ld_MAR`. `[AX]`, `[CX]` and `[DX]` are errors: only BX
+can be the base. To walk through an array, increment BX in a loop (catalog
+example 4).
 
 ### Instructions
 
@@ -172,6 +232,7 @@ a loop of additions (catalog program 1).
 |---|---|---|
 | Transfer | `MOV AX, 5` · `MOV DX, CX` | No flags changed. |
 | Memory | `LOAD CX, [80h]` · `STORE [1A0h], AX` | Addresses `000h`–`1FFh`; no flags changed. |
+| Indirect memory | `LOAD DX, [BX]` · `STORE [BX], AX` | 1 byte; the address is BX (`000h`–`0FFh`); no flags changed. |
 | Arithmetic | `ADD` · `SUB` · `INC CX` · `DEC DX` | Update `ZF CF SF OF`; `INC` and `DEC` leave `CF`. |
 | Logic | `AND` · `OR` · `XOR` · `NOT AX` | Set `CF = OF = 0`; `NOT` leaves the flags. |
 | Compare | `CMP CX, 5` | Subtracts without storing: only the flags remain. |
@@ -182,7 +243,7 @@ a loop of additions (catalog program 1).
 Two-operand operations take a register and an immediate (`ADD CX, 5`) or two
 different registers (`SUB DX, BX`); a register with itself (`MOV CX, CX`)
 does not exist. `INC`, `DEC` and `NOT` work on one register. The full table,
-with the 157 opcodes, is on the **Teoria** sheet and in the README.
+with the 165 opcodes, is on the **Teoria** sheet and in the README.
 
 ### Editor colours
 
@@ -273,6 +334,8 @@ errors (the messages are in Spanish):
 
 ## 5. Execution controls
 
+![The controls (Power, LOAD, STEP, STEP INSTR, RUN, PAUSE, RESET, the speed, Animar datos and the view buttons), the editor with example 1 and, on the right, the program catalog](img/crud-catalogo.png)
+
 | Control | What it does |
 |---|---|
 | **LOAD** | Assembles the editor and loads the program into the swap's **virtual pages**. If you have just chosen another program in the catalog and have not edited the editor since, it loads that one, like the catalog's **Load**. Registers and PC at 0, RAM at `00h`, every page out of RAM, caches empty and counters at 0, keyboard queue and LCD empty. The first fetch will cause a page fault. |
@@ -306,15 +369,16 @@ errors (the messages are in Spanish):
   STEP or RUN execute it from PC 0. To start with the editor's program, press
   LOAD.
 - **While it is off, these do nothing**: LOAD, STEP, STEP INSTR, RUN, RESET,
-  the catalog **Load** buttons, the keyboard and editing the matrix, nor
-  their console commands (`CARGAR`, `PASO`, `INSTR`, `EJECUTAR`, `RESET`,
-  `TECLA`). They say so in the status bar, the keyboard notice or the
-  console.
-- **While it is off, these still work**: Power, the views, the editor, Open,
-  Verify, Save as, the matrix formats and the query commands.
+  the catalog **Load** buttons, **Assemble & Run**, the keyboard and editing
+  the matrix, nor their console commands (`CARGAR`, `PASO`, `INSTR`,
+  `EJECUTAR`, `RESET`, `TECLA`). They say so in the status bar, the keyboard
+  notice or the console.
+- **While it is off, these still work**: Power, the views, the editor, New,
+  Open, Verify, Save, Delete, Restore examples, the matrix formats and the
+  query commands.
 - **Indicative RUN duration** without animation at speed 10, measured on the
   test computer: about 0.2 s per micro-operation. Example 1 (470 cycles)
-  takes under 2 minutes; program 1 (799 cycles), about 3.
+  takes under 2 minutes; program 1 (582 cycles), about 2.
 
 ---
 
@@ -325,20 +389,59 @@ It is at the top of the **disk**:
 - **Program:** — drop-down with the selected program. Its **Load** button
   copies that program to the editor and loads it (like LOAD).
 - **Program catalog** — the list (`#`, *Program*, *Lines*, *Origin*:
-  `example` for the workbook's programs, `user` for yours). **One click on a
-  row** selects that program. With more than seven, the list scrolls so the
+  `example` for the workbook's programs, `edited` for an example saved with
+  other text, in amber, and `user` for yours). **One click on a row**
+  selects that program. With more than seven, the list scrolls so the
   selected one stays visible.
-- **Open** — copies the selected program to the editor, without loading it.
-- **Verify** — assembles the editor **without loading it**: it touches
-  neither the RAM, the swap nor the program already loaded. On an error it
-  marks the line in red and reports it in the result row.
-- **Load** — opens the selected program and loads it into the virtual pages.
-- **Save as:** — type a name in the yellow cell and press **Save**: it saves
-  the editor's program as a user program **and saves the workbook**, so it
-  is still there after reopening. A workbook example's name cannot be used;
-  with the name of another program of yours, it replaces it.
 
-The row below shows the result of the last action, in red if it is an error.
+Below the list is the **CRUD editor**: create, read, update and delete
+programs, and run them.
+
+| Button | What it does |
+|---|---|
+| **New** | Empties the editor and the *Save as* name. If the editor has unsaved changes, the first click **only warns**; a second click in a row (or **Confirm**) discards them and **Cancel** keeps them |
+| **Open** | Copies the selected program to the editor, without loading it, and puts its name in *Save as* |
+| **Delete** | Asks «¿Borrar "X"?» (delete "X"?) and, with **Confirm**, removes the selected program. It also works on a workbook example |
+| **Verify** | Assembles the editor **without loading it**: it touches neither the RAM, the swap nor the program already loaded. On an error it marks the line in red and reports it in the result row |
+| **Load** | Opens the selected program and loads it into the virtual pages |
+| **Assemble & Run** | Assembles **what is in the editor**, loads it and starts **RUN**, all in one click. On an assembly error it loads nothing, marks the line in red and does not start |
+| **Save as:** + **Save** | Saves the editor under the name in the yellow cell **and saves the workbook**, so it is still there after reopening. If the name already exists (a workbook example or one of your programs), it asks «¿Reemplazar "X" con el editor?» (replace "X" with the editor?) |
+| **Restore examples** | If any example changed or is missing, it asks and, with **Confirm**, brings back the 11 factory examples, with their text and their order. Your programs stay after them |
+
+**The question.** Replacing, deleting, restoring and discarding changes ask
+in the last row of the panel, in amber, with the **Confirm** and **Cancel**
+buttons. Those buttons only appear when there is something to confirm:
+- **Confirm** does what was asked.
+- **Cancel** leaves everything as it was.
+- Any other catalog button, choosing another program or typing in the
+  editor also cancels the question.
+
+There are no pop-up windows.
+
+The result row, above the question, shows how the last action ended: green
+if it went well, red if it is an error and amber if it is waiting for a
+confirmation.
+
+**A full cycle**, step by step:
+
+1. **New** empties the editor and the *Save as* name:
+
+   ![After New: the editor empty, Save as blank and the result row in green](img/crud-nuevo.png)
+
+2. Type the program in the *Código* column, name it in **Save as** («Mi
+   programa») and press **Save**. The list adds it with origin `user`:
+
+   ![After Save: «Mi programa» in row 12 of the catalog, with 5 lines and origin user, and the editor with its code](img/crud-guardar.png)
+
+3. Choose it and press **Delete**: the question appears in amber with
+   **Confirm** and **Cancel**. **Cancel** keeps it in the catalog:
+
+   ![After Delete: the question «¿Borrar "Mi programa"?» in amber with the Confirm and Cancel buttons](img/crud-borrar.png)
+
+**Editing a workbook example.** Press **Open**, change the code and press
+**Save** (the name is already there); confirm the replacement. The list
+marks it as `edited`, and **Restore examples** brings back the original,
+which the workbook keeps in a hidden factory copy.
 
 ### Workbook programs
 
@@ -347,7 +450,8 @@ The row below shows the result of the last action, in red if it is an error.
 | 1. Multiplicación por sumas sucesivas (multiplication by repeated addition) | Loop with `CMP` + `JZ` | `PROD` (`082h`) = 15 (5 × 3) |
 | 2. c = a + b | The example from the *C++ and ASM* slide | `c` (`082h`) = 8 (5 + 3) |
 | 3. Mayor de dos números (larger of two numbers) | `CMP` + `JC` | `MAYOR` (`082h`) = 42 (of 23 and 42) |
-| **Programa 1** · A x B con CX y DX (desborde) | Four registers, a loop and overflow (`CF`) | With `A = 12`, `B = 10`: `DX = 120`, `PROD = 120`, `DESB = 0`, `CF = 0` |
+| 4. Suma de un arreglo con [BX] (array sum with [BX]) | Indirect through BX: `LOAD DX, [BX]` in a loop and `STORE [BX], AX` | `SUMA` (`085h`) = 51 (3 + 7 + 12 + 20 + 9), `BX` = `85h` |
+| **Programa 1** · A x B con CX y DX (desborde) | Four registers, a countdown loop (`DEC CX` + `JNZ`) and overflow (`CF`) | With `A = 12`, `B = 10`: `DX = 120`, `PROD = 120`, `DESB = 0`, `CF = 0` |
 | **Programa 2** · Eco del teclado en el LCD (keyboard echo on the LCD) | Polling with `IN`, echo with `OUT` | The 8 keys appear on the LCD |
 | **Programa 3** · Fallos de página y caché (FIFO/LRU) | 8 pages with 7 frames: replacement, write-back and caches | See the table below |
 | **Programa 4** · Presión del swap (16 páginas) | All 16 swap pages with 7 frames: write-back and a full swap | See below |
@@ -357,7 +461,8 @@ The row below shows the result of the last action, in red if it is an error.
 
 **Program 1, second input (overflow):** press **Open**, change `A: DB 12`
 to `A: DB 30` in the editor and press **LOAD**. The ninth addition passes
-255: `AX = 1`, `CX = 8`, `DX = 14`; `PROD = 14`, `DESB = 1`, `CF = 1`.
+255: `AX = 1`, `CX = 2` (2 turns were left), `DX = 14`; `PROD = 14`,
+`DESB = 1`, `CF = 1`.
 
 **Program 2:** load the program, type `ABCDEFGH` in the keyboard's *Type*
 cell (Enter) or click those keys on the on-screen keyboard, and press RUN:
@@ -512,8 +617,14 @@ pause invalidates its line, and the panel records it.
   collision.
 - **Bus rules:** if a pulse ever had two drivers on one bus, or two
   `MEM`/`IO` lines at once, the CPU stops, the status bar names the signals
-  that collide and the control word panel shows `BUS COLLISION`. No ISA
-  program causes it; LOAD or RESET lets you continue.
+  that collide, the control word panel shows `BUS COLLISION` and the FAULT
+  lamp lights up. No ISA program causes it; LOAD or RESET lets you continue.
+- **FAULT lamp** (Control Unit, below the clock): grey (`FAULT · none`)
+  while there is no fault. A runtime fault stops the CPU and lights it red
+  with the cause and the address: an invalid opcode, I/O with no device, the
+  PC past `FFh`, executed data, an access to frame 7 or a collision. A red
+  box outlines the cell in the matrix and the log adds a `FAULT` row. RESET,
+  LOAD and Power turn it off (section 13).
 - **Registers:** navy chips with their value; they flash amber when they
   receive a new one. **Flags**: `1` in navy when set.
 - **ALU:** the **Op 1** (TMP1 or the PC) and **Op 2** (TMP2 or the constant
@@ -533,6 +644,8 @@ pause invalidates its line, and the panel records it.
 
 ## 8. Virtual memory: MMU, frame table and policy
 
+![Virtual memory zone with program 4 and the Clock policy, after the eighth page fault: the frame table with R = 0 on pages 2 to 7, page 8 in frame 0, the MMU panel and the Clock policy with the hand on frame 1](img/clock-politica.png)
+
 - **Swap area** (disk): 16 pages of 32 B, two rows of 16 bytes per page; on
   the right, each page and the frame holding it, or `-`. It is read-only:
   LOAD and paging fill it.
@@ -549,17 +662,52 @@ pause invalidates its line, and the panel records it.
   binary, `PA = PFN × 32 + offset` and the count of translations (`T`) and
   faults (`F`). A fault is marked in red and the notice says it, for example
   `Page fault: page 8 -> frame 0, evicts page 0 (FIFO)`.
-- **Policy**: **FIFO** or **LRU** drop-down and the count of evictions and
-  write-backs. Change it before RUN; it applies to the next faults.
+- **Policy**: **FIFO**, **LRU** or **Clock** drop-down and the count of
+  evictions and write-backs; with Clock, also the frame the hand points to
+  (`hand → frame 3`). Change it before RUN; it applies to the next faults.
+
+**Clock.** A hand goes round frames 0–6 in a circle; frame 7, the I/O frame,
+never joins.
+- Without a free frame, it looks at the page in the frame it points to.
+- With `R = 1` (used since the last pass), the page goes to `R = 0` and the
+  hand moves on: that is the second chance.
+- The first page with `R = 0` leaves, and the hand stays on the next frame.
+
+Example, in program 4: when it writes to page 8, every page has `R = 1`.
+The hand goes round clearing R and page 0, the one in frame 0, leaves.
+Later, `LOAD BX, [040h]` finds code page 1 with `R = 1`, saves it and
+evicts page 10. Watch the `R` column of the frame table during a fault, with
+STEP: you can see the hand clear it. LOAD, RESET and Power put it back on
+frame 0.
 
 The first fetch after LOAD faults on page 0. With *Animar datos* each step of
 the fault is shown: choosing a frame (the lowest-numbered free one or the
 victim), write-back if the victim had `D = 1`, bringing the page in and
 invalidating its cache lines.
 
+**Comparing the three policies.** Use program 3, which goes twice over the
+same pages with only 7 frames:
+1. Click **Load** on *Programa 3 · Fallos de página y caché (FIFO/LRU)*.
+2. Choose the policy in **Policy** and click **RUN**.
+3. On reaching `HLT`, read the faults (`F`) on the MMU panel and the
+   evictions and write-backs in *Policy*.
+4. Start again from **Load** with the other two policies. RESET does not
+   work for comparing: it keeps in the swap what the previous run wrote.
+
+| Policy | Faults | Evictions | Write-backs |
+|---|:---:|:---:|:---:|
+| FIFO | 17 | 10 | 1 |
+| LRU | 15 | 8 | 1 |
+| Clock | 16 | 9 | 1 |
+
+The README compares the three policies [fault by fault](../README_EN.md#the-three-policies-on-the-same-reference-string),
+with the `R` and `D` bits of each frame and the write-back of page 4.
+
 ---
 
 ## 9. Cache panels
+
+![The L1I, L1D and L2 panels after program 6: their lines, the hits and misses of each level and, below, Cache path with the real path of the latest accesses](img/caches.png)
 
 Three tables, **L1I** (instruction fetches), **L1D** (data) and **L2**
 (unified, 4 lines, LRU):
@@ -579,6 +727,16 @@ the I/O frame (`E0h`–`FFh`) bypasses them. LOAD and RESET empty them.
 ---
 
 ## 10. RAM matrix and inspector
+
+The **Memoria** view with example 1 loaded, in the four matrix formats:
+
+| Hexadecimal | Binary |
+|---|---|
+| ![The RAM matrix in hexadecimal: code in blue, data in green and the PC border](img/memoria-hex.png) | ![The same matrix in binary, two lines per cell](img/memoria-bin.png) |
+
+| Decimal | Mnemonic |
+|---|---|
+| ![The same matrix in decimal](img/memoria-dec.png) | ![The same matrix in mnemonic form: each opcode with its instruction](img/memoria-mnem.png) |
 
 - **256 physical bytes**: the row is the high hexadecimal digit (`00`…`F0`)
   and the column the low digit (`0`–`F`); the cell in row `80`, column `2`
@@ -618,6 +776,8 @@ the I/O frame (`E0h`–`FFh`) bypasses them. LOAD and RESET empty them.
 ---
 
 ## 11. Keyboard, queue and LCD
+
+![E/S view after program 2 with «HOLA CPU» in the queue: the keyboard with the queue already read, the LCD showing HOLA CPU, the console and the on-screen keyboard](img/vista-es.png)
 
 **Keyboard** (*Keyboard · 8-byte queue in RAM (E0h–E7h)*):
 
@@ -667,6 +827,8 @@ LOAD and RESET empty the queue and the buffer and put the cursor at `E8h`.
 ---
 
 ## 12. System console
+
+![The console after the commands ESTADO, REG, MEM 80h 4 and PAGINAS: each command in green and its answers in cyan](img/consola.png)
 
 Next to the keyboard and the LCD: black background, **19 lines** in view and
 a 400-line history. Type the command after `>` and press **Enter** or
@@ -731,10 +893,40 @@ messages are in Spanish):
 
 | Message | What happened |
 |---|---|
-| `Opcode inválido XXh en YYh. ¿Se está ejecutando un dato?` | The PC reached an area that is not code; usually a missing `HLT`. |
-| `Colisión de buses en XXh: … La CPU se detiene.` | A bus rule was broken (section 7). |
+| `Opcode inválido XXh en YYh. ¿Se está ejecutando un dato?` | The byte is not an ISA instruction (FAULT `OPCODE`). |
+| `FAULT en XXh: opcode YYh de E/S sin dispositivo (solo KBD y LCD tienen puerto).` | A `B8h`–`BFh` byte (FAULT `PUERTO`). |
+| `FAULT: el PC pasó de FFh a 00h sin un salto. ¿Falta un HLT al final del código?` | The code went on past `0FFh` (FAULT `PC`). |
+| `FAULT en XXh: el PC busca un dato (DB) como instrucción. ¿Falta un HLT o un salto antes de los datos?` | The PC reached a `DB` (FAULT `DATO`). |
+| `FAULT: acceso de memoria a XXh (VA YYYh), en el marco 7 de E/S.` | Frame 7 guard (FAULT `RESERVADA`). |
+| `Colisión de buses en XXh: … La CPU se detiene.` | A bus rule was broken (section 7; FAULT `BUS`). |
+| `CPU detenida por un FAULT (…). RESET, LOAD o Power lo apagan.` | STEP or RUN while a fault keeps the CPU stopped. |
 | `RUN detenido tras N ciclos: ¿el programa tiene un bucle infinito?` | RUN passed 20,000 cycles without `HLT`. |
 | `Valor inválido '…': escribe un byte en hexadecimal…` | What was typed into the matrix is not a valid byte; the cell returns to its value. |
+
+**FAULT lamp.** Every runtime fault stops the CPU and lights the Control
+Unit's lamp red, below the clock (it shows in the CPU and Demo views), with
+the cause and the address. A red box outlines the matrix cell, if its page
+is in RAM, and the Log sheet adds a red `FAULT` row after the
+micro-operation that saw it. RESET, LOAD and Power turn it off.
+
+| Cause | Lamp | When |
+|---|---|---|
+| `OPCODE` | `Invalid opcode XXh` · `at YYh` | `D1` decodes a byte that is not an ISA instruction. |
+| `PUERTO` | `No I/O port: XXh` · `at YYh` | `D1` decodes `B8h`–`BFh`: nibble `B` is the I/O group, but only `B0h`–`B7h` have a port (`KBD` = 00h for `IN`, `LCD` = 01h for `OUT`). |
+| `PC` | `PC ran past FFh` · `FFh → 00h` | The 8-bit PC went from `FFh` to `00h` when incremented and no jump loaded it. The next fetch (`F1`, or `D2` if a 2-byte instruction was at `FFh`) does not reach the bus. |
+| `DATO` | `Fetched data` · `at XXh` | `F2` brings a byte the loader marked as data (`DB`, green in the matrix). |
+| `RESERVADA` | `Reserved area XXh` · `VA YYYh` | A memory access (`E2` of `LOAD`, `S1` of `STORE`, also with `[BX]`) to a page that sat in frame 7. `F0h`–`FFh` is the reserved area, and `E0h`–`EFh`, the queue and the LCD buffer, are only used through `IN` and `OUT`. The MMU never assigns frame 7, so no program gets here: it is a guard, which section 54 of `Verificar.ps1` tests by forcing the table. |
+| `BUS` | `Bus collision` · `at XXh` | A bus rule is broken (section 7). |
+
+No catalog program or editor example that ends in `HLT` lights the lamp
+(section 54).
+
+Example: `MOV AX, 1` followed by a `DB 7`, with no `HLT`. The PC reaches the
+data and `F2` brings it:
+
+![CPU view after the DATO fault: the red lamp with «Fetched data at 02h», the narration and the FAULT row on top of the log](img/fault-lampara.png)
+
+![The RAM matrix with cell 02h outlined in red: the data the PC tried to execute](img/fault-celda.png)
 
 ---
 
@@ -795,9 +987,10 @@ repeat. Compare with the table in section 6.
 
 1. **Before:** unblock the file, open it, enable content and maximize Excel.
    Press **Todo** to orient the audience.
-2. **Instruction cycle:** load example 2 and advance a couple of
-   instructions with **STEP** in the **CPU** view: phases, control word,
-   buses and tri-state buffers.
+2. **Instruction cycle:** load example 2, press the **Demo** view and
+   advance a couple of instructions with **STEP**: clock, phase, control
+   word and log on the same micro-step. Then press **Vista CPU** to show the
+   registers, buses and tri-state buffers.
 3. **Virtual memory:** load program 3 with *Animar datos* and show the first
    fault with STEP; then untick *Animar datos*, choose the policy and press
    RUN. Compare FIFO and LRU with the table in section 6.

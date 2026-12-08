@@ -1,0 +1,66 @@
+# Módulo cuántico (EF-49): el estado de Bell con Qiskit y AerSimulator, en
+# Python 3.12 con las versiones fijas de cuantica/requirements.txt. Corre
+# las pruebas, un control negativo (sin la CNOT las pruebas tienen que
+# fallar) y el script, y guarda el circuito y el histograma como artefacto.
+name: Cuántica (Qiskit)
+
+on:
+  push:
+    paths:
+      - 'cuantica/**'
+      - '.github/workflows/cuantica.yml'
+  pull_request:
+    paths:
+      - 'cuantica/**'
+      - '.github/workflows/cuantica.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  bell:
+    name: Estado de Bell (Ubuntu, Python 3.12)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+          cache: pip
+          cache-dependency-path: cuantica/requirements.txt
+
+      - name: Dependencias fijas
+        run: |
+          python -m pip install --upgrade pip
+          python -m pip install -r cuantica/requirements.txt
+          python -m pip check
+          python -c "import qiskit, qiskit_aer; print('qiskit', qiskit.__version__, '| qiskit-aer', qiskit_aer.__version__)"
+
+      - name: Pruebas (pytest, semilla fija)
+        run: python -m pytest -v -p no:cacheprovider cuantica/test_bell.py
+
+      - name: Control negativo, sin la CNOT las pruebas fallan
+        run: |
+          copia="$RUNNER_TEMP/sin-cnot"
+          mkdir -p "$copia"
+          cp cuantica/bell.py cuantica/test_bell.py "$copia/"
+          sed -i '/qc\.cx(0, 1)/d' "$copia/bell.py"
+          if grep -q 'qc\.cx(' "$copia/bell.py"; then echo "No se pudo quitar la CNOT de la copia."; exit 1; fi
+          if python -m pytest -q -p no:cacheprovider "$copia/test_bell.py"; then
+            echo "Las pruebas pasaron sin la CNOT: no detectan el error."
+            exit 1
+          fi
+          echo "Sin la CNOT, las pruebas fallan, como deben."
+
+      - name: bell.py (1024 disparos, semilla 2026)
+        run: |
+          python cuantica/bell.py --salida "$RUNNER_TEMP/salida"
+          python cuantica/bell.py --idioma en --sin-png
+
+      - name: Circuito e histograma
+        uses: actions/upload-artifact@v4
+        with:
+          name: bell-salida
+          path: ${{ runner.temp }}/salida/*.png

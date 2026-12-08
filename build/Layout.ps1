@@ -72,7 +72,9 @@ $Global:Cabecera = @{
     textos = @(
         @{ n = 'LBL_EQUIPO';      x = 100; y = 12; w = 460; h = 32; t = 'En mi compu sí le daba'; size = 20; bold = $true; color = $PAL.EQ_CREMA }
         @{ n = 'LBL_INTEGRANTES'; x = 100; y = 46; w = 460; h = 18; t = 'Leonardo Durán · Luna Gallego · Belén Mejía'; size = 10.5; bold = $false; color = $PAL.EQ_GRIS }
-        @{ n = 'LBL_PROYECTO';    x = 100; y = 66; w = 620; h = 16; t = 'Simulador de CPU de 8 bits · Von Neumann · Arquitectura de Computadoras, Segundo Parcial'; size = 9; bold = $false; color = $PAL.EQ_VERDE }
+        @{ n = 'LBL_PROYECTO';    x = 100; y = 66; w = 620; h = 16; t = 'Simulador de CPU de 8 bits · Von Neumann · Arquitectura de Computadoras (SIS-131) · Examen Final'; size = 9; bold = $false; color = $PAL.EQ_VERDE }
+        # EF-26: la cátedra, a la derecha del proyecto y en la misma línea
+        @{ n = 'LBL_CATEDRA';     x = 760; y = 66; w = 520; h = 16; t = 'UCB «San Pablo» · Santa Cruz · Ing. Paulo César Loayza Carrasco · II-2026'; size = 9; bold = $false; color = $PAL.EQ_GRIS }
     )
 }
 
@@ -128,9 +130,11 @@ $Global:Triestado = @(
     @{ n = 'TRI_CX';      x = 2093; y = 442 }
     @{ n = 'TRI_DX';      x = 2197; y = 442 }
     @{ n = 'TRI_MDR';     x = 2323; y = 442 }
-    # camino interno de direcciones: PC e IR -> MAR
+    # camino interno de direcciones: PC e IR -> MAR, y BX -> MAR con [BX]
+    # (EF-22), sobre su tramo horizontal entre AX y BX
     @{ n = 'TRI_PCA';     x = 1813; y = 380 }
     @{ n = 'TRI_IRA';     x = 1771; y = 380 }
+    @{ n = 'TRI_BXA';     x = 1958; y = 455 }
     @{ n = 'TRI_MAR';     x = 1735; y = 462 }
     # bus externo: salidas del MAR y del MDR, Unidad de Control, MMU, RAM,
     # caché, teclado y LCD (junto a su enganche con los carriles)
@@ -164,7 +168,7 @@ $Global:PanelesCeldas = @(
     @{ n = 'CELDAS_L2';        col = 52; fila = 49; cols = 14; filas = 10 }   # caché L2 (T24): título, cabecera, 4 líneas, último acceso, RAM y leyenda
     @{ n = 'CELDAS_CACHE_RUTA'; col = 52; fila = 59; cols = 14; filas = 6 }   # recorridos de la caché (T56): título, 4 últimos sucesos y detalle del último acceso
     @{ n = 'CELDAS_EJEMPLO';   col = 2;  fila = 2;  cols = 18; filas = 1 }    # programa elegido del catálogo (EJEMPLO_SEL) y Load
-    @{ n = 'CELDAS_CATALOGO';  col = 2;  fila = 4;  cols = 18; filas = 12 }   # catálogo (T28): título, cabecera, 7 programas, Open/Verify/Load, Save as y resultado
+    @{ n = 'CELDAS_CATALOGO';  col = 2;  fila = 4;  cols = 18; filas = 13 }   # catálogo (T28) y editor CRUD (EF-19): título, cabecera, 7 programas, New/Open/Delete/Verify/Load/Assemble & Run, Save as y Restore examples, resultado y pregunta con Confirm/Cancel
     @{ n = 'CELDAS_SWAP';      col = 2;  fila = 17; cols = 18; filas = 34 }   # swap (T16): título, cabecera y 16 páginas × 2 filas
     @{ n = 'CELDAS_TABLA';     col = 23; fila = 2;  cols = 12; filas = 19 }   # tabla de marcos (T18): título, cabecera, 16 entradas y nota
     @{ n = 'CELDAS_MMU';       col = 23; fila = 22; cols = 12; filas = 6 }    # MMU (T19): título y cuenta, cabecera, VA/VPN/offset/PFN/PA en hex y binario, cálculo y aviso
@@ -211,6 +215,27 @@ $Global:Vistas = @(
     @{ n = 'VISTA_DISCO';   t = 'Disco';   c0 = 0;  c1 = 35; f0 = 0;  f1 = 52; macro = 'Btn_VistaDisco' }
     @{ n = 'VISTA_ES';      t = 'E/S';     c0 = 66; c1 = 98; f0 = 30; f1 = 71; macro = 'Btn_VistaES' }   # T51: del bus externo al teclado en pantalla
 )
+
+# --- vista Demo (#145): la palabra de control y el log, lado a lado --------
+#   ModVista divide la ventana en dos paneles que comparten las filas 0-20
+#   del mapa: a la izquierda la Unidad de Control (PANEL_UC: reloj,
+#   Sequencer, Decoder, IR, PC y la palabra de control) y a la derecha el
+#   log (CELDAS_LOG). Con los dos anchos juntos (384 + 408 pt) y 1360×768
+#   el zoom pasa del 100 %. Encima de la Unidad de Control, en la fila 0
+#   (fuera de las zonas, junto al título CPU), van STEP, STEP INSTR y CPU:
+#   las macros de siempre, para no salir de la vista en la demo. x, y, w y h
+#   en unidades de lámina.
+$Global:VistaDemo = @{
+    n = 'VISTA_DEMO'; t = 'Demo'; macro = 'Btn_VistaDemo'
+    izquierda = @{ n = 'VISTA_DEMO_UC';  c0 = 48; c1 = 63; f0 = 0; f1 = 20 }
+    derecha   = @{ n = 'VISTA_DEMO_LOG'; c0 = 81; c1 = 97; f0 = 0; f1 = 20 }
+    botones = @(
+        @{ n = 'BTN_DEMO_STEP';  t = 'STEP';       macro = 'Btn_Step';      x = 1640; w = 60; color = '2E75B6' }
+        @{ n = 'BTN_DEMO_INSTR'; t = 'STEP INSTR'; macro = 'Btn_StepInstr'; x = 1706; w = 96; color = '2E75B6' }
+        @{ n = 'BTN_DEMO_CPU';   t = 'Vista CPU';  macro = 'Btn_VistaCPU';  x = 1808; w = 96; color = '44546A' }
+    )
+    botonesY = 1; botonesH = 18
+}
 
 # --- bus externo -----------------------------------------------------------
 #   Carriles: dirección virtual (solo entre MAR y la MMU), dirección física,
@@ -379,6 +404,13 @@ $Global:ControlTextos = @(
 )
 $Global:ControlFlecha = @{ n = 'CW_FLECHA'; pts = @(@(1645, 184), @(1645, 228)) }
 
+# --- lámpara FAULT (EF-24): en la Unidad de Control, bajo el reloj --------
+#   Gris («FAULT / none») mientras no hay fallo. Un fallo de ejecución la
+#   enciende en rojo con la causa y la dirección (ModSecuenciador), y RESET,
+#   LOAD y Power la apagan. Cabe en las vistas CPU y Demo, que encuadran
+#   PANEL_UC.
+$Global:LamparaFault = @{ n = 'FAULT_LAMP'; x = 1467; y = 160; w = 98; h = 60 }
+
 # =====================================================================
 #  CAMINOS RESERVADOS: puntos de conexión, guías y flujos
 # =====================================================================
@@ -472,6 +504,10 @@ $Global:Nodos = [ordered]@{
     # --- control / direcciones ---
     P_PC_ADDR = @(1809, 310);  P_MAR_IN_PC = @(1809, 482)
     P_IR_ADDR = @(1767, 223);  P_MAR_IN_IR = @(1767, 482)
+    # [BX] (EF-22): BX sale por la izquierda de su borde superior y entra en
+    # el MAR a la derecha de la entrada del PC; el tramo horizontal pasa
+    # bajo el bus interno y cruza el ramal de AX
+    P_BX_ADDR = @(1991, 482);  P_MAR_IN_BX = @(1823, 482)
     P_MAR_OUT = @(1811, 531);  P_SEL_IN = @(795, 778)
     P_SEL_OUT = @(732, 822);   P_MEM_IN = @(746, 933.5)
     P_MEM_OUT = @(924, 928.5); P_MDR_IN_MEM = @(2271, 531)
@@ -507,6 +543,7 @@ $Global:Nodos = [ordered]@{
 $Global:Aristas = @(
     @{ n = 'E_PC_MAR';  a = 'P_PC_ADDR';  b = 'P_MAR_IN_PC';  codos = @();             tipo = 'dir' }
     @{ n = 'E_IR_MAR';  a = 'P_IR_ADDR';  b = 'P_MAR_IN_IR';  codos = @();             tipo = 'dir' }
+    @{ n = 'E_BX_MAR';  a = 'P_BX_ADDR';  b = 'P_MAR_IN_BX';  codos = @(@(1991, 470), @(1823, 470)); tipo = 'dir' }
     # MAR y MDR salen de la CPU por los carriles del bus externo. Hasta T19
     # la dirección va directa a la RAM (traducción identidad); la guía
     # G_MAR_VA marca el camino que tomará por la MMU.
@@ -554,6 +591,7 @@ $Global:Aristas = @(
 $Global:RutasFijas = [ordered]@{
     'PC>MAR'   = @('P_PC_ADDR', 'P_MAR_IN_PC')
     'IR>MAR'   = @('P_IR_ADDR', 'P_MAR_IN_IR')
+    'BX>MAR'   = @('P_BX_ADDR', 'P_MAR_IN_BX')       # LOAD reg, [BX] y STORE [BX], reg (EF-22)
     'MAR>SEL'  = @('P_MAR_OUT', 'P_SEL_IN')
     'SEL>MEM'  = @('P_SEL_OUT', 'P_MEM_IN')
     'MEM>MDR'  = @('P_MEM_OUT', 'P_MDR_IN_MEM')

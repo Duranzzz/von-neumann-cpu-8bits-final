@@ -1,0 +1,141 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Par 6 · Teoría · La ISA y el editor CRUD</title>
+<!-- Diapositivas de apoyo del guion teoria.guion.md (EF-63). Sin conexión.
+     Teclas: → ← para avanzar, F pantalla completa, C esquina de la cámara. -->
+<link rel="stylesheet" href="../diapositivas.css">
+<style>
+.op8 { display: grid; grid-template-columns: repeat(8, 80px); gap: 6px; margin: 8px 0 4px; }
+.op8 div { height: 80px; display: flex; align-items: center; justify-content: center; font-family: var(--f-mono); font-size: 38px; border-radius: 10px; border: 2px solid; }
+.op8 .g { background: var(--azul-t); border-color: var(--azul); }
+.op8 .l { background: var(--naranja-t); border-color: var(--naranja); }
+.op8 .a { background: var(--ambar-t); border-color: var(--ambar); }
+.op8 .r { background: var(--verde-t); border-color: var(--verde-2); }
+.leyenda8 { display: grid; grid-template-columns: 4fr 1fr 1fr 2fr; width: 686px; font-size: 20px; color: var(--tinta-2); text-align: center; }
+</style>
+</head>
+<body data-par="6" data-entrada="teoria" data-raiz="../../">
+<main class="lienzo" id="lienzo">
+
+<!-- 1 · portada -->
+<section class="slide portada" data-portada="teoria"></section>
+
+<!-- 2 · una ISA de 8 bits -->
+<section class="slide">
+  <h2>Una ISA de 8 bits</h2>
+  <p class="en">The opcode: the high nibble is the operation, the low nibble the mode</p>
+  <table class="tabla densa">
+    <tr><th>Nibble alto</th><th>Operación</th><th>Nibble bajo</th><th class="n">Bytes</th></tr>
+    <tr><td><code>0</code></td><td><code>HLT</code> (<code>00h</code>) · <code>NOP</code> (<code>01h</code>)</td><td>—</td><td class="n">1</td></tr>
+    <tr><td><code>1 3 4 5 7 8 9</code></td><td><code>MOV ADD SUB CMP AND OR XOR</code></td><td><code>0–3</code> <code>reg, imm</code> · <code>4–F</code> <code>reg, reg</code></td><td class="n">2 · 1</td></tr>
+    <tr class="marca"><td><code>2</code></td><td><code>LOAD</code> / <code>STORE</code> directos</td><td>bit 3: LOAD o STORE · bit 2: A8 · bits 1–0: registro</td><td class="n">2</td></tr>
+    <tr><td><code>6</code></td><td><code>INC DEC NOT</code></td><td>el registro</td><td class="n">1</td></tr>
+    <tr><td><code>A</code></td><td>saltos: <code>JMP JZ JNZ JC JNC JS JNS</code></td><td>la condición</td><td class="n">2</td></tr>
+    <tr><td><code>B</code></td><td><code>IN</code> / <code>OUT</code></td><td>el registro</td><td class="n">1</td></tr>
+    <tr class="marca"><td><code>C</code></td><td><code>LOAD</code> / <code>STORE</code> con <code>[BX]</code></td><td>como el grupo 2, con A8 = 0</td><td class="n">1</td></tr>
+  </table>
+  <p class="idea">Cuatro registros: <code>AX = 00</code>, <code>BX = 01</code>, <code>CX = 10</code>, <code>DX = 11</code>. Con 165 opcodes cubrimos MOV, ADD, SUB, INC, DEC, CMP, JMP, JZ, JNZ, IN, OUT, HLT y NOP, y algunas más.</p>
+</section>
+
+<!-- 3 · del mnemónico al código -->
+<section class="slide">
+  <h2>Del mnemónico al código máquina</h2>
+  <p class="en">From mnemonic to machine code: one program, seven modes</p>
+  <div class="dos-a">
+    <pre class="cod">        MOV BX, 40h      <span class="h">11 40</span>
+        LOAD AX, [BX]    <span class="h">C0</span>
+        LOAD DX, [140h]  <span class="h">27 40</span>
+        ADD AX, DX       <span class="h">36</span>
+        STORE [041h], AX <span class="h">28 41</span>
+        OUT [LCD], AX    <span class="h">B4</span>
+        JMP fin          <span class="h">A0 0D</span>
+        MOV AX, 0FFh     <span class="h">10 FF</span>
+fin:    HLT              <span class="h">00</span></pre>
+    <div>
+      <p><code>LOAD DX, [140h]</code> → <code>27h</code>:</p>
+      <div class="op8"><div class="g">0</div><div class="g">0</div><div class="g">1</div><div class="g">0</div><div class="l">0</div><div class="a">1</div><div class="r">1</div><div class="r">1</div></div>
+      <div class="leyenda8"><span>grupo 2</span><span>LOAD</span><span>A8 = 1</span><span>DX</span></div>
+      <p class="chica" style="margin-top:18px">El segundo byte, <code>40h</code>, lleva los 8 bits bajos de la dirección; A8 completa el bit 9: <code>140h</code>.</p>
+      <p class="chica bajo" style="margin-top:12px">El ensamblador hace dos pasadas: la primera calcula las direcciones de las etiquetas y la segunda escribe los bytes.</p>
+    </div>
+  </div>
+</section>
+
+<!-- 4 · modos de direccionamiento -->
+<section class="slide">
+  <h2>Modos de direccionamiento</h2>
+  <p class="en">Addressing modes: where the operand is</p>
+  <table class="tabla densa">
+    <tr><th>Modo</th><th>Ejemplo</th><th class="n">Bytes</th><th>Dónde está el operando</th><th class="n">Micro-op.</th></tr>
+    <tr><td>Implícito</td><td><code>HLT</code></td><td class="n">1</td><td>en el opcode</td><td class="n">7</td></tr>
+    <tr><td>Inmediato</td><td><code>MOV BX, 40h</code></td><td class="n">2</td><td>en el segundo byte</td><td class="n">13</td></tr>
+    <tr><td>Registro</td><td><code>ADD AX, DX</code></td><td class="n">1</td><td>en registros</td><td class="n">10</td></tr>
+    <tr><td>Directo con A8</td><td><code>LOAD DX, [140h]</code></td><td class="n">2</td><td>en la memoria, dirección A8 + byte</td><td class="n">14</td></tr>
+    <tr class="marca"><td>Indirecto por BX</td><td><code>LOAD AX, [BX]</code></td><td class="n">1</td><td>en la memoria, dirección = BX</td><td class="n">9</td></tr>
+    <tr><td>Salto</td><td><code>JMP fin</code></td><td class="n">2</td><td>el nuevo PC, en el segundo byte</td><td class="n">13</td></tr>
+    <tr><td>Puerto</td><td><code>OUT [LCD], AX</code></td><td class="n">1</td><td>el puerto, implícito en el opcode</td><td class="n">9</td></tr>
+  </table>
+  <p class="chica bajo" style="margin-top:14px">El programa de la diapositiva anterior usa los siete: 89 micro-operaciones, 3 fallos de página, y al final <code>AX = 41h</code> y la «A» en el LCD.</p>
+</section>
+
+<!-- 5 · [BX] -->
+<section class="slide">
+  <h2>[BX]: un puntero en un registro</h2>
+  <p class="en">Register-indirect addressing: BX holds the address</p>
+  <div class="dos-a">
+    <pre class="cod">        MOV AX, 0      <span class="c">; suma = 0</span>
+        MOV BX, ARR    <span class="c">; BX apunta a 80h</span>
+        MOV CX, 5      <span class="c">; 5 elementos</span>
+<span class="h">bucle:</span>  LOAD DX, [BX]  <span class="c">; DX = M[BX]</span>
+        ADD AX, DX
+        INC BX         <span class="c">; siguiente</span>
+        DEC CX
+        JNZ bucle
+        STORE [BX], AX <span class="c">; BX = 85h = SUMA</span>
+        HLT
+        ORG 80h
+ARR:    DB 3, 7, 12, 20, 9
+SUMA:   DB 0</pre>
+    <div>
+      <ul class="lista">
+        <li>En <code>E1</code>, <code>MAR ← BX</code>: el cable BX → MAR se enciende, con <code>En_BX</code> y <code>Ld_MAR</code>.</li>
+        <li>Ocupa un byte (<code>C0h</code>–<code>C3h</code>, <code>C8h</code>–<code>CBh</code>): la dirección no viaja en la instrucción.</li>
+        <li>Solo BX sirve de base: <code>[AX]</code>, <code>[CX]</code> y <code>[DX]</code> son un error.</li>
+      </ul>
+      <p class="idea">El mismo <code>LOAD DX, [BX]</code> lee cinco direcciones distintas: SUMA = 51.</p>
+    </div>
+  </div>
+</section>
+
+<!-- 6 · los programas en disco -->
+<section class="slide">
+  <h2>Los programas en disco</h2>
+  <p class="en">The program catalog: create, read, update, delete and run</p>
+  <div class="dos">
+    <div>
+      <ul class="lista">
+        <li>El catálogo vive en el disco del simulador, junto al swap.</li>
+        <li><b>Origin</b>: <code>example</code> los de fábrica, <code>edited</code> un ejemplo cambiado, <code>user</code> los propios.</li>
+        <li>Una copia oculta de fábrica, la hoja <code>_Ejemplos</code>, permite <b>Restore examples</b>.</li>
+        <li><b>Save</b> guarda también el libro: el programa sigue ahí al reabrirlo.</li>
+      </ul>
+    </div>
+    <table class="tabla">
+      <tr><th>CRUD</th><th>Botón</th></tr>
+      <tr><td>Crear</td><td><b>New</b> y <b>Save</b></td></tr>
+      <tr><td>Leer</td><td><b>Open</b></td></tr>
+      <tr><td>Modificar</td><td><b>Save</b> con el mismo nombre (pregunta)</td></tr>
+      <tr><td>Borrar</td><td><b>Delete</b> y <b>Confirm</b></td></tr>
+      <tr><td>Ejecutar</td><td><b>Verify</b> y <b>Assemble &amp; Run</b></td></tr>
+    </table>
+  </div>
+  <p class="idea">Tres ideas: el opcode separa operación y modo, el modo dice dónde está el operando, y el catálogo guarda los programas de forma persistente.</p>
+</section>
+
+</main>
+<script src="../diapositivas.js"></script>
+</body>
+</html>

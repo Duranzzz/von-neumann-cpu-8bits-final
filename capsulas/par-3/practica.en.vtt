@@ -1,0 +1,179 @@
+WEBVTT
+
+1
+00:00:00.000 --> 00:00:06.300
+Hi, I'm Belén Mejía. In this demo,
+we see the caches in action.
+
+2
+00:00:06.300 --> 00:00:11.800
+We'll see a miss, a hit, a write,
+and the hit rate at each level.
+
+3
+00:00:11.800 --> 00:00:18.000
+I've loaded Program 6. Two passes read A,
+B, and C and write to B.
+
+4
+00:00:18.000 --> 00:00:24.840
+The three caches on the left are empty.
+
+5
+00:00:24.840 --> 00:00:27.000
+Below, Cache Path records each access as it happens.
+
+6
+00:00:27.000 --> 00:00:30.369
+On the right, the console command
+
+7
+00:00:30.369 --> 00:00:34.530
+INSTR runs one full instruction.
+
+8
+00:00:34.530 --> 00:00:40.500
+First instruction: LOAD AX, [A].
+This one takes a little longer.
+
+9
+00:00:40.500 --> 00:00:45.500
+The MMU has to bring the code
+and data pages in from disk.
+
+10
+00:00:45.500 --> 00:00:49.886
+The fetch misses L1I and L2
+
+11
+00:00:49.886 --> 00:00:53.970
+because both start empty.
+
+12
+00:00:53.970 --> 00:00:56.690
+Accessing data A also misses.
+
+13
+00:00:56.690 --> 00:01:02.000
+Cache Path shows the transfer
+from RAM to L2 and then to L1D.
+
+14
+00:01:02.000 --> 00:01:06.690
+Line 20h is now in both caches.
+
+15
+00:01:06.690 --> 00:01:13.000
+Next: LOAD BX, [B]. L1D hits.
+The green label says “Hit.”
+
+16
+00:01:13.000 --> 00:01:16.900
+B is at 21h in the same line as A,
+
+17
+00:01:16.900 --> 00:01:21.200
+which we just loaded. That's spatial locality.
+
+18
+00:01:21.200 --> 00:01:26.680
+L1D has one hit and one miss, for a 50% hit rate.
+
+19
+00:01:26.680 --> 00:01:31.140
+Third: STORE [B], AX.
+This is a write-through operation.
+
+20
+00:01:31.140 --> 00:01:36.740
+The byte is written to L1D, L2, and RAM.
+Both caches already have the line.
+
+21
+00:01:36.740 --> 00:01:40.000
+The RAM counter below shows one byte written.
+
+22
+00:01:40.000 --> 00:01:45.920
+LOAD DX, [C] reads a different line, 28h.
+
+23
+00:01:45.920 --> 00:01:50.800
+Both caches miss, and L1D switches to the new line.
+
+24
+00:01:50.800 --> 00:01:55.500
+With STORE [B], DX, the fetch moves to the
+second code line, which wasn't cached.
+
+25
+00:01:55.500 --> 00:02:01.030
+Since L1D no longer holds B's line,
+the write goes only to L2 and RAM.
+
+26
+00:02:01.030 --> 00:02:06.610
+INC, CMP, and the jump only fetch code.
+
+27
+00:02:06.610 --> 00:02:11.470
+They all hit L1I.
+
+28
+00:02:11.470 --> 00:02:15.170
+The code is already in its line.
+That's the other example of locality.
+
+29
+00:02:15.170 --> 00:02:18.398
+The loop repeats the same instructions
+
+30
+00:02:18.398 --> 00:02:24.000
+and finds them in cache, so the L1I hit rate rises.
+
+31
+00:02:24.000 --> 00:02:29.023
+Second pass: LOAD AX, [A]. L1D has C's line
+
+32
+00:02:29.023 --> 00:02:32.000
+and misses, but L2 hits.
+
+33
+00:02:32.000 --> 00:02:38.000
+A's line is still in L2. RAM isn't read,
+and its counter stays the same.
+
+34
+00:02:38.000 --> 00:02:45.000
+That's temporal locality.
+L2 now has four hits and four misses.
+
+35
+00:02:45.000 --> 00:02:50.481
+Here are the hit rates: L1I at 82%,
+
+36
+00:02:50.481 --> 00:02:54.500
+L1D at 33%, and L2 at 50%.
+
+37
+00:02:54.500 --> 00:02:59.150
+After two passes, L1I reaches 84%,
+
+38
+00:02:59.150 --> 00:03:03.800
+and RAM has read only seven lines.
+
+39
+00:03:03.800 --> 00:03:07.883
+To sum up: the first access misses and loads a line.
+
+40
+00:03:07.883 --> 00:03:11.300
+Nearby or repeated accesses then hit.
+
+41
+00:03:11.300 --> 00:03:12.700
+Thanks for watching.

@@ -1,0 +1,15 @@
+{
+  "titulo": "Team · «En mi compu sí le daba»",
+  "descripcion": "The team «En mi compu sí le daba»: who built the 8-bit CPU simulator.",
+  "antetitulo": "Team",
+  "entradilla": "We are the team that built this simulator throughout the semester, from the First Partial Exam to the Final Exam.",
+  "foto_leonardo": "Photo of Leonardo Durán Cuenca",
+  "rol_leonardo": "Catalog CRUD editor and final workbook release",
+  "bio_leonardo": "Leonardo Durán Cuenca studies Artificial Intelligence Engineering at Universidad Católica Boliviana «San Pablo» in Santa Cruz de la Sierra (2025–2028 cohort) and is a member of the program's Scientific Society. In the 2-2025 semester, Leonardo ranked 2nd in the program. The work combines theory with software development, mathematical optimization and machine learning: computer vision to detect potholes in real time, predictive climate models for Santa Cruz, air cargo optimization with MILP and telemedicine for low-connectivity rural areas. Leonardo competes in the ICPC, with 5th place nationally in the preliminary round alongside the RootForce team, and has volunteered more than 125 hours with the UCB University Ministry.",
+  "foto_luna": "Photo of Luna Saleth Gallego Martínez",
+  "rol_luna": "Portal and documentation",
+  "bio_luna": "Luna Saleth Gallego Martínez is in the fourth semester of Artificial Intelligence Engineering at Universidad Católica Boliviana «San Pablo» in Santa Cruz de la Sierra. In October 2026, Luna was selected as an Honor Student Ambassador in Bolivia, representing the brand at the university. Luna takes part in the Aspire Leaders Program and was on the team that won first place in the Zavu challenge at Cursor Buildathon Bolivia 2026 with TrámiteFácil, a conversational artificial intelligence agent that guides people through public procedures.",
+  "foto_belen": "Photo of Belén Mejía Medina",
+  "rol_belen": "Quantum module and video capsules",
+  "bio_belen": "Belén Mejía Medina is in the fourth semester of Artificial Intelligence Engineering at Universidad Católica Boliviana «San Pablo», Santa Cruz campus, and is a member of the UCB Student Scientific Society of AI. Belén is passionate about understanding in depth how every piece of code works, and programs in C++, Python, Java, C#, C and Prolog, with a solid grounding in data structures and algorithms. Projects include TravelCredit AI (GCI World 2026), a credit-risk model built with LightGBM, and OptiVida, an optimization app built with Pyomo and Streamlit. Belén takes part in GDG Santa Cruz and Microsoft User Group Bolivia, volunteered at AWS Community Day Bolivia 2026 and joined the Aspire Leaders Program."
+}

@@ -40,7 +40,8 @@ Option Explicit
 '  solo emisor; uno en reposo, ninguno, y todos sus componentes en Z.
 '    INT   bus interno de datos: PC, IR, AX, BX, CX, DX y MDR emiten y
 '          cargan; la ALU solo emite; TMP1 y TMP2 (REN1, REN2) solo cargan
-'    DIRI  camino interno de direcciones: PC (PCA) o IR (IRA) -> MAR
+'    DIRI  camino interno de direcciones: PC (PCA), IR (IRA) o, con [BX]
+'          (EF-22), BX (BXA) -> MAR
 '    VA    direccion virtual: MAR (MARX) -> MMU (MMU_VA)
 '    PA    direcciones: la MMU (MMU_PA) -> cache (CACHE_A) y RAM (RAM_A);
 '          en un ciclo de E/S el puerto sale del MAR (MARX)
@@ -64,7 +65,7 @@ Private Const COL_TRI_LD As Long = 3506772     ' 548235 verde: Load = 1
 Private Const COL_TRI_MAL As Long = 192        ' C00000: dos emisores en un bus
 
 ' componentes con indicador TRI_<nombre> en el mapa
-Private Const TRI_COMPONENTES As String = "PC IR ALU AX BX CX DX MDR REN1 REN2 PCA IRA MAR " & _
+Private Const TRI_COMPONENTES As String = "PC IR ALU AX BX CX DX MDR REN1 REN2 PCA IRA BXA MAR " & _
     "MARX MDRX CU MMU_VA MMU_PA RAM_A RAM_D CACHE_A CACHE_D KBD_D LCD_D"
 Private Const TRI_BUSES As String = "INT DIRI VA PA DAT CTL"
 
@@ -319,7 +320,7 @@ Public Sub TriRuta(ByVal id As String, ByVal texto As String)
     If p = 0 Then Exit Sub
     src = Left$(id, p - 1): dst = Mid$(id, p + 1)
     v = Replace(texto, "h", "")
-    If dst = "MAR" And (src = "PC" Or src = "IR") Then
+    If dst = "MAR" And (src = "PC" Or src = "IR" Or src = "BX") Then
         TriEmisor "DIRI", src & "A", v
         TriCarga "DIRI", "MAR"
     ElseIf EnBusInterno(src, True) And EnBusInterno(dst, False) Then

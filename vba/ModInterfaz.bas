@@ -25,10 +25,11 @@ Option Explicit
 '  el editor, el programa elegido y la vista. Encender es un arranque en
 '  frio, igual que RESET: el swap conserva el programa, que STEP o RUN
 '  ejecutan desde el PC 0. Apagado, no hacen nada LOAD, STEP, STEP INSTR,
-'  RUN, RESET, los Load del catalogo y del programa, el teclado ni la
-'  edicion de la matriz, ni sus ordenes de la consola; avisan de que hay
-'  que encender. Siguen funcionando Power, las vistas, el editor, Open,
-'  Verify, Save as, los formatos y las ordenes de consulta.
+'  RUN, RESET, los Load del catalogo y del programa, Assemble & Run, el
+'  teclado ni la edicion de la matriz, ni sus ordenes de la consola; avisan
+'  de que hay que encender. Siguen funcionando Power, las vistas, el
+'  editor, New, Open, Verify, Save, Delete, Restore examples, Confirm y
+'  Cancel, los formatos y las ordenes de consulta.
 '
 '  Un boton pulsado mientras corre un RUN o un STEP INSTR pide la pausa y
 '  queda pendiente: se ejecuta solo en cuanto la CPU se detiene, al acabar la
@@ -199,7 +200,67 @@ Public Sub Btn_CatGuardar()
     CatalogoGuardar CStr(Sim().Range("CATALOGO_NOMBRE").Value)
     Exit Sub
 fallo:
-    ErrorInterno "Save as"
+    ErrorInterno "Save"
+End Sub
+
+' --- editor CRUD (EF-19): New, Delete, Restore examples, la pregunta en
+'     la hoja (Confirm / Cancel) y Assemble & Run ---
+Public Sub Btn_CatNuevo()
+    On Error GoTo fallo
+    If Ocupado("Btn_CatNuevo") Then Exit Sub
+    CatalogoNuevo
+    Exit Sub
+fallo:
+    ErrorInterno "New"
+End Sub
+
+Public Sub Btn_CatBorrar()
+    On Error GoTo fallo
+    If Ocupado("Btn_CatBorrar") Then Exit Sub
+    CatalogoBorrar CStr(Sim().Range("EJEMPLO_SEL").Value)
+    Exit Sub
+fallo:
+    ErrorInterno "Delete"
+End Sub
+
+Public Sub Btn_CatRestaurar()
+    On Error GoTo fallo
+    If Ocupado("Btn_CatRestaurar") Then Exit Sub
+    CatalogoRestaurar
+    Exit Sub
+fallo:
+    ErrorInterno "Restore examples"
+End Sub
+
+Public Sub Btn_CatConfirmar()
+    On Error GoTo fallo
+    If Ocupado("Btn_CatConfirmar") Then Exit Sub
+    CatalogoConfirmar
+    Exit Sub
+fallo:
+    ErrorInterno "Confirm"
+End Sub
+
+Public Sub Btn_CatCancelar()
+    On Error GoTo fallo
+    If Ocupado("Btn_CatCancelar") Then Exit Sub
+    CatalogoCancelar
+    Exit Sub
+fallo:
+    ErrorInterno "Cancel"
+End Sub
+
+' Assemble & Run: ensambla el editor, lo carga y pone el RUN en marcha en
+' un clic. Con un error de ensamblado no carga nada y marca la linea
+Public Sub Btn_CatEnsamblarCorrer()
+    On Error GoTo fallo
+    If Apagado("Assemble & Run") Then Exit Sub
+    If Ocupado("Btn_CatEnsamblarCorrer") Then Exit Sub
+    If Left$(CatalogoEnsamblarEditor(), 2) <> "OK" Then Exit Sub
+    Btn_Run
+    Exit Sub
+fallo:
+    ErrorInterno "Assemble & Run"
 End Sub
 
 Public Sub Btn_Ejemplo()
@@ -207,6 +268,7 @@ Public Sub Btn_Ejemplo()
     If Apagado("Load") Then Exit Sub
     If Ocupado("Btn_Ejemplo") Then Exit Sub
     EjemploCargar CStr(Sim().Range("EJEMPLO_SEL").Value)
+    CatalogoMarcarEditor False         ' el editor tiene el elegido, sin cambios (EF-19)
     Btn_Load
     Exit Sub
 fallo:
@@ -425,6 +487,7 @@ Public Sub Ui_EstadoInicial()
     LogLimpiar
     Ensamblar
     VistaInicial
+    CatalogoOlvidarPregunta            ' ninguna pregunta del catalogo sigue abierta (EF-19)
     CatalogoPintar
     Application.ScreenUpdating = True
     ThisWorkbook.Saved = True          ' abrir no cuenta como un cambio
@@ -699,8 +762,20 @@ Public Function Test_Instr(ByVal op As Long, ByVal arg As Long, ByVal regs As St
     ' y en 190h, las dos direcciones que usan LOAD y STORE con arg = 90h
     SwapEscribir 0, op: SwapEscribir 1, arg: SwapEscribir 2, 0
     SwapEscribir &H90, dato: SwapEscribir &H190, dato
-    If IsaInfo(op).Grupo = "MEMR" Or IsaInfo(op).Grupo = "MEMW" Then dirDato = IsaDireccion(op, arg) Else dirDato = &H90
+    ' los bytes 0-2 son codigo: el origen que dejo un LOAD anterior (un DB en
+    ' 000h, por ejemplo) haria que F2 los tomara por un dato (FAULT, EF-24)
+    SwapMarcarOrigen 0, 0, "I": SwapMarcarOrigen 1, 0, "O": SwapMarcarOrigen 2, 0, "I"
     v = Split(regs, ",")
+    ' con [BX] (EF-22) el dato esta en la direccion que da BX (fuera de los
+    ' bytes 0-2 de la instruccion)
+    If IsaIndirecto(op) Then
+        dirDato = IsaDireccionIndirecta(CLng(v(1)))
+        If dirDato > 2 Then SwapEscribir dirDato, dato
+    ElseIf IsaInfo(op).Grupo = "MEMR" Or IsaInfo(op).Grupo = "MEMW" Then
+        dirDato = IsaDireccion(op, arg)
+    Else
+        dirDato = &H90
+    End If
     CpuSet R_AX, CLng(v(0)): CpuSet R_BX, CLng(v(1)): CpuSet R_CX, CLng(v(2)): CpuSet R_DX, CLng(v(3))
     CpuSet R_ZF, CLng(Mid$(banderas, 1, 1)): CpuSet R_CF, CLng(Mid$(banderas, 2, 1))
     CpuSet R_SF, CLng(Mid$(banderas, 3, 1)): CpuSet R_OF, CLng(Mid$(banderas, 4, 1))
@@ -796,8 +871,9 @@ Public Function Doc_TrazaMarkdown(ByVal ejemplo As String, ByVal maxInstr As Lon
         texto = IsaTexto(op, arg)
         g = IsaInfo(op).Grupo
         Select Case g
-            Case "MEMW": mem = "M[" & HexV(IsaDireccion(op, arg)) & "] = " & HexH(MemRead(AccesoDireccionFisica(IsaDireccion(op, arg))))
-            Case "MEMR": mem = IsaInfo(op).Op1 & " = M[" & HexV(IsaDireccion(op, arg)) & "]"
+            ' con [BX] (EF-22) la direccion es la que quedo en el MAR
+            Case "MEMW": mem = "M[" & HexV(IIf(IsaIndirecto(op), CpuNum(R_MAR), IsaDireccion(op, arg))) & "] = " & HexH(MemRead(AccesoDireccionFisica(IIf(IsaIndirecto(op), CpuNum(R_MAR), IsaDireccion(op, arg)))))
+            Case "MEMR": mem = IsaInfo(op).Op1 & " = M[" & HexV(IIf(IsaIndirecto(op), CpuNum(R_MAR), IsaDireccion(op, arg))) & "]"
             Case "SALTO"
                 If IsaCondicion(op) = "" Then
                     mem = IIf(ingles, "jumps to ", "salta a ") & HexH(arg)

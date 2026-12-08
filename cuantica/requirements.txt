@@ -1,0 +1,34 @@
+# Módulo cuántico (EF-49): Python 3.12 en un entorno virtual (D-13).
+#   python -m venv .venv
+#   .venv\Scripts\activate          (Linux/macOS: source .venv/bin/activate)
+#   python -m pip install -r requirements.txt
+# Versiones fijas: las que se instalaron y probaron el 2026-11-30.
+
+# lo que usa bell.py y sus pruebas
+qiskit==2.6.2
+qiskit-aer==0.18.4
+matplotlib==3.11.2
+pylatexenc==2.11
+pytest==9.2.0
+
+# sus dependencias, también fijas
+colorama==0.4.6
+contourpy==1.4.0
+cycler==0.12.1
+dill==0.4.1
+fonttools==4.69.1
+iniconfig==2.3.1
+kiwisolver==1.5.1
+numpy==2.5.5
+packaging==26.4
+pillow==13.0.0
+pluggy==1.7.0
+psutil==7.2.2
+Pygments==2.21.0
+pyparsing==3.3.3
+python-dateutil==4.0.0
+rustworkx==0.18.1
+scipy==1.18.1
+stevedore==5.10.0
+typing_extensions==4.16.0
+tzdata==2026.6

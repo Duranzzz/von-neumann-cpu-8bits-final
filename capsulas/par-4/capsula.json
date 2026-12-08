@@ -1,0 +1,25 @@
+{
+  "par": 4,
+  "tema": {
+    "es": "Memoria virtual y fallos de página",
+    "en": "Virtual memory and page faults"
+  },
+  "teoria": {
+    "tarjeta": "EF-43",
+    "estado": "lista",
+    "expositor": "Luna Gallego",
+    "titulo": {"es": "Memoria virtual: páginas, marcos y reemplazo", "en": "Virtual memory: pages, frames and replacement"},
+    "duracion_s": 222,
+    "video": "https://github.com/Duranzzz/von-neumann-cpu-8bits-final/releases/download/capsulas-final-media/par-4-teoria.mp4",
+    "subtitulos": { "es": "teoria.es.vtt", "en": "teoria.en.vtt" }
+  },
+  "practica": {
+    "tarjeta": "EF-43",
+    "estado": "lista",
+    "expositor": "Luna Gallego",
+    "titulo": {"es": "Un fallo de página en vivo: víctima, write-back y recarga", "en": "A live page fault: victim, write-back and reload"},
+    "duracion_s": 174,
+    "video": "https://github.com/Duranzzz/von-neumann-cpu-8bits-final/releases/download/capsulas-final-media/par-4-practica.mp4",
+    "subtitulos": { "es": "practica.es.vtt", "en": "practica.en.vtt" }
+  }
+}

@@ -4,7 +4,8 @@
 #  PowerShell 7 de Linux, donde la ejecuta el workflow de GitHub Actions:
 #    1. Pares README.md / README_EN.md y docs/MANUAL.md / docs/MANUAL_EN.md:
 #       las mismas secciones numeradas («## N. …»), en el mismo orden.
-#    2. Bloques generados por Exportar-Doc.ps1 (ISA, TRAZA y MICROPALABRA):
+#    2. Bloques generados por Exportar-Doc.ps1 (ISA, TRAZA, MICROPALABRA y,
+#       desde EF-29, ECUACIONES):
 #       una vez en cada README, el inicio antes del fin, las mismas filas en
 #       los dos idiomas y la cabecera en el idioma de cada README.
 #    3. Enlaces relativos de los cuatro documentos: el archivo existe y, si
@@ -14,6 +15,12 @@
 #       («Español») lleva a la española.
 #    5. Las tablas generadas de README_EN.md no llevan términos en español
 #       ni letras con tilde.
+#    6. Imágenes (EF-31): cada ![texto](ruta) de los cuatro documentos lleva
+#       texto alternativo y es un PNG; cada archivo de docs/img es un PNG de
+#       250 KB o menos y se usa en algún documento en español y en alguno en
+#       inglés. Si falta una imagen enlazada, ya falla el punto 3.
+#    7. Diagramas Mermaid (EF-32): cada par tiene los mismos diagramas, del
+#       mismo tipo y en el mismo orden, y cada README tiene al menos 7.
 #  Con -Raiz comprueba una copia del repositorio (la prueba negativa de
 #  EF-14). Sale con código 1 si algo falla.
 # =====================================================================
@@ -27,12 +34,13 @@ function Falla([string]$t) { $script:fallos++; Write-Host "  FALLA $t" }
 function Bien([string]$t) { $script:correctas++; Write-Host "  OK    $t" }
 
 $Pares = @(@('README.md', 'README_EN.md'), @('docs/MANUAL.md', 'docs/MANUAL_EN.md'))
-$Bloques = 'ISA', 'TRAZA', 'MICROPALABRA'
+$Bloques = 'ISA', 'TRAZA', 'MICROPALABRA', 'ECUACIONES'
 # la cabecera de cada tabla generada, en español y en inglés
 $Cabeceras = @{
     ISA          = @('| Opcode | Instrucción |', '| Opcode | Instruction |')
     TRAZA        = @('| # | Dir | Instrucción |', '| # | Addr | Instruction |')
     MICROPALABRA = @('| Bit | Señal |', '| Bit | Signal |')
+    ECUACIONES   = @('| Bit | Señal | Ecuación de activación |', '| Bit | Signal | Activation equation |')
 }
 # palabras de las tablas en español que no deben aparecer en las inglesas
 $TerminosEs = @('Instrucción', 'Operación', 'Modo', 'Señal', 'Significado', 'Nivel activo', 'alto',
@@ -171,6 +179,54 @@ foreach ($marca in $Bloques) {
     $tildes = @([regex]::Matches($bloquesEn[$marca], '[áéíóúüñÁÉÍÓÚÜÑ¿¡]') | ForEach-Object { $_.Value } | Select-Object -Unique)
     if ($hallados.Count -eq 0 -and $tildes.Count -eq 0) { Bien "README_EN.md, $($marca): sin términos en español" }
     else { Falla ("README_EN.md, {0}: términos en español {1}{2}" -f $marca, ($hallados -join ', '), $(if ($tildes) { "; letras " + ($tildes -join ' ') } else { '' })) }
+}
+
+# --- 6. imágenes ---------------------------------------------------------------
+Write-Host 'Imágenes'
+$dirImg = Ruta 'docs/img'
+$usoEs = @{}; $usoEn = @{}; $malasImg = 0; $nRefs = 0
+foreach ($rel in @($Pares | ForEach-Object { $_ })) {
+    if (-not $textos.ContainsKey($rel)) { continue }
+    $dir = Split-Path -Parent (Ruta $rel)
+    foreach ($l in (LineasDeTexto $textos[$rel])) {
+        $linea = $l.t -replace '`[^`]*`', '``'
+        foreach ($m in [regex]::Matches($linea, '!\[([^\]]*)\]\(\s*<?([^)\s>]+)>?(?:\s+"[^"]*")?\s*\)')) {
+            $destino = $m.Groups[2].Value
+            if ($destino -match '^(https?|mailto|ftp):' -or $destino.StartsWith('//')) { continue }
+            $nRefs++
+            $objetivo = [IO.Path]::GetFullPath((Join-Path $dir ([Uri]::UnescapeDataString($destino.Split('#')[0]))))
+            if (-not $m.Groups[1].Value.Trim()) { $malasImg++; Falla ("{0}:{1} imagen {2} sin texto alternativo" -f $rel, $l.n, $destino) }
+            if ($objetivo -notmatch '\.png$') { $malasImg++; Falla ("{0}:{1} imagen {2}: no es PNG" -f $rel, $l.n, $destino) }
+            if ($rel -match '_EN\.md$') { $usoEn[$objetivo] = $true } else { $usoEs[$objetivo] = $true }
+        }
+    }
+}
+$archivosImg = @()
+if (Test-Path -LiteralPath $dirImg -PathType Container) { $archivosImg = @([IO.Directory]::GetFiles($dirImg) | Sort-Object) }
+foreach ($a in $archivosImg) {
+    $nombre = 'docs/img/' + [IO.Path]::GetFileName($a)
+    $completa = [IO.Path]::GetFullPath($a)
+    if ($completa -notmatch '\.png$') { $malasImg++; Falla "$nombre no es PNG"; continue }
+    $kb = (Get-Item -LiteralPath $a).Length / 1KB
+    if ($kb -gt 250) { $malasImg++; Falla ("{0} pesa {1:N0} KB (máximo 250)" -f $nombre, $kb) }
+    if (-not $usoEs.ContainsKey($completa)) { $malasImg++; Falla "$nombre no se usa en README.md ni en docs/MANUAL.md" }
+    if (-not $usoEn.ContainsKey($completa)) { $malasImg++; Falla "$nombre no se usa en README_EN.md ni en docs/MANUAL_EN.md" }
+}
+if ($malasImg -eq 0) { Bien ("docs/img: {0} imágenes de 250 KB o menos, todas usadas en español y en inglés; {1} enlaces de imagen con texto alternativo" -f $archivosImg.Count, $nRefs) }
+
+# --- 7. diagramas Mermaid -----------------------------------------------------
+Write-Host 'Diagramas Mermaid'
+# los 7 de cada README: arquitectura, bus con buffers tri-estado, ciclo de
+# instrucción, Unidad de Control, fallos de página, caché y Gitflow
+$MinimoMermaid = 7
+foreach ($par in $Pares) {
+    if (-not ($textos.ContainsKey($par[0]) -and $textos.ContainsKey($par[1]))) { continue }
+    $tipos = @()
+    foreach ($rel in $par) { $tipos += , (@([regex]::Matches($textos[$rel], '(?m)^```mermaid[ \t]*\n[ \t]*(\S+)') | ForEach-Object { $_.Groups[1].Value }) -join ' ') }
+    $n = @($tipos[0] -split ' ' | Where-Object { $_ }).Count
+    $minimo = if ($par[0] -eq 'README.md') { $MinimoMermaid } else { 0 }
+    if ($tipos[0] -ceq $tipos[1] -and $n -ge $minimo) { Bien ("{0} = {1}: {2} diagramas Mermaid, del mismo tipo y en el mismo orden" -f $par[0], $par[1], $n) }
+    else { Falla ("{0} ({1}) frente a {2} ({3}); mínimo {4}" -f $par[0], $tipos[0], $par[1], $tipos[1], $minimo) }
 }
 
 Write-Host ''

@@ -1,0 +1,20 @@
+{
+  "titulo": "Videos · Simulador de CPU de 8 bits",
+  "descripcion": "La biblioteca de 16 cápsulas de video en 8 pares de teoría y práctica, con subtítulos en español y en inglés.",
+  "h1": "Videos",
+  "entradilla": "16 cápsulas de 5 minutos como máximo, en 8 pares: en cada par, un video de teoría y otro de práctica en el simulador. Cada video lleva título y subtítulos en español y en inglés.",
+  "estado_texto": "Los videos se publican por tandas. Los que todavía no están aparecen como «Próximamente». Cada video trae subtítulos en español e inglés y su transcripción.",
+  "error": "No se pudo cargar la lista de cápsulas.",
+  "par": "Par {n}",
+  "teoria": "Teoría",
+  "practica": "Práctica",
+  "proximamente": "Próximamente",
+  "presenta": "Presenta {nombre}",
+  "duracion": "Duración {tiempo}",
+  "subtitulos": "Subtítulos",
+  "transcripcion": "Transcripción",
+  "transcripcion_error": "No se pudo cargar la transcripción.",
+  "ir_a": "Ir a {tiempo}",
+  "abrir_video": "Abrir el video",
+  "youtube_cc": "Elige los subtítulos en español o en inglés con el botón CC del reproductor."
+}

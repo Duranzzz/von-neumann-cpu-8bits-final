@@ -1,0 +1,217 @@
+WEBVTT
+
+1
+00:00:00.000 --> 00:00:04.960
+Soy Luna Gallego, del equipo
+«En mi compu sí le daba».
+
+2
+00:00:04.960 --> 00:00:07.776
+Veremos la máquina de Von Neumann,
+
+3
+00:00:07.776 --> 00:00:12.000
+sus registros y el ciclo de instrucción de la CPU.
+
+4
+00:00:12.000 --> 00:00:18.000
+Muchas computadoras siguen el modelo
+que escribió John von Neumann en 1945.
+
+5
+00:00:18.000 --> 00:00:23.000
+La CPU, una memoria compartida y la
+entrada y salida se conectan por buses.
+
+6
+00:00:23.000 --> 00:00:27.000
+La idea clave es que el programa y
+los datos están en la misma memoria.
+
+7
+00:00:27.000 --> 00:00:30.817
+Aquí están los bytes de
+
+8
+00:00:30.817 --> 00:00:35.630
+código y los datos A, B y C.
+
+9
+00:00:35.630 --> 00:00:41.000
+La CPU accede a esa memoria por un solo camino.
+
+10
+00:00:41.000 --> 00:00:47.000
+El bus de direcciones selecciona la
+celda y el de datos transporta el byte.
+
+11
+00:00:47.000 --> 00:00:54.000
+El bus de control indica si se lee o se escribe.
+
+12
+00:00:54.000 --> 00:00:57.497
+Cada ciclo de memoria trae una
+
+13
+00:00:57.497 --> 00:01:01.810
+instrucción o un dato, uno a la vez.
+
+14
+00:01:01.810 --> 00:01:04.590
+Ese es el cuello de botella de Von Neumann.
+
+15
+00:01:04.590 --> 00:01:10.150
+Dentro de la CPU, los registros
+guardan lo que se está usando.
+
+16
+00:01:10.150 --> 00:01:14.000
+El simulador tiene cuatro
+registros generales de ocho bits.
+
+17
+00:01:14.000 --> 00:01:18.540
+AX es el acumulador. BX es la base
+y puede actuar como puntero.
+
+18
+00:01:18.540 --> 00:01:23.000
+CX cuenta los bucles y DX
+lleva datos y valores de E/S.
+
+19
+00:01:23.000 --> 00:01:29.000
+El PC guarda la dirección de la próxima instrucción.
+
+20
+00:01:29.000 --> 00:01:34.980
+El IR guarda la instrucción que se ejecuta.
+
+21
+00:01:34.980 --> 00:01:41.720
+MAR pone la dirección en el bus.
+MDR guarda el dato que entra o sale.
+
+22
+00:01:41.720 --> 00:01:47.970
+ZF indica resultado cero. CF indica acarreo.
+
+23
+00:01:47.970 --> 00:01:51.000
+SF indica un resultado negativo y
+OF un desbordamiento con signo.
+
+24
+00:01:51.000 --> 00:01:54.110
+Cada instrucción recorre cuatro fases.
+
+25
+00:01:54.110 --> 00:02:00.000
+En FETCH, MAR recibe PC y la
+memoria entrega el byte a MDR.
+
+26
+00:02:00.000 --> 00:02:03.786
+El byte pasa a IR y
+
+27
+00:02:03.786 --> 00:02:08.170
+la ALU incrementa PC.
+
+28
+00:02:08.170 --> 00:02:15.000
+En DECODE, el decodificador lee el opcode.
+
+29
+00:02:15.000 --> 00:02:19.000
+Si la instrucción tiene dos bytes,
+también trae el operando.
+
+30
+00:02:19.000 --> 00:02:25.000
+En EXECUTE, la ALU calcula,
+se accede a memoria o se decide un salto.
+
+31
+00:02:25.000 --> 00:02:30.640
+En STORE, el resultado va a un registro o a memoria.
+
+32
+00:02:30.640 --> 00:02:35.600
+Cada paso dura un pulso de reloj
+y se llama micro-operación.
+
+33
+00:02:35.600 --> 00:02:39.146
+Veamos ADD AX, BX con A
+
+34
+00:02:39.146 --> 00:02:43.000
+= 5 en AX y B = 3 en BX.
+
+35
+00:02:43.000 --> 00:02:47.118
+En F1, MAR toma 004h,
+
+36
+00:02:47.118 --> 00:02:52.020
+la dirección de la suma.
+
+37
+00:02:52.020 --> 00:02:59.000
+En F2, la memoria devuelve el
+opcode 34h. En F3, pasa a IR.
+
+38
+00:02:59.000 --> 00:03:04.000
+En F4 y F5, PC avanza a 05h.
+
+39
+00:03:04.000 --> 00:03:09.175
+En D1 se decodifica ADD AX, BX. Ocupa un byte,
+
+40
+00:03:09.175 --> 00:03:13.000
+así que no se trae otro operando.
+
+41
+00:03:13.000 --> 00:03:20.000
+En E1 y E2, TMP1 y TMP2 pasan
+los dos valores a la ALU.
+
+42
+00:03:20.000 --> 00:03:25.128
+En E3, la ALU suma 5
+
+43
+00:03:25.128 --> 00:03:30.000
+más 3 y obtiene 8.
+
+44
+00:03:30.000 --> 00:03:35.990
+No es cero ni hay acarreo.
+Las banderas quedan en cero.
+
+45
+00:03:35.990 --> 00:03:42.000
+En S1, AX recibe 8. El recorrido dura diez pulsos.
+
+46
+00:03:42.000 --> 00:03:49.000
+En la vista CPU se enciende la fase y
+el microprograma marca cada pulso.
+
+47
+00:03:49.000 --> 00:03:54.000
+Parpadean los registros que
+cambian y el log guarda cada paso.
+
+48
+00:03:54.000 --> 00:04:00.870
+Para cerrar: una sola memoria guarda código y datos.
+
+49
+00:04:00.870 --> 00:04:04.200
+Cada micro-operación ocupa un pulso.
